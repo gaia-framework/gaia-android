@@ -1,0 +1,28 @@
+<resources>
+    <string name="gaia_integrations_primary">Primary</string>
+    <string name="gaia_integrations_reconnect_required">Reconnect required</string>
+    <string name="gaia_integrations_scopes">Scopes</string>
+    <string name="gaia_integrations_make_primary">Make primary</string>
+    <string name="gaia_integrations_disconnect">Disconnect</string>
+    <string name="gaia_integrations_disconnect_account">Disconnect account?</string>
+    <string name="gaia_integrations_cancel">Cancel</string>
+    <string name="gaia_integrations_connected_accounts">Connected accounts</string>
+    <string name="gaia_integrations_no_connected_integration_accounts">No connected integration accounts.</string>
+    <string name="gaia_integrations_available">Available</string>
+    <string name="gaia_integrations_integrations">Integrations</string>
+    <string name="gaia_integrations_description">Manage your connected accounts and add services to GAIA.</string>
+    <string name="gaia_integrations_github_app">GitHub App</string>
+    <string name="gaia_integrations_github_description">Install the GAIA GitHub App or discover installations you can link.</string>
+    <string name="gaia_integrations_install">Install</string>
+    <string name="gaia_integrations_discover">Discover</string>
+    <string name="gaia_integrations_load">Load</string>
+    <string name="gaia_integrations_link">Link</string>
+    <string name="gaia_integrations_close">Close</string>
+    <string name="gaia_integrations_dismiss">Dismiss</string>
+    <string name="gaia_integrations_unavailable">Unavailable</string>
+    <string name="gaia_integrations_opening">Opening…</string>
+    <string name="gaia_integrations_connect">Connect</string>
+    <string name="gaia_integrations_account_provider">%1$s%2$s</string>
+    <string name="gaia_integrations_disconnect_description">GAIA will no longer be able to use %1$s until you connect it again.</string>
+    <string name="gaia_integrations_value_scopes">%1$s scopes</string>
+</resources>

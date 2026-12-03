@@ -1,0 +1,46 @@
+package com.gaiaframework.gaia.core.network
+
+import com.gaiaframework.gaia.core.network.dto.RunDto
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+
+class RunMetadataApiTest {
+    @Test fun `authorized history route retains timestamps detail and result identity in wrapped response`() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val json = Json { ignoreUnknownKeys = true }
+                val api =
+                    Retrofit
+                        .Builder()
+                        .baseUrl(server.url("/api/v1/"))
+                        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+                        .build()
+                        .create(GaiaApi::class.java)
+                server.enqueue(
+                    MockResponse().setBody(
+                        """{"runs":[{"id":"run","conversationId":"chat","status":"running",
+                           "createdAt":"2026-10-21T10:00:00Z","completedAt":null,
+                           "statusDetail":"waiting_for_workspace","resultMessageId":"result"}]}""",
+                    ),
+                )
+                val run = api.runs("chat", limit = 200).runs.single()
+                assertEquals("/api/v1/runs?conversationId=chat&limit=200", server.takeRequest().path)
+                assertEquals("2026-10-21T10:00:00Z", run.createdAt)
+                assertEquals("waiting_for_workspace", run.statusDetail)
+                assertEquals("result", run.resultMessageId)
+                assertNull(run.completedAt)
+                server.enqueue(MockResponse().setBody("""{"id":"run","conversationId":"chat","status":"completed"}"""))
+                assertNull(api.run("run").createdAt)
+                assertEquals("/api/v1/runs/run", server.takeRequest().path)
+                assertNull(json.decodeFromString<RunDto>("""{"id":"old","conversationId":"chat","status":"failed"}""").completedAt)
+            }
+        }
+}

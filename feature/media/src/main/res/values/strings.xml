@@ -1,0 +1,46 @@
+<resources>
+    <string name="gaia_media_media">Media</string>
+    <string name="gaia_media_close">Close</string>
+    <string name="gaia_media_copy_prompt">Copy prompt</string>
+    <string name="gaia_media_fullscreen_preview">Fullscreen preview</string>
+    <string name="gaia_media_delete_media">Delete media</string>
+    <string name="gaia_media_close_preview">Close preview</string>
+    <string name="gaia_media_video_preview_unavailable">Video preview unavailable</string>
+    <string name="gaia_media_delete_media_2">Delete media?</string>
+    <string name="gaia_media_delete">Delete</string>
+    <string name="gaia_media_cancel">Cancel</string>
+    <string name="gaia_media_try_again">Try again</string>
+    <string name="gaia_media_generated_and_uploaded_media_will_appear_here">Generated and uploaded media will appear here.</string>
+    <string name="gaia_media_list">List</string>
+    <string name="gaia_media_grid">Grid</string>
+    <string name="gaia_media_preparing">Preparing…</string>
+    <string name="gaia_media_share_or_export">Share or export</string>
+    <string name="gaia_media_value_will_be_permanently_deleted">%1$s will be permanently deleted.</string>
+    <plurals name="gaia_media_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="media_search">Search Library</string>
+    <string name="media_type">Media type</string>
+    <string name="media_all">All media</string>
+    <string name="media_images">Images</string>
+    <string name="media_audio">Audio</string>
+    <string name="media_video">Videos</string>
+    <string name="media_load_more">Load more</string>
+    <string name="media_page_error">Could not load this page of the Library.</string>
+    <string name="media_no_matches">No media matches these filters.</string>
+    <string name="media_remove_from_library">Remove from Library</string>
+    <string name="media_delete_permanently">Delete permanently</string>
+    <string name="media_documents">Documents</string>
+    <string name="media_files">Files</string>
+    <string name="media_newest_first">Newest first</string>
+    <string name="media_oldest_first">Oldest first</string>
+    <string name="media_clear_search">Clear search</string>
+    <string name="media_clear_filters">Clear filters</string>
+    <string name="media_opening">Opening media…</string>
+    <string name="media_open_failed">Couldn’t open this item</string>
+    <string name="media_export_failed">Couldn’t export this item.</string>
+    <string name="media_remove_failed">Couldn’t remove this item from the Library.</string>
+    <string name="media_delete_failed">Couldn’t delete this item.</string>
+    <string name="media_used_elsewhere">A conversation or run uses this item. You can still remove it from the Library.</string>
+</resources>

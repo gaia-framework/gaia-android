@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to GAIA for Android are recorded here. Versions follow
+[Semantic Versioning](https://semver.org/).
+
+## Unreleased
+
+The first public release of GAIA for Android: a native client for GAIA servers,
+including self-hosted ones.
+
+### Servers and accounts
+
+- Connect to the hosted GAIA service or any HTTPS GAIA server after reviewing and confirming the discovered server.
+- Sign in through the server's hosted login with OAuth Authorization Code and PKCE. Access tokens stay in memory, and refresh tokens are encrypted with an Android Keystore key.
+- A native Account screen with passkeys, multi-factor authentication and recovery codes, linked sign-in providers, and personal API keys whose secret is shown once.
+
+### Chats and assistants
+
+- Streaming chats with Markdown, collapsible reasoning, View sources, image attachments, recovery of interrupted Runs and tool approvals.
+- Per-conversation model and reasoning effort, defaults for new chats, and tool-function selection.
+- Assistants, projects, prompts and memory.
+- Computers, with a desktop viewer for taking control of a Computer during a chat.
+
+### Voice and media
+
+- GPT-Live calls, standalone or from a conversation, with an Activity view for tasks, approvals and clarification questions, plus opt-in call recording.
+- Speech generation with saved clips and sharing, and audio transcription from files or the microphone.
+- A media library with saved images and recordings.
+
+### Tools and devices
+
+- Scheduled reminder and AI tasks that run on the server.
+- Connected devices, device rules and connected cameras with a receive-only viewer.
+- Integrations with hosted provider authorization and downloads saved through the system document picker.
+- Push notifications through Firebase Cloud Messaging for the official build, a notification inbox and a home-screen widget with quick actions.
+
+### Platform
+
+- Jetpack Compose and Material 3 Adaptive layouts for phones and tablets, following the system light or dark theme with dynamic color.
+- Android 8.0 (API 26) and later, targeting API 37.
+- `development`, `production` and `selfHosted` build flavors, and source-only releases built and verified by GitHub Actions.

@@ -1,0 +1,223 @@
+package com.gaiaframework.gaia.feature.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.domain.notifications.PushRegistrationStatus
+import com.gaiaframework.gaia.core.model.AppSettings
+
+@Composable
+fun SettingsScreen(
+    modifier: Modifier = Modifier,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    SettingsContent(state, viewModel::onAction, modifier)
+}
+
+@Composable
+fun SettingsContent(
+    state: SettingsUiState,
+    onAction: (SettingsAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SettingsLeaveGuard(state, onAction)
+    Column(modifier.fillMaxSize().imePadding()) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Text(stringResource(R.string.gaia_settings_settings), style = MaterialTheme.typography.headlineMedium)
+            if (state.isLoading) {
+                CircularProgressIndicator()
+            } else {
+                SettingsSections(state, onAction)
+            }
+        }
+        if (!state.isLoading) SettingsSaveBar(state, onAction)
+    }
+}
+
+@Composable
+private fun SettingsSections(
+    state: SettingsUiState,
+    onAction: (SettingsAction) -> Unit,
+) {
+    val gap = Arrangement.spacedBy(18.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val expanded = maxWidth >= 840.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        if (expanded) {
+            Row(horizontalArrangement = gap) {
+                Column(Modifier.weight(1f), verticalArrangement = gap) {
+                    ModelSettings(state, onAction)
+                    VoiceSettings(state, onAction)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = gap) {
+                    GeneralSettingsSections(state, onAction)
+                }
+            }
+        } else {
+            Column(verticalArrangement = gap) {
+                ModelSettings(state, onAction)
+                VoiceSettings(state, onAction)
+                GeneralSettingsSections(state, onAction)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GeneralSettingsSections(
+    state: SettingsUiState,
+    onAction: (SettingsAction) -> Unit,
+) {
+    DisplaySettings(state.settings, !state.isSaving, onAction)
+    NativeToolSettings(state, onAction)
+    NotificationSettings(state.settings, state.pushRegistration.status, state.pushRegistration.message, !state.isSaving, onAction)
+    SystemStatus(state) { onAction(SettingsAction.CheckStatus) }
+}
+
+@Composable
+private fun DisplaySettings(
+    settings: AppSettings,
+    enabled: Boolean,
+    onAction: (SettingsAction) -> Unit,
+) {
+    SettingsCard("General") {
+        SettingSwitch(stringResource(R.string.gaia_settings_provider_streaming), settings.providerStreamingEnabled, enabled) {
+            onAction(SettingsAction.Edit(settings.copy(providerStreamingEnabled = it)))
+        }
+        SettingSwitch("Show run status and duration", settings.showRunStatusAndDuration, enabled) {
+            onAction(SettingsAction.Edit(settings.copy(showRunStatusAndDuration = it)))
+        }
+        SettingSwitch("Show reasoning", settings.showReasoning, enabled) {
+            onAction(SettingsAction.Edit(settings.copy(showReasoning = it)))
+        }
+        SettingSwitch("Show intermediate messages", settings.showIntermediateMessages, enabled) {
+            onAction(SettingsAction.Edit(settings.copy(showIntermediateMessages = it)))
+        }
+        SettingSwitch("Show tool invocations", settings.showToolInvocations, enabled) {
+            onAction(SettingsAction.Edit(settings.copy(showToolInvocations = it)))
+        }
+    }
+}
+
+@Composable
+private fun NotificationSettings(
+    settings: AppSettings,
+    registrationStatus: PushRegistrationStatus,
+    registrationMessage: String?,
+    enabled: Boolean,
+    onAction: (SettingsAction) -> Unit,
+) {
+    SettingsCard("Notifications") {
+        SettingSwitch("Push notifications", settings.pushNotificationsEnabled, enabled) {
+            onAction(SettingsAction.Edit(settings.copy(pushNotificationsEnabled = it)))
+        }
+        Text(
+            stringResource(R.string.gaia_settings_notification_requirements),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            text =
+                when (registrationStatus) {
+                    PushRegistrationStatus.IDLE -> "Push delivery: waiting for sign-in"
+                    PushRegistrationStatus.SYNCING -> "Push delivery: registering…"
+                    PushRegistrationStatus.REGISTERED -> "Push delivery: device registered"
+                    PushRegistrationStatus.DISABLED -> "Push delivery: disabled"
+                    PushRegistrationStatus.UNAVAILABLE -> "Push delivery: unavailable in this build"
+                    PushRegistrationStatus.ERROR -> registrationMessage ?: "Push delivery: registration failed"
+                },
+            style = MaterialTheme.typography.bodySmall,
+            color =
+                if (registrationStatus == PushRegistrationStatus.ERROR) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+        )
+    }
+}
+
+@Composable
+private fun SystemStatus(
+    state: SettingsUiState,
+    check: () -> Unit,
+) {
+    SettingsCard("System status") {
+        Text(stringResource(R.string.gaia_settings_environment_value, state.environment))
+        Text(stringResource(R.string.gaia_settings_api_value, state.apiBaseUrl), style = MaterialTheme.typography.bodySmall)
+        val status = state.systemStatus
+        when {
+            state.isCheckingStatus -> Text(stringResource(R.string.gaia_settings_checking_gaia))
+            state.statusError != null -> Text(state.statusError, color = MaterialTheme.colorScheme.error)
+            status != null -> {
+                Text(if (status.reachable) "GAIA is available" else "GAIA returned HTTP ${status.httpStatus}")
+                status.version?.let { Text(stringResource(R.string.gaia_settings_version_value, it)) }
+                status.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Text(stringResource(R.string.gaia_settings_latency_ms, status.latencyMillis), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        OutlinedButton(onClick = check, enabled = !state.isCheckingStatus) { Text(stringResource(R.string.gaia_settings_check_again)) }
+        Text(stringResource(R.string.gaia_settings_theme_follows_android_system_settings))
+    }
+}
+
+@Composable
+internal fun SettingsCard(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    GaiaCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingSwitch(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, modifier = Modifier.weight(1f).padding(end = 12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            modifier = Modifier.semantics { contentDescription = label },
+        )
+    }
+}

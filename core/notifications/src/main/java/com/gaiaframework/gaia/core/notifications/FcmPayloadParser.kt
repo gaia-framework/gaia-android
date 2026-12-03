@@ -1,0 +1,62 @@
+package com.gaiaframework.gaia.core.notifications
+
+import com.gaiaframework.gaia.core.common.MarkdownPreview
+
+internal data class FcmNotificationPayload(
+    val id: String,
+    val type: String?,
+    val title: String,
+    val preview: String,
+    val url: String?,
+    val conversationId: String?,
+)
+
+internal object FcmPayloadParser {
+    fun parse(
+        data: Map<String, String>,
+        fallbackMessageId: String?,
+        fallbackTitle: String?,
+        fallbackBody: String?,
+    ): FcmNotificationPayload? {
+        if (!data.hasSupportedSchema()) return null
+        val id = notificationId(data, fallbackMessageId) ?: return null
+        return FcmNotificationPayload(
+            id = id,
+            type = data["type"]?.safeIdentifier(),
+            title = (data["title"] ?: fallbackTitle ?: "GAIA").safeText(MAX_TITLE),
+            preview = (data["preview"] ?: data["body"] ?: fallbackBody ?: "You have a new update.").safeText(MAX_BODY, multiline = true),
+            url = data["url"]?.takeIf { it.length <= MAX_URL_LENGTH },
+            conversationId = data["conversationId"]?.safeIdentifier(),
+        )
+    }
+
+    private fun Map<String, String>.hasSupportedSchema(): Boolean = get("schemaVersion")?.let(CURRENT_SCHEMA_VERSION::equals) != false
+
+    private fun notificationId(
+        data: Map<String, String>,
+        fallbackMessageId: String?,
+    ): String? = data["notificationId"]?.safeIdentifier() ?: fallbackMessageId?.safeIdentifier()
+
+    private fun String.safeText(
+        maximumLength: Int,
+        multiline: Boolean = false,
+    ): String {
+        val source = filterNot { it.isISOControl() && it !in setOf('\n', '\r', '\t') }
+        val text = MarkdownPreview.text(source)
+        val normalized =
+            if (multiline) {
+                text.lines().joinToString("\n") { it.replace(Regex("\\s+"), " ").trim() }
+            } else {
+                text.replace(Regex("\\s+"), " ")
+            }
+        return normalized.trim().take(maximumLength)
+    }
+
+    private fun String.safeIdentifier(): String? = takeIf { it.matches(IDENTIFIER) }
+
+    private val IDENTIFIER = Regex("[A-Za-z0-9._:-]{1,160}")
+    private const val CURRENT_SCHEMA_VERSION = "1"
+    private const val MAX_TITLE = 128
+    private const val MAX_BODY = 512
+    private const val MAX_URL_LENGTH = 2_048
+}

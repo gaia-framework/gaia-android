@@ -1,0 +1,30 @@
+<resources>
+    <string name="gaia_notifications_show_less">Show less</string>
+    <string name="gaia_notifications_show_more">Show more</string>
+    <string name="gaia_notifications_delete_selected_notifications">Delete selected notifications?</string>
+    <string name="gaia_notifications_delete_description">The selected notifications will be permanently removed.</string>
+    <string name="gaia_notifications_delete">Delete</string>
+    <string name="gaia_notifications_cancel">Cancel</string>
+    <string name="gaia_notifications_notifications">Notifications</string>
+    <string name="gaia_notifications_inbox">Inbox</string>
+    <string name="gaia_notifications_archive">Archive</string>
+    <string name="gaia_notifications_preferences">Preferences</string>
+    <string name="gaia_notifications_mark_all_read">Mark all read</string>
+    <string name="gaia_notifications_notification_preferences">Notification preferences</string>
+    <string name="gaia_notifications_save">Save</string>
+    <string name="gaia_notifications_no_notifications">No notifications.</string>
+    <string name="gaia_notifications_no_archived_notifications">No archived notifications.</string>
+    <string name="gaia_notifications_selected_count">%1$s selected</string>
+    <string name="gaia_notifications_options">Notification options</string>
+    <string name="gaia_notifications_select">Select</string>
+    <string name="gaia_notifications_mark_read">Mark read</string>
+    <string name="gaia_notifications_mark_unread">Mark unread</string>
+    <string name="gaia_notifications_retry">Retry</string>
+    <string name="gaia_notifications_read_success">Marked read</string>
+    <string name="gaia_notifications_unread_success">Marked unread</string>
+    <string name="gaia_notifications_all_read_success">All notifications marked read</string>
+    <string name="gaia_notifications_archive_success">Selected notifications archived</string>
+    <string name="gaia_notifications_delete_success">Selected notifications deleted</string>
+    <string name="gaia_notifications_preferences_success">Notification preferences saved</string>
+    <string name="gaia_notifications_action_failed">Could not complete the action. Refresh to check the latest status before trying again.</string>
+</resources>

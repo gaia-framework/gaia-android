@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+option java_package = "com.gaiaframework.gaia.core.data.proto";
+option java_multiple_files = true;
+
+message GaiaState {
+  bytes refresh_token_ciphertext = 1;
+  bytes refresh_token_iv = 2;
+  int64 refresh_token_absolute_expiry_epoch_seconds = 3;
+  string environment = 4;
+  string account_id = 5;
+  string user_event_cursor = 6;
+  string draft_conversation_id = 7;
+  string draft_text = 8;
+  string pending_run_id = 9;
+  string restored_route = 10;
+  int32 schema_version = 11;
+  repeated SpeechClipState speech_clips = 12;
+  string default_model = 13;
+  string default_voice = 14;
+  string default_instructions = 15;
+  string realtime_provider = 16;
+  string realtime_model = 17;
+  string realtime_voice = 18;
+  bool show_reasoning = 19;
+  bool show_intermediate_messages = 20;
+  bool show_tool_invocations = 21;
+  bool push_notifications_enabled = 22;
+  bool settings_initialized = 23;
+  int64 conversation_event_cursor = 24;
+  int64 notification_event_cursor = 25;
+  bytes pending_authorization_ciphertext = 26;
+  bytes pending_authorization_iv = 27;
+  repeated string selected_tool_functions = 28;
+  map<string, string> pending_voice_approval_decisions = 29;
+  map<string, string> tts_models_by_provider = 30;
+  map<string, string> reasoning_efforts_by_model = 31;
+  // Inverted so older installations' absent proto3 bool means show by default.
+  bool hide_run_status_and_duration = 32;
+  // Older installations retain the default streaming behavior.
+  bool disable_provider_streaming = 33;
+}
+
+message SpeechClipState {
+  string id = 1;
+  string file_name = 2;
+  string display_name = 3;
+  string voice_name = 4;
+  string provider = 5;
+  string text_preview = 6;
+  int64 created_at_epoch_millis = 7;
+  int64 duration_millis = 8;
+}

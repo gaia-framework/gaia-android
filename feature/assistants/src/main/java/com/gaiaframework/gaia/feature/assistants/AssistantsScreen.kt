@@ -1,0 +1,230 @@
+package com.gaiaframework.gaia.feature.assistants
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.model.Assistant
+import com.gaiaframework.gaia.core.ui.GaiaCatalogGrid
+import com.gaiaframework.gaia.core.ui.GaiaCatalogSearch
+import com.gaiaframework.gaia.core.ui.GaiaIconButton
+
+@Composable
+fun AssistantsScreen(
+    onAction: (String) -> Unit,
+    viewModel: AssistantsViewModel = hiltViewModel(),
+) {
+    val state = viewModel.state.collectAsStateWithLifecycle().value
+    var deleteTarget by remember { mutableStateOf<Assistant?>(null) }
+    LaunchedEffect(state.chatAssistantId) {
+        state.chatAssistantId?.let { id ->
+            onAction("chat/new?assistantId=$id")
+            viewModel.onAction(AssistantsAction.ConsumeChatLaunch)
+        }
+    }
+    val showingDetail = state.draft != null || state.selected != null
+    BackHandler(enabled = showingDetail) { if (!state.busy) viewModel.onAction(AssistantsAction.CloseDetail) }
+    GaiaCatalogGrid(showingDetail = showingDetail) {
+        assistantsContent(state, viewModel::onAction, onDelete = { deleteTarget = it })
+    }
+    deleteTarget?.let { assistant ->
+        DeleteAssistantDialog(
+            assistant,
+            onDismiss = { deleteTarget = null },
+            onDelete = {
+                viewModel.onAction(AssistantsAction.Delete(assistant.id))
+                deleteTarget = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun AssistantsHeader(
+    state: AssistantsUiState,
+    onAction: (AssistantsAction) -> Unit,
+) {
+    Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                stringResource(R.string.gaia_assistants_assistants),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Button(onClick = { onAction(AssistantsAction.New) }) { Text(stringResource(R.string.gaia_assistants_new)) }
+        }
+        if (state.loading || state.busy) CircularProgressIndicator(modifier = Modifier.padding(top = 12.dp))
+        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (state.selected == null && state.draft == null) {
+            GaiaCatalogSearch(
+                query = state.query,
+                label = stringResource(R.string.gaia_assistants_search),
+                refreshing = state.loading || state.busy,
+                onQueryChanged = { onAction(AssistantsAction.Search(it)) },
+                onRefresh = { onAction(AssistantsAction.Refresh) },
+            )
+        }
+    }
+}
+
+private fun LazyGridScope.assistantsContent(
+    state: AssistantsUiState,
+    onAction: (AssistantsAction) -> Unit,
+    onDelete: (Assistant) -> Unit,
+) {
+    item(span = { GridItemSpan(maxLineSpan) }) { AssistantsHeader(state, onAction) }
+    state.draft?.let { draft -> item(span = { GridItemSpan(maxLineSpan) }) { AssistantEditor(draft, state, onAction) } }
+    state.selected?.let { assistant ->
+        item(span = { GridItemSpan(maxLineSpan) }) { AssistantDetail(assistant, onAction, onDelete = { onDelete(assistant) }) }
+    }
+    if (state.draft == null && state.selected == null) {
+        assistantResults(state, onAction)
+    }
+}
+
+private fun LazyGridScope.assistantResults(
+    state: AssistantsUiState,
+    onAction: (AssistantsAction) -> Unit,
+) {
+    if (!state.loading && state.error == null && state.items.isEmpty()) {
+        item(span = { GridItemSpan(maxLineSpan) }) { AssistantsEmptyState() }
+    } else if (!state.loading && state.error == null && state.filteredItems.isEmpty()) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Text(stringResource(R.string.gaia_assistants_no_matches), modifier = Modifier.padding(horizontal = 20.dp))
+        }
+    } else {
+        items(state.filteredItems, key = Assistant::id) { assistant ->
+            AssistantRow(assistant, onSelect = { onAction(AssistantsAction.Select(assistant.id)) })
+        }
+    }
+}
+
+@Composable
+private fun AssistantsEmptyState() {
+    GaiaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.gaia_assistants_no_assistants_yet), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.gaia_assistants_empty_description))
+        }
+    }
+}
+
+@Composable
+private fun AssistantRow(
+    assistant: Assistant,
+    onSelect: () -> Unit,
+) {
+    GaiaCard(onClick = onSelect, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(assistant.name, style = MaterialTheme.typography.titleMedium)
+            Text(assistant.description ?: assistant.model.orEmpty(), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (!assistant.tools.isNullOrEmpty()) {
+                Text(
+                    stringResource(R.string.gaia_assistants_tools_value, assistant.tools.orEmpty().size),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssistantDetail(
+    assistant: Assistant,
+    onAction: (AssistantsAction) -> Unit,
+    onDelete: () -> Unit,
+) {
+    GaiaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GaiaIconButton(stringResource(R.string.gaia_assistants_back_to_assistants), Icons.AutoMirrored.Outlined.ArrowBack, {
+                    onAction(AssistantsAction.CloseDetail)
+                })
+                Text(assistant.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            }
+            assistant.description?.let { Text(it) }
+            Text(
+                stringResource(R.string.gaia_assistants_model_value, assistant.model.orEmpty()),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Text(assistant.instructions.orEmpty())
+            AssistantDelegationOption(assistant.delegationEnabled, true) { onAction(AssistantsAction.SetDelegation(it)) }
+            if (!assistant.tools.isNullOrEmpty()) {
+                Text(stringResource(R.string.gaia_assistants_tools_value_2, assistant.tools.orEmpty().joinToString()))
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Button(
+                    onClick = { onAction(AssistantsAction.StartChat(assistant.id)) },
+                ) { Text(stringResource(R.string.gaia_assistants_start_chat)) }
+                GaiaIconButton(stringResource(R.string.gaia_assistants_delete_assistant), Icons.Outlined.DeleteOutline, onDelete)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeleteAssistantDialog(
+    assistant: Assistant,
+    onDismiss: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.gaia_assistants_delete_value, assistant.name)) },
+        text = { Text(stringResource(R.string.gaia_assistants_this_assistant_will_be_permanently_removed)) },
+        confirmButton = {
+            TextButton(
+                onClick = onDelete,
+            ) { Text(stringResource(R.string.gaia_assistants_delete), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.gaia_assistants_cancel)) } },
+    )
+}
+
+@Composable
+internal fun AssistantDelegationOption(
+    enabled: Boolean,
+    editable: Boolean,
+    onChanged: (Boolean) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Allow delegation", modifier = Modifier.weight(1f))
+        androidx.compose.material3.Switch(
+            modifier = Modifier.semantics { contentDescription = "Allow delegation" },
+            checked = enabled,
+            enabled = editable,
+            onCheckedChange = onChanged,
+        )
+    }
+}

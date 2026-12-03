@@ -1,0 +1,27 @@
+import org.gradle.api.attributes.Usage
+
+// The installed Android/ktlint combination discovers Gradle scripts but not AGP 9 built-in Kotlin sources.
+// These tasks run ktlint directly on Kotlin sources changed since a base commit, with no ignored violations.
+gradle.projectsEvaluated {
+    allprojects { p ->
+        if (p.configurations.findByName('ktlint') != null) {
+            def cli = p.configurations.create('changedSourcesKtlintCli')
+            cli.attributes.attribute(Usage.USAGE_ATTRIBUTE, p.objects.named(Usage, Usage.JAVA_RUNTIME))
+            p.dependencies.add(cli.name, 'com.pinterest.ktlint:ktlint-cli:1.5.0')
+            def base = p.providers.gradleProperty('changedSourcesLintBase').getOrElse('HEAD')
+            def changed = (p.providers.exec { workingDir p.rootProject.projectDir; commandLine 'git', 'diff', '--name-only', base, '--' }.standardOutput.asText.get() + '\n' +
+                p.providers.exec { workingDir p.rootProject.projectDir; commandLine 'git', 'ls-files', '--others', '--exclude-standard' }.standardOutput.asText.get())
+                .readLines().findAll { !it.isBlank() }.collect { p.rootProject.file(it).absolutePath }.toSet()
+            ['changedSourcesLint': false, 'changedSourcesFormat': true].each { taskName, formatting ->
+                p.tasks.register(taskName, JavaExec) {
+                    classpath = cli
+                    mainClass = 'com.pinterest.ktlint.Main'
+                    def selected = p.fileTree('src') { include '**/*.kt'; exclude '**/build/**' }.files.findAll { changed.contains(it.absolutePath) }
+                    args = (formatting ? ['--format'] : []) + selected.collect { it.absolutePath }
+                    doFirst { logger.lifecycle("Checking ${selected.size()} Kotlin source files against ${base}") }
+                    onlyIf { !selected.isEmpty() }
+                }
+            }
+        }
+    }
+}

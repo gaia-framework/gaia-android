@@ -1,0 +1,23 @@
+<resources>
+    <string name="gaia_prompts_search">Search prompts or variables</string>
+    <string name="gaia_prompts_no_matches">No matching prompts. Try another search.</string>
+    <string name="gaia_prompts_prompts">Prompts</string>
+    <string name="gaia_prompts_new">New</string>
+    <string name="gaia_prompts_no_prompts_yet">No prompts yet</string>
+    <string name="gaia_prompts_empty_description">Create a reusable prompt, add variables, and run it in a native GAIA chat.</string>
+    <string name="gaia_prompts_back_to_prompts">Back to prompts</string>
+    <string name="gaia_prompts_fill_and_run">Fill and run</string>
+    <string name="gaia_prompts_edit_prompt">Edit prompt</string>
+    <string name="gaia_prompts_delete_prompt">Delete prompt</string>
+    <string name="gaia_prompts_save">Save</string>
+    <string name="gaia_prompts_cancel">Cancel</string>
+    <string name="gaia_prompts_run_in_chat">Run in chat</string>
+    <string name="gaia_prompts_this_reusable_prompt_will_be_permanently_removed">This reusable prompt will be permanently removed.</string>
+    <string name="gaia_prompts_delete">Delete</string>
+    <string name="gaia_prompts_create_prompt">Create prompt</string>
+    <string name="gaia_prompts_variables_value">Variables: %1$s</string>
+    <string name="gaia_prompts_fill_value">Fill %1$s</string>
+    <string name="gaia_prompts_delete_value">Delete %1$s?</string>
+    <string name="gaia_prompts_template_field">Template · use {{variable_name}}</string>
+    <string name="gaia_prompts_description">Description</string>
+</resources>

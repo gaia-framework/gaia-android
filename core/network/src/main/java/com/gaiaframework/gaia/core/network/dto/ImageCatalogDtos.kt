@@ -1,0 +1,75 @@
+package com.gaiaframework.gaia.core.network.dto
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class ModelCatalogDto(
+    val models: List<CatalogModelDto> = emptyList(),
+)
+
+@Serializable
+data class CatalogModelDto(
+    val id: String,
+    val name: String? = null,
+    val displayName: String? = null,
+    val type: String? = null,
+    val provider: String? = null,
+    val providerModel: String? = null,
+    val supportsInstructions: Boolean? = null,
+    val supportsTools: Boolean? = null,
+    val supportsConversationalImageEditing: Boolean? = null,
+    val inputModalities: List<String> = emptyList(),
+    val outputModalities: List<String> = emptyList(),
+    val capabilities: ImageModelCapabilitiesDto? = null,
+    val supportedReasoningEfforts: List<String> = emptyList(),
+)
+
+@Serializable
+data class ImageModelCapabilitiesDto(
+    val sizes: List<String> = emptyList(),
+    val maxOutputImages: Int? = null,
+    val qualities: List<String> = emptyList(),
+    val backgrounds: List<String> = emptyList(),
+    val outputFormats: List<String> = emptyList(),
+    val outputCompression: Boolean = false,
+    val customSize: ImageCustomSizeDto? = null,
+)
+
+@Serializable
+data class ImageCustomSizeDto(
+    val multiple: Int? = null,
+    val maxEdge: Int? = null,
+    val minPixels: Long? = null,
+    val maxPixels: Long? = null,
+    val maxAspectRatio: Double? = null,
+)
+
+@Serializable
+data class ToolCatalogDto(
+    val tools: List<ToolGroupDto> = emptyList(),
+)
+
+@Serializable
+data class ToolGroupDto(
+    val id: String,
+    val functions: List<ToolFunctionDto> = emptyList(),
+)
+
+@Serializable
+data class ToolFunctionDto(
+    val name: String,
+    val description: String = "",
+)
+
+@Serializable
+data class EditingCapabilitiesDto(
+    val enabled: Boolean = false,
+    val defaultModel: String? = null,
+    val models: List<CatalogModelDto> = emptyList(),
+    val limits: EditingLimitsDto? = null,
+)
+
+@Serializable
+data class EditingLimitsDto(
+    val maxInputImages: Int = 4,
+)

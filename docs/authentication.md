@@ -1,0 +1,17 @@
+# Authentication
+
+On first launch the standard app offers **Connect to a server**. After [server confirmation](self-hosted-server.md), **Sign in to GAIA** opens `/login` on the selected GAIA website in a Custom Tab, where the web portal owns provider selection. Its encoded `redirect` parameter is the API `/oauth/authorize` request containing the Android public client, exact callback, PKCE challenge, scopes, and state. This matches the browser-visible login experience of the iOS and WinUI clients while retaining a native OAuth authorization-code exchange.
+
+The app uses OAuth Authorization Code with PKCE S256, high-entropy state/verifier values, exact HTTPS callback validation, and single-flight browser presentation. Authorization codes and refresh/revocation requests use the public client `gaia-android`.
+
+Access tokens are memory-only. Refresh credentials are AES-GCM encrypted by an Android Keystore key before their envelope is written to Proto DataStore. The absolute refresh lifetime comes from the authoritative OAuth `session.expiresAt` value; the client does not invent a fixed refresh lifetime. Session restoration and refresh are serialized. Proactive refresh and authenticated-401 refresh share the same mutex, and concurrent requests rejected with the same token coalesce behind one refresh. Invalid grants and absolute expiry clear the local credential; temporary network errors retain it for recovery. Explicit logout attempts server revocation and always clears local credentials.
+
+The pending authorization transaction is a separate short-lived AES-GCM envelope containing only state, PKCE verifier, exact redirect, creation/expiry times, and its session generation. This permits an exact callback after Android process death without persisting callback parameters or access credentials. It is cleared before code exchange and on cancellation, logout, expiry, invalid state, environment/session generation changes, and every other terminal callback path, so a callback cannot be replayed.
+
+OAuth, Account Access and integration returns use separate verified HTTPS App Link paths registered for the APK. With a confirmed server, Account Access accepts `hosted_provider` or `provider_redirect`. Hosted provider pages must belong to the selected GAIA website. The app validates the return before checking the account with the backend. The `gaia://` scheme remains limited to internal launcher and widget navigation.
+
+Primary login and identity linking are intentionally different security ceremonies. **Sign in to GAIA** is the only flow that opens GAIA's hosted `/login` provider selector. If the exact provider identity is already linked, provider login resolves the existing GAIA account. A matching email alone does not authorize an automatic account merge: the user must first authenticate the existing GAIA account and then explicitly add the provider from native Account Access.
+
+Production App Links and Credential Manager passkeys require Digital Asset Links with the release certificate fingerprint. Development association must be generated for the current debug certificate and served by the configured development callback host.
+
+Microsoft linking uses the browser flow supplied by the selected GAIA server. An instrumented regression exercises the hosted link request and its one-use callback against a local HTTPS fixture; it doesn't replace checking consent with a real Microsoft account.

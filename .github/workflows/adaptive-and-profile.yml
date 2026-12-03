@@ -1,0 +1,140 @@
+name: Adaptive and baseline profile
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * 6'
+
+permissions:
+  contents: read
+
+env:
+  # Forks and contributors have no repository variables, so builds fall back to the same
+  # non-routable placeholders as CodeQL and the release workflow. Nothing built here is published.
+  GAIA_FIREBASE_APPLICATION_ID_PRODUCTION: ${{ vars.GAIA_FIREBASE_APPLICATION_ID_PRODUCTION || '1:999999999999:android:0123456789abcdef' }}
+  GAIA_FIREBASE_API_KEY_PRODUCTION: ${{ vars.GAIA_FIREBASE_API_KEY_PRODUCTION || 'AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }}
+  GAIA_FIREBASE_PROJECT_ID_PRODUCTION: ${{ vars.GAIA_FIREBASE_PROJECT_ID_PRODUCTION || 'gaia-framework-production' }}
+  GAIA_FIREBASE_SENDER_ID_PRODUCTION: ${{ vars.GAIA_FIREBASE_SENDER_ID_PRODUCTION || '999999999999' }}
+
+jobs:
+  api-37-preview-canary:
+    name: API 37 preview canary
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Reclaim runner storage for emulator testing
+        run: |
+          set -euo pipefail
+          sudo rm -rf -- /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h /
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Prepare device-test artifacts before starting the emulator
+        run: >-
+          ./gradlew --no-daemon --stacktrace
+          :app:assembleDevelopmentDebug
+          :app:assembleDevelopmentDebugAndroidTest
+      - name: Enable KVM
+        run: |
+          test -e /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.0'
+          system-image-api-level: '37.0'
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 3072M
+          heap-size: 512M
+          disk-size: 8192M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
+          script: |
+            ANDROID_TEST_DEVICE_STABLE_CHECKS=3 bash scripts/ci/wait-for-android-test-device.sh 1020
+            ./gradlew --no-daemon --stacktrace -Dorg.gradle.jvmargs=-Xmx1536m connectedDevelopmentDebugAndroidTest
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: api-37-preview-canary-reports
+          path: |
+            **/build/reports/androidTests/**
+            **/build/outputs/androidTest-results/**
+
+  tablet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Reclaim runner storage for tablet testing
+        run: |
+          set -euo pipefail
+          sudo rm -rf -- /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h /
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          cores: 2
+          ram-size: 3072M
+          heap-size: 512M
+          disk-size: 8192M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
+          script: ./gradlew --no-daemon connectedDevelopmentDebugAndroidTest
+
+  baseline-profile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Reclaim runner storage for profile generation
+        run: |
+          set -euo pipefail
+          sudo rm -rf -- /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h /
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Prepare profile artifacts before starting the emulator
+        run: >-
+          ./gradlew --no-daemon --stacktrace
+          :app:assembleDevelopmentNonMinifiedRelease
+          :benchmark:assembleBenchmarkRelease
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: aosp_atd
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 3072M
+          heap-size: 512M
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
+          script: >-
+            ./gradlew --no-daemon --stacktrace :app:generateBaselineProfile
+            -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.enabledRules=BaselineProfile
+      - uses: actions/upload-artifact@v6
+        with:
+          name: baseline-profile
+          path: app/src/*/generated/baselineProfiles/**

@@ -1,0 +1,20 @@
+<resources>
+    <string name="gaia_memory_load_more">Load more</string>
+    <string name="gaia_memory_memory">Memory</string>
+    <string name="gaia_memory_description">Review or update the details GAIA uses to personalize your conversations.</string>
+    <string name="gaia_memory_search_memories">Search memories</string>
+    <string name="gaia_memory_refresh_memories">Refresh memories</string>
+    <string name="gaia_memory_clear_all">Clear all</string>
+    <string name="gaia_memory_memory_could_not_be_loaded">Memory could not be loaded</string>
+    <string name="gaia_memory_try_again">Try again</string>
+    <string name="gaia_memory_edit_memory">Edit memory</string>
+    <string name="gaia_memory_delete_memory">Delete memory</string>
+    <string name="gaia_memory_save">Save</string>
+    <string name="gaia_memory_cancel">Cancel</string>
+    <string name="gaia_memory_this_action_cannot_be_undone">This action cannot be undone.</string>
+    <string name="gaia_memory_clear_every_memory">Clear every memory?</string>
+    <string name="gaia_memory_delete_this_memory">Delete this memory?</string>
+    <string name="gaia_memory_delete">Delete</string>
+    <string name="gaia_memory_value_saved_memories">%1$s saved memories</string>
+    <string name="gaia_memory_updated_value">Updated %1$s</string>
+</resources>

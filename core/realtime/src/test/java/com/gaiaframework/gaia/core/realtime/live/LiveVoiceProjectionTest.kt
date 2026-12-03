@@ -1,0 +1,190 @@
+package com.gaiaframework.gaia.core.realtime.live
+
+import com.gaiaframework.gaia.core.domain.voice.SavedVoiceCall
+import com.gaiaframework.gaia.core.model.VoiceCaption
+import com.gaiaframework.gaia.core.model.VoiceConnectionState
+import com.gaiaframework.gaia.core.model.VoiceSessionSnapshot
+import com.gaiaframework.gaia.core.model.VoiceSessionState
+import com.gaiaframework.gaia.core.network.voice.LiveVoiceEvent
+import com.gaiaframework.gaia.core.network.voice.LiveVoiceProtocol
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LiveVoiceProjectionTest {
+    @Test
+    fun replacedConnectionCannotPublishAnOldReadFailure() {
+        val old = LiveVoiceProtocol(Json)
+        val replacement = LiveVoiceProtocol(Json)
+
+        assertTrue(matchesReadModelSource(1, 1, old, old))
+        assertFalse(matchesReadModelSource(1, 1, replacement, old))
+        assertFalse(matchesReadModelSource(2, 1, old, old))
+    }
+
+    @Test
+    fun successfulSavedRefreshClearsItsOwnTransientWarning() {
+        val projection = LiveVoiceProjection(Json)
+        val failed = projection.refreshFailed(VoiceSessionState())
+
+        assertEquals(SAVED_VOICE_REFRESH_ERROR, failed.error)
+        assertEquals(null, projection.restore(saved(), failed).error)
+    }
+
+    @Test
+    fun savedRefreshDoesNotReplaceOrClearOtherCallErrors() {
+        val projection = LiveVoiceProjection(Json)
+
+        for (error in listOf("Voice playback failed.", "Restoring voice from GAIA context�")) {
+            val state = VoiceSessionState(error = error)
+
+            assertEquals(error, projection.refreshFailed(state).error)
+            assertEquals(error, projection.restore(saved(), state).error)
+        }
+    }
+
+    @Test
+    fun readyRestoresTheServersExistingRecordingOptIn() {
+        val projection = LiveVoiceProjection(Json)
+        val payload =
+            Json.parseToJsonElement(
+                """{"recording":{"allowed":true,"fullCallActive":true}}""",
+            ) as JsonObject
+        val restored = projection.readyRecording(payload, VoiceSessionState(connection = VoiceConnectionState.ACTIVE))
+
+        assertTrue(restored.recordingAllowed)
+        assertTrue(restored.recordingActive)
+        assertEquals("active", restored.recordingStatus)
+    }
+
+    @Test
+    fun freshReadyDoesNotInventRecordingConsent() {
+        val projection = LiveVoiceProjection(Json)
+        val payload =
+            Json.parseToJsonElement(
+                """{"recording":{"allowed":true,"fullCallActive":false}}""",
+            ) as JsonObject
+        val fresh = projection.readyRecording(payload, VoiceSessionState(connection = VoiceConnectionState.ACTIVE))
+
+        assertTrue(fresh.recordingAllowed)
+        assertFalse(fresh.recordingActive)
+        assertEquals("off", fresh.recordingStatus)
+    }
+
+    @Test
+    fun acknowledgedTypedMessagesAreShownOnceWithoutTranscriptIdentity() {
+        val projection = LiveVoiceProjection(Json)
+        val event = typedMessage("message", "Get the weather", "image-a", "image-b")
+        val first = projection.apply(event, VoiceSessionState())
+
+        assertEquals("Get the weather", first.typedInputs.single().text)
+        assertEquals(listOf("image-a", "image-b"), first.typedInputs.single().imageMediaIds)
+        assertTrue(first.captions.isEmpty())
+
+        val caption = VoiceCaption("answer", "answer-message", "assistant", "Working on it", 1, 0, 1)
+        val later = first.copy(captions = listOf(caption))
+
+        assertEquals(later, projection.apply(event, later))
+        assertEquals(later.typedInputs, projection.restore(saved(), later).typedInputs)
+    }
+
+    @Test
+    fun persistedInputUsesTheSavedTextAndPreservesItsPositionAndImages() {
+        val projection = LiveVoiceProjection(Json)
+        val spoken = VoiceCaption("spoken", "spoken-message", "user", "Earlier speech", 1, 0, 1)
+        val state = VoiceSessionState(captions = listOf(spoken), pendingText = true)
+        val next = projection.apply(typedMessage("message", "", "image-a", "image-b"), state)
+        val input = next.typedInputs.single()
+
+        assertEquals("spoken", input.afterCaptionId)
+        assertEquals("", input.text)
+        assertEquals(2, input.imageMediaIds.size)
+        assertTrue(next.pendingText)
+        assertEquals(null, next.acceptedText)
+    }
+
+    @Test
+    fun nonTypedAndUnconfirmedInputNeverInventsUserCaptions() {
+        val projection = LiveVoiceProjection(Json)
+        val state = VoiceSessionState()
+        val accepted = typedMessage("message", "Saved text")
+
+        for (payload in listOf(
+            JsonObject(accepted.payload + ("provenance" to JsonPrimitive("provider"))),
+            JsonObject(accepted.payload + ("role" to JsonPrimitive("assistant"))),
+            JsonObject(accepted.payload - "messageId"),
+            JsonObject(accepted.payload + ("content" to buildJsonArray {})),
+        )) {
+            assertEquals(state, projection.apply(accepted.copy(payload = payload), state))
+        }
+
+        val ack = LiveVoiceEvent("voice.command.accepted", "session", buildJsonObject {})
+
+        assertEquals(state, projection.apply(ack, state))
+    }
+
+    private fun typedMessage(
+        id: String,
+        text: String,
+        vararg images: String,
+    ): LiveVoiceEvent =
+        LiveVoiceEvent(
+            "message.persisted",
+            "session",
+            buildJsonObject {
+                put("provenance", "typed")
+                put("role", "user")
+                put("messageId", id)
+                putJsonArray("content") {
+                    add(
+                        buildJsonObject {
+                            put("type", "text")
+                            put("text", text)
+                        },
+                    )
+                    images.forEach { image ->
+                        add(
+                            buildJsonObject {
+                                put("type", "image")
+                                put("mediaId", image)
+                            },
+                        )
+                    }
+                }
+            },
+        )
+
+    private fun saved() =
+        SavedVoiceCall(
+            VoiceSessionSnapshot("session", "conversation", "active", 1, 1, emptyList(), emptyList()),
+            emptyList(),
+        )
+
+    @Test
+    fun lateRecordingUpdatesKeepFinalizationStatusWithoutReactivatingEndedCapture() {
+        val projection = LiveVoiceProjection(Json)
+        val event =
+            LiveVoiceEvent(
+                "voice.recording.updated",
+                "session",
+                buildJsonObject {
+                    put("fullCallActive", true)
+                    put("status", "finalizing")
+                },
+            )
+        for (connection in VoiceConnectionState.entries) {
+            val next = projection.apply(event, VoiceSessionState(connection = connection))
+
+            assertEquals(connection == VoiceConnectionState.ACTIVE, next.recordingActive)
+            assertEquals("finalizing", next.recordingStatus)
+        }
+    }
+}

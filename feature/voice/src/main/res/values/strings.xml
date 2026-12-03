@@ -1,0 +1,30 @@
+<resources>
+    <string name="gaia_voice_voice">Voice</string>
+    <string name="gaia_voice_call_gaia_or_translate_a_conversation">Call GAIA or translate a conversation.</string>
+    <string name="gaia_voice_dismiss">Dismiss</string>
+    <string name="gaia_voice_end_session">End session</string>
+    <string name="gaia_voice_microphone">Microphone</string>
+    <string name="gaia_voice_translation_audio">Translation audio</string>
+    <string name="gaia_voice_unmute">Unmute</string>
+    <string name="gaia_voice_mute">Mute</string>
+    <string name="gaia_voice_preparing_audio">Preparing audio…</string>
+    <string name="gaia_voice_share_translated_audio">Share translated audio</string>
+    <string name="gaia_voice_call">Call</string>
+    <string name="gaia_voice_translate">Translate</string>
+    <string name="gaia_voice_call_in_a_conversation">Call in a conversation</string>
+    <string name="gaia_voice_call_settings">Call settings</string>
+    <string name="gaia_voice_realtime_instructions">Realtime instructions</string>
+    <string name="gaia_voice_conversation_id_for_inline_call">Conversation ID for inline call</string>
+    <string name="gaia_voice_live_translation">Live translation</string>
+    <string name="gaia_voice_translate_a_conversation_with_openai">Translate a conversation with OpenAI.</string>
+    <string name="gaia_voice_start_voice_call">Start voice call</string>
+    <string name="gaia_voice_hide_advanced_call_options">Hide advanced call options</string>
+    <string name="gaia_voice_advanced_call_options">Advanced call options</string>
+    <string name="gaia_voice_session_status">%1$s · %2$s</string>
+    <string name="translation_original">Original</string>
+    <string name="translation_result">Translation</string>
+    <string name="translation_clear">Clear transcript</string>
+    <string name="translation_clear_question">Clear this transcript?</string>
+    <string name="translation_copy">Copy %1$s</string>
+    <string name="translation_waiting">Listening…</string>
+</resources>

@@ -1,0 +1,586 @@
+package com.gaiaframework.gaia.feature.chats
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.CallEnd
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.model.Assistant
+import com.gaiaframework.gaia.core.model.ImageToolPolicy
+import com.gaiaframework.gaia.core.model.VoiceConnectionState
+import com.gaiaframework.gaia.core.model.VoiceSessionState
+import com.gaiaframework.gaia.core.ui.ChatTimelineViewport
+import com.gaiaframework.gaia.core.ui.GaiaChoice
+import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
+import com.gaiaframework.gaia.core.ui.GaiaDialogContent
+import com.gaiaframework.gaia.core.ui.GaiaExpandableTextField
+import com.gaiaframework.gaia.core.ui.GaiaIconButton
+import com.gaiaframework.gaia.core.ui.GaiaMessageInput
+import com.gaiaframework.gaia.core.ui.LocalOpenToolSettings
+import com.gaiaframework.gaia.core.ui.MessageInputActions
+import com.gaiaframework.gaia.core.ui.MessageInputState
+import com.gaiaframework.gaia.core.ui.ReasoningDetails
+import com.gaiaframework.gaia.core.ui.SavedImageCard
+import com.gaiaframework.gaia.core.ui.voice.LiveVoicePanel
+
+@Composable
+@Suppress("LongParameterList") // Link and desktop navigation stay separate from chat actions owned by the ViewModel.
+internal fun ConversationDetailPane(
+    state: ChatsUiState,
+    voice: ChatVoicePanelBinding,
+    attachments: ChatAttachmentLaunchers,
+    onOpenLink: (String) -> Unit,
+    onAction: (ChatsAction) -> Unit,
+    onOpenDesktop: ((String) -> Unit)? = null,
+) {
+    var latestRequest by rememberSaveable(state.selectedConversationId) { mutableStateOf(0) }
+    val voiceSession = voice.session
+    var showConfiguration by rememberSaveable { mutableStateOf(false) }
+    var showVoiceConfiguration by rememberSaveable { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+        ChatDetailHeader(state, voice, { showVoiceConfiguration = true }, { showConfiguration = true }, onAction)
+        if (voiceSession.live && voiceSession.conversationId == state.selectedConversationId) {
+            LiveVoicePanel(
+                voiceSession,
+                voice.review,
+                voice.onControl,
+                voice.onReview,
+                Modifier.fillMaxWidth().heightIn(max = 320.dp).padding(10.dp),
+                scrollContent = true,
+            )
+        } else if (voiceSession.connection != VoiceConnectionState.IDLE) {
+            InlineVoicePanel(voiceSession)
+        }
+        HorizontalDivider()
+        val acceptedVoiceParents =
+            voice.review.subagents
+                .filterValues { it.workers.isNotEmpty() }
+                .keys
+                .takeIf { voiceSession.conversationId == state.selectedConversationId }
+                .orEmpty()
+        ConversationTimeline(
+            state.copy(delegatedParentIds = state.delegatedParentIds + acceptedVoiceParents),
+            latestRequest,
+            onOpenLink,
+            onAction,
+            Modifier.weight(1f),
+        )
+        ChatComposer(state, attachments, onOpenDesktop) { action ->
+            if (action == ChatsAction.Send) latestRequest++
+            onAction(action)
+        }
+    }
+
+    if (showConfiguration) {
+        ChatConfigurationDialog(state, onDismiss = { showConfiguration = false }, onAction = onAction)
+    }
+
+    if (showVoiceConfiguration) {
+        InlineVoiceConfiguration(
+            state,
+            onAction,
+            onDismiss = { showVoiceConfiguration = false },
+            onStart = {
+                showVoiceConfiguration = false
+                attachments.openVoice()
+            },
+        )
+    }
+}
+
+@Composable
+fun InlineVoiceConfiguration(
+    state: ChatsUiState,
+    onAction: (ChatsAction) -> Unit,
+    onDismiss: () -> Unit,
+    onStart: () -> Unit,
+) {
+    val selected = state.voiceModel()
+    val selectedVoice =
+        state.realtimeVoice.takeIf { value -> selected?.voices?.any { it.id == value } == true }
+            ?: selected?.defaultVoice.orEmpty()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.gaia_chats_voice_call)) },
+        text = {
+            GaiaDialogContent {
+                GaiaChoicePicker(
+                    "Call model",
+                    selected?.id.orEmpty(),
+                    state.voiceModels.map { GaiaChoice(it.id, it.displayName, "${it.provider} · ${it.providerModel}") },
+                ) { onAction(ChatsAction.SelectVoiceModel(it)) }
+                GaiaChoicePicker(
+                    "Voice",
+                    selectedVoice,
+                    selected?.voices.orEmpty().map { GaiaChoice(it.id, it.displayName) },
+                ) { onAction(ChatsAction.SelectVoice(it)) }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onStart, enabled = selected != null || state.voiceModels.isEmpty()) {
+                Text(stringResource(R.string.gaia_chats_start_call))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.gaia_chats_cancel)) } },
+    )
+}
+
+@Composable
+private fun InlineVoicePanel(session: VoiceSessionState) {
+    GaiaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                stringResource(R.string.gaia_chats_inline_voice_value, session.connection.name.lowercase()),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            if (session.transcript.isNotBlank()) Text(session.transcript, style = MaterialTheme.typography.bodySmall, maxLines = 3)
+        }
+    }
+}
+
+@Composable
+fun ConversationTimeline(
+    state: ChatsUiState,
+    latestRequest: Int,
+    onOpenLink: (String) -> Unit,
+    onAction: (ChatsAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ChatTimelineViewport(
+        conversationKey = state.selectedConversationId,
+        ready = !state.isLoadingMessages,
+        latestRequest = latestRequest,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    ) {
+        if (state.isLoadingMessages) item { LoadingMessages() }
+        if (!state.isLoadingMessages && state.messages.isEmpty() && state.streamedContent.isEmpty()) {
+            item { NewChatIntro(state) }
+        }
+
+        messageItems(state, onOpenLink, onAction)
+
+        val unanchored = state.unanchoredSubagentParents()
+        items(unanchored.size, key = { "unanchored-subagents:${unanchored[it]}" }) { index ->
+            UnanchoredSubagentActivity(state, unanchored[index], onOpenLink)
+        }
+
+        if (state.showReasoning && state.reasoning.isNotBlank()) {
+            item(key = "transient-reasoning") {
+                key(state.selectedConversationId, state.presentationRunId ?: state.activeRunId) {
+                    ReasoningDetails(state.reasoning, onOpenLink)
+                }
+            }
+        }
+        runStatusItems(state, onAction)
+    }
+}
+
+private fun LazyListScope.messageItems(
+    state: ChatsUiState,
+    onOpenLink: (String) -> Unit,
+    onAction: (ChatsAction) -> Unit,
+) {
+    val rows = state.timeline()
+    val anchors =
+        if (state.showRunStatusAndDuration) runStatusAnchors(rows, state.runs, state) else RunStatusAnchors(emptyMap(), emptyList())
+    items(rows.size, key = { rows[it].key }) { index ->
+        val run = anchors.rows[rows[index].key]
+        Column(Modifier.padding(top = if (run == null) 4.dp else 0.dp)) {
+            run?.let {
+                RunStatusRow(
+                    it,
+                    Modifier.padding(start = 14.dp),
+                    approval = state.pendingApproval != null && it.id == state.activeRunId,
+                    reconnecting = state.runReconnecting && it.id == state.activeRunId,
+                )
+            }
+            ChatMessageCard(rows[index].message, state, onOpenLink, onAction)
+        }
+    }
+    anchors.unanchored.forEach { run ->
+        item(key = "run-status:${run.id}") {
+            RunStatusRow(
+                run,
+                Modifier.padding(start = 14.dp),
+                approval = state.pendingApproval != null && run.id == state.activeRunId,
+                reconnecting = state.runReconnecting && run.id == state.activeRunId,
+            )
+        }
+    }
+}
+
+private fun LazyListScope.runStatusItems(
+    state: ChatsUiState,
+    onAction: (ChatsAction) -> Unit,
+) {
+    if (state.runDiscoveryPending) item { Text("Checking conversation run status…") }
+    state.pendingApproval?.let { approval ->
+        item {
+            RunApprovalCard(
+                approval = approval,
+                submitting = state.approvalSubmitting,
+                onApprove = { onAction(ChatsAction.Approve) },
+                onReject = { onAction(ChatsAction.Reject) },
+            )
+        }
+    }
+    state.executionPause?.let { pause -> item { Text(pause.notice, style = MaterialTheme.typography.bodyMedium) } }
+    if (state.needsRunRecovery) {
+        item {
+            Button(onClick = { onAction(ChatsAction.RecoverApproval) }, enabled = !state.approvalSubmitting) {
+                Text(
+                    if (state.approvalSubmitting) {
+                        stringResource(
+                            R.string.gaia_chats_checking_run_status,
+                        )
+                    } else {
+                        stringResource(R.string.gaia_chats_recover_run_status)
+                    },
+                )
+            }
+        }
+    }
+    state.errorMessage?.let { message -> item { ChatError(message, onAction) } }
+    state.subagentHistoryError?.let { message ->
+        item {
+            Text(message, color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = { onAction(ChatsAction.Refresh) }) { Text("Retry subagent history") }
+        }
+    }
+}
+
+@Composable
+private fun ChatDetailHeader(
+    state: ChatsUiState,
+    voice: ChatVoicePanelBinding,
+    startVoice: () -> Unit,
+    openConfiguration: () -> Unit,
+    onAction: (ChatsAction) -> Unit,
+) {
+    val voiceSession = voice.session
+    val onCallHistory = voice.onOpenHistory
+    val title = state.conversations.firstOrNull { it.id == state.selectedConversationId }?.title ?: "New chat"
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+    ) {
+        GaiaIconButton(stringResource(R.string.gaia_chats_back_to_chats), Icons.AutoMirrored.Outlined.ArrowBack, {
+            onAction(ChatsAction.BackToList)
+        })
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                state.selectedModel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        GaiaIconButton(
+            stringResource(R.string.gaia_chats_call_history),
+            Icons.Outlined.History,
+            { onCallHistory?.invoke() },
+            enabled =
+                onCallHistory != null,
+        )
+        if (voiceSession.connection in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)) {
+            GaiaIconButton(
+                stringResource(R.string.gaia_chats_voice_call),
+                Icons.Outlined.Call,
+                startVoice,
+                enabled =
+                    state.selectedConversationId != null,
+            )
+        } else {
+            IconButton(onClick = { onAction(ChatsAction.StopInlineVoice) }) {
+                Icon(Icons.Outlined.CallEnd, contentDescription = "End voice", tint = MaterialTheme.colorScheme.error)
+            }
+        }
+        GaiaIconButton(stringResource(R.string.gaia_chats_chat_options), Icons.Outlined.Tune, openConfiguration)
+    }
+}
+
+@Composable
+private fun NewChatIntro(state: ChatsUiState) {
+    val assistant = state.assistants.firstOrNull { it.id == state.selectedAssistantId }
+    GaiaCard(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.gaia_chats_ask_gaia), style = MaterialTheme.typography.titleLarge)
+            Text(assistant?.let { "Chatting with ${it.name}" } ?: "Start with text, a photo, or both.")
+        }
+    }
+}
+
+@Composable
+private fun LoadingMessages() {
+    Row(
+        horizontalArrangement = Arrangement.Center,
+        modifier = Modifier.fillMaxWidth().padding(32.dp),
+    ) { CircularProgressIndicator() }
+}
+
+@Composable
+private fun ChatComposer(
+    state: ChatsUiState,
+    attachments: ChatAttachmentLaunchers,
+    onOpenDesktop: ((String) -> Unit)?,
+    onAction: (ChatsAction) -> Unit,
+) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(state.imageSelectionVersion) { if (state.imageSelectionVersion > 0) focus.requestFocus() }
+    Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SavedImageSelections(state, onAction)
+        if (state.attachments.isNotEmpty()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            ) {
+                state.attachments.forEach { image ->
+                    AssistChip(
+                        onClick = { onAction(ChatsAction.RemoveImage(image.id)) },
+                        label = { Text(stringResource(R.string.gaia_chats_value, image.displayName)) },
+                    )
+                }
+            }
+        }
+        key(state.selectedConversationId) {
+            GaiaMessageInput(
+                state =
+                    MessageInputState(
+                        text = state.draft,
+                        attachmentCount = state.attachments.size + state.savedImages.size,
+                        sending = state.hasCancellableRun,
+                        canSend =
+                            (state.draft.isNotBlank() || state.attachments.isNotEmpty() || state.savedImages.isNotEmpty()) &&
+                                !state.runWriteBlocked,
+                    ),
+                actions =
+                    MessageInputActions(
+                        onTextChanged = { onAction(ChatsAction.DraftChanged(it)) },
+                        onSubmit = {
+                            onAction(
+                                if (state.hasCancellableRun
+                                ) {
+                                    ChatsAction.CancelRun
+                                } else {
+                                    ChatsAction.Send
+                                },
+                            )
+                        },
+                        onPhotos = attachments.openPicker,
+                        onCamera = attachments.openCamera,
+                    ),
+                inputModifier = Modifier.focusRequester(focus),
+            ) {
+                ComputerPicker(
+                    state.selectedConversationId,
+                    state.computerTarget,
+                    !state.isSending,
+                    { onAction(ChatsAction.ChooseComputer(it)) },
+                    onOpenDesktop,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatError(
+    message: String,
+    onAction: (ChatsAction) -> Unit,
+) {
+    GaiaCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+        ) {
+            Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+            TextButton(onClick = { onAction(ChatsAction.ClearError) }) { Text(stringResource(R.string.gaia_chats_dismiss)) }
+        }
+    }
+}
+
+@Composable
+internal fun ChatConfigurationDialog(
+    state: ChatsUiState,
+    onDismiss: () -> Unit,
+    onAction: (ChatsAction) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.gaia_chats_chat_options)) },
+        text = {
+            GaiaDialogContent {
+                ConversationSubagentsOption(onDismiss)
+                GaiaChoicePicker(
+                    "Model",
+                    state.selectedModel,
+                    state.imageCatalog.chatModels.map { GaiaChoice(it.id, it.name, it.id) },
+                ) { onAction(ChatsAction.SelectModel(it)) }
+                val efforts = state.allowedReasoningEfforts()
+                if (efforts.isNotEmpty()) {
+                    GaiaChoicePicker(
+                        stringResource(R.string.gaia_chats_reasoning_effort),
+                        state.reasoningEffort?.takeIf { it in efforts }.orEmpty(),
+                        listOf(GaiaChoice("", stringResource(R.string.gaia_chats_default_effort))) +
+                            efforts.map { GaiaChoice(it, it.replaceFirstChar(Char::titlecase)) },
+                    ) { onAction(ChatsAction.SelectReasoningEffort(it.ifEmpty { null })) }
+                    Text(stringResource(R.string.gaia_chats_reasoning_effort_hint), style = MaterialTheme.typography.bodySmall)
+                }
+                GaiaExpandableTextField(
+                    value = state.instructions,
+                    onValueChange = { onAction(ChatsAction.InstructionsChanged(it)) },
+                    label = stringResource(R.string.gaia_chats_instructions),
+                )
+                Text("Assistant", style = MaterialTheme.typography.labelLarge)
+                ChatDelegationOption(state, onAction)
+                Text(
+                    "GAIA may delegate work to child tasks. Each child keeps its own history and approvals.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+
+                if (state.selectedConversationId == null) {
+                    AssistantChoices(state.assistants, state.selectedAssistantId, onAction)
+                } else {
+                    Text(
+                        stringResource(R.string.gaia_chats_choose_an_assistant_when_starting_a_new_chat),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.gaia_chats_done)) } },
+    )
+}
+
+@Composable
+private fun ChatDelegationOption(
+    state: ChatsUiState,
+    onAction: (ChatsAction) -> Unit,
+) {
+    if (state.delegationRecoveryRequired) {
+        Text("Delegation permission is unconfirmed.")
+        TextButton(onClick = { onAction(ChatsAction.Refresh) }) { Text("Recover delegation settings") }
+    } else if (state.assistantPolicyUnresolved) {
+        Text(if (state.assistantPolicyLoading) "Loading assistant permission…" else "Assistant permission unavailable.")
+        if (!state.assistantPolicyLoading) {
+            TextButton(onClick = {
+                onAction(ChatsAction.SelectAssistant(state.selectedAssistantId))
+            }) { Text("Retry assistant settings") }
+        }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Allow delegation", modifier = Modifier.weight(1f))
+            Switch(
+                modifier = Modifier.semantics { contentDescription = "Allow delegation" },
+                checked = state.delegationEnabled ?: (state.assistantDelegationEnabled == true),
+                onCheckedChange = { onAction(ChatsAction.DelegationChanged(it)) },
+                enabled = !state.isSending && !state.delegationSaving,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AssistantChoices(
+    assistants: List<Assistant>,
+    selectedId: String?,
+    onAction: (ChatsAction) -> Unit,
+) {
+    GaiaChoicePicker(
+        "Assistant",
+        selectedId.orEmpty(),
+        listOf(GaiaChoice("", "No assistant")) + assistants.map { GaiaChoice(it.id, it.name) },
+    ) { onAction(ChatsAction.SelectAssistant(it.ifEmpty { null })) }
+}
+
+@Composable
+private fun SavedImageSelections(
+    state: ChatsUiState,
+    onAction: (ChatsAction) -> Unit,
+) {
+    val openToolSettings = LocalOpenToolSettings.current
+
+    if (state.savedImages.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.savedImages.forEachIndexed { index, image ->
+                key(image.mediaId) {
+                    Column(Modifier.width(112.dp)) {
+                        SavedImageCard(image, Modifier.width(80.dp), showActions = false)
+                        TextButton(
+                            onClick = { onAction(ChatsAction.RemoveSavedImage(image.mediaId)) },
+                        ) { Text(stringResource(R.string.gaia_chats_remove_image_value, index + 1)) }
+                    }
+                }
+            }
+        }
+
+        val assistantTools =
+            state.selectedAssistantId?.let { id ->
+                state.assistants
+                    .firstOrNull { it.id == id }
+                    ?.tools
+                    .orEmpty()
+            }
+        Text(
+            ImageToolPolicy.guidance(state.imageCatalog, state.selectedModel, state.selectedToolFunctions, assistantTools),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (state.imageCatalog.discoveryFailed) {
+            TextButton(onClick = {
+                onAction(ChatsAction.RetryImageDiscovery)
+            }) { Text(stringResource(R.string.gaia_chats_retry_image_discovery)) }
+        }
+
+        if (state.selectedAssistantId ==
+            null
+        ) {
+            TextButton(onClick = openToolSettings) { Text(stringResource(R.string.gaia_chats_tool_settings)) }
+        }
+    }
+}

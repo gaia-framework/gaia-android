@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="speech_exports" path="speech_exports/" />
+    <files-path
+        name="speech_clips"
+        path="speech/" />
+    <cache-path
+        name="chat_capture"
+        path="chat_capture/" />
+    <cache-path
+        name="media_exports"
+        path="media_exports/" />
+    <cache-path
+        name="translation_exports"
+        path="translation_exports/" />
+    <cache-path name="google_exports" path="google_exports/" />
+    <cache-path name="microsoft_exports" path="microsoft_exports/" />
+</paths>

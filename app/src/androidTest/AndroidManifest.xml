@@ -1,0 +1,25 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Test APK only: a separate UID verifies the real temporary read grant. -->
+    <application>
+        <activity
+            android:name="com.gaiaframework.gaia.ImageShareAcceptanceReceiver"
+            android:exported="true"
+            android:label="GAIA image test receiver">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name="com.gaiaframework.gaia.DockedTestInputMethodService"
+            android:exported="true"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/docked_test_input_method" />
+        </service>
+    </application>
+</manifest>

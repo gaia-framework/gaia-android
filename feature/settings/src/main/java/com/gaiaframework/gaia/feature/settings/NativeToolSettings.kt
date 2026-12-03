@@ -1,0 +1,37 @@
+package com.gaiaframework.gaia.feature.settings
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+
+@Composable
+fun NativeToolSettings(
+    state: SettingsUiState,
+    onAction: (SettingsAction) -> Unit,
+) {
+    var showingPicker by rememberSaveable { mutableStateOf(false) }
+    SettingsCard(stringResource(R.string.gaia_settings_tools)) {
+        Text(
+            stringResource(R.string.gaia_settings_tool_functions_description),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (state.imageCatalog.discoveryFailed) {
+            Text(
+                stringResource(R.string.gaia_settings_discovery_is_unavailable_saved_choices_are_preserved),
+            )
+        }
+        OutlinedButton(onClick = { showingPicker = true }, enabled = !state.isSaving) {
+            Text(stringResource(R.string.gaia_settings_choose_functions_value_selected, state.settings.selectedToolFunctions.size))
+        }
+        Text(stringResource(R.string.gaia_settings_save_settings_below_to_apply_your_choices), style = MaterialTheme.typography.bodySmall)
+    }
+    if (showingPicker) {
+        ToolFunctionPicker(state, onAction) { showingPicker = false }
+    }
+}

@@ -1,0 +1,10 @@
+<resources>
+    <string name="gaia_home_recent_conversations">Recent conversations</string>
+    <string name="gaia_home_see_all">See all</string>
+    <string name="gaia_home_unread">Unread</string>
+    <string name="gaia_home_read">Read</string>
+    <string name="gaia_home_gaia">GAIA</string>
+    <string name="gaia_home_good_to_see_you">Good to see you</string>
+    <string name="gaia_home_what_would_you_like_to_do">What would you like to do?</string>
+    <string name="gaia_home_value_unread_notifications">%1$s unread notifications</string>
+</resources>

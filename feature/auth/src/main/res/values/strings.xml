@@ -1,0 +1,5 @@
+<resources>
+    <string name="gaia_auth_gaia">GAIA</string>
+    <string name="gaia_auth_sign_in_description">Your assistants, conversations, voice, and connected world—securely available on Android.</string>
+    <string name="gaia_auth_sign_in_to_gaia">Sign in to GAIA</string>
+</resources>

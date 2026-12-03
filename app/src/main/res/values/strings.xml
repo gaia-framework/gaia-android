@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">GAIA</string>
+    <string name="shortcut_new_chat">New chat</string>
+    <string name="shortcut_camera_chat">Camera chat</string>
+    <string name="shortcut_voice_call">Voice call</string>
+    <string name="camera_viewer_unmute">Turn camera sound on</string>
+    <string name="camera_viewer_mute">Mute camera sound</string>
+    <string name="camera_viewer_voice_active">End the active voice call before turning camera sound on.</string>
+    <string name="camera_local_network_title">Connect to a local camera service</string>
+    <string name="camera_local_network_description">Android requires local network access to watch this camera service on your network. GAIA will not use your phone’s camera or microphone.</string>
+    <string name="camera_local_network_allow">Allow local network access</string>
+    <string name="camera_local_network_settings">Open app settings</string>
+    <string name="camera_local_network_denied">Local network access is off. Enable it in app settings, then return to the viewer.</string>
+</resources>
+

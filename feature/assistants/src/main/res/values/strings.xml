@@ -1,0 +1,35 @@
+<resources>
+    <string name="gaia_assistants_search">Search assistants</string>
+    <string name="gaia_assistants_no_matches">No matching assistants. Try another search.</string>
+    <string name="gaia_assistants_create_assistant">Create assistant</string>
+    <string name="gaia_assistants_create">Create</string>
+    <string name="gaia_assistants_cancel">Cancel</string>
+    <string name="gaia_assistants_catalog_unavailable_description">Some choices could not be loaded. You can still enter model and tool IDs.</string>
+    <string name="gaia_assistants_retry_choices">Retry choices</string>
+    <string name="gaia_assistants_browse_models">Browse models</string>
+    <string name="gaia_assistants_enter_model_id">Enter model ID</string>
+    <string name="gaia_assistants_assistants">Assistants</string>
+    <string name="gaia_assistants_new">New</string>
+    <string name="gaia_assistants_no_assistants_yet">No assistants yet</string>
+    <string name="gaia_assistants_empty_description">Create an assistant to save a model, instructions, and tools for future chats.</string>
+    <string name="gaia_assistants_back_to_assistants">Back to assistants</string>
+    <string name="gaia_assistants_start_chat">Start chat</string>
+    <string name="gaia_assistants_delete_assistant">Delete assistant</string>
+    <string name="gaia_assistants_this_assistant_will_be_permanently_removed">This assistant will be permanently removed.</string>
+    <string name="gaia_assistants_delete">Delete</string>
+    <string name="gaia_assistants_separate_multiple_ids_with_commas">Separate multiple IDs with commas.</string>
+    <string name="gaia_assistants_no_matching_tools">No matching tools</string>
+    <string name="gaia_assistants_choices_apply_when_you_create_the_assistant">Choices apply when you create the assistant.</string>
+    <string name="gaia_assistants_tools">Tools</string>
+    <string name="gaia_assistants_close_tool_picker">Close tool picker</string>
+    <string name="gaia_assistants_search_tools">Search tools</string>
+    <string name="gaia_assistants_hide_tool_ids">Hide tool IDs</string>
+    <string name="gaia_assistants_enter_tool_ids">Enter tool IDs</string>
+    <string name="gaia_assistants_tools_value">Tools: %1$s</string>
+    <string name="gaia_assistants_model_value">Model · %1$s</string>
+    <string name="gaia_assistants_tools_value_2">Tools · %1$s</string>
+    <string name="gaia_assistants_delete_value">Delete %1$s?</string>
+    <string name="gaia_assistants_choose_tools_value_selected">Choose tools (%1$s selected)</string>
+    <string name="gaia_assistants_instructions">Instructions</string>
+    <string name="gaia_assistants_description">Description</string>
+</resources>

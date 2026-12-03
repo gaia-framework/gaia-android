@@ -1,0 +1,201 @@
+package com.gaiaframework.gaia
+
+import android.content.Context
+import android.os.Debug
+import android.os.Trace
+import com.gaiaframework.gaia.core.realtime.live.AndroidLiveVoiceAudioFactory
+import com.gaiaframework.gaia.core.realtime.live.LivePlaybackPosition
+import com.gaiaframework.gaia.core.realtime.live.LiveVoiceAudio
+import com.gaiaframework.gaia.core.realtime.live.LiveVoiceAudioFactory
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
+
+/** Real AudioRecord (locally muted) and AudioTrack; only upstream speech is deterministic synthetic PCM. */
+internal class NativeVoiceAcceptanceAudio(
+    context: Context,
+    private val pcm: ByteArray,
+    private val socketDiagnostic: () -> String = { "not observed" },
+    private val spokenInterruption: NativeVoiceSpokenInterruption? = null,
+    private val deviceFactory: LiveVoiceAudioFactory = AndroidLiveVoiceAudioFactory(context),
+    private val captureClockNanos: () -> Long = System::nanoTime,
+) : LiveVoiceAudioFactory {
+    private var inputOffset = 0
+    private var inputFailed = false
+
+    /** Only a fresh logical call may deliberately reuse the speech fixture. */
+    @Synchronized
+    fun beginLogicalCall() {
+        inputOffset = 0
+        inputFailed = false
+    }
+
+    @Synchronized
+    private fun nextSyntheticChunk(muted: Boolean): ByteArray {
+        check(!inputFailed) { "Synthetic input failed; begin a new logical call before reusing this fixture" }
+
+        val chunk = ByteArray(1_920)
+
+        if (!muted && inputOffset < pcm.size) {
+            pcm.copyInto(chunk, 0, inputOffset, minOf(inputOffset + chunk.size, pcm.size))
+        }
+        inputOffset = minOf(pcm.size, inputOffset + chunk.size)
+
+        return chunk
+    }
+
+    val resultActivity = NativeVoiceResultAudioActivity()
+    val resultGeneration = AtomicLong()
+    val playbackClears = AtomicLong()
+    val mutedCaptureBytes = AtomicLong()
+    val nonzeroCaptureBytes = AtomicLong()
+    val outputBytes = AtomicLong()
+    val maxQueuedSamples = AtomicLong()
+    private val firstOutputNs = AtomicLong()
+    private val burstSamples = AtomicLong()
+    private val arrivalTimes = LongArray(64)
+    private val arrivalSamples = IntArray(64)
+    private var arrivalIndex = 0
+    private val playTiming = NativeVoiceCallTiming()
+    private val positionTiming = NativeVoiceCallTiming()
+
+    fun socketTiming(): String = socketDiagnostic()
+
+    fun playbackDiagnostic(): String {
+        val first = firstOutputNs.get()
+        val elapsed = if (first == 0L) 0L else (System.nanoTime() - first) / 1_000_000
+
+        return "outputBytes=${outputBytes.get()},played=${lastPosition.playedSamples}," +
+            "queued=${lastPosition.queuedSamples},discarded=${lastPosition.discardedSamples}," +
+            "maxQueued=${maxQueuedSamples.get()},max100msSamples=${burstSamples.get()},outputElapsedMs=$elapsed;play=${playTiming.summary()};position=${positionTiming.summary()};${socketDiagnostic()}"
+    }
+
+    private fun observeArrival(bytes: Int) {
+        val now = System.nanoTime()
+        firstOutputNs.compareAndSet(0, now)
+        arrivalTimes[arrivalIndex] = now
+        arrivalSamples[arrivalIndex] = bytes / 2
+        arrivalIndex = (arrivalIndex + 1) % arrivalTimes.size
+        var window = 0L
+
+        for (index in arrivalTimes.indices) {
+            if (arrivalTimes[index] >= now - 100_000_000) window += arrivalSamples[index]
+        }
+        burstSamples.updateAndGet { prior -> maxOf(prior, window) }
+    }
+
+    @Volatile var lastPosition = LivePlaybackPosition(0, 0, 0)
+
+    @Volatile var inputStarted = 0L
+
+    override fun create(
+        scope: CoroutineScope,
+        onCapture: (ByteArray) -> Boolean,
+        onFailure: (String) -> Unit,
+        onLevels: (Float, Float) -> Unit,
+    ): LiveVoiceAudio {
+        val native =
+            deviceFactory.create(scope, { bytes ->
+                mutedCaptureBytes.addAndGet(bytes.size.toLong())
+                nonzeroCaptureBytes.addAndGet(bytes.count { it != 0.toByte() }.toLong())
+                bytes.fill(0)
+                true
+            }, onFailure, onLevels)
+        return object : LiveVoiceAudio {
+            private var capture: Job? = null
+
+            @Volatile private var muted = false
+
+            override fun start() {
+                synchronized(this@NativeVoiceAcceptanceAudio) {
+                    check(!inputFailed) { "Synthetic input failed; begin a new logical call before restarting capture" }
+                }
+                stop()
+                native.setMuted(true)
+                native.start()
+                resultGeneration.incrementAndGet()
+                inputStarted = captureClockNanos()
+                capture =
+                    scope.launch {
+                        try {
+                            val pacing = NativeVoiceSyntheticCapturePacing(inputStarted)
+
+                            while (isActive) {
+                                delay(pacing.delayBeforeCaptureMs(captureClockNanos()))
+                                pacing.captureStarted(captureClockNanos())
+                                val chunk =
+                                    if (spokenInterruption == null) {
+                                        nextSyntheticChunk(muted)
+                                    } else {
+                                        ByteArray(1_920).also { if (!muted) spokenInterruption.capture(it) }
+                                    }
+                                check(onCapture(chunk)) { "Synthetic input was rejected; ${pacing.summary()};${socketDiagnostic()}" }
+                                pacing.captureCompleted(captureClockNanos())
+                            }
+                        } catch (error: Throwable) {
+                            if (error !is CancellationException) {
+                                synchronized(this@NativeVoiceAcceptanceAudio) { inputFailed = true }
+                            }
+                            throw error
+                        }
+                    }
+            }
+
+            override fun setMuted(muted: Boolean) {
+                this.muted = muted
+            }
+
+            override fun play(bytes: ByteArray) {
+                resultActivity.observe(bytes, 24_000, 1, android.os.SystemClock.elapsedRealtime())
+                outputBytes.addAndGet(bytes.size.toLong())
+                observeArrival(bytes.size)
+                spokenInterruption?.observeOutput(bytes)
+                val started = System.nanoTime()
+                val cpu = Debug.threadCpuTimeNanos()
+                Trace.beginSection("GAIA native play")
+
+                try {
+                    native.play(bytes)
+                } finally {
+                    Trace.endSection()
+                    playTiming.record(System.nanoTime() - started, Debug.threadCpuTimeNanos() - cpu)
+                    position()
+                }
+            }
+
+            override fun position(): LivePlaybackPosition {
+                val started = System.nanoTime()
+                val cpu = Debug.threadCpuTimeNanos()
+                Trace.beginSection("GAIA native position")
+
+                return try {
+                    native.position().also {
+                        lastPosition = it
+                        maxQueuedSamples.updateAndGet { prior -> maxOf(prior, it.queuedSamples) }
+                    }
+                } finally {
+                    Trace.endSection()
+                    positionTiming.record(System.nanoTime() - started, Debug.threadCpuTimeNanos() - cpu)
+                }
+            }
+
+            override fun clearPlayback() {
+                playbackClears.incrementAndGet()
+                native.clearPlayback()
+                position()
+            }
+
+            override fun stop() {
+                spokenInterruption?.cancel()
+                capture?.cancel()
+                capture = null
+                native.stop()
+                position()
+            }
+        }
+    }
+}

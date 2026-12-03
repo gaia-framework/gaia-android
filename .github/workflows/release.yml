@@ -1,0 +1,146 @@
+name: Release
+
+# Pushes to release/X.Y.Z or hotfix/X.Y.Z check the version early. Merging that branch
+# into main with a merge commit verifies the version, builds the release, tags vX.Y.Z
+# and creates the GitHub Release. Releases are source-only: no APK is attached, and
+# the workflow needs no secrets or repository variables.
+on:
+  push:
+    branches: ['release/*', 'hotfix/*']
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Verify the release version
+    # Only the upstream repository releases; forks build and test through CI instead.
+    # Stable releases need a release or hotfix PR from this repository merged into main.
+    if: >-
+      github.repository == 'gaia-framework/gaia-android' && !github.event.repository.fork &&
+      (github.event_name == 'push' ||
+       (github.event.pull_request.merged &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        (startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'hotfix/'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      channel: ${{ steps.version.outputs.channel }}
+      tag: ${{ steps.version.outputs.tag }}
+      revision: ${{ steps.version.outputs.revision }}
+    env:
+      RELEASE_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      BRANCH_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+    steps:
+      - name: Check out the exact release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install the .NET SDK for GitVersion
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install GitVersion
+        uses: gittools/actions/gitversion/setup@389fe43e6b0189b98c40c43553070ac029304635 # v5.0.0
+        with:
+          versionSpec: '7.0.1'
+
+      - name: Calculate and verify the version
+        id: version
+        run: |
+          export GITVERSION="$GITVERSION_PATH/dotnet-gitversion"
+          bash .github/scripts/release-version.sh "$RELEASE_BRANCH" "$BRANCH_SHA" ${MERGE_SHA:+"$MERGE_SHA"}
+          echo "revision=${MERGE_SHA:-$BRANCH_SHA}" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build the release
+    needs: version
+    if: needs.version.outputs.channel == 'latest'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # The verification build uses the same non-routable placeholders as CI, so it never
+      # embeds a real Firebase project. Nothing built here is published.
+      GAIA_FIREBASE_APPLICATION_ID_PRODUCTION: '1:999999999999:android:0123456789abcdef'
+      GAIA_FIREBASE_API_KEY_PRODUCTION: 'AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+      GAIA_FIREBASE_PROJECT_ID_PRODUCTION: 'gaia-framework-production'
+      GAIA_FIREBASE_SENDER_ID_PRODUCTION: '999999999999'
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version.outputs.revision }}
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@v4
+        with:
+          # Override the action's default, which includes the obsolete SDK package "tools".
+          packages: platform-tools
+      - run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Build the production APK without signing
+        run: ./gradlew --no-daemon --stacktrace :app:assembleProductionRelease
+      - name: Verify minified Proto DataStore contract
+        run: bash scripts/ci/verify-proto-r8-contract.sh
+      - name: Verify the build carries the release version
+        run: |
+          APK=app/build/outputs/apk/production/release/app-production-release-unsigned.apk
+          test -f "$APK"
+          IFS=. read -r major minor patch <<< "$VERSION"
+          code=$((major * 1000000 + minor * 1000 + patch))
+          package="$("$ANDROID_SDK_ROOT/build-tools/37.0.0/aapt2" dump badging "$APK" | grep '^package:')"
+          if ! grep -q "versionCode='$code' versionName='$VERSION'" <<< "$package"; then
+            echo "::error::The built APK does not carry version $VERSION ($code)"
+            echo "$package"
+            exit 1
+          fi
+
+  github-release:
+    name: Tag and create the GitHub Release
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      VERSION: ${{ needs.version.outputs.version }}
+      REVISION: ${{ needs.version.outputs.revision }}
+      BUILD_GUIDE: ${{ github.server_url }}/${{ github.repository }}#build
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version.outputs.revision }}
+          persist-credentials: false
+
+      - name: Write the release notes from the changelog
+        run: bash .github/scripts/release-notes.sh "$VERSION" "$BUILD_GUIDE" > "$RUNNER_TEMP/notes.md"
+
+      - name: Create the tag and release at the merge commit
+        run: |
+          tagged=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha")
+          if [[ -n "$tagged" && "$tagged" != "$REVISION" ]]; then
+            echo "::error::$TAG already exists at $tagged, not $REVISION" >&2
+            exit 1
+          fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG already has a GitHub Release."
+            exit 0
+          fi
+          gh release create "$TAG" --target "$REVISION" --title "GAIA Android $TAG" --notes-file "$RUNNER_TEMP/notes.md"

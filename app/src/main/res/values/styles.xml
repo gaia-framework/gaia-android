@@ -1,0 +1,13 @@
+<resources>
+    <style name="Theme.Gaia" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+    <style name="Theme.Gaia.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#07182F</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/gaia_app_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.Gaia</item>
+    </style>
+</resources>
+

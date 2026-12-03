@@ -1,0 +1,1097 @@
+package com.gaiaframework.gaia.feature.chats
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.gaiaframework.gaia.core.domain.features.ImageCatalogRepository
+import com.gaiaframework.gaia.core.domain.features.UnavailableImageCatalog
+import com.gaiaframework.gaia.core.domain.features.UserEventRepository
+import com.gaiaframework.gaia.core.domain.voice.VoiceControlAction
+import com.gaiaframework.gaia.core.domain.voice.VoiceReviewAction
+import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
+import com.gaiaframework.gaia.core.domain.voice.control
+import com.gaiaframework.gaia.core.model.AppSettings
+import com.gaiaframework.gaia.core.model.Assistant
+import com.gaiaframework.gaia.core.model.ChatDraft
+import com.gaiaframework.gaia.core.model.ConversationMessage
+import com.gaiaframework.gaia.core.model.ConversationSummary
+import com.gaiaframework.gaia.core.model.ImageCatalog
+import com.gaiaframework.gaia.core.model.MessageWebSources
+import com.gaiaframework.gaia.core.model.PendingRunApproval
+import com.gaiaframework.gaia.core.model.Run
+import com.gaiaframework.gaia.core.model.RunContent
+import com.gaiaframework.gaia.core.model.RunExecutionPause
+import com.gaiaframework.gaia.core.model.RunRecovery
+import com.gaiaframework.gaia.core.model.RunStatus
+import com.gaiaframework.gaia.core.model.SavedImageReference
+import com.gaiaframework.gaia.core.model.VoiceModel
+import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
+import com.gaiaframework.gaia.core.model.VoiceSessionMode
+import com.gaiaframework.gaia.core.model.resolveVoiceModel
+import com.gaiaframework.gaia.core.notifications.ActiveConversationTracker
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
+import javax.inject.Inject
+
+data class ChatImageAttachment(
+    val id: String,
+    val displayName: String,
+    val mimeType: String,
+    val base64: String,
+)
+
+data class ChatsUiState(
+    val conversations: List<ConversationSummary> = emptyList(),
+    val messages: List<ConversationMessage> = emptyList(),
+    val runs: List<Run> = emptyList(),
+    val assistants: List<Assistant> = emptyList(),
+    val selectedConversationId: String? = null,
+    val computerTarget: ComputerTarget? = null,
+    val selectedAssistantId: String? = null,
+    val assistantDelegationEnabled: Boolean? = null,
+    val assistantPolicyLoading: Boolean = false,
+    val delegationEnabled: Boolean? = null,
+    val delegationSaving: Boolean = false,
+    val delegationRecoveryRequired: Boolean = false,
+    val selectedModel: String = AppSettings().model,
+    val instructions: String = "",
+    val draft: String = "",
+    val attachments: List<ChatImageAttachment> = emptyList(),
+    val savedImages: List<SavedImageReference> = emptyList(),
+    val imageCatalog: ImageCatalog = ImageCatalog(discoveryFailed = true),
+    val selectedToolFunctions: List<String> = emptyList(),
+    val imageSelectionVersion: Int = 0,
+    val presentationRunId: String? = null,
+    val resultMessageId: String? = null,
+    val subagentParentByResult: Map<String, String> = emptyMap(),
+    val delegatedParentIds: Set<String> = emptySet(),
+    val subagentHistoryError: String? = null,
+    val presentationAliases: Map<String, String> = emptyMap(),
+    val approvalSubmitting: Boolean = false,
+    val approvalRecoveryRequired: Boolean = false,
+    val runReconnecting: Boolean = false,
+    val runDiscoveryPending: Boolean = false,
+    val runDiscoveryFailed: Boolean = false,
+    val isolatedDraft: Boolean = false,
+    val streamedContent: List<RunContent> = emptyList(),
+    val streamedWebSources: MessageWebSources? = null,
+    val reasoning: String = "",
+    val activeRunId: String? = null,
+    val pendingApproval: PendingRunApproval? = null,
+    val deleteCandidate: ConversationSummary? = null,
+    val isLoading: Boolean = true,
+    val conversationListError: String? = null,
+    val isLoadingMessages: Boolean = false,
+    val isSending: Boolean = false,
+    val executionPause: RunExecutionPause? = null,
+    val showConversationList: Boolean = true,
+    val cameraRequestKey: Int = 0,
+    val lastSequence: Long? = null,
+    val errorMessage: String? = null,
+    val showReasoning: Boolean = true,
+    val showIntermediateMessages: Boolean = true,
+    val showToolInvocations: Boolean = true,
+    val showRunStatusAndDuration: Boolean = true,
+    val realtimeProvider: String = "openai",
+    val realtimeModel: String = "",
+    val realtimeVoice: String = "",
+    val voiceModels: List<VoiceModel> = emptyList(),
+    val voiceDefaultModels: Map<String, String> = emptyMap(),
+    val speechVoice: String = "",
+    val speakingMessageId: String? = null,
+    val reasoningEffort: String? = null,
+    val reasoningEffortOverridden: Boolean = false,
+    val configurationEdited: Boolean = false,
+    val composerDefaults: AppSettings = AppSettings(),
+    val rename: ConversationRenameState? = null,
+)
+
+sealed interface ChatsAction {
+    sealed interface Navigation : ChatsAction
+
+    sealed interface Composer : ChatsAction
+
+    data class ChooseComputer(val target: ComputerTarget) : Composer
+
+    sealed interface ImageComposer : Composer
+
+    sealed interface VoiceSelection : Composer
+
+    sealed interface ModelSelection : Composer
+
+    sealed interface Run : ChatsAction
+
+    sealed interface Approval : Run
+
+    sealed interface Conversation : ChatsAction
+
+    sealed interface Naming : Conversation
+
+    data class RequestRename(
+        val conversation: ConversationSummary,
+    ) : Naming
+
+    data class RenameTitleChanged(
+        val value: String,
+    ) : Naming
+
+    data object DismissRename : Naming
+
+    data object ConfirmRename : Naming
+
+    data class Initialize(
+        val route: String?,
+        val requestGeneration: Long = 0,
+    ) : Navigation
+
+    data object Refresh : Navigation
+
+    data object RefreshConversations : Navigation
+
+    data class ReviewVoiceSession(
+        val sessionId: String,
+    ) : Navigation
+
+    data object NewChat : Navigation
+
+    data class BeginImageDraft(
+        val image: SavedImageReference,
+    ) : Navigation
+
+    data class SelectConversation(
+        val id: String,
+    ) : Navigation
+
+    data class ScreenVisibilityChanged(
+        val ownerId: String,
+        val visible: Boolean,
+    ) : Navigation
+
+    data object BackToList : Navigation
+
+    data class DraftChanged(
+        val value: String,
+    ) : Composer
+
+    data class AddImage(
+        val name: String,
+        val mimeType: String,
+        val bytes: ByteArray,
+    ) : ImageComposer
+
+    data class RemoveImage(
+        val id: String,
+    ) : ImageComposer
+
+    data class UseImageForEdit(
+        val image: SavedImageReference,
+    ) : ImageComposer
+
+    data class RemoveSavedImage(
+        val id: String,
+    ) : ImageComposer
+
+    data object RetryImageDiscovery : ImageComposer
+
+    data class SelectAssistant(
+        val id: String?,
+    ) : Composer
+
+    data class SelectModel(
+        val model: String,
+    ) : ModelSelection
+
+    data class InstructionsChanged(
+        val value: String,
+    ) : Composer
+
+    data class DelegationChanged(
+        val enabled: Boolean,
+    ) : Composer
+
+    data class SelectReasoningEffort(
+        val value: String?,
+    ) : ModelSelection
+
+    data class SelectVoiceModel(
+        val id: String,
+    ) : VoiceSelection
+
+    data class SelectVoice(
+        val id: String,
+    ) : VoiceSelection
+
+    data object Send : Run
+
+    data object CancelRun : Run
+
+    data object Approve : Approval
+
+    data object Reject : Approval
+
+    data object RecoverApproval : Approval
+
+    data class StartInlineVoice(
+        val supportsSubagents: Boolean = false,
+    ) : Run
+
+    data object StopInlineVoice : Run
+
+    data class SpeakMessage(
+        val id: String,
+    ) : Run
+
+    data object StopSpeech : Run
+
+    data class RequestDelete(
+        val conversation: ConversationSummary,
+    ) : Conversation
+
+    data object DismissDelete : Conversation
+
+    data object ConfirmDelete : Conversation
+
+    data object ClearError : Conversation
+}
+
+@HiltViewModel
+class ChatsViewModel
+    @Inject
+    constructor(
+        private val dependencies: ChatDependencies,
+        private val runStarter: ChatRunStarter,
+        private val activeConversation: ActiveConversationTracker,
+        private val userEvents: UserEventRepository,
+        private val voice: ChatVoiceCoordinator,
+        private val imageCatalog: ImageCatalogRepository = UnavailableImageCatalog,
+    ) : ViewModel() {
+        private val mutableState = MutableStateFlow(ChatsUiState())
+        private val imageDiscovery = ChatImageDiscovery()
+        private val delegation = ChatDelegationUpdater(dependencies.conversations)
+        private val assistantPolicy = ChatAssistantPolicyLoader(dependencies.assistants)
+        val state: StateFlow<ChatsUiState> = mutableState.asStateFlow()
+        private val voiceSessions get() = voice.sessions
+        val voiceEntryPlayback =
+            voice.entryPlayback?.state
+                ?: MutableStateFlow(
+                    com.gaiaframework.gaia.core.domain.voice
+                        .VoiceEntryPlaybackState(),
+                ).asStateFlow()
+        val stopVoiceEntryPlayback: () -> Unit = { voice.entryPlayback?.stop() }
+        val voiceEntryPlaybackEnded: (Long) -> Unit = { voice.entryPlayback?.ended(it) }
+        val voiceSessionState = voice.sessions.state
+        val voiceReviewState = voice.reviewState
+        val voiceHistoryState = voice.historyState
+        val voiceHistoryVisible = voice.historyVisible
+        val voiceHistoryReview = voice.historyReview
+        val callHistoryState = voice.calls.state
+        val loadCallHistory: (Boolean) -> Unit = { older ->
+            mutableState.value.selectedConversationId?.let { voice.calls.load(viewModelScope, it, older) }
+        }
+
+        val openCallHistory: (String) -> Unit = { id ->
+            voice.openHistory(viewModelScope, id, mutableState.value.selectedConversationId)
+        }
+        private var restoredDraft = ChatDraft(null, "")
+        private var draftWriteJob: Job? = null
+        private var selectionGeneration = 0L
+        private var recoveryGeneration = 0L
+        private var conversationListGeneration = 0L
+        private val conversationRenamer = ConversationRenameCoordinator(dependencies.conversations)
+        private var initializedRoute: ChatInitialization? = null
+        private var foundationSettingsLoaded = false
+        private var runStartGeneration = 0L
+        private val ownsRunRecovery: (Long, Long) -> Boolean = { selection, run ->
+            selection == selectionGeneration && run == runStartGeneration
+        }
+        private val visibleScreenOwners = mutableSetOf<String>()
+        private val runMetadata = ConversationRunMetadata(dependencies.runs, mutableState)
+
+        private val approvalObserver = ChatApprovalObserver()
+        private val reconcileObservedApproval: (RunRecovery?) -> Unit = { snapshot ->
+            if (snapshot == null) {
+                mutableState.update { it.withRunRecoveryRequired() }
+            } else {
+                val generation = selectionGeneration
+                mutableState.update { it.withRecoveredRun(snapshot) }
+                publishActiveConversation()
+                if (snapshot.run.status.name in TERMINAL_STATUSES) {
+                    finishRun()
+                } else if (snapshot.pendingApproval == null) {
+                    viewModelScope.launch { consumeEvents(snapshot.run.id, snapshot.latestSequence, generation) }
+                }
+            }
+        }
+
+        init {
+            runMetadata.start(viewModelScope)
+            viewModelScope.launch {
+                state.observeTerminalRunRecovery { id -> recoverRunStatus(id, selectionGeneration, false) }
+            }
+            loadFoundation()
+            voice.bind(viewModelScope, mutableState)
+            recoverPendingRun()
+            approvalObserver.observe(viewModelScope, state, dependencies.runs, reconcileObservedApproval)
+            viewModelScope.launch {
+                dependencies.speech.playbackActive.collect { active ->
+                    if (!active) mutableState.update { it.copy(speakingMessageId = null) }
+                }
+            }
+        }
+
+        val onVoiceControl: (VoiceControlAction) -> Unit = { voice.control(viewModelScope, it) }
+        val onVoiceReview: (VoiceReviewAction) -> Unit = { voice.review(viewModelScope, it) }
+        val onHistoryReview: (VoiceReviewAction) -> Unit = { voice.reviewHistory(viewModelScope, it) }
+
+        val closeVoiceHistory: () -> Unit = { voice.closeHistory() }
+
+        fun onAction(action: ChatsAction) {
+            voice.beforeNavigation(action, mutableState.value)
+            if (action is ChatsAction.BeginImageDraft) {
+                draftWriteJob?.cancel()
+                restoredDraft = ChatDraft(null, "")
+                mutableState.update { it.copy(isolatedDraft = true) }
+                onAction(ChatsAction.Initialize("chat/new"))
+                onAction(ChatsAction.UseImageForEdit(action.image))
+                return
+            }
+
+            val reduction = ChatActionReducer.reduce(mutableState.value, action, restoredDraft)
+            mutableState.value = reduction.state
+            execute(reduction.command)
+        }
+
+        private fun execute(command: ChatCommand) {
+            when (command) {
+                ChatCommand.None -> Unit
+                is ChatCommand.Local -> executeLocal(command)
+                is ChatCommand.Remote -> executeRemote(command)
+            }
+        }
+
+        private val executeLocal: (ChatCommand.Local) -> Unit = executeLocal@{ command ->
+            when (command) {
+                is ChatCommand.Local.Initialize -> {
+                    val initialization = ChatInitialization(command.route, command.requestGeneration)
+
+                    if (initializedRoute == initialization) return@executeLocal
+                    initializedRoute = initialization
+
+                    val launch = ChatLaunchParser.parse(command.route)
+                    mutableState.update { it.copy(computerTarget = null) }
+
+                    if (launch.newChat) {
+                        approvalObserver.invalidate()
+                        selectionGeneration += 1
+                        mutableState.value = ChatActionReducer.newChat(mutableState.value, restoredDraft, launch)
+                        assistantPolicy.load(viewModelScope, mutableState, launch.assistantId)
+                        activeConversation.setActive(null)
+                        runMetadata.show(null)
+                        launch.computerId?.let { onAction(ChatsAction.ChooseComputer(ComputerTarget(null, it))) }
+                    } else {
+                        launch.conversationId?.let { conversationId ->
+                            selectConversation(conversationId, recoverRun = launch.runId == null)
+                            launch.computerId?.let {
+                                onAction(ChatsAction.ChooseComputer(ComputerTarget(conversationId, it, launch.workspaceId)))
+                            }
+                        }
+                        launch.runId?.let { runId ->
+                            val generation = selectionGeneration
+                            mutableState.update { it.copy(activeRunId = runId, isSending = true) }
+                            viewModelScope.launch {
+                                runCatching { recoverStream(runId, generation) }
+                                    .onFailure {
+                                        if (it is CancellationException) throw it
+                                        if (generation ==
+                                            selectionGeneration
+                                        ) {
+                                            mutableState.showError(
+                                                it,
+                                                "The linked run could not recover. Check its status before sending again.",
+                                            )
+                                        }
+                                    }
+                            }
+                        }
+                    }
+                }
+                is ChatCommand.Local.PersistDraft -> {
+                    restoredDraft = command.draft
+                    draftWriteJob?.cancel()
+                    if (mutableState.value.isolatedDraft) return@executeLocal
+                    draftWriteJob =
+                        viewModelScope.launch {
+                            delay(DRAFT_WRITE_DELAY_MILLIS)
+                            if (command.draft.text.isBlank()) dependencies.drafts.clear() else dependencies.drafts.write(command.draft)
+                        }
+                }
+                is ChatCommand.Local.UpdateVisibility -> {
+                    if (command.visible) {
+                        visibleScreenOwners += command.ownerId
+                    } else {
+                        visibleScreenOwners -= command.ownerId
+                    }
+                    approvalObserver.setVisible(visibleScreenOwners.isNotEmpty())
+                    publishActiveConversation()
+                }
+                ChatCommand.Local.ClearActiveConversation -> {
+                    runMetadata.show(null)
+
+                    approvalObserver.invalidate()
+                    selectionGeneration += 1
+                    activeConversation.setActive(null)
+                }
+            }
+        }
+
+        private val executeRemote: (ChatCommand.Remote) -> Unit = { command ->
+            when (command) {
+                ChatCommand.Remote.RefreshConversations -> {
+                    if (!mutableState.value.isLoading) loadConversations()
+                }
+                ChatCommand.Remote.Refresh -> {
+                    delegation.recover(viewModelScope, mutableState)
+                    runMetadata.refresh(history = true)
+                    loadConversations()
+                    imageDiscovery.refresh(viewModelScope, imageCatalog, mutableState)
+                    mutableState.value.selectedConversationId?.let(::loadMessages)
+                }
+                is ChatCommand.Remote.SelectConversation -> selectConversation(command.id)
+                is ChatCommand.Remote.SelectAssistant -> assistantPolicy.load(viewModelScope, mutableState, command.id)
+                is ChatCommand.Remote.ReviewVoiceSession -> {
+                    if (!voice.openHistory(viewModelScope, command.sessionId, mutableState.value.selectedConversationId)) {
+                        mutableState.update { it.copy(errorMessage = "End the active voice call before opening saved recordings.") }
+                    }
+                }
+                ChatCommand.Remote.LoadImageCatalog -> imageDiscovery.refresh(viewModelScope, imageCatalog, mutableState)
+                ChatCommand.Remote.Send -> send()
+                is ChatCommand.Remote.SetDelegation -> delegation.update(viewModelScope, mutableState, command.enabled)
+                ChatCommand.Remote.DeleteConversation -> deleteConversation()
+                ChatCommand.Remote.RenameConversation ->
+                    conversationRenamer.rename(viewModelScope, mutableState) {
+                        conversationListGeneration +=
+                            1
+                    }
+                ChatCommand.Remote.CancelRun -> cancelRun()
+                is ChatCommand.Remote.DecideApproval -> decideApproval(command.approved)
+                ChatCommand.Remote.RecoverApproval -> retryApprovalRecovery()
+                is ChatCommand.Remote.Voice -> {
+                    voiceSessions.executeInlineVoice(command, mutableState.value, voice.supportsSubagents)?.let { error ->
+                        mutableState.update { it.copy(errorMessage = error) }
+                    }
+                }
+                is ChatCommand.Remote.Speech -> executeSpeech(command)
+            }
+        }
+
+        private fun loadFoundation() {
+            viewModelScope.launch {
+                val draft = dependencies.drafts.read()
+
+                if (!mutableState.value.isolatedDraft) restoredDraft = draft
+            }
+            viewModelScope.launch {
+                dependencies.settings.settings.collect { value ->
+                    val applyComposerDefaults = !foundationSettingsLoaded
+                    foundationSettingsLoaded = true
+                    mutableState.update { current ->
+                        current.withComposerSettings(value, applyComposerDefaults)
+                    }
+                }
+            }
+            viewModelScope.launch {
+                runCatching { dependencies.assistants.assistants() }.onSuccess { values ->
+                    mutableState.update { it.copy(assistants = values) }
+                }
+            }
+            viewModelScope.launch {
+                userEvents.events.filter { it.family == "conversation" }.collect { loadConversations(showLoading = false) }
+            }
+            loadConversations()
+            imageDiscovery.refresh(viewModelScope, imageCatalog, mutableState)
+        }
+
+        private fun loadConversations(showLoading: Boolean = true) {
+            val generation = ++conversationListGeneration
+            // Background list refresh must not erase an image Run's terminal failure.
+            mutableState.update { it.copy(isLoading = showLoading, conversationListError = null) }
+            viewModelScope.launch {
+                val policyRevision = delegation.revision
+                runCatching { dependencies.conversations.conversations() }
+                    .onSuccess { response ->
+                        val values = delegation.reconcile(response, policyRevision)
+                        if (generation == conversationListGeneration) {
+                            mutableState.update { current ->
+                                conversationListLoaded(current, values).copy(
+                                    delegationEnabled =
+                                        values.firstOrNull { it.id == current.selectedConversationId }?.delegationEnabled
+                                            ?: current.delegationEnabled,
+                                )
+                            }
+                        }
+                    }.onFailure { error ->
+                        if (error is CancellationException) throw error
+                        if (generation == conversationListGeneration) {
+                            mutableState.update { it.copy(isLoading = false, conversationListError = "Unable to load conversations.") }
+                        }
+                    }
+            }
+        }
+
+        private fun selectConversation(
+            id: String,
+            recoverRun: Boolean = true,
+        ) {
+            approvalObserver.invalidate()
+            selectionGeneration += 1
+            mutableState.update { state -> delegation.restore(selectedConversationState(state, id, restoredDraft)) }
+            runMetadata.refresh(history = true)
+            publishActiveConversation()
+            loadMessages(id)
+            if (recoverRun) recoverPendingRun(id)
+        }
+
+        private fun loadMessages(id: String) {
+            val generation = selectionGeneration
+            ChatSubagentHistory(dependencies.runs).load(viewModelScope, mutableState, id) {
+                generation == selectionGeneration && mutableState.value.selectedConversationId == id
+            }
+            viewModelScope.launch {
+                runCatching { dependencies.conversations.messages(id) }
+                    .onSuccess { values ->
+                        if (generation != selectionGeneration || mutableState.value.selectedConversationId != id) return@onSuccess
+                        mutableState.update { it.withSavedMessages(values) }
+
+                        val through = values.mapNotNull(ConversationMessage::sequence).maxOrNull()
+
+                        // A missing cursor must not acknowledge messages that were never loaded.
+                        if (through != null) {
+                            runCatching { dependencies.conversations.markRead(id, through) }
+                                .onSuccess { loadConversations(showLoading = false) }
+                        }
+                    }.onFailure { error ->
+
+                        if (generation == selectionGeneration) mutableState.showError(error, "Unable to load messages.")
+                    }
+            }
+        }
+
+        private val sendVoice: (ChatsUiState) -> Unit = { snapshot ->
+            val generation = selectionGeneration
+            voice.sendText(viewModelScope, snapshot, onAccepted = {
+                if (generation == selectionGeneration) {
+                    if (mutableState.value.draft == snapshot.draft) onAction(ChatsAction.DraftChanged(""))
+                    mutableState.update { state ->
+                        state.copy(
+                            attachments = state.attachments.filterNot { image -> snapshot.attachments.any { it.id == image.id } },
+                            savedImages = state.savedImages.filterNot { image -> snapshot.savedImages.any { it.mediaId == image.mediaId } },
+                        )
+                    }
+                    snapshot.selectedConversationId?.let(::loadMessages)
+                }
+            }, onFailure = {
+
+                if (generation == selectionGeneration) {
+                    mutableState.update {
+                        it.copy(errorMessage = "Voice input was not confirmed. Check the conversation before sending again.")
+                    }
+                }
+            })
+        }
+
+        private fun send() {
+            val snapshot = mutableState.value
+
+            if (voice.acceptsText(snapshot)) {
+                sendVoice(snapshot)
+                return
+            }
+
+            if (snapshot.runWriteBlocked) return
+            if (!snapshot.hasDraftContent) return
+            if (snapshot.savedImages.size > snapshot.imageCatalog.maximumReferences) {
+                mutableState.update { it.copy(errorMessage = "Remove images to meet this server's reference limit.") }
+                return
+            }
+
+            val generation = selectionGeneration
+            runStartGeneration += 1
+            mutableState.update { it.copy(isSending = true, errorMessage = null) }
+            viewModelScope.launch {
+                runCatching { runStarter.start(snapshot) }
+                    .onSuccess { started ->
+                        if (generation != selectionGeneration) return@onSuccess
+                        restoredDraft = ChatDraft(null, "")
+                        mutableState.update { state -> optimisticRunState(state, started) }
+                        runMetadata.refresh(started.runId)
+                        publishActiveConversation()
+                        dependencies.drafts.clearSentDraft(snapshot) {
+                            if (generation == selectionGeneration) {
+                                mutableState.update { state ->
+                                    state.copy(errorMessage = "Message sent, but the saved draft could not be cleared.")
+                                }
+                            }
+                        }
+
+                        if (generation != selectionGeneration) return@onSuccess
+                        consumeEvents(started.runId, null, generation)
+                    }.onFailure { error ->
+                        if (generation == selectionGeneration) mutableState.showError(error, "The GAIA run could not start.")
+                    }
+            }
+        }
+
+        private suspend fun consumeEvents(
+            runId: String,
+            after: Long?,
+            generation: Long,
+        ) {
+            val runGeneration = runStartGeneration
+            val result =
+                dependencies.runs.events(runId, after).observeRunEvents(mutableState) {
+                    ownsRunRecovery(generation, runGeneration) && mutableState.value.activeRunId == runId
+                }
+            if (!ownsRunRecovery(generation, runGeneration)) return
+            if (result.terminal) {
+                finishRun()
+            } else if (mutableState.value.executionPause == null && (result.interrupted || mutableState.value.pendingApproval == null)) {
+                recoverRunStatus(runId, generation, false)
+            }
+        }
+
+        private suspend fun recoverStream(
+            runId: String,
+            generation: Long,
+            lookup: PendingRunLookup? = null,
+            resumeEvents: Boolean = true,
+            cancellationRequested: Boolean = false,
+        ) {
+            val recovery = ++recoveryGeneration
+            val activeRun = mutableState.value.activeRunId
+            mutableState.update { it.copy(runReconnecting = true) }
+            val runGeneration = runStartGeneration
+            val snapshot = dependencies.runs.recovery(runId)
+            // A newer read or terminal event owns settlement; a late response cannot restore it.
+            if (!ownsRunRecovery(generation, runGeneration) ||
+                !mutableState.value.matchesRecoveryOwner(activeRun, recovery, recoveryGeneration)
+            ) {
+                return
+            }
+            require(snapshot.run.id == runId) { "Run recovery identity did not match." }
+            if (!snapshot.matches(lookup)) return
+            mutableState.update { delegation.restore(it.withRecoveredRun(snapshot)).copy(runDiscoveryPending = false) }
+            publishActiveConversation()
+            if (snapshot.run.status.name in TERMINAL_STATUSES) {
+                finishRun()
+            } else if (cancellationRequested ||
+                snapshot.pendingApproval == null &&
+                mutableState.value.executionPause == null
+            ) {
+                if (resumeEvents) {
+                    consumeEvents(
+                        runId,
+                        snapshot.latestSequence,
+                        generation,
+                    )
+                } else {
+                    mutableState.update { it.withRunRecoveryRequired() }
+                }
+            }
+        }
+
+        private fun finishRun() {
+            recoveryGeneration += 1
+            runMetadata.refresh(mutableState.value.presentationRunId)
+            val conversationId = mutableState.value.selectedConversationId
+            mutableState.update {
+                it.copy(
+                    isSending = false,
+                    executionPause = null,
+                    activeRunId = null,
+                    pendingApproval = null,
+                    approvalRecoveryRequired = false,
+                    lastSequence = null,
+                )
+            }
+            conversationId?.let(::loadMessages)
+            loadConversations(showLoading = false)
+        }
+
+        private fun recoverPendingRun(expectedConversationId: String? = null) {
+            val generation = selectionGeneration
+            val runGeneration = runStartGeneration
+            mutableState.update { it.copy(runDiscoveryPending = true, runDiscoveryFailed = false, errorMessage = null) }
+            viewModelScope.launch {
+                discoverPendingRun(
+                    dependencies.runs,
+                    mutableState,
+                    expectedConversationId,
+                    { ownsRunRecovery(generation, runGeneration) },
+                ) { lookup ->
+                    recoverStream(lookup.runId, generation, lookup)
+                }
+            }
+        }
+
+        private fun cancelRun() {
+            val runId = mutableState.value.activeRunId ?: return
+            val paused = mutableState.value.executionPause != null
+            mutableState.update { it.withRunEventMetadata("run.cancel_requested", null) }
+            val generation = selectionGeneration
+            viewModelScope.launch {
+                runCatching {
+                    if (paused) dependencies.runs.requestCancellation(runId) else dependencies.runs.cancel(runId)
+                    if (generation == selectionGeneration && mutableState.value.activeRunId == runId) {
+                        if (paused) recoverStream(runId, generation, cancellationRequested = true) else finishRun()
+                    }
+                }.onFailure {
+                    if (it is CancellationException) throw it
+                    if (generation == selectionGeneration) mutableState.showError(it, "The run could not be cancelled.")
+                }
+            }
+        }
+
+        private fun decideApproval(approved: Boolean) {
+            val snapshot = mutableState.value
+            val (runId, approvalId) = snapshot.approvalTarget(approved) ?: return
+            val generation = selectionGeneration
+            approvalObserver.invalidate()
+            mutableState.update { it.copy(approvalSubmitting = true) }
+            viewModelScope.launch {
+                runCatching {
+                    if (approved) dependencies.runs.approve(runId, approvalId) else dependencies.runs.reject(runId, approvalId)
+                    if (generation != selectionGeneration || mutableState.value.activeRunId != runId) return@runCatching
+                    mutableState.update { it.copy(pendingApproval = null, isSending = approved) }
+                    if (approved) consumeEvents(runId, snapshot.lastSequence, generation) else finishRun()
+                }.onFailure { error ->
+                    if (error is CancellationException) throw error
+                    recoverRunStatus(runId, generation, true)
+                }
+
+                if (generation == selectionGeneration) mutableState.update { it.copy(approvalSubmitting = false) }
+            }
+        }
+
+        private val recoverRunStatus: suspend (String, Long, Boolean) -> Unit = { runId, generation, resumeEvents ->
+            if (generation == selectionGeneration && mutableState.value.activeRunId == runId) {
+                // Read authoritative state after an uncertain acknowledgment; never resubmit the decision.
+                runCatching { recoverStream(runId, generation, resumeEvents = resumeEvents) }.onFailure { error ->
+                    if (error is CancellationException) throw error
+                    if (generation == selectionGeneration && mutableState.value.activeRunId == runId) {
+                        mutableState.update {
+                            it.copy(
+                                pendingApproval = null,
+                                isSending = false,
+                                approvalRecoveryRequired = true,
+                                errorMessage =
+                                    "Run status is uncertain. Recover its status before continuing; " +
+                                        "no tool action was resubmitted.",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        private val retryApprovalRecovery: () -> Unit = recover@{
+            val snapshot = mutableState.value
+            if (snapshot.runDiscoveryFailed) {
+                recoverPendingRun(snapshot.selectedConversationId)
+                return@recover
+            }
+            val runId = snapshot.activeRunId ?: return@recover
+
+            if (!snapshot.needsRunRecovery || snapshot.approvalSubmitting) return@recover
+
+            val generation = selectionGeneration
+            mutableState.update { it.copy(approvalSubmitting = true) }
+            viewModelScope.launch {
+                try {
+                    recoverRunStatus(runId, generation, true)
+                } finally {
+                    if (generation == selectionGeneration) mutableState.update { it.copy(approvalSubmitting = false) }
+                }
+            }
+        }
+
+        private fun speakMessage(id: String) {
+            val snapshot = mutableState.value
+            val message = snapshot.messages.firstOrNull { it.id == id } ?: return
+
+            if (message.voice?.kind == "spoken") {
+                voice.entryPlayback?.play(viewModelScope, message)
+                return
+            }
+
+            val text =
+                message.content
+                    .filter { it.type == "text" }
+                    .mapNotNull { it.text?.trim()?.takeIf(String::isNotBlank) }
+                    .joinToString("\n")
+            val configuredVoice = snapshot.speechVoice.trim()
+
+            if (text.isBlank() || configuredVoice.isBlank()) {
+                mutableState.update {
+                    it.copy(errorMessage = "Choose a default speech voice in Settings before playing message speech.")
+                }
+
+                return
+            }
+
+            val provider = configuredVoice.substringBefore(':', DEFAULT_SPEECH_PROVIDER)
+            val voice = configuredVoice.substringAfter(':', configuredVoice)
+            viewModelScope.launch {
+                mutableState.update { it.copy(speakingMessageId = id, errorMessage = null) }
+                runCatching {
+                    dependencies.speech.speak(
+                        text = text,
+                        voiceName = voice,
+                        provider = provider,
+                        model = null,
+                        instructions = null,
+                    )
+                }.onFailure { error -> mutableState.showError(error, "Message speech is unavailable.") }
+            }
+        }
+
+        private val executeSpeech: (ChatCommand.Remote.Speech) -> Unit = { command ->
+            when (command) {
+                is ChatCommand.Remote.SpeakMessage -> speakMessage(command.id)
+                ChatCommand.Remote.StopSpeech -> {
+                    voice.entryPlayback?.stop()
+                    viewModelScope.launch { dependencies.speech.stop() }
+                }
+            }
+        }
+
+        private fun deleteConversation() {
+            val candidate = mutableState.value.deleteCandidate ?: return
+            viewModelScope.launch {
+                runCatching { dependencies.conversations.delete(candidate.id) }
+                    .onSuccess {
+                        // A refresh started before deletion must not restore its stale row.
+                        conversationListGeneration += 1
+                        if (mutableState.value.selectedConversationId == candidate.id) {
+                            approvalObserver.invalidate()
+                            selectionGeneration += 1
+                            activeConversation.setActive(null)
+                        }
+                        mutableState.update { state -> deletedConversationState(state, candidate.id).copy(isLoading = false) }
+                    }.onFailure { error ->
+                        if (error is CancellationException) throw error
+                        mutableState.update {
+                            it.copy(
+                                deleteCandidate = null,
+                                conversationListError = "The conversation could not be deleted. Refresh and try again.",
+                            )
+                        }
+                    }
+            }
+        }
+
+        override fun onCleared() {
+            activeConversation.setActive(null)
+            super.onCleared()
+        }
+
+        private fun publishActiveConversation() {
+            val visibleConversationId =
+                mutableState.value.selectedConversationId.takeIf {
+                    visibleScreenOwners.isNotEmpty() && !mutableState.value.showConversationList
+                }
+            activeConversation.setActive(visibleConversationId)
+            runMetadata.show(visibleConversationId)
+        }
+
+        private companion object {
+            const val DRAFT_WRITE_DELAY_MILLIS = 350L
+            const val DEFAULT_SPEECH_PROVIDER = "openai"
+            val TERMINAL_STATUSES = setOf("COMPLETED", "FAILED", "CANCELLED")
+        }
+    }
+
+private data class ChatInitialization(
+    val route: String?,
+    val requestGeneration: Long,
+)
+
+internal fun VoiceSessions.startInlineVoice(
+    snapshot: ChatsUiState,
+    supportsSubagents: Boolean = false,
+): Boolean {
+    val conversationId = snapshot.selectedConversationId ?: return false
+    val model = snapshot.voiceModel()
+    start(
+        VoiceSessionConfiguration(
+            provider = model?.provider ?: snapshot.realtimeProvider,
+            mode = VoiceSessionMode.Inline,
+            conversationId = conversationId,
+            model = model?.providerModel ?: snapshot.realtimeModel.takeIf(String::isNotBlank),
+            voice =
+                snapshot.realtimeVoice.takeIf { value -> model?.voices?.any { it.id == value } != false && value.isNotBlank() }
+                    ?: model?.defaultVoice,
+            instructions = snapshot.instructions.takeIf(String::isNotBlank),
+            catalogModelId = model?.id.takeIf { model?.isLive == true },
+            runtime = model?.runtime ?: "realtime",
+            toolNames = snapshot.selectedToolFunctions.takeIf { it.isNotEmpty() },
+            supportsSubagents = supportsSubagents,
+        ),
+    )
+
+    return true
+}
+
+private fun VoiceSessions.executeInlineVoice(
+    command: ChatCommand.Remote.Voice,
+    state: ChatsUiState,
+    childReviewAvailable: Boolean,
+): String? =
+    when (command) {
+        is ChatCommand.Remote.StartInlineVoice ->
+            if (startInlineVoice(
+                    state,
+                    command.supportsSubagents && childReviewAvailable,
+                )
+            ) {
+                null
+            } else {
+                "Start the conversation before opening an inline call."
+            }
+        ChatCommand.Remote.StopInlineVoice -> {
+            stop()
+            null
+        }
+    }
+
+private fun selectedConversationState(
+    state: ChatsUiState,
+    id: String,
+    draft: ChatDraft,
+): ChatsUiState {
+    val summary = state.conversations.firstOrNull { it.id == id }
+
+    return state.copy(
+        selectedConversationId = id,
+        selectedAssistantId = summary?.assistantId,
+        assistantDelegationEnabled = null,
+        assistantPolicyLoading = false,
+        delegationEnabled = summary?.delegationEnabled,
+        delegationSaving = false,
+        delegationRecoveryRequired = false,
+        selectedModel = summary?.model ?: state.selectedModel,
+        instructions = summary?.instructions.orEmpty(),
+        reasoningEffort = summary?.reasoningEffort,
+        reasoningEffortOverridden = false,
+        configurationEdited = false,
+        messages = emptyList(),
+        runs = emptyList(),
+        draft = draft.takeIf { it.conversationId == id }?.text.orEmpty(),
+        attachments = emptyList(),
+        savedImages = emptyList(),
+        presentationRunId = null,
+        resultMessageId = null,
+        subagentParentByResult = emptyMap(),
+        delegatedParentIds = emptySet(),
+        subagentHistoryError = null,
+        approvalSubmitting = false,
+        approvalRecoveryRequired = false,
+        runReconnecting = false,
+        runDiscoveryPending = false,
+        runDiscoveryFailed = false,
+        activeRunId = null,
+        executionPause = null,
+        pendingApproval = null,
+        isSending = false,
+        lastSequence = null,
+        streamedContent = emptyList(),
+        streamedWebSources = null,
+        reasoning = "",
+        showConversationList = false,
+        isLoadingMessages = true,
+        errorMessage = null,
+    )
+}
+
+internal fun optimisticRunState(
+    state: ChatsUiState,
+    started: ChatRunStart,
+): ChatsUiState {
+    val retained = if (state.selectedConversationId == started.conversation.id) state.retainStreamedResult() else state
+    val userMessage =
+        ConversationMessage(
+            id = started.triggerMessageId ?: "local:${UUID.randomUUID()}",
+            sequence = null,
+            role = "user",
+            name = null,
+            content = started.content,
+            timestamp = null,
+            conversationId = started.conversation.id,
+        )
+    val conversations =
+        if (state.conversations.any { it.id == started.conversation.id }) {
+            state.conversations
+        } else {
+            listOf(started.conversation) + state.conversations
+        }
+    return retained.copy(
+        conversations = conversations,
+        messages = retained.messages + userMessage,
+        runs = retained.runs + (started.run ?: Run(started.runId, started.conversation.id, RunStatus.QUEUED)),
+        selectedConversationId = started.conversation.id,
+        selectedAssistantId = started.conversation.assistantId,
+        delegationEnabled = started.conversation.delegationEnabled,
+        assistantDelegationEnabled = null,
+        assistantPolicyLoading = false,
+        activeRunId = started.runId,
+        executionPause = null,
+        presentationRunId = started.runId,
+        resultMessageId = null,
+        draft = "",
+        attachments = emptyList(),
+        savedImages = emptyList(),
+        streamedContent = emptyList(),
+        streamedWebSources = null,
+        reasoning = "",
+        isSending = true,
+        lastSequence = null,
+        errorMessage = null,
+    )
+}
+
+private fun deletedConversationState(
+    state: ChatsUiState,
+    id: String,
+): ChatsUiState =
+    state.copy(
+        conversations = state.conversations.filterNot { it.id == id },
+        selectedConversationId = state.selectedConversationId.takeUnless { it == id },
+        messages = if (state.selectedConversationId == id) emptyList() else state.messages,
+        showConversationList = state.showConversationList || state.selectedConversationId == id,
+        deleteCandidate = null,
+    )
+
+internal fun MutableStateFlow<ChatsUiState>.showError(
+    error: Throwable,
+    fallback: String,
+) {
+    update {
+        it.copy(
+            isLoading = false,
+            isLoadingMessages = false,
+            isSending = false,
+            errorMessage = error.message ?: fallback,
+        )
+    }
+}
+
+internal fun ChatsUiState.voiceModel(): VoiceModel? =
+    resolveVoiceModel(voiceModels, realtimeProvider, realtimeModel, voiceDefaultModels[realtimeProvider])

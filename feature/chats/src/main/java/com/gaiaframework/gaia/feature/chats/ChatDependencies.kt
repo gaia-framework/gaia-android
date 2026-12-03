@@ -1,0 +1,109 @@
+package com.gaiaframework.gaia.feature.chats
+
+import com.gaiaframework.gaia.core.domain.chat.ChatDraftStore
+import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
+import com.gaiaframework.gaia.core.domain.chat.RunRepository
+import com.gaiaframework.gaia.core.domain.features.AssistantRepository
+import com.gaiaframework.gaia.core.domain.features.SettingsRepository
+import com.gaiaframework.gaia.core.domain.features.SpeechRepository
+import com.gaiaframework.gaia.core.model.ConversationSummary
+import com.gaiaframework.gaia.core.model.ImageToolPolicy
+import com.gaiaframework.gaia.core.model.NewConversation
+import com.gaiaframework.gaia.core.model.NewRun
+import com.gaiaframework.gaia.core.model.Run
+import com.gaiaframework.gaia.core.model.RunContent
+import javax.inject.Inject
+
+class ChatDependencies
+    @Inject
+    constructor(
+        val conversations: ConversationRepository,
+        val runs: RunRepository,
+        val drafts: ChatDraftStore,
+        val assistants: AssistantRepository,
+        val settings: SettingsRepository,
+        val speech: SpeechRepository,
+    )
+
+internal data class ChatRunStart(
+    val conversation: ConversationSummary,
+    val content: List<RunContent>,
+    val runId: String,
+    val triggerMessageId: String? = null,
+    val run: Run? = null,
+)
+
+class ChatRunStarter
+    @Inject
+    constructor(
+        private val dependencies: ChatDependencies,
+    ) {
+        internal suspend fun start(snapshot: ChatsUiState): ChatRunStart {
+            val conversation = snapshot.selectedConversationId?.let { existingConversation(snapshot, it) } ?: createConversation(snapshot)
+            val configured = snapshot.withMissingConfiguration(conversation)
+            val content = runContent(configured)
+            val run =
+                dependencies.runs.create(
+                    NewRun(
+                        conversationId = conversation.id,
+                        content = content,
+                        model = configured.selectedModel,
+                        computerId = snapshot.computerTarget?.takeIf { it.conversationId == snapshot.selectedConversationId }?.computerId,
+                        workspaceIds = snapshot.computerTarget?.takeIf { it.conversationId == conversation.id }?.workspaceId?.let(::listOf),
+                        instructions = configured.instructions.takeIf(String::isNotBlank),
+                        settings = configured.reasoningSettings(conversation),
+                        providerStreamingEnabled = configured.composerDefaults.providerStreamingEnabled,
+                        tools =
+                            ImageToolPolicy.tools(
+                                configured.imageCatalog,
+                                configured.selectedModel,
+                                configured.selectedToolFunctions,
+                                conversation.assistantId != null,
+                            ),
+                    ),
+                )
+            return ChatRunStart(conversation, content, run.id, run.triggerMessageId, run)
+        }
+
+        private suspend fun existingConversation(
+            snapshot: ChatsUiState,
+            id: String,
+        ): ConversationSummary {
+            val cached = snapshot.conversations.firstOrNull { it.id == id }
+            return if (snapshot.reasoningEffortOverridden || cached == null) dependencies.conversations.conversation(id) else cached
+        }
+
+        private suspend fun createConversation(snapshot: ChatsUiState): ConversationSummary =
+            dependencies.conversations.create(
+                NewConversation(
+                    title =
+                        snapshot.draft
+                            .trim()
+                            .take(TITLE_LENGTH)
+                            .ifBlank { "Image conversation" },
+                    model = snapshot.selectedModel,
+                    instructions = snapshot.instructions.takeIf(String::isNotBlank),
+                    assistantId = snapshot.selectedAssistantId,
+                    delegationEnabled = snapshot.delegationEnabled,
+                    settings = snapshot.newConversationSettings(),
+                ),
+            )
+
+        private fun runContent(snapshot: ChatsUiState): List<RunContent> =
+            buildList {
+                if (snapshot.draft.isNotBlank()) add(RunContent(type = "text", text = snapshot.draft.trim()))
+                snapshot.attachments.forEach { attachment ->
+                    add(
+                        RunContent(
+                            type = "image",
+                            url = "data:${attachment.mimeType};base64,${attachment.base64}",
+                        ),
+                    )
+                }
+                addAll(snapshot.savedImages.map { it.runContent() })
+            }
+
+        private companion object {
+            const val TITLE_LENGTH = 60
+        }
+    }

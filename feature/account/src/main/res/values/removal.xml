@@ -1,0 +1,27 @@
+<resources>
+    <string name="gaia_removal_heading">Delete account</string>
+    <string name="gaia_removal_intro">Manage deletion of the account you are currently signed into.</string>
+    <string name="gaia_removal_delete">Delete my account</string>
+    <string name="gaia_removal_duplicate">Remove a duplicate account</string>
+    <string name="gaia_removal_schedule_help">Your account will be scheduled for deletion and all sessions will be signed out. GAIA sends a recovery link to your account email; use it before the deadline in that email to cancel deletion. Sign-in methods remain reserved until deletion is complete.</string>
+    <string name="gaia_removal_duplicate_help">Only continue if this is the extra account you want to remove. This permanently deletes this account and its data immediately, signs out all sessions, and releases its sign-in methods. It does not merge or transfer data to another account. This cannot be undone.</string>
+    <string name="gaia_removal_summary">Conversations: %1$d
+Integrations: %2$d
+API keys: %3$d
+Workspaces: %4$d</string>
+    <string name="gaia_removal_confirmation">Confirmation</string>
+    <string name="gaia_removal_type">Type %1$s exactly to continue.</string>
+    <string name="gaia_removal_password">Current GAIA password</string>
+    <string name="gaia_removal_code">Authenticator or recovery code</string>
+    <string name="gaia_removal_verify_code">Verify code</string>
+    <string name="gaia_removal_passkey">Verify with passkey</string>
+    <string name="gaia_removal_google">Verify with Google</string>
+    <string name="gaia_removal_microsoft">Verify with Microsoft</string>
+    <string name="gaia_removal_verified">Identity verified for this action</string>
+    <string name="gaia_removal_verification_help">Verify with one of your linked methods. If none is available here, cancel and add a passkey in Account access first. Owner accounts cannot be deleted.</string>
+    <string name="gaia_removal_schedule">Schedule deletion</string>
+    <string name="gaia_removal_permanent">Delete permanently</string>
+    <string name="gaia_removal_cancel">Cancel</string>
+    <string name="gaia_removal_retry">Retry</string>
+    <string name="gaia_removal_success">Account removal confirmed. You are being signed out.</string>
+</resources>

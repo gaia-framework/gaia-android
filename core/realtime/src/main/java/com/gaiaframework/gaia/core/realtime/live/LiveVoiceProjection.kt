@@ -1,0 +1,130 @@
+package com.gaiaframework.gaia.core.realtime.live
+
+import com.gaiaframework.gaia.core.domain.voice.SavedVoiceCall
+import com.gaiaframework.gaia.core.model.VoiceCaption
+import com.gaiaframework.gaia.core.model.VoiceConnectionState
+import com.gaiaframework.gaia.core.model.VoiceSessionState
+import com.gaiaframework.gaia.core.model.VoiceTypedInput
+import com.gaiaframework.gaia.core.network.dto.VoiceCaptionDto
+import com.gaiaframework.gaia.core.network.voice.LiveVoiceEvent
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+
+internal class LiveVoiceProjection(
+    private val json: Json,
+) {
+    fun apply(
+        event: LiveVoiceEvent,
+        state: VoiceSessionState,
+    ): VoiceSessionState =
+        when (event.type) {
+            "conversation.entry.added", "conversation.entry.updated" -> caption(event.payload, state)
+            "message.persisted" -> typedInput(event.payload, state)
+            "voice.recording.updated" -> recording(event.payload, state)
+            "voice.task.event" -> task(event.payload, state)
+            else -> state
+        }
+
+    fun readyRecording(
+        payload: JsonObject,
+        state: VoiceSessionState,
+    ): VoiceSessionState {
+        val recording = payload["recording"] as? JsonObject
+        val active = recording?.boolean("fullCallActive") == true
+
+        return state.copy(
+            recordingAllowed = recording?.boolean("allowed") == true,
+            recordingActive = active,
+            recordingStatus = if (active && state.recordingStatus == "off") "active" else state.recordingStatus,
+        )
+    }
+
+    fun restore(
+        saved: SavedVoiceCall,
+        state: VoiceSessionState,
+    ): VoiceSessionState =
+        state.copy(
+            error = state.error.takeUnless { it == SAVED_VOICE_REFRESH_ERROR },
+            recordings = saved.recordings,
+            captions = merge(state.captions, saved.snapshot.captions),
+            taskRunIds = (state.taskRunIds + saved.snapshot.tasks.mapNotNull { it.runId }).distinct(),
+        )
+
+    fun refreshFailed(state: VoiceSessionState): VoiceSessionState =
+        if (state.error == null || state.error == SAVED_VOICE_REFRESH_ERROR) {
+            state.copy(error = SAVED_VOICE_REFRESH_ERROR)
+        } else {
+            state
+        }
+
+    private fun recording(
+        payload: JsonObject,
+        state: VoiceSessionState,
+    ): VoiceSessionState =
+        state.copy(
+            recordingActive = state.connection == VoiceConnectionState.ACTIVE && payload.boolean("fullCallActive"),
+            recordingStatus = payload.string("status") ?: state.recordingStatus,
+        )
+
+    private fun task(
+        payload: JsonObject,
+        state: VoiceSessionState,
+    ): VoiceSessionState = payload.string("runId")?.let { state.copy(taskRunIds = (state.taskRunIds + it).distinct()) } ?: state
+
+    private fun typedInput(
+        payload: JsonObject,
+        state: VoiceSessionState,
+    ): VoiceSessionState {
+        val input = savedTypedInput(payload, state.captions.lastOrNull()?.id) ?: return state
+        // The saved identity is authoritative. Repeated delivery must not reorder or duplicate input.
+
+        if (state.typedInputs.any { it.messageId == input.messageId }) return state
+        return state.copy(typedInputs = state.typedInputs + input)
+    }
+
+    private fun savedTypedInput(
+        payload: JsonObject,
+        afterCaptionId: String?,
+    ): VoiceTypedInput? {
+        if (payload.string("provenance") != "typed" || payload.string("role") != "user") return null
+
+        val messageId = payload.string("messageId")?.takeIf { it.isNotBlank() } ?: return null
+        val content = payload["content"] as? JsonArray ?: return null
+        val parts = content.filterIsInstance<JsonObject>()
+        val text = parts.filter { it.string("type") == "text" }.mapNotNull { it.string("text") }.joinToString("")
+        val images = parts.filter { it.string("type") == "image" }.mapNotNull { it.string("mediaId") }.distinct()
+
+        return VoiceTypedInput(messageId, text, images, afterCaptionId).takeIf { text.isNotBlank() || images.isNotEmpty() }
+    }
+
+    private fun caption(
+        payload: JsonObject,
+        state: VoiceSessionState,
+    ): VoiceSessionState {
+        val entry = json.decodeFromJsonElement<VoiceCaptionDto>(payload.getValue("entry"))
+        val value = VoiceCaption(entry.id, entry.messageId, entry.speaker, entry.text, entry.revision, entry.index, entry.epoch)
+
+        return state.copy(captions = merge(state.captions, listOf(value)))
+    }
+
+    private fun merge(
+        existing: List<VoiceCaption>,
+        added: List<VoiceCaption>,
+    ): List<VoiceCaption> =
+        (existing + added)
+            .groupBy { it.id }
+            .values
+            .map { entries -> entries.maxBy { it.revision } }
+            .sortedBy { it.index }
+}
+
+internal fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+
+internal fun JsonObject.boolean(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull == true
+
+internal const val SAVED_VOICE_REFRESH_ERROR = "Saved voice state could not be refreshed."

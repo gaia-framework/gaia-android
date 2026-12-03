@@ -1,0 +1,231 @@
+package com.gaiaframework.gaia.feature.voice
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.model.VoiceSessionMode
+import com.gaiaframework.gaia.core.ui.GaiaExpandableTextField
+
+/** Setup choices are presentation state; starting a session still uses the call owner's permission flow. */
+@Composable
+fun VoiceSetup(
+    state: VoiceUiState,
+    onAction: (VoiceAction) -> Unit,
+    start: (VoiceSessionMode) -> Unit,
+) {
+    var translation by rememberSaveable { mutableStateOf(state.completedTranslation != null) }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        PrimaryTabRow(selectedTabIndex = if (translation) 1 else 0) {
+            Tab(!translation, onClick = { translation = false }, text = { Text(stringResource(R.string.gaia_voice_call)) })
+            Tab(translation, onClick = { translation = true }, text = { Text(stringResource(R.string.gaia_voice_translate)) })
+        }
+        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        GaiaCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (translation) {
+                    TranslationSetup(state, onAction)
+                } else {
+                    CallSetup(state, onAction)
+                }
+            }
+        }
+        Button(
+            onClick = { start(if (translation) VoiceSessionMode.Translation else VoiceSessionMode.Call) },
+            enabled = !state.loading,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(if (translation) Icons.Outlined.Translate else Icons.Outlined.Call, null)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (translation) {
+                    stringResource(
+                        R.string.gaia_voice_live_translation,
+                    )
+                } else {
+                    stringResource(R.string.gaia_voice_start_voice_call)
+                },
+            )
+        }
+        if (!translation) {
+            OutlinedButton(
+                onClick = { start(VoiceSessionMode.Inline) },
+                enabled = !state.loading,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.gaia_voice_call_in_a_conversation)) }
+        }
+    }
+}
+
+@Composable
+private fun CallSetup(
+    state: VoiceUiState,
+    onAction: (VoiceAction) -> Unit,
+) {
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    Text(stringResource(R.string.gaia_voice_call_settings), style = MaterialTheme.typography.titleMedium)
+    VoiceChoice(
+        "Provider",
+        state.selectedProvider,
+        state.models
+            .map { it.provider }
+            .distinct()
+            .map { it to it },
+    ) {
+        onAction(VoiceAction.SelectProvider(it))
+    }
+    VoiceChoice(
+        "Model",
+        state.selectedModel,
+        state.models.filter { it.provider == state.selectedProvider }.map { it.providerModel to it.displayName },
+    ) { onAction(VoiceAction.SelectModel(it)) }
+    VoiceChoice(
+        "Voice",
+        state.selectedVoice,
+        state.model
+            ?.voices
+            .orEmpty()
+            .map { it.id to it.displayName },
+    ) {
+        onAction(VoiceAction.SelectVoice(it))
+    }
+    TextButton(onClick = { advanced = !advanced }) {
+        Text(
+            if (advanced) {
+                stringResource(
+                    R.string.gaia_voice_hide_advanced_call_options,
+                )
+            } else {
+                stringResource(R.string.gaia_voice_advanced_call_options)
+            },
+        )
+    }
+    if (advanced) {
+        GaiaExpandableTextField(
+            state.instructions,
+            { onAction(VoiceAction.InstructionsChanged(it)) },
+            label = stringResource(R.string.gaia_voice_realtime_instructions),
+            enabled = !state.loading,
+        )
+        OutlinedTextField(
+            state.conversationId,
+            { onAction(VoiceAction.ConversationChanged(it)) },
+            label = { Text(stringResource(R.string.gaia_voice_conversation_id_for_inline_call)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun TranslationSetup(
+    state: VoiceUiState,
+    onAction: (VoiceAction) -> Unit,
+) {
+    state.completedTranslation?.let { text -> TranslationTranscript(text) { onAction(VoiceAction.ClearTranslation) } }
+
+    Text(stringResource(R.string.gaia_voice_live_translation), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.gaia_voice_translate_a_conversation_with_openai), style = MaterialTheme.typography.bodyMedium)
+    VoiceChoice("Translation target language", state.targetLanguage, translationLanguages) {
+        onAction(VoiceAction.TargetLanguageChanged(it))
+    }
+    VoiceSetupToggle("Noise reduction", state.noiseReductionEnabled) { onAction(VoiceAction.NoiseReductionChanged(it)) }
+    VoiceSetupToggle("Play translated audio", state.playTranslatedAudio) { onAction(VoiceAction.PlayTranslationChanged(it)) }
+}
+
+@Composable
+private fun VoiceChoice(
+    label: String,
+    selected: String,
+    choices: List<Pair<String, String>>,
+    onSelect: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        Box {
+            OutlinedButton(onClick = { expanded = true }, enabled = choices.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    choices.firstOrNull { it.first == selected }?.second ?: selected.ifBlank { "No options reported" },
+                    Modifier.weight(1f),
+                )
+                Icon(Icons.Outlined.ArrowDropDown, null)
+            }
+            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                choices.forEach { (id, title) ->
+                    DropdownMenuItem(text = { Text(title) }, onClick = {
+                        expanded = false
+                        onSelect(id)
+                    })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VoiceSetupToggle(
+    label: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f).padding(end = 12.dp))
+        Switch(checked, onCheckedChange = null)
+    }
+}
+
+private val translationLanguages =
+    listOf(
+        "es" to "Spanish",
+        "zh" to "Chinese",
+        "en" to "English",
+        "fr" to "French",
+        "de" to "German",
+        "hi" to "Hindi",
+        "id" to "Indonesian",
+        "it" to "Italian",
+        "ja" to "Japanese",
+        "ko" to "Korean",
+        "pt" to "Portuguese",
+        "ru" to "Russian",
+        "vi" to "Vietnamese",
+    )

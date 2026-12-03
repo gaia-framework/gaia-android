@@ -1,0 +1,47 @@
+package com.gaiaframework.gaia.core.domain.chat
+
+import com.gaiaframework.gaia.core.model.ConversationMessage
+import com.gaiaframework.gaia.core.model.ConversationSummary
+import com.gaiaframework.gaia.core.model.NewConversation
+
+interface ConversationRepository {
+    suspend fun conversations(): List<ConversationSummary>
+
+    suspend fun conversation(id: String): ConversationSummary
+
+    /** Canonical permission, including assistant inheritance; a read failure is not permission. */
+    suspend fun effectiveDelegationEnabled(id: String): Boolean {
+        val saved = conversation(id)
+        check(saved.id == id) { "Conversation policy identity changed." }
+        return saved.delegationEnabled
+    }
+
+    suspend fun messages(
+        id: String,
+        includeIntermediate: Boolean = true,
+    ): List<ConversationMessage>
+
+    suspend fun create(request: NewConversation): ConversationSummary
+
+    suspend fun markRead(
+        id: String,
+        throughSequence: Long? = null,
+    )
+
+    suspend fun updateInstructions(
+        id: String,
+        instructions: String,
+    )
+
+    suspend fun updateDelegation(
+        id: String,
+        enabled: Boolean,
+    )
+
+    suspend fun delete(id: String)
+
+    suspend fun rename(
+        id: String,
+        title: String,
+    )
+}

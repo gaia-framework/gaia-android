@@ -1,0 +1,131 @@
+package com.gaiaframework.gaia.feature.chats
+
+import com.gaiaframework.gaia.core.model.AppSettings
+import com.gaiaframework.gaia.core.model.ConversationSummary
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+internal val ChatsUiState.canApplyComposerDefaults: Boolean get() = selectedConversationId == null && !configurationEdited
+
+internal fun ChatsUiState.withComposerSettings(
+    settings: AppSettings,
+    initialize: Boolean,
+): ChatsUiState {
+    val apply = initialize && canApplyComposerDefaults
+    val applyEffort = apply && selectedAssistantId == null
+    return copy(
+        composerDefaults = settings,
+        selectedModel = composerDefaultModel(settings, apply, applyEffort),
+        instructions = if (apply) settings.instructions else instructions,
+        reasoningEffort = if (applyEffort) settings.reasoningEffortsByModel[settings.model] else reasoningEffort,
+        reasoningEffortOverridden =
+            reasoningEffortOverridden || (applyEffort && settings.reasoningEffortsByModel.containsKey(settings.model)),
+        showReasoning = settings.showReasoning,
+        showIntermediateMessages = settings.showIntermediateMessages,
+        showToolInvocations = settings.showToolInvocations,
+        showRunStatusAndDuration = settings.showRunStatusAndDuration,
+        selectedToolFunctions = settings.selectedToolFunctions,
+        realtimeProvider = settings.realtimeProvider,
+        realtimeModel = settings.realtimeModel,
+        realtimeVoice = settings.realtimeVoice,
+        speechVoice = settings.voice,
+    )
+}
+
+private fun ChatsUiState.composerDefaultModel(
+    settings: AppSettings,
+    apply: Boolean,
+    applyEffort: Boolean,
+): String =
+    when {
+        applyEffort -> availableChatModel(settings.model, imageCatalog)
+        apply -> settings.model
+        else -> selectedModel
+    }
+
+internal fun reduceModelSelection(
+    state: ChatsUiState,
+    model: String,
+): ChatReduction =
+    ChatReduction(
+        if (model == state.selectedModel) {
+            state
+        } else {
+            state.copy(
+                selectedModel = model,
+                reasoningEffort =
+                    state.composerDefaults.reasoningEffortsByModel[model].takeIf {
+                        state.selectedConversationId == null &&
+                            state.selectedAssistantId == null
+                    },
+                reasoningEffortOverridden =
+                    state.selectedConversationId != null ||
+                        (state.selectedAssistantId == null && state.composerDefaults.reasoningEffortsByModel.containsKey(model)),
+                configurationEdited = true,
+            )
+        },
+    )
+
+internal fun ChatsUiState.reasoningSettings(conversation: ConversationSummary): JsonObject? {
+    if (!reasoningEffortOverridden) return null
+    val settings = conversation.llmSettings.orEmpty().toMutableMap()
+    settings.remove("reasoningEffort")
+    reasoningEffort?.takeIf { it in allowedReasoningEfforts() }?.let { settings["reasoningEffort"] = JsonPrimitive(it) }
+    return JsonObject(settings)
+}
+
+internal fun ChatsUiState.newConversationSettings(): JsonObject? {
+    if (selectedAssistantId != null || !reasoningEffortOverridden) return null
+    val effort = reasoningEffort?.takeIf { it in allowedReasoningEfforts() } ?: return null
+    return JsonObject(mapOf("reasoningEffort" to JsonPrimitive(effort)))
+}
+
+/** Cold deep links can select a conversation before its list and preferences have loaded. */
+internal fun ChatsUiState.withMissingConfiguration(conversation: ConversationSummary): ChatsUiState =
+    if (configurationEdited || selectedConversationId != conversation.id || conversations.any { it.id == conversation.id }) {
+        this
+    } else {
+        applyConversationConfiguration(conversation)
+    }
+
+internal fun conversationListLoaded(
+    state: ChatsUiState,
+    conversations: List<ConversationSummary>,
+): ChatsUiState {
+    val missing = state.conversations.none { it.id == state.selectedConversationId }
+    val selected = conversations.firstOrNull { it.id == state.selectedConversationId }
+    val loaded = state.copy(conversations = conversations, isLoading = false)
+    return if (missing && selected != null && !state.configurationEdited) loaded.applyConversationConfiguration(selected) else loaded
+}
+
+private fun ChatsUiState.applyConversationConfiguration(conversation: ConversationSummary): ChatsUiState =
+    copy(
+        selectedModel = conversation.model,
+        delegationEnabled = conversation.delegationEnabled,
+        selectedAssistantId = conversation.assistantId,
+        instructions = conversation.instructions.orEmpty(),
+        reasoningEffort = conversation.reasoningEffort,
+        reasoningEffortOverridden = false,
+    )
+
+internal fun reduceAssistantSelection(
+    state: ChatsUiState,
+    id: String?,
+): ChatReduction {
+    if (state.selectedConversationId != null ||
+        (id == state.selectedAssistantId && !state.assistantPolicyUnresolved)
+    ) {
+        return ChatReduction(state)
+    }
+    return ChatReduction(
+        state.copy(
+            selectedAssistantId = id,
+            assistantDelegationEnabled = null,
+            assistantPolicyLoading = id != null,
+            reasoningEffort = state.composerDefaults.reasoningEffortsByModel[state.selectedModel].takeIf { id == null },
+            reasoningEffortOverridden = id == null && state.composerDefaults.reasoningEffortsByModel.containsKey(state.selectedModel),
+            configurationEdited = true,
+        ),
+        ChatCommand.Remote.SelectAssistant(id),
+    )
+}

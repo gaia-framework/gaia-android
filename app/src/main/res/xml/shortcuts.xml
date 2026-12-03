@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new_chat" android:enabled="true" android:icon="@drawable/ic_shortcut_chat" android:shortcutShortLabel="@string/shortcut_new_chat">
+        <intent android:action="android.intent.action.VIEW" android:data="gaia://chat/new" android:targetPackage="com.gaiaframework.gaia" android:targetClass="com.gaiaframework.gaia.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="camera_chat" android:enabled="true" android:icon="@drawable/ic_shortcut_camera" android:shortcutShortLabel="@string/shortcut_camera_chat">
+        <intent android:action="android.intent.action.VIEW" android:data="gaia://chat/camera" android:targetPackage="com.gaiaframework.gaia" android:targetClass="com.gaiaframework.gaia.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="voice_call" android:enabled="true" android:icon="@drawable/ic_shortcut_voice" android:shortcutShortLabel="@string/shortcut_voice_call">
+        <intent android:action="android.intent.action.VIEW" android:data="gaia://voice/call" android:targetPackage="com.gaiaframework.gaia" android:targetClass="com.gaiaframework.gaia.MainActivity" />
+    </shortcut>
+</shortcuts>

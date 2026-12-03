@@ -1,0 +1,70 @@
+package com.gaiaframework.gaia.core.model
+
+data class CatalogModel(
+    val id: String,
+    val name: String,
+    val type: String,
+    val supportsTools: Boolean? = null,
+    val supportsConversationalImageEditing: Boolean? = null,
+    val inputModalities: List<String> = emptyList(),
+    val outputModalities: List<String> = emptyList(),
+    val imageCapabilities: ImageModelCapabilities? = null,
+    val supportedReasoningEfforts: List<String> = emptyList(),
+)
+
+data class ImageModelCapabilities(
+    val sizes: List<String>,
+    val maxOutputImages: Int?,
+    val qualities: List<String>,
+    val backgrounds: List<String>,
+    val outputFormats: List<String>,
+    val outputCompression: Boolean,
+    val customSize: ImageCustomSize?,
+)
+
+data class ImageCustomSize(
+    val multiple: Int?,
+    val maxEdge: Int?,
+    val minPixels: Long?,
+    val maxPixels: Long?,
+    val maxAspectRatio: Double?,
+)
+
+data class ToolFunction(
+    val name: String,
+    val description: String,
+    val group: String,
+)
+
+data class ImageCatalog(
+    val chatModels: List<CatalogModel> = emptyList(),
+    val generationModels: List<CatalogModel> = emptyList(),
+    val editingModels: List<CatalogModel> = emptyList(),
+    val tools: List<ToolFunction> = emptyList(),
+    val editingEnabled: Boolean = false,
+    val maximumReferences: Int = 4,
+    val discoveryFailed: Boolean = false,
+    val editingDefaultModel: String? = null,
+)
+
+data class SavedImageReference(
+    val mediaId: String,
+    val url: String? = null,
+    val fileName: String? = null,
+    val mimeType: String? = null,
+    val fileSize: Long? = null,
+    val urlExpiresAt: String? = null,
+) {
+    fun runContent(): RunContent = RunContent(type = "image", mediaId = mediaId)
+
+    fun displayedContent(): RunContent =
+        RunContent(
+            type = "image",
+            mediaId = mediaId,
+            url = url,
+            fileName = fileName,
+            mimeType = mimeType,
+            fileSize = fileSize,
+            urlExpiresAt = urlExpiresAt,
+        )
+}

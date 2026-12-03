@@ -1,0 +1,109 @@
+package com.gaiaframework.gaia.feature.chats
+
+import com.gaiaframework.gaia.core.domain.features.RealtimeRepository
+import com.gaiaframework.gaia.core.domain.voice.VoiceRepository
+import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
+import com.gaiaframework.gaia.core.model.RealtimeProvider
+import com.gaiaframework.gaia.core.model.RealtimeVoice
+import com.gaiaframework.gaia.core.model.VoiceModel
+import com.gaiaframework.gaia.core.model.VoiceSessionState
+import com.gaiaframework.gaia.core.testing.MainDispatcherRule
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ChatVoiceDefaultsTest {
+    @get:Rule val mainDispatcherRule = MainDispatcherRule()
+
+    @Test fun inlineSubagentCapabilityDefaultsOffAndUsesTheReviewedStartConfiguration() {
+        val sessions = mockk<VoiceSessions>(relaxed = true)
+        val state =
+            ChatsUiState(selectedConversationId = "conversation", voiceModels = listOf(model("chosen", "voice")), realtimeModel = "chosen")
+        sessions.startInlineVoice(state)
+        verify { sessions.start(match { !it.supportsSubagents }) }
+        sessions.startInlineVoice(state, false)
+        verify(exactly = 2) { sessions.start(match { !it.supportsSubagents }) }
+        sessions.startInlineVoice(state, true)
+        verify(exactly = 1) { sessions.start(match { it.supportsSubagents }) }
+    }
+
+    @Test fun inheritedSettingsReachTheAdvertisedModelAndItsVoiceWhenStartingInline() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val sessions = mockk<VoiceSessions>(relaxed = true)
+            every { sessions.state } returns MutableStateFlow(VoiceSessionState())
+            val repository = mockk<VoiceRepository>()
+            val realtime = mockk<RealtimeRepository>()
+            val first = model("first", "first-voice")
+            val preferred = model("preferred", "preferred-voice")
+            coEvery { repository.models() } returns listOf(first, preferred)
+            coEvery { realtime.providers() } returns
+                listOf(RealtimeProvider("openai", true, "preferred", emptyList(), "legacy-voice", emptyList()))
+            val state = MutableStateFlow(ChatsUiState(selectedConversationId = "conversation", realtimeProvider = "openai"))
+            ChatVoiceCoordinator(sessions, repository = repository, realtimeRepository = realtime).bind(backgroundScope, state)
+            runCurrent()
+
+            assertEquals(preferred, state.value.voiceModel())
+            assertEquals("", state.value.realtimeModel)
+            assertTrue(sessions.startInlineVoice(state.value))
+            verify {
+                sessions.start(
+                    match { it.model == "preferred" && it.voice == "preferred-voice" && it.conversationId == "conversation" },
+                )
+            }
+        }
+
+    @Test fun explicitModelAndSupportedVoiceOverrideTheProviderDefault() {
+        val sessions = mockk<VoiceSessions>(relaxed = true)
+        val state =
+            ChatsUiState(
+                selectedConversationId = "conversation",
+                realtimeProvider = "openai",
+                realtimeModel = "chosen",
+                realtimeVoice = "chosen-voice",
+                voiceModels = listOf(model("preferred", "preferred-voice"), model("chosen", "chosen-voice")),
+                voiceDefaultModels = mapOf("openai" to "preferred"),
+            )
+        assertTrue(sessions.startInlineVoice(state))
+        verify { sessions.start(match { it.model == "chosen" && it.voice == "chosen-voice" }) }
+    }
+
+    @Test fun unavailableDefaultMetadataKeepsTheAvailableCallModels() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val sessions = mockk<VoiceSessions>(relaxed = true)
+            every { sessions.state } returns MutableStateFlow(VoiceSessionState())
+            val repository = mockk<VoiceRepository>()
+            val realtime = mockk<RealtimeRepository>()
+            val available = model("available", "voice")
+            coEvery { repository.models() } returns listOf(available)
+            coEvery { realtime.providers() } throws IllegalStateException("metadata unavailable")
+            val state = MutableStateFlow(ChatsUiState())
+            ChatVoiceCoordinator(sessions, repository = repository, realtimeRepository = realtime).bind(backgroundScope, state)
+            runCurrent()
+
+            assertEquals(listOf(available), state.value.voiceModels)
+            assertEquals(available, state.value.voiceModel())
+        }
+
+    private fun model(
+        id: String,
+        voice: String,
+    ) = VoiceModel(
+        id = "openai:$id",
+        displayName = id,
+        provider = "openai",
+        providerModel = id,
+        voices = listOf(RealtimeVoice(voice, voice, null, null, null)),
+        defaultVoice = voice,
+        configured = true,
+    )
+}

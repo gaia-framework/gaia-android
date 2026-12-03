@@ -1,0 +1,31 @@
+<resources>
+    <string name="gaia_shell_create">Create</string>
+    <string name="gaia_shell_assistants">Assistants</string>
+    <string name="gaia_shell_build_and_manage_specialized_assistants">Build and manage specialized assistants</string>
+    <string name="gaia_shell_prompts">Prompts</string>
+    <string name="gaia_shell_create_reusable_prompts_with_variables">Create reusable prompts with variables</string>
+    <string name="gaia_shell_speech">Speech</string>
+    <string name="gaia_shell_turn_text_into_shareable_speech">Turn text into shareable speech</string>
+    <string name="gaia_shell_media">Media</string>
+    <string name="gaia_shell_browse_generated_images_audio_and_files">Browse generated images, audio, and files</string>
+    <string name="gaia_shell_more">More</string>
+    <string name="gaia_shell_notifications">Notifications</string>
+    <string name="gaia_shell_inbox_archive_and_preferences">Inbox, archive, and preferences</string>
+    <string name="gaia_shell_integrations">Integrations</string>
+    <string name="gaia_shell_connected_provider_accounts">Connected provider accounts</string>
+    <string name="gaia_shell_connected_devices">Connected devices</string>
+    <string name="gaia_shell_fleet_events_commands_and_rules">Fleet, events, commands, and rules</string>
+    <string name="gaia_shell_memory">Memory</string>
+    <string name="gaia_shell_review_and_manage_what_gaia_remembers">Review and manage what GAIA remembers</string>
+    <string name="gaia_shell_account_access">Account access</string>
+    <string name="gaia_shell_identities_passkeys_totp_and_sessions">Identities, passkeys, TOTP, and sessions</string>
+    <string name="gaia_shell_settings">Settings</string>
+    <string name="gaia_shell_model_voice_notifications_and_status">Model, voice, notifications, and status</string>
+    <string name="gaia_shell_home">Home</string>
+    <string name="gaia_shell_chats">Chats</string>
+    <string name="gaia_shell_voice">Voice</string>
+    <string name="gaia_shell_api_keys">API keys</string>
+    <string name="gaia_shell_api_keys_description">Manage access for the CLI, SDKs and trusted apps</string>
+    <string name="gaia_shell_transcription">Transcription</string>
+    <string name="gaia_shell_transcription_description">Transcribe audio files or live microphone input</string>
+</resources>

@@ -1,0 +1,278 @@
+package com.gaiaframework.gaia.feature.voice
+
+import com.gaiaframework.gaia.core.domain.features.RealtimeRepository
+import com.gaiaframework.gaia.core.domain.features.SettingsRepository
+import com.gaiaframework.gaia.core.domain.voice.VoiceRepository
+import com.gaiaframework.gaia.core.model.AppSettings
+import com.gaiaframework.gaia.core.model.RealtimeModel
+import com.gaiaframework.gaia.core.model.RealtimeProvider
+import com.gaiaframework.gaia.core.model.RealtimeVoice
+import com.gaiaframework.gaia.core.model.VoiceModel
+import com.gaiaframework.gaia.core.model.voiceModels
+import com.gaiaframework.gaia.core.realtime.VoiceSessionConfiguration
+import com.gaiaframework.gaia.core.realtime.VoiceSessionController
+import com.gaiaframework.gaia.core.realtime.VoiceSessionMode
+import com.gaiaframework.gaia.core.realtime.VoiceSessionState
+import com.gaiaframework.gaia.core.testing.MainDispatcherRule
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.runs
+import io.mockk.verify
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class VoiceViewModelTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val repository = mockk<RealtimeRepository>()
+    private val settings = mockk<SettingsRepository>()
+    private val sessions = mockk<VoiceSessionController>()
+
+    @Test
+    fun `subagents require both the app inspector and the call review and never opt translation in`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubEnabledProvider()
+            every { sessions.start(any()) } just runs
+            coEvery { settings.update(any()) } returns Unit
+            val review = mockk<com.gaiaframework.gaia.core.domain.voice.VoiceCallReview>(relaxed = true)
+            every { review.state } returns
+                MutableStateFlow(
+                    com.gaiaframework.gaia.core.domain.voice
+                        .VoiceReviewState(),
+                )
+            every { review.supportsSubagents } returns true
+            val model = VoiceViewModel(repository, settings, sessions, review = review)
+            advanceUntilIdle()
+            model.onAction(VoiceAction.Start(VoiceSessionMode.Call, supportsSubagents = true))
+            advanceUntilIdle()
+            verify { sessions.start(match { it.supportsSubagents }) }
+            model.onAction(VoiceAction.Start(VoiceSessionMode.Call))
+            advanceUntilIdle()
+            verify { sessions.start(match { !it.supportsSubagents && it.mode == VoiceSessionMode.Call }) }
+            model.onAction(VoiceAction.Start(VoiceSessionMode.Translation, supportsSubagents = true))
+            advanceUntilIdle()
+            verify(exactly = 0) { sessions.start(match { it.supportsSubagents && it.mode == VoiceSessionMode.Translation }) }
+            every { review.supportsSubagents } returns false
+            model.onAction(VoiceAction.Start(VoiceSessionMode.Call, supportsSubagents = true))
+            advanceUntilIdle()
+            verify(exactly = 1) { sessions.start(match { it.supportsSubagents }) }
+        }
+
+    @Test
+    fun `disabled persisted provider falls back to enabled provider defaults`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            every { sessions.state } returns MutableStateFlow(VoiceSessionState())
+            coEvery { repository.providers() } returns
+                listOf(provider("disabled", false), provider("enabled", true))
+            every { settings.settings } returns
+                MutableStateFlow(
+                    AppSettings(
+                        realtimeProvider = "disabled",
+                        realtimeModel = "disabled-model",
+                        realtimeVoice = "disabled-voice",
+                    ),
+                )
+
+            val viewModel = VoiceViewModel(repository, settings, sessions)
+            advanceUntilIdle()
+
+            assertEquals("enabled", viewModel.state.value.selectedProvider)
+            assertEquals("enabled-model", viewModel.state.value.selectedModel)
+            assertEquals("enabled-voice", viewModel.state.value.selectedVoice)
+            assertFalse(viewModel.state.value.loading)
+        }
+
+    @Test
+    fun `inline call requires a conversation before starting service`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubEnabledProvider()
+            val viewModel = VoiceViewModel(repository, settings, sessions)
+            advanceUntilIdle()
+
+            viewModel.onAction(VoiceAction.Start(VoiceSessionMode.Inline))
+
+            assertEquals("Choose a conversation for an inline call.", viewModel.state.value.error)
+            verify(exactly = 0) { sessions.start(any()) }
+        }
+
+    @Test
+    fun `call start trims session values and persists selected realtime settings`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubEnabledProvider()
+            every { sessions.start(any()) } just runs
+            coEvery { settings.update(any()) } returns Unit
+            val viewModel = VoiceViewModel(repository, settings, sessions)
+            advanceUntilIdle()
+
+            viewModel.onAction(VoiceAction.InstructionsChanged(" Calm "))
+            viewModel.onAction(VoiceAction.Start(VoiceSessionMode.Call))
+            advanceUntilIdle()
+
+            verify(exactly = 1) {
+                sessions.start(
+                    VoiceSessionConfiguration(
+                        provider = "enabled",
+                        mode = VoiceSessionMode.Call,
+                        model = "enabled-model",
+                        voice = "enabled-voice",
+                        instructions = "Calm",
+                    ),
+                )
+            }
+            coVerify(exactly = 1) {
+                settings.update(
+                    match {
+                        it.realtimeProvider == "enabled" &&
+                            it.realtimeModel == "enabled-model" &&
+                            it.realtimeVoice == "enabled-voice" &&
+                            it.instructions == " Calm "
+                    },
+                )
+            }
+        }
+
+    @Test
+    fun `translation start sends a supported language code`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            every { sessions.state } returns MutableStateFlow(VoiceSessionState())
+            coEvery { repository.providers() } returns
+                listOf(provider("enabled", true), provider("openai", true))
+            every { settings.settings } returns MutableStateFlow(AppSettings(realtimeProvider = "enabled"))
+            every { sessions.start(any()) } just runs
+            coEvery { settings.update(any()) } returns Unit
+            val viewModel = VoiceViewModel(repository, settings, sessions)
+            advanceUntilIdle()
+
+            viewModel.onAction(VoiceAction.Start(VoiceSessionMode.Translation))
+            advanceUntilIdle()
+
+            verify(exactly = 1) {
+                sessions.start(
+                    match {
+                        it.mode == VoiceSessionMode.Translation &&
+                            it.targetLanguage == "es" &&
+                            it.provider == "openai" &&
+                            it.model == null
+                    },
+                )
+            }
+        }
+
+    @Test
+    fun `translation start explains when OpenAI is unavailable`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubEnabledProvider()
+            val viewModel = VoiceViewModel(repository, settings, sessions)
+            advanceUntilIdle()
+
+            viewModel.onAction(VoiceAction.Start(VoiceSessionMode.Translation))
+
+            assertEquals("OpenAI realtime translation is unavailable.", viewModel.state.value.error)
+            verify(exactly = 0) { sessions.start(any()) }
+        }
+
+    @Test
+    fun completedTranslationCanBeClearedAfterStoppingAudio() =
+        runTest {
+            stubEnabledProvider()
+            val voice =
+                MutableStateFlow(
+                    VoiceSessionState(mode = VoiceSessionMode.Translation, sourceTranscript = "Hello", translatedTranscript = "Hola"),
+                )
+            every { sessions.state } returns voice
+            every { sessions.stop() } answers { voice.value = VoiceSessionState() }
+            val model = VoiceViewModel(repository, settings, sessions)
+            advanceUntilIdle()
+            model.onAction(VoiceAction.Stop)
+            assertEquals(TranslationText("Hello", "Hola"), model.state.value.completedTranslation)
+            model.onAction(VoiceAction.ClearTranslation)
+            assertEquals(null, model.state.value.completedTranslation)
+        }
+
+    private fun stubEnabledProvider() {
+        every { sessions.state } returns MutableStateFlow(VoiceSessionState())
+        coEvery { repository.providers() } returns listOf(provider("enabled", true))
+        every { settings.settings } returns MutableStateFlow(AppSettings(realtimeProvider = "enabled"))
+    }
+
+    @Test
+    fun `catalog retains realtime default and routes Live by capability while preserving reasoning model`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubEnabledProvider()
+            val catalog = mockk<VoiceRepository>()
+            val live =
+                VoiceModel(
+                    "stable-live",
+                    "Live voice",
+                    "enabled",
+                    "voice-next",
+                    runtime = "live",
+                    protocolVersion = 1,
+                    websocketRoute = "/live",
+                    configured = true,
+                    defaultVoice = "marin",
+                    voices = listOf(RealtimeVoice("marin", "Marin", null, null, null)),
+                )
+            coEvery { catalog.models() } returns provider("enabled", true).voiceModels() + live
+            every { sessions.start(any()) } just runs
+            coEvery { settings.update(any()) } returns Unit
+            val viewModel = VoiceViewModel(repository, settings, sessions, catalog)
+            advanceUntilIdle()
+
+            assertEquals("enabled-model", viewModel.state.value.selectedModel)
+            viewModel.onAction(VoiceAction.SelectModel("voice-next"))
+            assertEquals("marin", viewModel.state.value.selectedVoice)
+            viewModel.onAction(VoiceAction.Start(VoiceSessionMode.Call))
+            advanceUntilIdle()
+            verify { sessions.start(match { it.runtime == "live" && it.catalogModelId == "stable-live" && it.voice == "marin" }) }
+            coVerify { settings.update(match { it.model == AppSettings().model }) }
+        }
+
+    @Test
+    fun `a model name containing live does not select Live protocol`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubEnabledProvider()
+            val catalog = mockk<VoiceRepository>()
+            val legacy = provider("enabled", true).voiceModels().single().copy(providerModel = "gemini-live-realtime")
+            coEvery { catalog.models() } returns listOf(legacy)
+            every { sessions.start(any()) } just runs
+            coEvery { settings.update(any()) } returns Unit
+            val viewModel = VoiceViewModel(repository, settings, sessions, catalog)
+            advanceUntilIdle()
+            viewModel.onAction(VoiceAction.Start(VoiceSessionMode.Call))
+            advanceUntilIdle()
+            verify { sessions.start(match { it.runtime == "realtime" && it.catalogModelId == null }) }
+        }
+
+    private fun provider(
+        name: String,
+        enabled: Boolean,
+    ) = RealtimeProvider(
+        name = name,
+        enabled = enabled,
+        defaultModel = "$name-model",
+        models = listOf(RealtimeModel(id = "$name-model", displayName = "$name model")),
+        defaultVoice = "$name-voice",
+        voices =
+            listOf(
+                RealtimeVoice(
+                    id = "$name-voice",
+                    displayName = "$name voice",
+                    type = null,
+                    tone = null,
+                    description = null,
+                ),
+            ),
+    )
+}

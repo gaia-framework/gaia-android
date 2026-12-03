@@ -1,0 +1,130 @@
+# Mobile tools
+
+## Set chat defaults
+
+Open **More → Settings → Model and instructions**. Tap **Default model** to search
+the server's chat models by name or identifier. Models with reasoning controls
+also show **Reasoning effort**, containing only their supported levels and
+**Model default**. Each model remembers its own effort choice on this device.
+
+Tap **Save settings** to apply the model, effort and instructions to new chats.
+The Save bar stays at the bottom while you scroll.
+Unsaved changes are marked there. Leaving Settings offers **Save**, **Discard**
+or **Cancel**; a failed save keeps the draft open for another attempt.
+Save-and-leave continues after rotation. At the root screen, confirming Back
+uses Android's normal Back behavior. If preferences save but push registration
+fails, **Save settings** remains available to retry registration without editing
+another preference.
+The chosen effort is stored when a new conversation is created and remains
+available when that conversation is reopened.
+Existing conversations and assistants retain their own configuration. **Chat
+options** can override the model and effort for an individual conversation.
+The **Show reasoning** switch only controls displaying reasoning summaries.
+
+Selectors open at the current choice and retain search and scroll position
+through rotation. They fill the phone screen and use a bounded dialog in larger
+windows. In short windows, search and Close share one row above the results.
+
+If discovery fails, retry the catalog without losing saved choices or your draft.
+An unavailable saved model stays visible until you replace it. A retired effort
+is not sent to the server; generation uses the model default.
+
+## Choose tool functions
+
+Open **More → Settings → Tools → Choose functions**. Functions are grouped by
+their parent tool. Tap a group to expand it; the count shows how many of its
+functions are selected. Search matches groups, function names and descriptions
+and opens matching groups automatically. **Selected** shows your current choices.
+Search and filters sit at the top of the scrolling list; **Done** stays visible.
+
+Each function shows its name, exact identifier and description. Use **Show
+description** to read the full description. Saved functions missing from discovery
+appear separately and remain selected unless you explicitly uncheck them.
+
+**Done** returns to Settings with your draft. Tap **Save settings** to apply it.
+These choices apply to regular chats; assistants retain their own permissions.
+Tool selections are disabled while Settings is saving.
+
+## Transcribe audio
+
+Open **Create → Transcribe**. In File mode, choose an audio file with the system
+picker or record a voice note of up to one minute. Select a configured model and
+open Options for its supported language, spelling, timestamp and speaker settings.
+Streaming file results remain provisional until the provider finishes.
+
+Live mode accepts the microphone or paced replay of an imported audio file. Replay
+does not play through the speaker. Finish turn commits a phrase on models that
+support manual commits; Stop finishes the session and waits for final text. Cancel
+ends the operation immediately and keeps text already received, marked incomplete.
+Leaving or backgrounding the screen releases capture, decoding and the connection.
+Audio is never replayed automatically after a connection failure.
+
+Copy copies the transcript text. Export text and Export JSON use the system document
+picker. JSON includes the model, completion status, languages and available segment
+or word timestamps. Imported audio and results remain in memory until the screen's
+session is discarded; the app does not create a transcript history or upload cache.
+Exports are files that you explicitly choose to save.
+
+Model availability, formats, upload limits and live behavior come from the server.
+A configured provider is required. End an active voice call before using the
+microphone for transcription.
+
+## Connected cameras
+
+Open **More → Connected devices → Cameras**. This screen controls cameras advertised
+by GAIA-connected devices; it does not publish the Android phone's camera.
+
+Choose an online device, source, quality profile and maximum stream duration. Start
+requires a ready media backend. Watch opens a receive-only viewer, muted initially.
+Closing or backgrounding that viewer disconnects this phone without stopping the
+remote stream. **Stop stream** is a separate confirmed action. A timed stream can
+continue on the server while you use another screen.
+
+On Android 17 or later, a camera service on the local network requires local-network
+permission. The viewer explains this before connecting and offers the system prompt
+or app settings if access was denied. Public cloud endpoints do not request this
+permission. This permission does not enable the phone's camera or microphone.
+
+Controls include snapshots, timed recordings and analysis. Recordings have separate
+recording, finalizing and ready states. Open saved snapshots or ready recordings in
+Library; open analysis results in their conversation. Recent sessions, recordings
+and analyses are shown in separate sections, limited to the latest 100 entries.
+Refresh checks server state after an unconfirmed action; the app does not replay
+mutations automatically.
+
+Watching, snapshots, recordings and analysis require the corresponding device,
+LiveKit/ingress/egress, storage and model services on the GAIA server. An empty source
+list means no supported camera source is currently advertised.
+
+## Device rules
+
+The Connected devices rule editor supports up to ten ordered effects. Add an effect,
+expand its card, and use its menu to move or remove it. Notification, conversation
+message, GAIA instructions, device action and camera operations share enable,
+required, delay and label controls.
+
+Device actions and camera profiles come from the selected target's capabilities.
+For any-device triggers, the choices must be supported by all matching devices.
+Typed action parameters preserve unrelated payload fields. Unsupported effects or
+conditions stay read-only and are preserved when saving other rule changes.
+Saving a rule does not run its effects; an enabled rule runs when its trigger occurs.
+
+## Chats
+
+Search filters the conversation titles already loaded on the phone. It does not
+search message bodies. Rename is available in each conversation's menu and changes
+only its title.
+
+Chat options shows Reasoning effort when the selected model advertises supported
+values. A choice applies to subsequent runs while that chat configuration remains
+open. Default removes the explicit effort override; other server conversation
+settings are preserved. Reopening the chat loads its server configuration. This is
+independent of the option to display or collapse reasoning in a response.
+
+## Personal API keys
+
+Open **More → API keys**, also linked from Account. Create a named key or revoke
+one with confirmation. The new secret is shown once, in a protected dialog. Copy is
+explicit and marks the clipboard content sensitive. Closing, leaving or backgrounding
+the dialog discards its secret. If you lose it, revoke that key and create another.
+The server may require a fresh sign-in before allowing creation.

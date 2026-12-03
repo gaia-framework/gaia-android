@@ -1,0 +1,181 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: '21'
+  # Forks and contributors have no repository variables, so builds fall back to the same
+  # non-routable placeholders as CodeQL and the release workflow. Nothing built here is published.
+  GAIA_FIREBASE_APPLICATION_ID_PRODUCTION: ${{ vars.GAIA_FIREBASE_APPLICATION_ID_PRODUCTION || '1:999999999999:android:0123456789abcdef' }}
+  GAIA_FIREBASE_API_KEY_PRODUCTION: ${{ vars.GAIA_FIREBASE_API_KEY_PRODUCTION || 'AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }}
+  GAIA_FIREBASE_PROJECT_ID_PRODUCTION: ${{ vars.GAIA_FIREBASE_PROJECT_ID_PRODUCTION || 'gaia-framework-production' }}
+  GAIA_FIREBASE_SENDER_ID_PRODUCTION: ${{ vars.GAIA_FIREBASE_SENDER_ID_PRODUCTION || '999999999999' }}
+
+jobs:
+  quality:
+    name: Quality and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Source lint compares the entire PR or push with its base commit.
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@v4
+        with:
+          # Override the action's default, which includes the obsolete SDK package "tools".
+          packages: platform-tools
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Validate source encoding
+        shell: pwsh
+        run: ./scripts/check-source-encoding.ps1
+      - name: Validate CI shell scripts
+        shell: bash
+        run: for script in scripts/ci/*.sh .github/scripts/*.sh; do bash -n "$script"; done
+      - name: Check changed Kotlin sources
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          lint_base="${PR_BASE_SHA:-${PUSH_BASE_SHA:-}}"
+          # A new branch has no previous commit, and after a force push the previous commit is gone.
+          if [[ -z "$lint_base" || "$lint_base" =~ ^0+$ ]] || ! git cat-file -e "$lint_base^{commit}" 2>/dev/null; then
+            if ! lint_base="$(git rev-parse --verify --quiet 'HEAD^')"; then
+              # The repository's root commit has no earlier version to compare with.
+              echo "::notice::Skipping changed-source lint for the root commit."
+              exit 0
+            fi
+          fi
+          ./gradlew --no-daemon --stacktrace \
+            -I scripts/changed-sources-ktlint.init.gradle \
+            "-PchangedSourcesLintBase=$lint_base" changedSourcesLint
+      - name: Architecture, formatting, analysis, lint, and tests
+        run: >-
+          ./gradlew --no-daemon --stacktrace
+          verifyModuleBoundaries ktlintCheck detekt
+          :app:lintDevelopmentDebug testDebugUnitTest
+          :app:compileDevelopmentDebugAndroidTestKotlin
+          :benchmark:compileBenchmarkReleaseKotlin
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: validation-reports
+          path: |
+            **/build/reports/**
+            **/build/test-results/**
+
+  assemble:
+    name: APK assembly
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Assemble debug and unsigned release APKs
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDevelopmentDebug :app:assembleProductionRelease
+      - name: Verify minified Proto DataStore contract
+        run: bash scripts/ci/verify-proto-r8-contract.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android-apks
+          path: app/build/outputs/apk/**/*.apk
+
+  emulator:
+    name: Emulator API 26
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Reclaim runner storage for emulator testing
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo rm -rf -- /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h /
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Install compilation SDK
+        run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Build instrumented APKs before starting the emulator
+        # Keep compilation and its worker JVMs out of the emulator's runtime budget.
+        run: >-
+          ./gradlew --no-daemon --stacktrace --max-workers=2
+          :app:assembleDevelopmentDebug :app:assembleDevelopmentDebugAndroidTest
+          :feature:chats:assembleDebugAndroidTest
+          :core:ui:assembleDebugAndroidTest
+      - name: Enable KVM
+        run: |
+          test -e /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run API 26 instrumented acceptance
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 30
+        with:
+          api-level: 26
+          target: default
+          arch: x86_64
+          # Match the maintained api26Phone device and its smaller software-rendered surface.
+          profile: pixel_2
+          cores: 2
+          ram-size: 2048M
+          disable-animations: true
+          script: bash scripts/ci/run-api26-tests.sh
+
+      - name: Upload API 26 instrumentation reports
+        uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: api26-instrumentation-reports
+          if-no-files-found: ignore
+          path: |
+            app/build/reports/androidTests/connected/**
+            app/build/outputs/androidTest-results/connected/**
+            core/ui/build/reports/androidTests/connected/**
+            core/ui/build/outputs/androidTest-results/connected/**
+            app/build/outputs/ci-diagnostics/api26/**
+            feature/chats/build/reports/androidTests/connected/**
+            feature/chats/build/outputs/androidTest-results/connected/**
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request' && vars.GAIA_CODE_SECURITY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5

@@ -1,0 +1,4 @@
+<resources>
+    <string name="gaia_catalog_clear_search">Clear search</string>
+    <string name="gaia_catalog_refresh">Refresh catalog</string>
+</resources>

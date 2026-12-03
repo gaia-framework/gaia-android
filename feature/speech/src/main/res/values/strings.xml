@@ -1,0 +1,29 @@
+<resources>
+    <string name="gaia_speech_delete_speech_clip">Delete speech clip?</string>
+    <string name="gaia_speech_delete">Delete</string>
+    <string name="gaia_speech_cancel">Cancel</string>
+    <string name="gaia_speech_rename_clip">Rename clip</string>
+    <string name="gaia_speech_clip_name">Clip name</string>
+    <string name="gaia_speech_save">Save</string>
+    <string name="gaia_speech_clear_speech_history">Clear speech history?</string>
+    <string name="gaia_speech_delete_all_description">All generated speech clips stored on this device will be deleted.</string>
+    <string name="gaia_speech_delete_all">Delete all</string>
+    <string name="gaia_speech_no_speech_clips_yet">No speech clips yet</string>
+    <string name="gaia_speech_clip_privacy_description">Generated clips stay private on this device until you choose to share them.</string>
+    <string name="gaia_speech_speech">Speech</string>
+    <string name="gaia_speech_turn_text_into_speech">Turn text into speech.</string>
+    <string name="gaia_speech_text_to_speak">Text to speak</string>
+    <string name="gaia_speech_delivery_instructions_optional">Delivery instructions (optional)</string>
+    <string name="gaia_speech_cancel_generation">Cancel generation</string>
+    <string name="gaia_speech_stop_playback">Stop playback</string>
+    <string name="gaia_speech_recent_clips">Recent clips</string>
+    <string name="gaia_speech_clear">Clear</string>
+    <string name="gaia_speech_play_clip">Play clip</string>
+    <string name="gaia_speech_share_clip">Share clip</string>
+    <string name="gaia_speech_delete_clip">Delete clip</string>
+    <string name="gaia_speech_generating">Generating…</string>
+    <string name="gaia_speech_generate_and_play">Generate and play</string>
+    <string name="gaia_speech_value_will_be_permanently_deleted_from_this_device">%1$s will be permanently deleted from this device.</string>
+    <string name="gaia_speech_voice_provider_value">Voice provider: %1$s</string>
+    <string name="gaia_speech_clip_voice_provider">%1$s · %2$s</string>
+</resources>

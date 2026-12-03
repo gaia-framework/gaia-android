@@ -1,0 +1,149 @@
+package com.gaiaframework.gaia
+
+import androidx.navigation3.runtime.NavKey
+import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class GaiaNavigationTest {
+    @Test fun confirmedBackAtRootUsesHostFallbackAndDetailBackOnlyPops() {
+        var rootBacks = 0
+        val stack: MutableList<NavKey> = mutableListOf(GaiaRoute.Settings)
+        stack.popDestination { rootBacks++ }
+        assertEquals(1, rootBacks)
+        assertEquals(listOf(GaiaRoute.Settings), stack)
+        stack.add(GaiaRoute.Account())
+        stack.popDestination { rootBacks++ }
+        assertEquals(1, rootBacks)
+        assertEquals(listOf(GaiaRoute.Settings), stack)
+    }
+
+    @Test
+    fun explicitNewChatActionsGetFreshGenerationsWhileSavedDestinationsStayStable() {
+        val request = "chat/new?assistantId=assistant"
+        assertEquals(GaiaRoute.Chat(request, 1), nativeActionRoute(request, 1))
+        assertEquals(GaiaRoute.Chat(request, 2), nativeActionRoute(request, 2))
+        assertEquals(nativeActionRoute("chat/saved", 1), nativeActionRoute("chat/saved", 2))
+    }
+
+    @Test
+    fun popDestinationKeepsRoot() {
+        val backStack: MutableList<NavKey> = mutableListOf(GaiaRoute.Home)
+
+        backStack.popDestination()
+
+        assertEquals(listOf(GaiaRoute.Home), backStack)
+    }
+
+    @Test
+    fun navigateToReusesExistingDestination() {
+        val backStack: MutableList<NavKey> =
+            mutableListOf(GaiaRoute.More, GaiaRoute.Settings, GaiaRoute.Account())
+
+        backStack.navigateTo(GaiaRoute.Settings)
+
+        assertEquals(listOf(GaiaRoute.More, GaiaRoute.Settings), backStack)
+    }
+
+    @Test
+    fun replacingTopLevelDestinationClearsDetails() {
+        val backStack: MutableList<NavKey> = mutableListOf(GaiaRoute.Chats, GaiaRoute.Chat("chat/42"))
+
+        backStack.replaceWith(GaiaRoute.Voice)
+
+        assertEquals(listOf(GaiaRoute.Voice), backStack)
+    }
+
+    @Test
+    fun repeatedChatDeepLinksRetainTheirRequestGeneration() {
+        val first = nativeDeepLinkRoute("chat/camera", generation = 1)
+        val second = nativeDeepLinkRoute("chat/camera", generation = 2)
+
+        assertEquals(GaiaRoute.Chat("chat/camera", 1), first)
+        assertEquals(GaiaRoute.Chat("chat/camera", 2), second)
+    }
+
+    @Test
+    fun initialDeepLinkIsNotAppliedTwiceButAReplacementIsApplied() {
+        assertEquals(false, shouldApplyDeepLink(initialGeneration = 41, requestGeneration = 41))
+        assertEquals(true, shouldApplyDeepLink(initialGeneration = 41, requestGeneration = 42))
+        assertEquals(true, shouldApplyDeepLink(initialGeneration = null, requestGeneration = 1))
+    }
+
+    @Test
+    fun everyProductDestinationResolvesToNativeRoute() {
+        val expected =
+            mapOf(
+                "home" to GaiaRoute.Home,
+                "chats" to GaiaRoute.Chats,
+                "voice" to GaiaRoute.Voice,
+                "create" to GaiaRoute.Create,
+                "assistants" to GaiaRoute.Assistants,
+                "prompts" to GaiaRoute.Prompts,
+                "speech" to GaiaRoute.Speech,
+                "media" to GaiaRoute.Media,
+                "notifications" to GaiaRoute.Notifications,
+                "integrations" to GaiaRoute.Integrations(),
+                "devices" to GaiaRoute.Devices,
+                "memory" to GaiaRoute.Memory,
+                "account" to GaiaRoute.Account(),
+                "settings" to GaiaRoute.Settings,
+            )
+
+        expected.forEach { (request, route) -> assertEquals(request, route, nativeGaiaRoute(request)) }
+    }
+
+    @Test
+    fun trustedGaiaWebFeatureLinksRemainInsideNativeComposeNavigation() {
+        val base = "https://chat.gaiaframework.com/"
+
+        assertEquals(GaiaRoute.Memory, trustedGaiaWebRoute("${base}memory", base))
+        assertEquals(GaiaRoute.Memory, trustedGaiaWebRoute("$base#settings/memory", base))
+        assertEquals(GaiaRoute.Account(), trustedGaiaWebRoute("$base#settings/linked-accounts", base))
+        assertEquals(GaiaRoute.Integrations(), trustedGaiaWebRoute("$base#settings/integrations", base))
+        assertEquals(GaiaRoute.Settings, trustedGaiaWebRoute("${base}settings?section=profile", base))
+        assertEquals(GaiaRoute.Media, trustedGaiaWebRoute("${base}library?sort=newest", base))
+        assertEquals(GaiaRoute.Voice, trustedGaiaWebRoute("${base}translation", base))
+        assertEquals(
+            GaiaRoute.Chat("chat/conversation-42?message=latest"),
+            trustedGaiaWebRoute("${base}conversations/conversation-42?message=latest", base),
+        )
+    }
+
+    @Test
+    fun selfHostedChatLinksFollowTheSelectedWebsiteAndPort() {
+        val selected = "https://gaia.example.test:8443/"
+
+        val config =
+            EnvironmentConfiguration(
+                name = "selfHosted",
+                apiBaseUrl = "https://api.example.test/api/v1/",
+                webBaseUrl = selected,
+                oauthClientId = "gaia-android",
+                oauthCallbackUrl = "",
+                accountAccessCallbackUrl = "",
+                integrationCallbackUrl = "",
+                confirmedIssuer = "https://api.example.test",
+            )
+        val server = AppServer(config, { null }) {}
+
+        assertEquals("gaia.example.test:8443", server.label)
+        assertEquals(GaiaRoute.Settings, server.chatRoute("${selected}settings"))
+        assertEquals(GaiaRoute.Chat("chat/qa"), server.chatRoute("${selected}conversations/qa"))
+        assertNull(server.chatRoute("https://gaia.example.test/settings"))
+        assertNull(server.chatRoute("https://connect.gaiaframework.com/settings"))
+    }
+
+    @Test
+    fun untrustedAndHostedOnlyWebLinksNeverMasqueradeAsNativeFeatureRoutes() {
+        val base = "https://chat.gaiaframework.com/"
+
+        assertNull(trustedGaiaWebRoute("https://evil.example/memory", base))
+        assertNull(trustedGaiaWebRoute("http://chat.gaiaframework.com/memory", base))
+        assertNull(trustedGaiaWebRoute("https://chat.gaiaframework.com:444/memory", base))
+        assertNull(trustedGaiaWebRoute("https://chat.gaiaframework.com/login", base))
+        assertNull(trustedGaiaWebRoute("https://chat.gaiaframework.com/memory#spoofed", base))
+        assertNull(trustedGaiaWebRoute("$base#settings/not-a-real-section", base))
+    }
+}
