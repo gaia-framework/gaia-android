@@ -73,6 +73,7 @@ object RunContentReconciliation {
             mimeType = incoming.mimeType ?: existing.mimeType,
             fileSize = incoming.fileSize ?: existing.fileSize,
             urlExpiresAt = incoming.urlExpiresAt ?: existing.urlExpiresAt,
+            editMaskMediaId = incoming.editMaskMediaId ?: existing.editMaskMediaId,
         )
 
     private fun isStale(

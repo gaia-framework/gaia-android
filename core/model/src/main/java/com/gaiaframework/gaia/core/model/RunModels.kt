@@ -22,6 +22,7 @@ data class RunContent(
     val displayArguments: JsonElement? = null,
     val displayResult: JsonElement? = null,
     val pendingApproval: PendingRunApproval? = null,
+    val editMaskMediaId: String? = null,
 )
 
 data class Run(
@@ -37,6 +38,7 @@ data class Run(
     val statusDetail: String? = null,
     val createdAt: String? = null,
     val completedAt: String? = null,
+    val triggerEditMaskMediaId: String? = null,
 )
 
 data class NewRun(
@@ -49,6 +51,7 @@ data class NewRun(
     val computerId: String? = null,
     val workspaceIds: List<String>? = null,
     val settings: JsonObject? = null,
+    val paintedDraft: PaintedImageDraft? = null,
 )
 
 data class PendingRunApproval(

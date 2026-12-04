@@ -24,7 +24,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -48,6 +48,7 @@ class NetworkImageMediaRepository
         client: OkHttpClient,
         private val context: Context,
         private val allowLoopbackHttp: Boolean,
+        private val readDeadlineMs: Long = 45_000,
     ) : ImageMediaRepository {
         // Production DI always requires HTTPS. Only explicit isolated fixture wiring enables HTTP.
         @Inject
@@ -89,7 +90,12 @@ class NetworkImageMediaRepository
                 lock.withLock {
                     reads[mediaId]?.also { it.waiters++ } ?: run {
                         check(reads.size < 32) { "Too many image requests. Try again shortly." }
-                        Read(scope.async { withTimeout(45_000) { slots.withPermit { load(mediaId) } } }).also { reads[mediaId] = it }
+                        val task =
+                            scope.async {
+                                withTimeoutOrNull(readDeadlineMs) { slots.withPermit { load(mediaId) } }
+                                    ?: throw IOException(UNAVAILABLE)
+                            }
+                        Read(task).also { reads[mediaId] = it }
                     }
                 }
             try {

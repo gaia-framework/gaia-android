@@ -10,6 +10,7 @@ data class CatalogModel(
     val outputModalities: List<String> = emptyList(),
     val imageCapabilities: ImageModelCapabilities? = null,
     val supportedReasoningEfforts: List<String> = emptyList(),
+    val supportsMask: Boolean = false,
 )
 
 data class ImageModelCapabilities(
@@ -45,6 +46,26 @@ data class ImageCatalog(
     val maximumReferences: Int = 4,
     val discoveryFailed: Boolean = false,
     val editingDefaultModel: String? = null,
+    val maxEditPixels: Int = 16_822_272,
+)
+
+data class BrushPoint(
+    val x: Float,
+    val y: Float,
+)
+
+data class MaskStroke(
+    val points: List<BrushPoint>,
+    val radius: Float,
+    val erase: Boolean,
+)
+
+// In-memory composer state. Coordinates and radius are normalized to the source image.
+class PaintedImageDraft(
+    val sourceMediaId: String,
+    val editor: String,
+    val png: ByteArray,
+    val strokes: List<MaskStroke>,
 )
 
 data class SavedImageReference(
@@ -54,6 +75,8 @@ data class SavedImageReference(
     val mimeType: String? = null,
     val fileSize: Long? = null,
     val urlExpiresAt: String? = null,
+    val editMaskMediaId: String? = null,
+    val paintedDraft: PaintedImageDraft? = null,
 ) {
     fun runContent(): RunContent = RunContent(type = "image", mediaId = mediaId)
 
@@ -66,5 +89,6 @@ data class SavedImageReference(
             mimeType = mimeType,
             fileSize = fileSize,
             urlExpiresAt = urlExpiresAt,
+            editMaskMediaId = editMaskMediaId,
         )
 }

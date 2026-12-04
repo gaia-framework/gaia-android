@@ -23,7 +23,7 @@ class NetworkImageCatalogRepositoryTest {
                             {"id":"image-only","type":"image"}],"unknown":true}""",
                     ),
                 )
-                val image = """{"id":"flare","type":"image","capabilities":{
+                val image = """{"id":"flare","type":"image","supportsMask":true,"capabilities":{
                     "sizes":["auto","1024x1024"],"qualities":["low","xhigh","max"],
                     "backgrounds":["transparent"],"outputFormats":["png","webp"],
                     "outputCompression":true,"maxOutputImages":4,"customSize":{
@@ -40,6 +40,7 @@ class NetworkImageCatalogRepositoryTest {
                 val catalog = repository(server).discover()
                 assertEquals(listOf("chat"), catalog.chatModels.map { it.id })
                 assertEquals("sunburst", catalog.editingDefaultModel)
+                assertTrue(catalog.editingModels.single().supportsMask)
                 assertEquals(2, catalog.maximumReferences)
                 assertEquals(2, catalog.tools.size)
                 assertFalse(catalog.discoveryFailed)

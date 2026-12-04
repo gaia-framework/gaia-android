@@ -85,7 +85,23 @@ internal class NativeImageLiveFixture private constructor(
             val configuration = connection.configuration
             val sessions = connection.sessions
             val client = connection.client
-            val bare = connection.bare
+            // The debug manifest permits cleartext only on numeric loopback. Filesystem storage may sign
+            // the equivalent localhost URL; change only that host on this explicitly reversed fixture port.
+            val fixturePort = java.net.URI(configuration.apiBaseUrl).port
+            val bare =
+                connection.bare
+                    .newBuilder()
+                    .addInterceptor { chain ->
+                        val original = chain.request()
+                        val url = original.url
+                        val request =
+                            if (url.scheme == "http" && url.host == "localhost" && url.port == fixturePort) {
+                                original.newBuilder().url(url.newBuilder().host("127.0.0.1").build()).build()
+                            } else {
+                                original
+                            }
+                        chain.proceed(request)
+                    }.build()
             val json = connection.json
             val retrofit = connection.retrofit
             val api = retrofit.create(GaiaApi::class.java)

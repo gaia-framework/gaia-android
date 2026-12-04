@@ -274,6 +274,7 @@ internal object ChatActionReducer {
                 persistSelection(
                     state.copy(savedImages = state.savedImages.filterNot { it.mediaId == action.id }),
                 )
+            is ChatsAction.PaintImage -> changePaintedSelection(state, action)
             ChatsAction.RetryImageDiscovery -> ChatReduction(state, ChatCommand.Remote.LoadImageCatalog)
             is ChatsAction.RemoveImage ->
                 persistSelection(state.copy(attachments = state.attachments.filterNot { it.id == action.id }))
@@ -365,6 +366,21 @@ internal object ChatActionReducer {
             return state.copy(errorMessage = "This server allows up to ${state.imageCatalog.maximumReferences} saved image references.")
         }
 
-        return state.copy(savedImages = state.savedImages + image, imageSelectionVersion = state.imageSelectionVersion + 1)
+        return state.copy(
+            savedImages = state.savedImages + image.copy(paintedDraft = null, editMaskMediaId = null),
+            imageSelectionVersion =
+                state.imageSelectionVersion + 1,
+        )
     }
+}
+
+private fun changePaintedSelection(
+    state: ChatsUiState,
+    action: ChatsAction.PaintImage,
+): ChatReduction {
+    val first = state.savedImages.firstOrNull() ?: return ChatReduction(state)
+    if (state.isSending || first.mediaId != action.imageId) return ChatReduction(state)
+    val selection = action.selection
+    if (selection != null && selection.sourceMediaId != first.mediaId) return ChatReduction(state)
+    return ChatReduction(state.copy(savedImages = listOf(first.copy(paintedDraft = selection)) + state.savedImages.drop(1)))
 }

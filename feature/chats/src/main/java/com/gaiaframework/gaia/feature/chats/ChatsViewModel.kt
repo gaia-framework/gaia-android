@@ -120,7 +120,9 @@ sealed interface ChatsAction {
 
     sealed interface Composer : ChatsAction
 
-    data class ChooseComputer(val target: ComputerTarget) : Composer
+    data class ChooseComputer(
+        val target: ComputerTarget,
+    ) : Composer
 
     sealed interface ImageComposer : Composer
 
@@ -198,6 +200,11 @@ sealed interface ChatsAction {
 
     data class RemoveSavedImage(
         val id: String,
+    ) : ImageComposer
+
+    data class PaintImage(
+        val imageId: String,
+        val selection: com.gaiaframework.gaia.core.model.PaintedImageDraft?,
     ) : ImageComposer
 
     data object RetryImageDiscovery : ImageComposer
@@ -585,17 +592,16 @@ class ChatsViewModel
             }
         }
 
-        private val sendVoice: (ChatsUiState) -> Unit = { snapshot ->
+        private val sendVoice: (ChatsUiState) -> Unit = send@{ snapshot ->
+            if (snapshot.savedImages.any { it.paintedDraft != null }) {
+                mutableState.update { it.copy(errorMessage = "End the voice call to send this painted selection in chat.") }
+                return@send
+            }
             val generation = selectionGeneration
             voice.sendText(viewModelScope, snapshot, onAccepted = {
                 if (generation == selectionGeneration) {
                     if (mutableState.value.draft == snapshot.draft) onAction(ChatsAction.DraftChanged(""))
-                    mutableState.update { state ->
-                        state.copy(
-                            attachments = state.attachments.filterNot { image -> snapshot.attachments.any { it.id == image.id } },
-                            savedImages = state.savedImages.filterNot { image -> snapshot.savedImages.any { it.mediaId == image.mediaId } },
-                        )
-                    }
+                    mutableState.update { it.withoutSentImages(snapshot) }
                     snapshot.selectedConversationId?.let(::loadMessages)
                 }
             }, onFailure = {
@@ -1095,3 +1101,9 @@ internal fun MutableStateFlow<ChatsUiState>.showError(
 
 internal fun ChatsUiState.voiceModel(): VoiceModel? =
     resolveVoiceModel(voiceModels, realtimeProvider, realtimeModel, voiceDefaultModels[realtimeProvider])
+
+private fun ChatsUiState.withoutSentImages(sent: ChatsUiState) =
+    copy(
+        attachments = attachments.filterNot { image -> sent.attachments.any { it.id == image.id } },
+        savedImages = savedImages.filterNot { image -> sent.savedImages.any { it.mediaId == image.mediaId } },
+    )

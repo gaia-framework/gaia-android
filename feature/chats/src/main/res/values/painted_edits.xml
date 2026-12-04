@@ -1,0 +1,8 @@
+<resources>
+    <string name="paint_select_area">Select area</string>
+    <string name="paint_edit_selection">Edit selection</string>
+    <string name="paint_clear_selection">Clear selection</string>
+    <string name="paint_editor">Image editor</string>
+    <string name="paint_incompatible">Choose a compatible chat model and keep the painted image first, or clear the selection.</string>
+    <string name="paint_route_hint">To paint an area, choose a chat model that supports tools and enable Image Editing.</string>
+</resources>
