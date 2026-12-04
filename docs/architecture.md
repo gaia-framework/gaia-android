@@ -6,6 +6,8 @@ GAIA Android uses a single activity and a layered, modular MVVM architecture. Na
 
 The dependency direction is UI → domain/model ← data/network. Feature ViewModels are checked by `verifyModuleBoundaries` so Android, Compose, DataStore, Retrofit, OkHttp, and Firebase imports cannot leak into business state orchestration.
 
+For text chat, the server uses the conversation's saved **Allow delegation** setting. A conversation without an override inherits its assistant's setting. The server's deployment policy must also permit delegation. Live voice negotiates subagent support separately when configuring a call.
+
 Every cohesive screen exposes immutable `UiState` through `StateFlow` and accepts typed actions. Compose collects lifecycle-aware. Transient visual state stays local and saveable; durable business work is represented by backend state and repositories. Session, environment, navigation, streaming, and realtime work use generation or ownership guards so an older continuation cannot update a newer session.
 
 GAIA content is online-first. There is no Room content cache. Proto DataStore is limited to the encrypted refresh-token envelope and explicit restoration metadata such as account/environment identifiers, settings, cursors, drafts, pending run IDs, and routes. WorkManager carries no content or credentials; it schedules network-constrained recovery from a pending run ID already held by the repository. User-created speech clips and explicitly requested temporary share/export files are the only content files written locally.
