@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Removed the legacy subagent capability header from chat runs. The server continues to apply the saved conversation or assistant setting.
+
 ## v1.0.0 - 2026-12-03
 
 The first public release of GAIA for Android: a native client for GAIA servers,

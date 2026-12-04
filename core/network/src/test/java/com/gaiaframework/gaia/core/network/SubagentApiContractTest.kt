@@ -15,6 +15,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -86,12 +87,18 @@ class SubagentApiContractTest {
         }
 
     @Test
-    fun `Run creation advertises the supported child task approval surface`() =
+    fun `chat Run creation sends the conversation ID without the legacy capability header`() =
         runBlocking {
             MockWebServer().use { server ->
                 enqueue(server, """{"runId":"parent","conversationId":"conversation","status":"queued"}""")
                 api<GaiaApi>(server).createRun(CreateRunDto("conversation", listOf(RunContentDto("text", "Delegate research"))))
-                assertEquals("subagents", server.takeRequest().getHeader("X-GAIA-Capabilities"))
+                val request = server.takeRequest()
+                assertEquals("POST", request.method)
+                assertEquals("/v1/runs", request.path)
+                assertNull(request.getHeader("X-GAIA-Capabilities"))
+                val body = json.parseToJsonElement(request.body.readUtf8()).jsonObject
+                assertEquals("conversation", body.getValue("conversationId").jsonPrimitive.content)
+                assertFalse(body.containsKey("delegation"))
             }
         }
 

@@ -19,13 +19,14 @@ import kotlinx.serialization.json.JsonElement
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
-import retrofit2.http.Headers
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-interface GaiaApi : ComputerApi, RunExecutionApi {
+interface GaiaApi :
+    ComputerApi,
+    RunExecutionApi {
     @GET("conversations")
     suspend fun conversations(): ConversationListDto
 
@@ -75,7 +76,6 @@ interface GaiaApi : ComputerApi, RunExecutionApi {
     )
 
     @POST("runs")
-    @Headers("X-GAIA-Capabilities: subagents")
     suspend fun createRun(
         @Body request: CreateRunDto,
     ): CreateRunResponseDto
