@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.1.0 - 2026-12-04
+
 - Paint a region on a saved image, choose a compatible editor, and review the selection on the original chat message.
 - Removed the legacy subagent capability header from chat runs. The server continues to apply the saved conversation or assistant setting.
 - Saved images now show an error when a download times out. Reopening the conversation retries the download.
