@@ -18,8 +18,10 @@ import com.gaiaframework.gaia.core.model.VoiceClarificationAnswerFailure
 import com.gaiaframework.gaia.core.model.VoiceClarificationContext
 import com.gaiaframework.gaia.core.network.GaiaApi
 import com.gaiaframework.gaia.core.network.dto.CreateRunDto
+import com.gaiaframework.gaia.core.network.dto.EditMaskUploadDto
 import com.gaiaframework.gaia.core.network.dto.RunContentDto
 import com.gaiaframework.gaia.core.network.dto.RunDto
+import com.gaiaframework.gaia.core.network.dto.RunImageEditSelectionDto
 import com.gaiaframework.gaia.core.network.dto.RunPolicyExtensionDto
 import com.gaiaframework.gaia.core.network.dto.ToolReferenceDto
 import com.gaiaframework.gaia.core.network.dto.VoiceClarificationAnswerDto
@@ -44,6 +46,18 @@ class NetworkRunRepository
         private val pendingRecovery = PendingRunRecovery(recoveryStore, recoveryScheduler)
 
         override suspend fun create(request: NewRun): Run {
+            val selection =
+                request.paintedDraft?.let { draft ->
+                    require(request.content.firstOrNull { it.type == "image" }?.mediaId == draft.sourceMediaId)
+                    val dataUrl =
+                        "data:image/png;base64," +
+                            java.util.Base64
+                                .getEncoder()
+                                .encodeToString(draft.png)
+                    val receipt = api.uploadEditMask(EditMaskUploadDto(draft.sourceMediaId, dataUrl))
+                    require(receipt.mediaId.isNotBlank())
+                    RunImageEditSelectionDto(draft.editor, receipt.mediaId, draft.sourceMediaId)
+                }
             val response =
                 api.createRun(
                     CreateRunDto(
@@ -56,11 +70,18 @@ class NetworkRunRepository
                         computerId = request.computerId,
                         workspaceIds = request.workspaceIds,
                         settings = request.settings,
+                        imageEditSelection = selection,
                     ),
                 )
             pendingRecovery.record(response.runId)
 
-            return Run(response.runId, response.conversationId, response.status.toRunStatus(), triggerMessageId = response.triggerMessageId)
+            return Run(
+                response.runId,
+                response.conversationId,
+                response.status.toRunStatus(),
+                triggerMessageId = response.triggerMessageId,
+                triggerEditMaskMediaId = selection?.maskMediaId,
+            )
         }
 
         override suspend fun run(id: String): Run = api.run(id).toModel()
@@ -282,6 +303,7 @@ private fun RunContentDto.toModel(): RunContent =
         status = status,
         displayArguments = displayArguments,
         displayResult = displayResult,
+        editMaskMediaId = editSelection?.maskMediaId,
         pendingApproval = pendingApproval?.let { PendingRunApproval(it.approvalRequestId, it.summary, it.gatedToolCalls) },
     )
 

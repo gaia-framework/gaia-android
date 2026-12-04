@@ -1,18 +1,29 @@
 package com.gaiaframework.gaia
 
 import android.content.ContextWrapper
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -26,6 +37,7 @@ import com.gaiaframework.gaia.feature.chats.ChatsAction
 import com.gaiaframework.gaia.feature.chats.ChatsScreen
 import com.gaiaframework.gaia.feature.chats.ChatsViewModel
 import com.gaiaframework.gaia.feature.chats.LocalComputerPicker
+import com.gaiaframework.gaia.feature.chats.LocalConversationSubagents
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,7 +55,7 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class NativeImageLiveAcceptanceTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<NativeWebSourcesFixtureActivity>()
 
     private lateinit var viewModel: ChatsViewModel
     private lateinit var fixture: NativeImageLiveFixture
@@ -82,23 +94,34 @@ class NativeImageLiveAcceptanceTest {
                 viewModel = fixture.viewModel()
                 store.put("image-acceptance", viewModel)
             }
-            compose.setContent {
-                MaterialTheme {
-                    CompositionLocalProvider(
-                        LocalImageMediaRepository provides fixture.images,
-                        LocalComputerPicker provides remember { fixture.computerPickerViewModel() },
-                    ) {
-                        ChatsScreen(
-                            initialRoute =
-                                resumeConversation?.let {
-                                    "chat/$it" + (
-                                        recoveryRun?.let { run ->
-                                            "?runId=$run"
-                                        } ?: ""
-                                    )
-                                } ?: "chat/new",
-                            viewModel = viewModel,
-                        )
+            NativeWebSourcesFixtureActivity.content = {
+                MaterialTheme(
+                    colorScheme =
+                        if (arguments.getString("nativeImageDark") == "true") {
+                            darkColorScheme()
+                        } else {
+                            lightColorScheme()
+                        },
+                ) {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        CompositionLocalProvider(
+                            LocalImageMediaRepository provides fixture.images,
+                            LocalConversationSubagents provides
+                                remember { fixture.subagentsViewModel() },
+                            LocalComputerPicker provides remember { fixture.computerPickerViewModel() },
+                        ) {
+                            ChatsScreen(
+                                initialRoute =
+                                    resumeConversation?.let {
+                                        "chat/$it" + (
+                                            recoveryRun?.let { run ->
+                                                "?runId=$run"
+                                            } ?: ""
+                                        )
+                                    } ?: "chat/new",
+                                viewModel = viewModel,
+                            )
+                        }
                     }
                 }
             }
@@ -143,6 +166,22 @@ class NativeImageLiveAcceptanceTest {
                 instrumentation.sendStatus(0, Bundle().apply { putString("nativeImagePermissionConversation", resumeConversation) })
                 return
             }
+            if (arguments.getString("nativeImageResumePaintedApproval") == "true") {
+                require(resumeConversation != null && recoveryRun != null)
+                compose.waitUntil(30_000) { viewModel.state.value.pendingApproval != null }
+                finishApprovedRun()
+                val original =
+                    viewModel.state.value.messages
+                        .filter { it.role == "user" }
+                        .flatMap { it.content }
+                        .first { it.mediaId != null }
+                assertNotNull(original.editMaskMediaId)
+                val result = latestImage()
+                assertNotEquals(original.mediaId, result.mediaId)
+                record("painted-edited", result)
+                capturePaintedStage("result")
+                return
+            }
             if (readOnly) {
                 compose.waitUntil(30_000) { imageReferences().any { it.mediaId == arguments.getString("nativeImageExpectedMedia") } }
                 assertEquals(arguments.getString("nativeImageExpectedMedia"), latestImage().mediaId)
@@ -156,6 +195,130 @@ class NativeImageLiveAcceptanceTest {
                 compose.runOnIdle { seed.split(',').forEach { viewModel.onAction(ChatsAction.UseImageForEdit(SavedImageReference(it))) } }
                 val editor = checkNotNull(arguments.getString("nativeImageEditor"))
                 val scenario = arguments.getString("nativeImageScenario")
+                if (scenario == "painted") {
+                    val source =
+                        viewModel.state.value.savedImages
+                            .single()
+                    compose
+                        .onNodeWithText(
+                            "Select area",
+                        ).assertIsDisplayed()
+                        .assertIsEnabled()
+                        .performSemanticsAction(SemanticsActions.OnClick)
+                    compose.waitUntil(30_000) {
+                        val unavailable =
+                            compose
+                                .onAllNodes(
+                                    androidx.compose.ui.test
+                                        .hasText("This image could not be opened for painting."),
+                                ).fetchSemanticsNodes()
+                                .isNotEmpty()
+                        check(!unavailable) { "Editor was opened, but source pixels could not be loaded" }
+                        compose
+                            .onAllNodes(
+                                androidx.compose.ui.test
+                                    .hasContentDescription("Image selection canvas"),
+                            ).fetchSemanticsNodes()
+                            .isNotEmpty()
+                    }
+                    val canvas = compose.onNodeWithContentDescription("Image selection canvas")
+                    canvas.performTouchInput {
+                        down(center)
+                        moveTo(
+                            center +
+                                androidx.compose.ui.geometry
+                                    .Offset(20f, 10f),
+                        )
+                        up()
+                    }
+                    compose.onNodeWithText("Apply selection").assertIsEnabled()
+                    capturePaintedStage("editor")
+                    if (arguments.getString("nativeImageRecreateEditor") == "true") {
+                        compose.activityRule.scenario.recreate()
+                        assertPaintedEditorReady()
+                        capturePaintedStage("editor-recreated")
+                        val device = UiDevice.getInstance(instrumentation)
+                        device.setOrientationLeft()
+                        try {
+                            compose.waitUntil(15_000) {
+                                compose.activity.resources.configuration.orientation ==
+                                    Configuration.ORIENTATION_LANDSCAPE
+                            }
+                            assertPaintedEditorReady()
+                            capturePaintedStage("editor-rotated")
+                        } finally {
+                            device.setOrientationNatural()
+                        }
+                        assertPaintedEditorReady()
+                    }
+                    compose.onNodeWithText("Apply selection").performClick()
+                    compose.waitUntil(15_000) {
+                        viewModel.state.value.savedImages
+                            .singleOrNull()
+                            ?.paintedDraft != null
+                    }
+                    if (viewModel.state.value.savedImages
+                            .single()
+                            .paintedDraft
+                            ?.editor != editor
+                    ) {
+                        compose.onNodeWithTag("choice-picker-Image editor").assertIsDisplayed().performClick()
+                        val choice = "choice-$editor"
+                        compose.onNodeWithTag("choice-list-Image editor").performScrollToNode(hasTestTag(choice))
+                        compose.onNodeWithTag(choice).performClick()
+                    }
+                    check(
+                        viewModel.state.value.savedImages
+                            .single()
+                            .paintedDraft
+                            ?.editor == editor,
+                    )
+                    capturePaintedStage("composer")
+                    if (arguments.getString("nativeImagePaintPreviewOnly") == "true") {
+                        compose.onNodeWithText("Edit selection").performClick()
+                        compose.waitUntil(15_000) {
+                            compose
+                                .onAllNodes(
+                                    androidx.compose.ui.test
+                                        .hasContentDescription("Image selection canvas"),
+                                ).fetchSemanticsNodes()
+                                .isNotEmpty()
+                        }
+                        compose.onNodeWithText("Apply selection").assertIsEnabled()
+                        val isGpt = editor.startsWith("openai/gpt-image-")
+                        assertEquals(
+                            isGpt,
+                            compose.onAllNodesWithText("GPT Image may change unpainted areas.").fetchSemanticsNodes().isNotEmpty(),
+                        )
+                        capturePaintedStage("editor-saved")
+                        compose.onNodeWithText("Cancel").performClick()
+                        assertNotNull(
+                            viewModel.state.value.savedImages
+                                .single()
+                                .paintedDraft,
+                        )
+                        compose.onNodeWithText("Clear selection").performClick()
+                        assertEquals(
+                            null,
+                            viewModel.state.value.savedImages
+                                .single()
+                                .paintedDraft,
+                        )
+                        return
+                    }
+                    step(
+                        "Use edit_image exactly once. Change only the painted area to bright red; keep the rest unchanged. Return one image.",
+                    )
+                    val sent =
+                        viewModel.state.value.messages.filter { it.role == "user" }.flatMap { it.content }.last {
+                            it.mediaId ==
+                                source.mediaId
+                        }
+                    assertNotNull(sent.editMaskMediaId)
+                    latestImage().also { record("painted-edited", it) }
+                    capturePaintedStage("result")
+                    return
+                }
                 val requestedChange =
                     when (scenario) {
                         "sequential" ->
@@ -230,6 +393,7 @@ class NativeImageLiveAcceptanceTest {
             assertEquals(before, latestImage().mediaId)
             assertNotNull(viewModel.state.value.selectedConversationId)
         } finally {
+            NativeWebSourcesFixtureActivity.content = null
             instrumentation.runOnMainSync { store.clear() }
             runBlocking { fixture.images.clearPrivateState() }
             fixture.close()
@@ -241,10 +405,15 @@ class NativeImageLiveAcceptanceTest {
     private fun step(prompt: String) {
         compose.onNodeWithText("Message GAIA").performTextInput(prompt)
         compose.onNodeWithContentDescription("Send message").performClick()
+        finishApprovedRun()
+    }
+
+    private fun finishApprovedRun() {
         val approved = mutableSetOf<String>()
         while (true) {
             compose.waitUntil(240_000) { viewModel.state.value.pendingApproval != null || !viewModel.state.value.isSending }
             val pending = viewModel.state.value.pendingApproval ?: break
+            if (InstrumentationRegistry.getArguments().getString("nativeImageScenario") == "painted") capturePaintedStage("approval")
             check(approved.add(pending.approvalRequestId)) { "Approval must never be replayed" }
             compose
                 .onNodeWithText("Approve")
@@ -295,6 +464,34 @@ class NativeImageLiveAcceptanceTest {
             viewModel.onAction(ChatsAction.UseImageForEdit(image))
             assertEquals(1, viewModel.state.value.savedImages.size)
             assertEquals(model, viewModel.state.value.selectedModel)
+        }
+    }
+
+    private fun assertPaintedEditorReady() {
+        compose.waitUntil(15_000) {
+            compose
+                .onAllNodes(
+                    androidx.compose.ui.test
+                        .hasContentDescription("Image selection canvas"),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        compose.onNodeWithText("Apply selection").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithText("Undo").assertIsEnabled()
+    }
+
+    private fun capturePaintedStage(stage: String) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        if (InstrumentationRegistry.getArguments().getString("nativeImageScreenshots") != "true") return
+        val dir = File(instrumentation.targetContext.cacheDir, "painted-image-screenshots").apply { mkdirs() }
+        compose.waitForIdle()
+        // The window manager animates dialogs separately from the Compose test clock.
+        instrumentation.uiAutomation.waitForIdle(450, 3_000)
+        val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+        try {
+            File(dir, "$stage.png").outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        } finally {
+            image.recycle()
         }
     }
 

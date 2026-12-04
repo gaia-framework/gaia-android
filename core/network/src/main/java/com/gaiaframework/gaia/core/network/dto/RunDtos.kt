@@ -22,6 +22,30 @@ data class RunContentDto(
     val displayArguments: JsonElement? = null,
     val displayResult: JsonElement? = null,
     val pendingApproval: PendingRunApprovalDto? = null,
+    val editSelection: EditSelectionPreviewDto? = null,
+)
+
+@Serializable
+data class EditSelectionPreviewDto(
+    val maskMediaId: String,
+)
+
+@Serializable
+data class EditMaskUploadDto(
+    val maskSourceMediaId: String,
+    val dataUrl: String,
+)
+
+@Serializable
+data class EditMaskReceiptDto(
+    val mediaId: String,
+)
+
+@Serializable
+data class RunImageEditSelectionDto(
+    val model: String,
+    val maskMediaId: String,
+    val maskSourceMediaId: String,
 )
 
 @Serializable
@@ -40,6 +64,7 @@ data class CreateRunDto(
     val computerId: String? = null,
     val workspaceIds: List<String>? = null,
     val settings: JsonObject? = null,
+    val imageEditSelection: RunImageEditSelectionDto? = null,
 )
 
 @Serializable

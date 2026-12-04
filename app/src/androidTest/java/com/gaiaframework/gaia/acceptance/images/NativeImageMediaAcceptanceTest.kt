@@ -28,6 +28,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
@@ -92,6 +93,7 @@ class NativeImageMediaAcceptanceTest {
     private lateinit var directory: File
     private lateinit var context: Context
     private lateinit var repository: NetworkImageMediaRepository
+    private lateinit var mediaClient: OkHttpClient
     private lateinit var api: MediaApi
     private var mime = "image/png"
 
@@ -157,17 +159,13 @@ class NativeImageMediaAcceptanceTest {
                     )
                 }
             }
-        repository =
-            NetworkImageMediaRepository(
-                api,
-                OkHttpClient
-                    .Builder()
-                    .dns {
-                        listOf(InetAddress.getByName("127.0.0.1"))
-                    }.sslSocketFactory(clientTls.sslSocketFactory(), clientTls.trustManager)
-                    .build(),
-                context,
-            )
+        mediaClient =
+            OkHttpClient
+                .Builder()
+                .dns { listOf(InetAddress.getByName("127.0.0.1")) }
+                .sslSocketFactory(clientTls.sslSocketFactory(), clientTls.trustManager)
+                .build()
+        repository = NetworkImageMediaRepository(api, mediaClient, context)
     }
 
     @After
@@ -561,6 +559,170 @@ class NativeImageMediaAcceptanceTest {
             compose.onNodeWithContentDescription("Close image").assertDoesNotExist()
         }
         assertEquals(1, calls.get())
+    }
+
+    @Test
+    fun timedOutSavedImageShowsAnErrorAndLoadsAfterReopening() {
+        val delayedApi =
+            object : MediaApi by api {
+                var delayNext = true
+
+                override suspend fun media(id: String): MediaDto {
+                    if (delayNext) {
+                        delayNext = false
+                        kotlinx.coroutines.awaitCancellation()
+                    }
+                    return api.media(id)
+                }
+            }
+        val slow = NetworkImageMediaRepository(delayedApi, mediaClient, context, allowLoopbackHttp = false, readDeadlineMs = 2_000)
+        val display = mutableStateOf(true)
+        try {
+            compose.setContent {
+                MaterialTheme {
+                    CompositionLocalProvider(LocalImageMediaRepository provides slow) {
+                        if (display.value) SavedImageCard(SavedImageReference("timed-out"))
+                    }
+                }
+            }
+            val error = "Image unavailable. It may have been removed or access may have changed."
+            compose.waitUntil(10_000) {
+                compose
+                    .onAllNodes(
+                        androidx.compose.ui.test
+                            .hasText(error),
+                    ).fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            compose.onNodeWithText(error).assertIsDisplayed()
+            compose.runOnIdle { display.value = false }
+            compose.waitForIdle()
+            server.enqueue(image(fixture("png")))
+            compose.runOnIdle { display.value = true }
+            compose.waitUntil(10_000) {
+                compose
+                    .onAllNodes(
+                        androidx.compose.ui.test
+                            .hasContentDescription("original.png"),
+                    ).fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            compose.onNodeWithContentDescription("original.png").assertIsDisplayed()
+        } finally {
+            runBlocking { slow.clearPrivateState() }
+        }
+    }
+
+    @Test
+    fun paintsErasesUndoesAndAppliesAnOpaqueMaskAtSourceSize() {
+        val source = android.graphics.Bitmap.createBitmap(160, 80, android.graphics.Bitmap.Config.ARGB_8888)
+        source.eraseColor(Color.GRAY)
+        val png =
+            java.io.ByteArrayOutputStream().use { bytes ->
+                source.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bytes)
+                bytes.toByteArray()
+            }
+        server.enqueue(image(png))
+        var received: ByteArray? = null
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalImageMediaRepository provides repository) {
+                    com.gaiaframework.gaia.core.ui.ImagePaintEditor(SavedImageReference("source"), 16_822_272, {}) { bytes, _ ->
+                        received =
+                            bytes
+                    }
+                }
+            }
+        }
+        val canvas = compose.onNodeWithContentDescription("Image selection canvas")
+        compose.waitUntil(10_000) {
+            compose
+                .onAllNodes(
+                    androidx.compose.ui.test
+                        .hasContentDescription("Image selection canvas"),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        compose.onNodeWithText("Apply selection").assertIsNotEnabled()
+        val minimumTouchSize = context.resources.displayMetrics.density * 48 - 1
+        for (label in listOf("Brush", "Erase", "Move", "Cancel", "Apply selection")) {
+            val target = compose.onNodeWithText(label).fetchSemanticsNode().touchBoundsInRoot
+            assertTrue("$label must be at least 48 dp tall", target.height >= minimumTouchSize)
+            assertTrue("$label must be at least 48 dp wide", target.width >= minimumTouchSize)
+        }
+
+        // Pinching in either drawing mode cancels the tentative first pointer stroke.
+        fun pinch() =
+            canvas.performTouchInput {
+                down(
+                    0,
+                    center -
+                        androidx.compose.ui.geometry
+                            .Offset(16f, 0f),
+                )
+                down(
+                    1,
+                    center +
+                        androidx.compose.ui.geometry
+                            .Offset(16f, 0f),
+                )
+                moveTo(
+                    0,
+                    center -
+                        androidx.compose.ui.geometry
+                            .Offset(26f, 0f),
+                )
+                moveTo(
+                    1,
+                    center +
+                        androidx.compose.ui.geometry
+                            .Offset(26f, 0f),
+                )
+                up(1)
+                up(0)
+            }
+        pinch()
+        compose.onNodeWithText("Apply selection").assertIsNotEnabled()
+        compose.onNodeWithText("Undo").assertIsNotEnabled()
+        compose.onNodeWithText("Erase").performClick()
+        pinch()
+        compose.onNodeWithText("Undo").assertIsNotEnabled()
+        compose.onNodeWithText("Brush").performClick()
+        canvas.performTouchInput {
+            down(center)
+            up()
+        }
+        compose.onNodeWithText("Erase").performClick()
+        compose
+            .onNodeWithContentDescription(
+                "Brush size",
+            ).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) {
+                it(0.14f)
+            }
+        canvas.performTouchInput {
+            down(center)
+            up()
+        }
+        compose.onNodeWithText("Apply selection").performClick()
+        compose.waitUntil {
+            compose
+                .onAllNodes(
+                    androidx.compose.ui.test
+                        .hasText("Paint an area before applying the selection."),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        compose.onNodeWithText("Undo").performClick()
+        compose.onNodeWithText("Move").performClick()
+        compose.onNodeWithText("Drag to pan. Pinch to zoom.").assertIsDisplayed()
+        compose.onNodeWithText("Brush").performClick()
+        compose.onNodeWithText("Apply selection").performClick()
+        compose.waitUntil(10_000) { received != null }
+        val mask = checkNotNull(received).let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        assertEquals(160, mask.width)
+        assertEquals(80, mask.height)
+        assertEquals(Color.WHITE, mask.getPixel(80, 40))
+        assertEquals(Color.BLACK, mask.getPixel(1, 1))
     }
 
     private fun fixture(format: String): ByteArray {

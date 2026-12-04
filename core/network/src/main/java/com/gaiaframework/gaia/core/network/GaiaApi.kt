@@ -5,6 +5,8 @@ import com.gaiaframework.gaia.core.network.dto.ConversationListDto
 import com.gaiaframework.gaia.core.network.dto.CreateConversationDto
 import com.gaiaframework.gaia.core.network.dto.CreateRunDto
 import com.gaiaframework.gaia.core.network.dto.CreateRunResponseDto
+import com.gaiaframework.gaia.core.network.dto.EditMaskReceiptDto
+import com.gaiaframework.gaia.core.network.dto.EditMaskUploadDto
 import com.gaiaframework.gaia.core.network.dto.EmptyDto
 import com.gaiaframework.gaia.core.network.dto.ReadConversationDto
 import com.gaiaframework.gaia.core.network.dto.RenameConversationDto
@@ -19,13 +21,14 @@ import kotlinx.serialization.json.JsonElement
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
-import retrofit2.http.Headers
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-interface GaiaApi : ComputerApi, RunExecutionApi {
+interface GaiaApi :
+    ComputerApi,
+    RunExecutionApi {
     @GET("conversations")
     suspend fun conversations(): ConversationListDto
 
@@ -74,8 +77,12 @@ interface GaiaApi : ComputerApi, RunExecutionApi {
         @Body request: RenameConversationDto,
     )
 
+    @POST("images/edits/masks")
+    suspend fun uploadEditMask(
+        @Body request: EditMaskUploadDto,
+    ): EditMaskReceiptDto
+
     @POST("runs")
-    @Headers("X-GAIA-Capabilities: subagents")
     suspend fun createRun(
         @Body request: CreateRunDto,
     ): CreateRunResponseDto

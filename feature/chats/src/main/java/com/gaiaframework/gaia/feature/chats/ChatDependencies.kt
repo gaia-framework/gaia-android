@@ -39,6 +39,16 @@ class ChatRunStarter
         private val dependencies: ChatDependencies,
     ) {
         internal suspend fun start(snapshot: ChatsUiState): ChatRunStart {
+            val painted = snapshot.savedImages.firstOrNull()?.paintedDraft
+            if (painted != null) {
+                require(
+                    snapshot.attachments.isEmpty() &&
+                        painted.sourceMediaId == snapshot.savedImages.first().mediaId &&
+                        snapshot.availablePaintEditors().any { it.id == painted.editor },
+                ) {
+                    "Choose a supported image editor and keep the painted image first, or clear the selection."
+                }
+            }
             val conversation = snapshot.selectedConversationId?.let { existingConversation(snapshot, it) } ?: createConversation(snapshot)
             val configured = snapshot.withMissingConfiguration(conversation)
             val content = runContent(configured)
@@ -48,8 +58,13 @@ class ChatRunStarter
                         conversationId = conversation.id,
                         content = content,
                         model = configured.selectedModel,
+                        paintedDraft = painted,
                         computerId = snapshot.computerTarget?.takeIf { it.conversationId == snapshot.selectedConversationId }?.computerId,
-                        workspaceIds = snapshot.computerTarget?.takeIf { it.conversationId == conversation.id }?.workspaceId?.let(::listOf),
+                        workspaceIds =
+                            snapshot.computerTarget
+                                ?.takeIf { it.conversationId == conversation.id }
+                                ?.workspaceId
+                                ?.let(::listOf),
                         instructions = configured.instructions.takeIf(String::isNotBlank),
                         settings = configured.reasoningSettings(conversation),
                         providerStreamingEnabled = configured.composerDefaults.providerStreamingEnabled,
@@ -62,7 +77,17 @@ class ChatRunStarter
                             ),
                     ),
                 )
-            return ChatRunStart(conversation, content, run.id, run.triggerMessageId, run)
+            val display =
+                content.map { item ->
+                    if (painted != null &&
+                        item.mediaId == painted.sourceMediaId
+                    ) {
+                        item.copy(editMaskMediaId = run.triggerEditMaskMediaId)
+                    } else {
+                        item
+                    }
+                }
+            return ChatRunStart(conversation, display, run.id, run.triggerMessageId, run)
         }
 
         private suspend fun existingConversation(

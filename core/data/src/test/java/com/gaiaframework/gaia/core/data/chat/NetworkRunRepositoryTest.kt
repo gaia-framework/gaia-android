@@ -94,6 +94,43 @@ class NetworkRunRepositoryTest {
             }
         }
 
+    @Test fun `painted run uploads the mask separately binds the first source and never sends mask bytes as chat input`() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val image =
+                    com.gaiaframework.gaia.core.model
+                        .RunContent("image", mediaId = "source")
+                val draft =
+                    com.gaiaframework.gaia.core.model
+                        .PaintedImageDraft("source", "editor", byteArrayOf(1, 2, 3), emptyList())
+                val request =
+                    com.gaiaframework.gaia.core.model
+                        .NewRun("chat", listOf(image), paintedDraft = draft)
+                server.enqueue(MockResponse().setBody("""{"mediaId":"mask"}"""))
+                server.enqueue(MockResponse().setBody("""{"runId":"r","conversationId":"chat","status":"queued"}"""))
+                val run = repository(server).create(request)
+                assertEquals("mask", run.triggerEditMaskMediaId)
+                val upload = server.takeRequest()
+                assertEquals("/images/edits/masks", upload.path)
+                assertEquals(
+                    Json.parseToJsonElement("""{"maskSourceMediaId":"source","dataUrl":"data:image/png;base64,AQID"}"""),
+                    Json.parseToJsonElement(upload.body.readUtf8()),
+                )
+                val create = server.takeRequest()
+                assertEquals("/runs", create.path)
+                assertEquals(
+                    Json.parseToJsonElement(
+                        """{"conversationId":"chat","content":[{"type":"image","mediaId":"source"}],
+                            "imageEditSelection":{"model":"editor","maskMediaId":"mask","maskSourceMediaId":"source"}}""",
+                    ),
+                    Json.parseToJsonElement(create.body.readUtf8()),
+                )
+                server.enqueue(MockResponse().setResponseCode(422))
+                check(runCatching { repository(server).create(request) }.isFailure)
+                assertEquals(3, server.requestCount)
+            }
+        }
+
     private fun repository(server: MockWebServer): NetworkRunRepository {
         val api =
             Retrofit
@@ -102,6 +139,11 @@ class NetworkRunRepositoryTest {
                 .addConverterFactory(Json { ignoreUnknownKeys = true }.asConverterFactory("application/json".toMediaType()))
                 .build()
                 .create(GaiaApi::class.java)
-        return NetworkRunRepository(api, mockk<RunEventStreamClient>(), mockk<RunRecoveryStore>(), mockk<RunRecoveryScheduler>())
+        return NetworkRunRepository(
+            api,
+            mockk<RunEventStreamClient>(),
+            mockk<RunRecoveryStore>(relaxed = true),
+            mockk<RunRecoveryScheduler>(relaxed = true),
+        )
     }
 }

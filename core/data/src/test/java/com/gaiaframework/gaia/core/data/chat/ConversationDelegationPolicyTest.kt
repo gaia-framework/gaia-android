@@ -8,7 +8,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Retrofit
@@ -16,17 +15,20 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 class ConversationDelegationPolicyTest {
     @Test
-    fun `explicit false overrides enabled assistant without reading inherited permission`() =
+    fun `saved conversation overrides decide delegation without reading the assistant`() =
         runBlocking {
             MockWebServer().use { server ->
-                server.enqueue(
-                    MockResponse().setBody(
-                        """{"id":"chat","title":"Chat","model":"model","assistantId":"assistant","delegation":{"enabled":false}}""",
-                    ),
-                )
-                assertFalse(repository(server).effectiveDelegationEnabled("chat"))
-                assertEquals("/api/v1/conversations/chat", server.takeRequest().path)
-                assertEquals(1, server.requestCount)
+                val repository = repository(server)
+                for (enabled in listOf(false, true)) {
+                    server.enqueue(
+                        MockResponse().setBody(
+                            """{"id":"chat","title":"Chat","model":"model","assistantId":"assistant","delegation":{"enabled":$enabled}}""",
+                        ),
+                    )
+                    assertEquals(enabled, repository.effectiveDelegationEnabled("chat"))
+                    assertEquals("/api/v1/conversations/chat", server.takeRequest().path)
+                }
+                assertEquals(2, server.requestCount)
             }
         }
 

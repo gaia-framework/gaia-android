@@ -21,7 +21,7 @@ object ImageResultProjection {
 
     fun reference(item: RunContent): SavedImageReference? =
         item.mediaId?.takeIf { it.isNotBlank() && item.type == "image" }?.let {
-            SavedImageReference(it, item.url, item.fileName, item.mimeType, item.fileSize, item.urlExpiresAt)
+            SavedImageReference(it, item.url, item.fileName, item.mimeType, item.fileSize, item.urlExpiresAt, item.editMaskMediaId)
         }
 
     fun heading(item: RunContent): String? {
