@@ -26,6 +26,7 @@ dependencies {
     api(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material3.adaptive)
     api(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.runtime.retain)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.markdown.renderer.m3)
     implementation(libs.coil.compose)

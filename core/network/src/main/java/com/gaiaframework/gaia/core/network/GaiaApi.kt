@@ -5,6 +5,8 @@ import com.gaiaframework.gaia.core.network.dto.ConversationListDto
 import com.gaiaframework.gaia.core.network.dto.CreateConversationDto
 import com.gaiaframework.gaia.core.network.dto.CreateRunDto
 import com.gaiaframework.gaia.core.network.dto.CreateRunResponseDto
+import com.gaiaframework.gaia.core.network.dto.EditMaskReceiptDto
+import com.gaiaframework.gaia.core.network.dto.EditMaskUploadDto
 import com.gaiaframework.gaia.core.network.dto.EmptyDto
 import com.gaiaframework.gaia.core.network.dto.ReadConversationDto
 import com.gaiaframework.gaia.core.network.dto.RenameConversationDto
@@ -74,6 +76,11 @@ interface GaiaApi :
         @Path("id") id: String,
         @Body request: RenameConversationDto,
     )
+
+    @POST("images/edits/masks")
+    suspend fun uploadEditMask(
+        @Body request: EditMaskUploadDto,
+    ): EditMaskReceiptDto
 
     @POST("runs")
     suspend fun createRun(

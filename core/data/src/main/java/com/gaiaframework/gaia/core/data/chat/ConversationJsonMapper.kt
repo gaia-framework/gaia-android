@@ -77,6 +77,7 @@ internal object ConversationJsonMapper {
             mimeType = value.string("mimeType"),
             fileSize = value.long("fileSize"),
             urlExpiresAt = value.string("urlExpiresAt"),
+            editMaskMediaId = (value["editSelection"] as? JsonObject)?.string("maskMediaId"),
             toolInvocationId = value.string("toolInvocationId"),
             toolId = value.string("toolId"),
             functionName = value.string("functionName"),

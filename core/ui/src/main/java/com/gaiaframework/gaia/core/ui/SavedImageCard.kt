@@ -64,6 +64,7 @@ fun SavedImageCard(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         ImagePreview(
             state,
+            reference,
             if (gallery != null) {
                 { expanded = true }
             } else {
@@ -86,23 +87,21 @@ fun SavedImageCard(
 @Composable
 private fun ImagePreview(
     state: NativeImagePresentation,
+    reference: SavedImageReference,
     enlarge: (() -> Unit)?,
 ) {
     val bitmap = state.bitmap
     when {
         bitmap != null ->
-            Image(
-                bitmap.asImageBitmap(),
-                state.fileName,
-                contentScale = ContentScale.Fit,
-                // A non-interactive thumbnail must not contribute a disabled click action to
-                // its parent Media Library card's merged accessibility node.
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 440.dp)
-                        .then(if (enlarge != null) Modifier.clickable { enlarge() } else Modifier),
-            )
+            Box(modifier = if (enlarge != null) Modifier.clickable { enlarge() } else Modifier) {
+                Image(
+                    bitmap.asImageBitmap(),
+                    state.fileName,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
+                )
+                SelectionOverlay(reference, Modifier.matchParentSize())
+            }
         state.error == null ->
             Box(Modifier.fillMaxWidth().heightIn(min = 80.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.semantics { contentDescription = "Loading image" })

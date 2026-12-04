@@ -128,3 +128,11 @@ one with confirmation. The new secret is shown once, in a protected dialog. Copy
 explicit and marks the clipboard content sensitive. Closing, leaving or backgrounding
 the dialog discards its secret. If you lose it, revoke that key and create another.
 The server may require a fresh sign-in before allowing creation.
+
+## Paint an image edit
+
+Tap **Use for edit** on a Library image or a result in chat. With an image-editing tool enabled on a tool-capable chat model, tap **Select area** on the first saved image. Paint with **Brush**, use **Erase** or **Undo** to refine the region, and pinch or pan with two fingers in either mode. Choose **Move** to pan with one finger. Tap **Apply selection**, choose the **Image editor**, describe the change and send. GAIA asks for approval before sending a painted edit to the provider.
+
+The editor keeps unfinished strokes when the phone rotates. The selection stays in memory until you send or leave the draft. The original message shows the selected area when you reopen the conversation. Servers and editors that do not advertise selection support continue to offer whole-image edits. Voice and native conversational image-generation models support their existing unpainted workflows.
+
+If a saved image takes too long to load, the app shows “Image unavailable.” Reopen the conversation to try again.

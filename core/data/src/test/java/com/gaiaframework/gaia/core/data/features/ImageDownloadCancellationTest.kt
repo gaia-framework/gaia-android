@@ -4,10 +4,12 @@ import android.content.Context
 import com.gaiaframework.gaia.core.network.MediaApi
 import com.gaiaframework.gaia.core.network.dto.MediaDto
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -23,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -31,6 +34,29 @@ import java.util.concurrent.atomic.AtomicReference
 class ImageDownloadCancellationTest {
     @get:Rule
     val directory = TemporaryFolder()
+
+    @Test
+    fun expiredReadReportsAnErrorAndTheSameImageCanBeRequestedAgain() =
+        runBlocking {
+            val api = mockk<MediaApi>()
+            val context = mockk<Context>()
+            every { context.cacheDir } returns directory.root
+            val repository = NetworkImageMediaRepository(api, OkHttpClient(), context, allowLoopbackHttp = false, readDeadlineMs = 500)
+            try {
+                coEvery { api.media("image") } coAnswers { awaitCancellation() }
+                val expired = runCatching { repository.original("image") }.exceptionOrNull()
+                assertTrue("An expired image read must report an ordinary error to the UI: $expired", expired is IOException)
+
+                val nextResponse = IOException("Fixture is offline")
+                coEvery { api.media("image") } throws nextResponse
+                val retried = runCatching { repository.original("image") }.exceptionOrNull()
+                assertTrue(retried is IOException)
+                assertEquals(nextResponse.message, retried?.message)
+                coVerify(exactly = 2) { api.media("image") }
+            } finally {
+                repository.clearPrivateState()
+            }
+        }
 
     @Test
     fun cancellationLeavesResponseClosingToTheReaderThread() =
@@ -68,6 +94,7 @@ class ImageDownloadCancellationTest {
                     val request = async(Dispatchers.Default) { repository.original("image") }
                     assertTrue("Response reading never started", body.started.await(5, TimeUnit.SECONDS))
                     withTimeout(5_000) { request.cancelAndJoin() }
+                    assertTrue(request.isCancelled)
                     body.release.countDown()
                     assertTrue("Reader did not close the body", body.closed.await(5, TimeUnit.SECONDS))
                     assertEquals("Cancellation must not close a concurrently read response", 0, body.foreignCloses.get())

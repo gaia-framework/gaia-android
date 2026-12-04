@@ -1,0 +1,18 @@
+<resources>
+    <string name="paint_gesture_hint">Paint with one finger. Pinch to zoom or pan with two.</string>
+    <string name="paint_brush">Brush</string>
+    <string name="paint_erase">Erase</string>
+    <string name="paint_move">Move</string>
+    <string name="paint_move_hint">Drag to pan. Pinch to zoom.</string>
+    <string name="paint_undo">Undo</string>
+    <string name="paint_size">Brush size</string>
+    <string name="paint_title">Select area</string>
+    <string name="paint_canvas">Image selection canvas</string>
+    <string name="paint_image_unavailable">This image could not be opened for painting.</string>
+    <string name="paint_empty">Paint an area before applying the selection.</string>
+    <string name="paint_apply">Apply selection</string>
+    <string name="paint_cancel">Cancel</string>
+    <string name="paint_overlay">Painted selection</string>
+    <string name="paint_gpt_boundary">GPT Image may change unpainted areas.</string>
+    <string name="paint_static_image">Choose a still JPEG, PNG, or WebP image to paint.</string>
+</resources>

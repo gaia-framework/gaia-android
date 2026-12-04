@@ -22,6 +22,7 @@ data class CatalogModelDto(
     val outputModalities: List<String> = emptyList(),
     val capabilities: ImageModelCapabilitiesDto? = null,
     val supportedReasoningEfforts: List<String> = emptyList(),
+    val supportsMask: Boolean = false,
 )
 
 @Serializable
@@ -72,4 +73,5 @@ data class EditingCapabilitiesDto(
 @Serializable
 data class EditingLimitsDto(
     val maxInputImages: Int = 4,
+    val maxInputPixels: Int = 16_822_272,
 )

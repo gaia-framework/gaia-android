@@ -560,6 +560,7 @@ private fun SavedImageSelections(
             }
         }
 
+        PaintedSelectionControls(state, onAction)
         val assistantTools =
             state.selectedAssistantId?.let { id ->
                 state.assistants

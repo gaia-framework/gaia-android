@@ -43,6 +43,7 @@ class NetworkImageCatalogRepository
                 maximumReferences = (editing?.limits?.maxInputImages ?: 4).coerceIn(0, 4),
                 discoveryFailed = chats == null || images == null || tools == null || editing == null,
                 editingDefaultModel = editing?.defaultModel,
+                maxEditPixels = (editing?.limits?.maxInputPixels ?: 16_822_272).coerceIn(1, 16_822_272),
             )
         }
 
@@ -69,6 +70,7 @@ class NetworkImageCatalogRepository
                     )
                 },
                 supportedReasoningEfforts = supportedReasoningEfforts,
+                supportsMask = supportsMask,
             )
 
         private suspend fun <T> safely(block: suspend () -> T): T? =
