@@ -45,6 +45,7 @@ private enum class DeviceDetailTab(
 @Composable
 internal fun DeviceDetailScreen(
     state: DevicesUiState,
+    onOpenCameras: (() -> Unit)?,
     onAction: (DevicesAction) -> Unit,
 ) {
     val device = state.selectedDevice ?: return
@@ -53,7 +54,7 @@ internal fun DeviceDetailScreen(
     BackHandler { onAction(DevicesAction.CloseDevice) }
 
     Column(Modifier.fillMaxSize()) {
-        DeviceDetailHeader(state, device, tab, { tab = it }, onAction)
+        DeviceDetailHeader(state, device, tab, { tab = it }, onOpenCameras, onAction)
         when (tab) {
             DeviceDetailTab.Overview -> DeviceSummary(state, device, onAction) { pendingMutation = it }
             DeviceDetailTab.Capabilities -> DeviceCapabilities(device)
@@ -76,6 +77,7 @@ private fun DeviceDetailHeader(
     device: ConnectedDevice,
     tab: DeviceDetailTab,
     onTab: (DeviceDetailTab) -> Unit,
+    onOpenCameras: (() -> Unit)?,
     onAction: (DevicesAction) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -89,6 +91,7 @@ private fun DeviceDetailHeader(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        DeviceCamerasButton(onOpenCameras, state.actionKey == null)
         GaiaIconButton(
             stringResource(R.string.gaia_devices_refresh_device_details),
             Icons.Outlined.Refresh,

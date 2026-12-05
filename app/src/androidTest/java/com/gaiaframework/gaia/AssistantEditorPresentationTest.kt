@@ -29,9 +29,9 @@ import org.junit.Test
 class AssistantEditorPresentationTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun lightModelAndToolChoicesKeepCustomIds() = editor(false)
+    @Test fun lightModelAndToolChoicesUseCatalog() = editor(false)
 
-    @Test fun darkModelAndToolChoicesKeepCustomIds() = editor(true)
+    @Test fun darkModelAndToolChoicesUseCatalog() = editor(true)
 
     private fun editor(dark: Boolean) {
         val repository = FixtureAssistants()
@@ -66,31 +66,23 @@ class AssistantEditorPresentationTest {
                         ?.model,
                 )
             }
-            compose.onNodeWithText("Enter model ID").performScrollTo().performClick()
-            compose.onNodeWithText("Model ID").performScrollTo().performTextReplacement("custom/model")
-            closeSoftKeyboard()
+            compose.onNodeWithText("Enter model ID").assertDoesNotExist()
+            compose.onNodeWithText("Enter tool IDs").assertDoesNotExist()
             compose.onNodeWithContentDescription("Expand Instructions").performScrollTo().performClick()
             compose.onNodeWithTag("expanded-text-input").performTextReplacement("Use the selected tools.")
             closeSoftKeyboard()
             compose.onNodeWithText("Done").performClick()
             closeSoftKeyboard()
-            compose.onNodeWithText("Enter tool IDs").performScrollTo().performClick()
-            compose.onNodeWithText("Hide tool IDs").assertIsDisplayed()
-            compose.onNodeWithText("Tool IDs").performScrollTo().performTextReplacement("custom_tool")
-            closeSoftKeyboard()
-            compose.onNodeWithText("Choose tools (1 selected)").performScrollTo().performClick()
+            compose.onNodeWithText("Choose tools (0 selected)").performScrollTo().performClick()
             compose.onNodeWithText("Search tools").performTextReplacement("catalog")
             closeSoftKeyboard()
             compose.onNodeWithTag("assistant-tool-catalog_search").performClick().assertIsOn()
-            compose.onNodeWithText("Search tools").performTextReplacement("custom_tool")
-            closeSoftKeyboard()
-            compose.onNodeWithTag("assistant-tool-custom_tool").assertIsOn()
             compose.onNodeWithContentDescription("Close tool picker").performClick()
             compose.onNodeWithText("Create").performScrollTo().performClick()
             compose.waitUntil { repository.created != null }
             compose.runOnIdle {
-                assertEquals("custom/model", repository.created?.model)
-                assertEquals(listOf("custom_tool", "catalog_search"), repository.created?.tools)
+                assertEquals("provider/catalog-model", repository.created?.model)
+                assertEquals(listOf("catalog_search"), repository.created?.tools)
             }
             compose.onNodeWithText("Start chat").performScrollTo().assertIsDisplayed()
         } finally {
