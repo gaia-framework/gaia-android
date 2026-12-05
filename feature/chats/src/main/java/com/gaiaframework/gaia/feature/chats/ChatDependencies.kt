@@ -51,6 +51,7 @@ class ChatRunStarter
             }
             val conversation = snapshot.selectedConversationId?.let { existingConversation(snapshot, it) } ?: createConversation(snapshot)
             val configured = snapshot.withMissingConfiguration(conversation)
+            require(configured.videoIssue == null) { configured.videoIssue.orEmpty() }
             val content = runContent(configured)
             val run =
                 dependencies.runs.create(
@@ -120,7 +121,7 @@ class ChatRunStarter
                 snapshot.attachments.forEach { attachment ->
                     add(
                         RunContent(
-                            type = "image",
+                            type = if (attachment.mimeType == "video/mp4") "video" else "image",
                             url = "data:${attachment.mimeType};base64,${attachment.base64}",
                         ),
                     )

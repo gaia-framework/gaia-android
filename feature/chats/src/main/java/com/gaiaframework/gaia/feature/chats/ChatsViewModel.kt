@@ -42,6 +42,19 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
 
+internal val ChatsUiState.acceptsVideo: Boolean
+    get() = imageCatalog.chatModels.any { it.id == selectedModel && "video" in it.inputModalities }
+
+internal val ChatsUiState.videoIssue: String?
+    get() =
+        when {
+            attachments.none { it.mimeType == "video/mp4" } -> null
+            attachments.size + savedImages.size > 5 -> "Select up to five attachments."
+            !acceptsVideo -> "Choose a video-capable model or remove the video to send."
+            savedImages.any { it.paintedDraft != null } -> "Clear the painted image selection or remove the video."
+            else -> null
+        }
+
 data class ChatImageAttachment(
     val id: String,
     val displayName: String,
@@ -183,6 +196,10 @@ sealed interface ChatsAction {
     data class DraftChanged(
         val value: String,
     ) : Composer
+
+    data class AttachmentError(
+        val message: String,
+    ) : ImageComposer
 
     data class AddImage(
         val name: String,

@@ -350,7 +350,10 @@ private fun NewChatIntro(state: ChatsUiState) {
     GaiaCard(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.gaia_chats_ask_gaia), style = MaterialTheme.typography.titleLarge)
-            Text(assistant?.let { "Chatting with ${it.name}" } ?: "Start with text, a photo, or both.")
+            Text(
+                assistant?.let { "Chatting with ${it.name}" }
+                    ?: if (state.acceptsVideo) "Start with a message, photo, or MP4." else "Start with text, a photo, or both.",
+            )
         }
     }
 }
@@ -387,46 +390,52 @@ private fun ChatComposer(
                 }
             }
         }
+        state.videoIssue?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         key(state.selectedConversationId) {
-            GaiaMessageInput(
-                state =
-                    MessageInputState(
-                        text = state.draft,
-                        attachmentCount = state.attachments.size + state.savedImages.size,
-                        sending = state.hasCancellableRun,
-                        canSend =
-                            (state.draft.isNotBlank() || state.attachments.isNotEmpty() || state.savedImages.isNotEmpty()) &&
-                                !state.runWriteBlocked,
-                    ),
-                actions =
-                    MessageInputActions(
-                        onTextChanged = { onAction(ChatsAction.DraftChanged(it)) },
-                        onSubmit = {
-                            onAction(
-                                if (state.hasCancellableRun
-                                ) {
-                                    ChatsAction.CancelRun
-                                } else {
-                                    ChatsAction.Send
-                                },
-                            )
-                        },
-                        onPhotos = attachments.openPicker,
-                        onCamera = attachments.openCamera,
-                    ),
-                inputModifier = Modifier.focusRequester(focus),
-            ) {
-                ComputerPicker(
-                    state.selectedConversationId,
-                    state.computerTarget,
-                    !state.isSending,
-                    { onAction(ChatsAction.ChooseComputer(it)) },
-                    onOpenDesktop,
+            ComputerPicker(
+                state,
+                { onAction(ChatsAction.ChooseComputer(it)) },
+                onOpenDesktop,
+            ) { chooseComputer, openDesktop ->
+                GaiaMessageInput(
+                    state =
+                        state.messageInputState(),
+                    actions =
+                        MessageInputActions(
+                            onTextChanged = { onAction(ChatsAction.DraftChanged(it)) },
+                            onSubmit = {
+                                onAction(
+                                    if (state.hasCancellableRun
+                                    ) {
+                                        ChatsAction.CancelRun
+                                    } else {
+                                        ChatsAction.Send
+                                    },
+                                )
+                            },
+                            onPhotos = attachments.openPicker,
+                            onVideo = attachments.openVideo.takeIf { state.acceptsVideo },
+                            onCamera = attachments.openCamera,
+                            onChooseComputer = chooseComputer,
+                            onOpenDesktop = openDesktop,
+                        ),
+                    inputModifier = Modifier.focusRequester(focus),
                 )
             }
         }
     }
 }
+
+private fun ChatsUiState.messageInputState() =
+    MessageInputState(
+        text = draft,
+        attachmentCount = attachments.size + savedImages.size,
+        sending = hasCancellableRun,
+        canSend =
+            (draft.isNotBlank() || attachments.isNotEmpty() || savedImages.isNotEmpty()) &&
+                !runWriteBlocked &&
+                videoIssue == null,
+    )
 
 @Composable
 private fun ChatError(

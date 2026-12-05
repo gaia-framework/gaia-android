@@ -268,6 +268,7 @@ internal object ChatActionReducer {
     ): ChatReduction =
 
         when (action) {
+            is ChatsAction.AttachmentError -> ChatReduction(state.copy(errorMessage = action.message))
             is ChatsAction.AddImage -> persistSelection(addImage(state, action))
             is ChatsAction.UseImageForEdit -> persistSelection(selectSavedImage(state, action.image))
             is ChatsAction.RemoveSavedImage ->
@@ -289,10 +290,11 @@ internal object ChatActionReducer {
     ): ChatReduction =
 
         when (action) {
-            ChatsAction.Send -> ChatReduction(state, ChatCommand.Remote.Send)
+            ChatsAction.Send ->
+                sendMessage(state)
             ChatsAction.CancelRun -> ChatReduction(state, ChatCommand.Remote.CancelRun)
             is ChatsAction.Approval -> reduceApproval(state, action)
-            is ChatsAction.StartInlineVoice -> ChatReduction(state, ChatCommand.Remote.StartInlineVoice(action.supportsSubagents))
+            is ChatsAction.StartInlineVoice -> startVoice(state, action)
             ChatsAction.StopInlineVoice -> ChatReduction(state, ChatCommand.Remote.StopInlineVoice)
             is ChatsAction.SpeakMessage -> ChatReduction(state, ChatCommand.Remote.SpeakMessage(action.id))
             ChatsAction.StopSpeech -> ChatReduction(state, ChatCommand.Remote.StopSpeech)
@@ -332,13 +334,24 @@ internal object ChatActionReducer {
         state: ChatsUiState,
         action: ChatsAction.AddImage,
     ): ChatsUiState {
+        val withVideo = action.mimeType == "video/mp4" || state.attachments.any { it.mimeType == "video/mp4" }
+        if (withVideo && state.attachments.size + state.savedImages.size >= 5) {
+            return state.copy(errorMessage = "A video message can include up to five attachments.")
+        }
         if (action.bytes.isEmpty() || state.attachments.size >= MAX_ATTACHMENTS) return state
 
         val encodedSize = ((action.bytes.size.toLong() + 2) / 3) * 4
 
-        if (state.attachments.sumOf { it.base64.length.toLong() } + encodedSize > MAX_ENCODED_ATTACHMENT_CHARS) {
+        if (state.attachments.sumOf { it.base64.length.toLong() } + encodedSize >
+            (if (withVideo) 24L * 1024 * 1024 else MAX_ENCODED_ATTACHMENT_CHARS)
+        ) {
             return state.copy(
-                errorMessage = "Selected photos exceed the 15 MiB total upload limit. Remove a photo or choose smaller images.",
+                errorMessage =
+                    if (withVideo) {
+                        "Video messages allow up to 18 MiB of attachments."
+                    } else {
+                        "Selected photos exceed the 15 MiB total upload limit. Remove a photo or choose smaller images."
+                    },
             )
         }
 
@@ -384,3 +397,16 @@ private fun changePaintedSelection(
     if (selection != null && selection.sourceMediaId != first.mediaId) return ChatReduction(state)
     return ChatReduction(state.copy(savedImages = listOf(first.copy(paintedDraft = selection)) + state.savedImages.drop(1)))
 }
+
+private fun startVoice(
+    state: ChatsUiState,
+    action: ChatsAction.StartInlineVoice,
+): ChatReduction =
+    if (state.attachments.any { it.mimeType == "video/mp4" }) {
+        ChatReduction(state.copy(errorMessage = "Remove the video before starting voice."))
+    } else {
+        ChatReduction(state, ChatCommand.Remote.StartInlineVoice(action.supportsSubagents))
+    }
+
+private fun sendMessage(state: ChatsUiState): ChatReduction =
+    state.videoIssue?.let { ChatReduction(state.copy(errorMessage = it)) } ?: ChatReduction(state, ChatCommand.Remote.Send)
