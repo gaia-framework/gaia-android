@@ -122,7 +122,7 @@ class ExpandedMessageEditorTest {
     }
 
     @Test fun backKeepsDraftAndEmptyEditorCannotSend() {
-        var text by mutableStateOf("First line\nSecond line")
+        var text by mutableStateOf("First line\nSecond line\nThird line")
         val sent = mutableListOf<String>()
         compose.setContent {
             GaiaTheme {
@@ -152,6 +152,8 @@ class ExpandedMessageEditorTest {
                 GaiaMessageInput(MessageInputState(text, false, true), MessageInputActions({ text = it }, {}, {}, {}))
             }
         }
+        compose.onNodeWithContentDescription("Expand message").assertDoesNotExist()
+        compose.runOnIdle { text = "First line\nSecond line" }
         compose.onNodeWithContentDescription("Expand message").assertDoesNotExist()
         compose.runOnIdle { text = "A long paragraph without explicit line breaks. ".repeat(20) }
         compose.onNodeWithContentDescription("Expand message").assertIsDisplayed().performClick()
@@ -187,7 +189,7 @@ class ExpandedMessageEditorTest {
 
     @Test fun switchingConversationClosesThePreviousEditor() {
         var owner by mutableStateOf("first")
-        var text by mutableStateOf("First draft\nSecond line")
+        var text by mutableStateOf("First draft\nSecond line\nThird line")
         compose.setContent {
             GaiaTheme {
                 key(owner) {

@@ -54,7 +54,7 @@ internal fun CompactMessageField(
         maxLines = 5,
         onTextLayout = { lines = it.lineCount },
         decorationBox = { inner ->
-            MessageFieldDecoration(value.text, interaction, if (value.text.contains('\n') || lines > 1) onExpand else null, inner)
+            MessageFieldDecoration(value.text, interaction, if (lines >= 3) onExpand else null, inner)
         },
     )
 }

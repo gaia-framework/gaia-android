@@ -66,9 +66,9 @@ class MessageComposerPresentationTest {
         }
 
         compose.onNodeWithContentDescription("Send message").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Add attachment").performClick()
+        compose.onNodeWithContentDescription("Add attachments or tools").performClick()
         compose.onNodeWithText("Photos").assertIsDisplayed().performClick()
-        compose.onNodeWithContentDescription("Add attachment").performClick()
+        compose.onNodeWithContentDescription("Add attachments or tools").performClick()
         compose.onNodeWithText("Camera").assertIsDisplayed().performClick()
         compose.onNodeWithText("Message GAIA").performTextInput("A multiline\nmessage")
         compose
@@ -77,7 +77,7 @@ class MessageComposerPresentationTest {
             .assertWidthIsAtLeast(48.dp)
             .assertHeightIsAtLeast(48.dp)
             .performClick()
-        compose.onNodeWithContentDescription("Add attachment").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Add attachments or tools").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Stop response").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(listOf("photos", "camera", "A multiline\nmessage", "stop"), actions) }
     }

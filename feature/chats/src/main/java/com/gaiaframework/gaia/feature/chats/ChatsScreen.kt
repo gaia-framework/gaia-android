@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -41,6 +42,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -187,6 +191,7 @@ internal class ChatAttachmentLaunchers(
     val openPicker: () -> Unit,
     val openCamera: () -> Unit,
     val openVoice: () -> Unit,
+    val openVideo: () -> Unit = {},
 )
 
 private data class PendingCapture(
@@ -205,6 +210,15 @@ private fun rememberAttachmentLaunchers(
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_ATTACHMENTS)) { uris ->
             uris.forEach { uri -> context.readImage(uri)?.let(onAction) }
+        }
+    val scope = rememberCoroutineScope()
+    val videoPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                scope.launch {
+                    onAction(withContext(Dispatchers.IO) { context.readVideo(uri) })
+                }
+            }
         }
     val camera =
         rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
@@ -238,7 +252,31 @@ private fun rememberAttachmentLaunchers(
             }
         },
         openVoice = startVoice,
+        openVideo = { videoPicker.launch(arrayOf("video/mp4")) },
     )
+}
+
+private fun Context.readVideo(uri: Uri): ChatsAction =
+    try {
+        if (contentResolver.getType(uri) == "video/mp4") {
+            readMp4Attachment(uri)
+        } else {
+            ChatsAction.AttachmentError("Choose an MP4 video.")
+        }
+    } catch (_: java.io.IOException) {
+        ChatsAction.AttachmentError("Could not read this video.")
+    } catch (_: SecurityException) {
+        ChatsAction.AttachmentError("Access to this video was denied.")
+    }
+
+private fun Context.readMp4Attachment(uri: Uri): ChatsAction {
+    val limit = 18 * 1024 * 1024
+    val bytes = contentResolver.openInputStream(uri)?.use { it.readUpTo(limit + 1) }
+    return when {
+        bytes == null || bytes.isEmpty() -> ChatsAction.AttachmentError("Could not read this video.")
+        bytes.size > limit -> ChatsAction.AttachmentError("Video messages allow up to 18 MiB of attachments.")
+        else -> ChatsAction.AddImage(displayName(uri) ?: "Video.mp4", "video/mp4", bytes)
+    }
 }
 
 private fun Context.readImage(

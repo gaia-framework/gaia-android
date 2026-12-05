@@ -1,6 +1,5 @@
 package com.gaiaframework.gaia.feature.chats
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -9,11 +8,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -70,11 +67,20 @@ class ComputerPickerViewModel
                 inventory = repository.list(conversation)
             }
 
-        fun lookupSelection(
+        fun restoreSelection(conversation: String?) {
+            if (conversation == null) return
+            runRequest(showError = false) {
+                inventory = repository.list(conversation)
+                openedFor = conversation
+            }
+        }
+
+        fun selectedComputerId(
             conversation: String?,
-            selected: String?,
-        ) {
-            if (selected != null && inventory == null) open(conversation)
+            current: ComputerTarget?,
+        ): String? {
+            val target = current?.takeIf { it.conversationId == conversation }
+            return if (target != null) target.computerId else inventory?.conversationComputerId
         }
 
         fun selectionLabel(selected: String?): String {
@@ -152,7 +158,10 @@ class ComputerPickerViewModel
             noDesktop = false
         }
 
-        private fun runRequest(block: suspend () -> Unit) {
+        private fun runRequest(
+            showError: Boolean = true,
+            block: suspend () -> Unit,
+        ) {
             if (busy) return
             busy = true
             error = false
@@ -163,7 +172,7 @@ class ComputerPickerViewModel
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    error = true
+                    error = showError
                 } finally {
                     busy = false
                 }
@@ -173,70 +182,63 @@ class ComputerPickerViewModel
 
 @Composable
 internal fun ComputerPicker(
-    conversation: String?,
-    current: ComputerTarget?,
-    enabled: Boolean,
+    state: ChatsUiState,
     onSelected: (ComputerTarget) -> Unit,
     onOpenDesktop: ((String) -> Unit)?,
+    composer: @Composable (choose: (() -> Unit)?, desktop: (() -> Unit)?) -> Unit,
 ) {
+    val conversation = state.selectedConversationId
+    val current = state.computerTarget
+    val enabled = !state.isSending
     key(conversation) {
         val picker =
             LocalComputerPicker.current
                 ?: hiltViewModel<ComputerPickerViewModel>(key = "computer-picker:${conversation.orEmpty()}")
         var open by remember { mutableStateOf(false) }
-        val selected = current?.takeIf { it.conversationId == conversation }?.computerId
-        LaunchedEffect(selected) { picker.lookupSelection(conversation, selected) }
-        ComputerActionsMenu(picker, ComputerTarget(conversation, selected), enabled, onOpenDesktop) {
+        val selected = picker.selectedComputerId(conversation, current)
+        LaunchedEffect(conversation) { picker.restoreSelection(conversation) }
+        val choose = {
             open = true
             picker.open(conversation)
         }
-        if (!open && (picker.noDesktop || picker.error)) {
-            AlertDialog(
-                onDismissRequest = picker::clearNotice,
-                title = { Text(if (picker.noDesktop) "No live desktop in this chat" else "Could not open the desktop") },
-                confirmButton = { TextButton(onClick = picker::clearNotice) { Text("OK") } },
+        if (selected != null) {
+            AssistChip(
+                onClick = choose,
+                enabled = enabled && !picker.busy,
+                label = {
+                    Text(
+                        picker.selectionLabel(selected),
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_composer_computer), contentDescription = null) },
             )
         }
-
-        if (open) ComputerPickerDialog(picker, conversation, current, onSelected) { open = false }
+        composer(
+            choose.takeIf { enabled && !picker.busy },
+            if (conversation != null && onOpenDesktop != null && !picker.busy) {
+                { picker.findDesktop(conversation, selected, onOpenDesktop) }
+            } else {
+                null
+            },
+        )
+        if (open) {
+            ComputerPickerDialog(picker, conversation, current, onSelected) { open = false }
+        } else {
+            ComputerNotice(picker)
+        }
     }
 }
 
 @Composable
-private fun ComputerActionsMenu(
-    picker: ComputerPickerViewModel,
-    target: ComputerTarget,
-    enabled: Boolean,
-    onOpenDesktop: ((String) -> Unit)?,
-    onChoose: () -> Unit,
-) {
-    val selected = target.computerId
-    val conversation = target.conversationId
-    var menu by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { menu = true }) {
-            Icon(painterResource(R.drawable.ic_composer_computer), contentDescription = "Computer options")
-        }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(
-                text = { Text(if (selected == null) "Choose Computer" else "Computer · ${picker.selectionLabel(selected)}") },
-                enabled = enabled && !picker.busy,
-                onClick = {
-                    menu = false
-                    onChoose()
-                },
-            )
-            if (conversation != null && onOpenDesktop != null) {
-                DropdownMenuItem(
-                    text = { Text("Open desktop") },
-                    enabled = !picker.busy,
-                    onClick = {
-                        menu = false
-                        picker.findDesktop(conversation, selected, onOpenDesktop)
-                    },
-                )
-            }
-        }
+private fun ComputerNotice(picker: ComputerPickerViewModel) {
+    if (picker.noDesktop || picker.error) {
+        AlertDialog(
+            onDismissRequest = picker::clearNotice,
+            title = { Text(if (picker.noDesktop) "No live desktop in this chat" else "Could not open the desktop") },
+            confirmButton = { TextButton(onClick = picker::clearNotice) { Text("OK") } },
+        )
     }
 }
 

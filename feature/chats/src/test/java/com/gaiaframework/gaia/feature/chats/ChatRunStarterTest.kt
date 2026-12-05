@@ -221,6 +221,45 @@ class ChatRunStarterTest {
             )
         }
 
+    @Test
+    fun `MP4 survives model switches and serializes alongside images only on a video model`() =
+        runTest {
+            val conv = conversation().copy(model = "video-model")
+            val catalog =
+                ImageCatalog(
+                    chatModels =
+                        listOf(
+                            CatalogModel("video-model", "Video", "llm", inputModalities = listOf("text", "image", "video")),
+                            CatalogModel("text-model", "Text", "llm", inputModalities = listOf("text")),
+                        ),
+                )
+            val attachments =
+                listOf(
+                    ChatImageAttachment("clip", "sample.mp4", "video/mp4", "AAAA"),
+                    ChatImageAttachment("photo", "sample.jpg", "image/jpeg", "/9j/2Q=="),
+                )
+            val draft =
+                ChatsUiState(
+                    conversations = listOf(conv),
+                    selectedConversationId = conv.id,
+                    selectedModel = conv.model,
+                    attachments = attachments,
+                    imageCatalog = catalog,
+                )
+            assertTrue(draft.copy(imageCatalog = ImageCatalog()).videoIssue != null)
+            val incompatible = draft.copy(selectedModel = "text-model")
+            assertTrue(incompatible.videoIssue != null)
+            assertTrue(runCatching { starter.start(incompatible) }.isFailure)
+            val restored = incompatible.copy(selectedModel = conv.model)
+            assertEquals(null, restored.videoIssue)
+            val request = slot<NewRun>()
+            coEvery { drafts.clear() } returns Unit
+            coEvery { runs.create(capture(request)) } returns Run("run", conv.id, RunStatus.QUEUED)
+            starter.start(restored)
+            assertEquals(listOf("video", "image"), request.captured.content.map { it.type })
+            assertEquals(listOf("data:video/mp4;base64,AAAA", "data:image/jpeg;base64,/9j/2Q=="), request.captured.content.map { it.url })
+        }
+
     private fun conversation() =
         ConversationSummary(
             id = "conversation-1",
