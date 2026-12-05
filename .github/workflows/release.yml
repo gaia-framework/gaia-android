@@ -144,3 +144,11 @@ jobs:
             exit 0
           fi
           gh release create "$TAG" --target "$REVISION" --title "GAIA Android $TAG" --notes-file "$RUNNER_TEMP/notes.md"
+
+  sync-develop:
+    needs: github-release
+    if: github.event_name == 'pull_request' && github.event.pull_request.merged
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: gaia-framework/.github/.github/workflows/sync-release.yml@66e45b91257aa3bbf0b8c35f3366330efc283ef1
