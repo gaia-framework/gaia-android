@@ -21,7 +21,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,21 +49,11 @@ internal fun AssistantToolChoices(
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
-    var manual by rememberSaveable { mutableStateOf(false) }
     OutlinedButton(enabled = !state.busy, onClick = {
         focus.clearFocus()
         open = true
     }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.gaia_assistants_choose_tools_value_selected, draft.toolIds().size))
-    }
-    TextButton(enabled = !state.busy, onClick = { manual = !manual }) {
-        Text(
-            if (manual) stringResource(R.string.gaia_assistants_hide_tool_ids) else stringResource(R.string.gaia_assistants_enter_tool_ids),
-        )
-    }
-    if (manual) {
-        Text(stringResource(R.string.gaia_assistants_separate_multiple_ids_with_commas), style = MaterialTheme.typography.bodySmall)
-        DraftField("Tool IDs", draft.tools, enabled = !state.busy) { onAction(AssistantsAction.UpdateDraft(draft.copy(tools = it))) }
     }
     if (open && !state.busy) {
         AssistantToolDialog(draft.toolIds(), state.catalog.tools, { open = false }) { ids ->

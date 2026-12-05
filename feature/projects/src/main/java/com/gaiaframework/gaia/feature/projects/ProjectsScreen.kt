@@ -9,9 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -27,11 +31,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.model.Project
 
 @Composable
@@ -120,7 +126,7 @@ private fun ProjectActions.Header(error: String?) {
     Text(project?.name ?: "Projects", style = MaterialTheme.typography.headlineMedium)
     if (project != null) {
         Text(
-            if (project.memoryMode == "project-only") "Project-only context" else "Default context"
+            if (project.memoryMode == "project-only") "Project-only context" else "Default context",
         )
         if (project.instructions.isNotBlank()) {
             var expanded by remember(project.id) { mutableStateOf(false) }
@@ -176,18 +182,21 @@ private fun ProjectActions.Toolbar() {
 @Composable
 private fun ProjectActions.SectionAction(project: Project) {
     when (state.section) {
-        ProjectSection.KNOWLEDGE -> Button(onClick = { pickFile(project.id) }, enabled = !state.busy) {
-            Text("Upload reference")
-        }
-        ProjectSection.MEMORIES -> Button(onClick = { openDialog("memory") }, enabled = !state.busy) {
-            Text("Add memory")
-        }
-        ProjectSection.CHATS -> Button(
-            onClick = { model.choices(true) { openDialog("chat") } },
-            enabled = !state.busy,
-        ) {
-            Text("New chat")
-        }
+        ProjectSection.KNOWLEDGE ->
+            Button(onClick = { pickFile(project.id) }, enabled = !state.busy) {
+                Text("Upload reference")
+            }
+        ProjectSection.MEMORIES ->
+            Button(onClick = { openDialog("memory") }, enabled = !state.busy) {
+                Text("Add memory")
+            }
+        ProjectSection.CHATS ->
+            Button(
+                onClick = { model.choices(true) { openDialog("chat") } },
+                enabled = !state.busy,
+            ) {
+                Text("New chat")
+            }
     }
 }
 
@@ -204,11 +213,15 @@ private fun ProjectActions.folders(scope: androidx.compose.foundation.lazy.LazyL
         }
         val matches = state.projects.filter { it.name.contains(ui.search.trim(), true) }
         items(matches, key = { it.id }) { row ->
-            ListItem(
-                headlineContent = { Text(row.name) },
-                supportingContent = { if (row.pinned) Text("Pinned") },
-                modifier = Modifier.clickable(enabled = !state.busy) { model.select(row.id) },
-            )
+            GaiaCard(modifier = Modifier.fillMaxWidth()) {
+                ListItem(
+                    headlineContent = { Text(row.name) },
+                    supportingContent = if (row.pinned) ({ Text("Pinned") }) else null,
+                    trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = !state.busy) { model.select(row.id) },
+                )
+            }
         }
         if (matches.isEmpty() && !state.busy && state.error == null) {
             item { Text(if (state.projects.isEmpty()) "No projects yet." else "No matching projects.") }
@@ -272,7 +285,7 @@ private fun ProjectActions.entries(scope: androidx.compose.foundation.lazy.LazyL
                         "No references in this project."
                     } else {
                         "No saved memories in this project."
-                    }
+                    },
                 )
             }
         }

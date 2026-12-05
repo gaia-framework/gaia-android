@@ -12,10 +12,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -88,22 +84,12 @@ private fun AssistantModelChoice(
     state: AssistantsUiState,
     onAction: (AssistantsAction) -> Unit,
 ) {
-    var manual by rememberSaveable { mutableStateOf(false) }
-    if (manual) {
-        DraftField("Model ID", draft.model, enabled = !state.busy) { onAction(AssistantsAction.UpdateDraft(draft.copy(model = it))) }
-    } else {
-        GaiaChoicePicker(
-            "Model",
-            draft.model,
-            state.catalog.chatModels.map { GaiaChoice(it.id, it.name, it.id) },
-            enabled = !state.busy,
-        ) { onAction(AssistantsAction.UpdateDraft(draft.copy(model = it))) }
-    }
-    TextButton(enabled = !state.busy, onClick = { manual = !manual }) {
-        Text(
-            if (manual) stringResource(R.string.gaia_assistants_browse_models) else stringResource(R.string.gaia_assistants_enter_model_id),
-        )
-    }
+    GaiaChoicePicker(
+        "Model",
+        draft.model,
+        state.catalog.chatModels.map { GaiaChoice(it.id, it.name, it.id) },
+        enabled = !state.busy,
+    ) { onAction(AssistantsAction.UpdateDraft(draft.copy(model = it))) }
 }
 
 @Composable

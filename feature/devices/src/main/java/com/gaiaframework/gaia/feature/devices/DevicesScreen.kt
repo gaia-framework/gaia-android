@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -36,21 +37,17 @@ fun DevicesScreen(
     viewModel: DevicesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize()) {
-        if (state.ruleEditor == null) {
-            TextButton({
-                onAction(state.selectedDevice?.id?.let { "cameras/$it" } ?: "cameras")
-            }, Modifier.align(Alignment.End).padding(horizontal = 16.dp), enabled = state.actionKey == null) {
-                Text(stringResource(R.string.camera_title))
-            }
-        }
-        Box(Modifier.weight(1f)) { DevicesContent(state, viewModel::onAction) }
-    }
+    DevicesContent(
+        state,
+        onOpenCameras = { onAction(state.selectedDevice?.id?.let { "cameras/$it" } ?: "cameras") },
+        onAction = viewModel::onAction,
+    )
 }
 
 @Composable
 fun DevicesContent(
     state: DevicesUiState,
+    onOpenCameras: (() -> Unit)? = null,
     onAction: (DevicesAction) -> Unit,
 ) {
     val holder = rememberSaveableStateHolder()
@@ -63,16 +60,18 @@ fun DevicesContent(
                 }
             state.selectedDevice != null && maxWidth >= 840.dp ->
                 Row(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(0.4f)) { holder.SaveableStateProvider("fleet") { DeviceFleet(state, onAction) } }
+                    Box(Modifier.weight(0.4f)) { holder.SaveableStateProvider("fleet") { DeviceFleet(state, null, onAction) } }
                     Box(Modifier.weight(0.6f)) {
-                        holder.SaveableStateProvider("detail-${state.selectedDevice.id}") { DeviceDetailScreen(state, onAction) }
+                        holder.SaveableStateProvider(
+                            "detail-${state.selectedDevice.id}",
+                        ) { DeviceDetailScreen(state, onOpenCameras, onAction) }
                     }
                 }
             state.selectedDevice != null ->
                 holder.SaveableStateProvider("detail-${state.selectedDevice.id}") {
-                    DeviceDetailScreen(state, onAction)
+                    DeviceDetailScreen(state, onOpenCameras, onAction)
                 }
-            else -> holder.SaveableStateProvider("fleet") { DeviceFleet(state, onAction) }
+            else -> holder.SaveableStateProvider("fleet") { DeviceFleet(state, onOpenCameras, onAction) }
         }
     }
     state.rotatedCredential?.let { RotatedCredentialDialog(it.deviceKey, onAction) }
@@ -81,10 +80,11 @@ fun DevicesContent(
 @Composable
 private fun DeviceFleet(
     state: DevicesUiState,
+    onOpenCameras: (() -> Unit)?,
     onAction: (DevicesAction) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
-        DeviceFleetHeader(state, onAction)
+        DeviceFleetHeader(state, onOpenCameras, onAction)
         DeviceFleetTabs(state.tab, onAction)
         state.error?.let { DeviceError(it, onAction) }
         when {
@@ -97,6 +97,7 @@ private fun DeviceFleet(
 @Composable
 private fun DeviceFleetHeader(
     state: DevicesUiState,
+    onOpenCameras: (() -> Unit)?,
     onAction: (DevicesAction) -> Unit,
 ) {
     Row(
@@ -115,6 +116,7 @@ private fun DeviceFleetHeader(
                 style = MaterialTheme.typography.labelMedium,
             )
         }
+        DeviceCamerasButton(onOpenCameras, state.actionKey == null)
         GaiaIconButton(
             stringResource(R.string.gaia_devices_refresh_devices),
             Icons.Outlined.Refresh,
@@ -122,6 +124,16 @@ private fun DeviceFleetHeader(
             enabled =
                 state.actionKey == null,
         )
+    }
+}
+
+@Composable
+internal fun DeviceCamerasButton(
+    onOpenCameras: (() -> Unit)?,
+    enabled: Boolean,
+) {
+    if (onOpenCameras != null) {
+        GaiaIconButton(stringResource(R.string.camera_title), Icons.Outlined.Videocam, onOpenCameras, enabled = enabled)
     }
 }
 

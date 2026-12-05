@@ -3,6 +3,13 @@
 All notable changes to GAIA for Android are recorded here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## v1.3.0 - 2026-12-05
+
+- Watch the [Friday rehearsal walkthrough](docs/android-demo.md) from the README.
+
+- Project rows use the same themed cards and navigation chevrons as connected devices.
+- Choose assistant models and tools from the server catalog. Open connected-device cameras beside Refresh in the fleet and device headers.
+
 ## v1.2.0 - 2026-12-05
 
 - Centered the add and send controls beside multiline chat drafts.
