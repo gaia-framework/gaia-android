@@ -3,6 +3,8 @@
 All notable changes to GAIA for Android are recorded here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
 ## v1.3.0 - 2026-12-05
 
 - Watch the [Friday rehearsal walkthrough](docs/android-demo.md) from the README.
