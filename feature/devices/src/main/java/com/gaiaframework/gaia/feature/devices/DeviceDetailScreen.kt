@@ -56,9 +56,7 @@ internal fun DeviceDetailScreen(
     Column(Modifier.fillMaxSize()) {
         DeviceDetailHeader(state, device, onOpenCameras, onAction)
         DeviceDetailTabs(tab) { tab = it }
-        if (state.detailLoading || state.actionKey != null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        state.error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
-        state.detailError?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
+        DeviceDetailStatus(state)
         when (tab) {
             DeviceDetailTab.Overview -> DeviceSummary(state, device, onAction) { pendingMutation = it }
             DeviceDetailTab.Capabilities -> DeviceCapabilities(device)
@@ -113,6 +111,13 @@ private fun DeviceDetailTabs(
             Tab(selected = item == tab, onClick = { onTab(item) }, text = { Text(item.title) })
         }
     }
+}
+
+@Composable
+private fun DeviceDetailStatus(state: DevicesUiState) {
+    if (state.detailLoading || state.actionKey != null) LinearProgressIndicator(Modifier.fillMaxWidth())
+    state.error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
+    state.detailError?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
 }
 
 @Composable
