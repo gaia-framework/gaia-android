@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.2.0 - 2026-12-05
+
 - Centered the add and send controls beside multiline chat drafts.
 
 - Play chat videos in-app. Choose a computer from the + menu, see the selection above the input, and expand drafts of three or more lines.
