@@ -3,6 +3,8 @@
 All notable changes to GAIA for Android are recorded here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
 ## v1.2.0 - 2026-12-05
 
 - Centered the add and send controls beside multiline chat drafts.
