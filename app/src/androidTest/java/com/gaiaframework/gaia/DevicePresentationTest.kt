@@ -80,7 +80,7 @@ class DevicePresentationTest {
                         ),
                     ),
             )
-        compose.setContent { GaiaTheme { DevicesContent(state.value, actions::add) } }
+        compose.setContent { GaiaTheme { DevicesContent(state.value, onAction = actions::add) } }
         compose.onNodeWithText("Revoke enrollment").assertDoesNotExist()
         compose.onNodeWithText("Test enrollment").performClick()
         compose.onNodeWithText("Expires").assertIsDisplayed()

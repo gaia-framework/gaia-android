@@ -409,7 +409,7 @@ class AssistantsViewModelTest {
         }
 
     @Test
-    fun `catalog failure permits manual creation and retry keeps the draft`() =
+    fun `retrying catalog discovery preserves the unfinished draft`() =
         runTest(mainDispatcherRule.dispatcher) {
             coEvery { repository.assistants() } returns emptyList()
             val catalogs = mockk<ImageCatalogRepository>()
@@ -419,7 +419,7 @@ class AssistantsViewModelTest {
             viewModel.onAction(AssistantsAction.New)
             advanceUntilIdle()
             assertTrue(viewModel.state.value.catalog.discoveryFailed)
-            val draft = AssistantDraft(name = "Custom", model = "custom/model", instructions = "Test", tools = "custom_tool")
+            val draft = AssistantDraft(name = "Friday coach", instructions = "Check the rehearsal time.")
             viewModel.onAction(AssistantsAction.UpdateDraft(draft))
             viewModel.onAction(AssistantsAction.RetryCatalog)
             advanceUntilIdle()

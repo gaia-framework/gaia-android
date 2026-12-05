@@ -45,6 +45,7 @@ private enum class DeviceDetailTab(
 @Composable
 internal fun DeviceDetailScreen(
     state: DevicesUiState,
+    onOpenCameras: (() -> Unit)?,
     onAction: (DevicesAction) -> Unit,
 ) {
     val device = state.selectedDevice ?: return
@@ -53,7 +54,9 @@ internal fun DeviceDetailScreen(
     BackHandler { onAction(DevicesAction.CloseDevice) }
 
     Column(Modifier.fillMaxSize()) {
-        DeviceDetailHeader(state, device, tab, { tab = it }, onAction)
+        DeviceDetailHeader(state, device, onOpenCameras, onAction)
+        DeviceDetailTabs(tab) { tab = it }
+        DeviceDetailStatus(state)
         when (tab) {
             DeviceDetailTab.Overview -> DeviceSummary(state, device, onAction) { pendingMutation = it }
             DeviceDetailTab.Capabilities -> DeviceCapabilities(device)
@@ -74,8 +77,7 @@ internal fun DeviceDetailScreen(
 private fun DeviceDetailHeader(
     state: DevicesUiState,
     device: ConnectedDevice,
-    tab: DeviceDetailTab,
-    onTab: (DeviceDetailTab) -> Unit,
+    onOpenCameras: (() -> Unit)?,
     onAction: (DevicesAction) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -89,6 +91,7 @@ private fun DeviceDetailHeader(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        DeviceCamerasButton(onOpenCameras, state.actionKey == null)
         GaiaIconButton(
             stringResource(R.string.gaia_devices_refresh_device_details),
             Icons.Outlined.Refresh,
@@ -96,11 +99,22 @@ private fun DeviceDetailHeader(
             enabled = !state.detailLoading && state.actionKey == null,
         )
     }
+}
+
+@Composable
+private fun DeviceDetailTabs(
+    tab: DeviceDetailTab,
+    onTab: (DeviceDetailTab) -> Unit,
+) {
     PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 8.dp) {
         DeviceDetailTab.entries.forEach { item ->
             Tab(selected = item == tab, onClick = { onTab(item) }, text = { Text(item.title) })
         }
     }
+}
+
+@Composable
+private fun DeviceDetailStatus(state: DevicesUiState) {
     if (state.detailLoading || state.actionKey != null) LinearProgressIndicator(Modifier.fillMaxWidth())
     state.error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
     state.detailError?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }

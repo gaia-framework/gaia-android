@@ -1,0 +1,47 @@
+1
+00:00:00,000 --> 00:00:06,000
+Open the Friday rehearsal project.
+
+2
+00:00:06,000 --> 00:00:13,000
+Create a coach for the five-minute demo.
+
+3
+00:00:13,000 --> 00:00:19,000
+Give the coach custom instructions for speaking time and questions.
+
+4
+00:00:19,000 --> 00:00:25,000
+Choose the calculator as the assistant’s tool.
+
+5
+00:00:25,000 --> 00:00:33,000
+Save the coach and start a chat.
+
+6
+00:00:33,000 --> 00:00:40,000
+Ask how much speaking time remains after questions.
+
+7
+00:00:40,000 --> 00:00:50,000
+Review the tool inputs and approve the subtraction.
+
+8
+00:00:50,000 --> 00:00:55,000
+The coach confirms 210 seconds of speaking time.
+
+9
+00:00:55,000 --> 00:01:06,000
+Play the rehearsal clip in the Android app.
+
+10
+00:01:06,000 --> 00:01:11,000
+Check the reminder for Friday morning.
+
+11
+00:01:11,000 --> 00:01:17,000
+Check the connection to a virtual Raspberry Pi.
+
+12
+00:01:17,000 --> 00:01:26,000
+Open its temperature event. The simulated sensor reports 22.4 °C.

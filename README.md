@@ -2,6 +2,11 @@
 
 Native Android access to GAIA conversations, assistants, voice, creation tools, notifications, integrations, connected devices, memory, and account security.
 
+<a href="docs/android-demo.md">
+  <img src="docs/media/android-demo-cover.jpg" width="560" alt="GAIA for Android preparing a Friday demo in the native chat app">
+  <br>Watch the Android walkthrough (1:26)
+</a>
+
 ## About
 
 GAIA for Android is a native client for GAIA servers, including self-hosted ones. Product features use native Compose screens and GAIA APIs. Only primary GAIA sign-in, provider authorization that requires a browser, and explicitly external content leave the app; Microsoft and other hosted account links go through the server's Account Access pages. Releases are source-only: each [GitHub release](../../releases) has notes but no APK, so build the app as described below. This repository contains no billing or Play Store integration.
