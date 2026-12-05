@@ -143,7 +143,11 @@ private suspend fun resolveVideoUri(
     mediaId: String?,
     fallback: String?,
 ): Uri {
-    val value = if (mediaId != null && repository != null) repository.media(mediaId).previewUrl else fallback
+    if (mediaId != null && repository != null) {
+        // The repository enforces the installation delivery policy, including development loopback.
+        return Uri.parse(requireNotNull(repository.media(mediaId).previewUrl))
+    }
+    val value = fallback
     require(!value.isNullOrEmpty())
     val uri = Uri.parse(value)
     require(
