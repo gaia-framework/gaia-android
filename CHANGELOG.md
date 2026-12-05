@@ -5,6 +5,12 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Centered the add and send controls beside multiline chat drafts.
+
+- Play chat videos in-app. Choose a computer from the + menu, see the selection above the input, and expand drafts of three or more lines.
+
+- Attach MP4 videos in chat when the selected model supports video. A model switch preserves the clip and prompt until you choose a compatible model or remove the clip.
+
 ## v1.1.0 - 2026-12-04
 
 - Paint a region on a saved image, choose a compatible editor, and review the selection on the original chat message.

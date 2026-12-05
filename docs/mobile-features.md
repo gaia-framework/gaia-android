@@ -111,6 +111,10 @@ Saving a rule does not run its effects; an enabled rule runs when its trigger oc
 
 ## Chats
 
+Choose **+ → Attach MP4** with a video-capable model. A video message can carry up to five attachments totaling 18 MiB. Switching to a model without video keeps the draft and explains how to send it. Once the clip is sent, you can continue with another model and return to a video-capable model to inspect the original. Tap **Play video** to watch the clip in GAIA. Back returns to the same conversation.
+
+Use **+ → Choose computer** to select where tools run. Tap the selected computer above the input to change it or return to the default. **Expand message** appears when a draft reaches three lines.
+
 Search filters the conversation titles already loaded on the phone. It does not
 search message bodies. Rename is available in each conversation's menu and changes
 only its title.

@@ -10,6 +10,14 @@ interface ImageCatalogApi {
     @GET("models")
     suspend fun models(
         @Query("type") type: String,
+        @retrofit2.http.Header("Accept") accept: String? =
+            if (type ==
+                "llm"
+            ) {
+                "application/vnd.gaia.model-catalog+json, application/json;q=0.9"
+            } else {
+                null
+            },
     ): ModelCatalogDto
 
     @GET("tools")

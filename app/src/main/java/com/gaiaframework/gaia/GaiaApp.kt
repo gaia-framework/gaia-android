@@ -43,9 +43,10 @@ import com.gaiaframework.gaia.core.model.SavedImageReference
 import com.gaiaframework.gaia.core.model.shouldClearPrivateMedia
 import com.gaiaframework.gaia.core.ui.LocalImageEditDraft
 import com.gaiaframework.gaia.core.ui.LocalImageMediaRepository
-import com.gaiaframework.gaia.core.ui.rememberHostedAuthTab
 import com.gaiaframework.gaia.core.ui.LocalNavigationGuard
 import com.gaiaframework.gaia.core.ui.LocalOpenToolSettings
+import com.gaiaframework.gaia.core.ui.LocalVideoMediaRepository
+import com.gaiaframework.gaia.core.ui.rememberHostedAuthTab
 import com.gaiaframework.gaia.core.ui.voice.LocalVoiceSubagentInspector
 import com.gaiaframework.gaia.feature.account.AccountScreen
 import com.gaiaframework.gaia.feature.assistants.AssistantsScreen
@@ -104,6 +105,7 @@ internal fun GaiaApp(
         GoogleIntegrationSessionScope(sessionGeneration = (sessionState as? AuthSessionState.SignedIn)?.sessionGeneration) {
             CompositionLocalProvider(
                 LocalImageMediaRepository provides imageMedia,
+                LocalVideoMediaRepository provides media,
                 LocalPrivateFeatureScope provides privateFeatureScope(sessionState),
                 com.gaiaframework.gaia.core.ui.voice.LocalSubagentAuthorizationScope provides privateFeatureScope(sessionState),
                 LocalVoiceSubagentInspector provides { request, dismiss -> NativeVoiceSubagentInspector(request, dismiss, preferences) },
@@ -319,12 +321,13 @@ private fun TopLevelRouteContent(
                 initialRouteGeneration = route.requestGeneration,
                 navigation = chatNavigation,
             )
-        GaiaRoute.Voice, is GaiaRoute.VoiceCall -> SessionContent { owner ->
-            VoiceScreen(
-                viewModel = hiltViewModel(viewModelStoreOwner = owner),
-                autoStartGeneration = (route as? GaiaRoute.VoiceCall)?.requestGeneration,
-            )
-        }
+        GaiaRoute.Voice, is GaiaRoute.VoiceCall ->
+            SessionContent { owner ->
+                VoiceScreen(
+                    viewModel = hiltViewModel(viewModelStoreOwner = owner),
+                    autoStartGeneration = (route as? GaiaRoute.VoiceCall)?.requestGeneration,
+                )
+            }
         else -> HomeScreen(openRoute)
     }
 }

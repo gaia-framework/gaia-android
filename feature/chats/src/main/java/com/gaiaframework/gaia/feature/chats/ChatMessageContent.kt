@@ -33,6 +33,7 @@ import com.gaiaframework.gaia.core.model.ImageResultProjection
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.RunContentReconciliation
 import com.gaiaframework.gaia.core.model.SavedImageReference
+import com.gaiaframework.gaia.core.ui.ChatVideoAttachment
 import com.gaiaframework.gaia.core.ui.GaiaCopyButton
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
 import com.gaiaframework.gaia.core.ui.GaiaMarkdown
@@ -260,7 +261,7 @@ private fun MediaContentItem(
             }
         }
         "audio" -> MediaLink("Play audio", item.url, onOpenLink)
-        "video" -> MediaLink("Open video", item.url, onOpenLink)
+        "video" -> ChatVideoAttachment(item.mediaId, item.url)
         else -> MediaLink(item.fileName ?: "Open file", item.url, onOpenLink)
     }
 }
