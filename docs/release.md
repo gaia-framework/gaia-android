@@ -46,7 +46,7 @@ is the reviewed branch head, so release pull requests must be merged with a
 1. Create `release/X.Y.Z` from `develop`, or `hotfix/X.Y.Z` from `main`. In one
    commit, set `gaiaVersionName=X.Y.Z` in `gradle.properties` and move the
    **Unreleased** notes in [`CHANGELOG.md`](../CHANGELOG.md) under a
-   `## vX.Y.Z - YYYY-MM-DD` heading.
+   `## vX.Y.Z - YYYY-MM-DD` heading. Leave an empty `## Unreleased` heading above it for the next cycle.
 2. Push the branch. The release workflow fails if the branch name and
    `gaiaVersionName` disagree.
 3. Open a pull request from the branch into `main`. Wait for CI and review the
@@ -56,8 +56,8 @@ is the reviewed branch head, so release pull requests must be merged with a
    Proto DataStore mapping and the APK's version, then creates the `vX.Y.Z` tag at
    the merge commit and the GitHub Release with the changelog section. The built APK
    is discarded.
-5. Merge `main` back into `develop` so the release commit and tag are in `develop`'s
-   history, and add an empty **Unreleased** section to the changelog.
+5. After publication, the workflow opens a sync PR into `develop`. Approve its checks
+   if prompted and use a merge commit to preserve the tagged revision.
 
 A pull request into `main` from any other branch doesn't release, and pushing a tag
 by hand doesn't run the workflow. Releases run only in `gaia-framework/gaia-android`,
