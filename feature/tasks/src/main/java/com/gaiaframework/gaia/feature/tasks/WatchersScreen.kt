@@ -83,7 +83,8 @@ fun WatchersScreen(
             }
         }
     }
-    WatcherDialogs(state, model, deleting) { deleting = null }
+    state.editor?.let { WatcherEditorDialog(it, state, model) }
+    deleting?.let { WatcherDeleteDialog(it, model) { deleting = null } }
 }
 
 @Composable
@@ -162,56 +163,59 @@ private fun WatcherCard(
 }
 
 @Composable
-private fun WatcherDialogs(
+private fun WatcherEditorDialog(
+    draft: WatcherDraft,
     state: WatchersState,
     model: WatchersViewModel,
-    deleting: Watcher?,
+) {
+    AlertDialog(
+        onDismissRequest = { if (!state.busy) model.draft(null) },
+        title = {
+            Text(
+                when {
+                    state.watchingAgain -> "Watch again"
+                    state.original != null -> "Edit watcher"
+                    else -> "New watcher"
+                },
+            )
+        },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LaunchedEffect(draft.event) { model.loadSources(draft.event) }
+                if (state.watchingAgain) {
+                    Text("The new watcher starts with a quiet baseline. The original keeps its history.")
+                } else if (state.original?.status == "completed") {
+                    Text("Edits keep this watcher completed.")
+                }
+                WatcherFields(draft, state, model::draft)
+                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = model::save, enabled = !state.busy) { Text(if (state.watchingAgain) "Create watcher" else "Save") }
+        },
+        dismissButton = { TextButton(onClick = { model.draft(null) }, enabled = !state.busy) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun WatcherDeleteDialog(
+    item: Watcher,
+    model: WatchersViewModel,
     closeDelete: () -> Unit,
 ) {
-    state.editor?.let { draft ->
-        AlertDialog(
-            onDismissRequest = { if (!state.busy) model.draft(null) },
-            title = {
-                Text(
-                    when {
-                        state.watchingAgain -> "Watch again"
-                        state.original != null -> "Edit watcher"
-                        else -> "New watcher"
-                    },
-                )
-            },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LaunchedEffect(draft.event) { model.loadSources(draft.event) }
-                    if (state.watchingAgain) {
-                        Text("The new watcher starts with a quiet baseline. The original keeps its history.")
-                    } else if (state.original?.status == "completed") {
-                        Text("Edits keep this watcher completed.")
-                    }
-                    WatcherFields(draft, state, model::draft)
-                    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = model::save, enabled = !state.busy) { Text(if (state.watchingAgain) "Create watcher" else "Save") }
-            },
-            dismissButton = { TextButton(onClick = { model.draft(null) }, enabled = !state.busy) { Text("Cancel") } },
-        )
-    }
-    deleting?.let { item ->
-        AlertDialog(
-            onDismissRequest = { closeDelete() },
-            title = { Text("Delete watcher?") },
-            text = { Text("Delete “" + item.name + "” and its check history?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    closeDelete()
-                    model.delete(item)
-                }) { Text("Delete") }
-            },
-            dismissButton = { TextButton(onClick = { closeDelete() }) { Text("Keep watcher") } },
-        )
-    }
+    AlertDialog(
+        onDismissRequest = { closeDelete() },
+        title = { Text("Delete watcher?") },
+        text = { Text("Delete “" + item.name + "” and its check history?") },
+        confirmButton = {
+            TextButton(onClick = {
+                closeDelete()
+                model.delete(item)
+            }) { Text("Delete") }
+        },
+        dismissButton = { TextButton(onClick = { closeDelete() }) { Text("Keep watcher") } },
+    )
 }
 
 @Composable
