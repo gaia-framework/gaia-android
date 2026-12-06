@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Manage watchers and review check history from More.
+
 ## v1.4.0 - 2026-12-05
 
 - After publication, GitHub Actions opens or reuses a pull request to bring the released commit back into develop. The caller pins the organization's shared workflow to a full commit SHA.

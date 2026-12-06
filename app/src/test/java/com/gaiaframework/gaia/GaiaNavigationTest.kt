@@ -98,6 +98,7 @@ class GaiaNavigationTest {
     fun trustedGaiaWebFeatureLinksRemainInsideNativeComposeNavigation() {
         val base = "https://chat.gaiaframework.com/"
 
+        assertEquals(GaiaRoute.Watchers("watch-42"), trustedGaiaWebRoute("${base}watchers?watcher=watch-42", base))
         assertEquals(GaiaRoute.Memory, trustedGaiaWebRoute("${base}memory", base))
         assertEquals(GaiaRoute.Memory, trustedGaiaWebRoute("$base#settings/memory", base))
         assertEquals(GaiaRoute.Account(), trustedGaiaWebRoute("$base#settings/linked-accounts", base))

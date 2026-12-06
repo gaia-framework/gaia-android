@@ -3,11 +3,31 @@ package com.gaiaframework.gaia.core.notifications
 import android.net.Uri
 
 object NotificationDeepLink {
-    fun resolve(rawUrl: String?, notificationId: String): Uri {
+    fun resolve(
+        rawUrl: String?,
+        notificationId: String,
+    ): Uri {
         val parsed = rawUrl?.trim()?.takeIf(String::isNotEmpty)?.let(Uri::parse)
+        val watcher =
+            parsed
+                ?.takeIf {
+                    it.path == "/watchers" &&
+                        (it.scheme == null && it.authority == null || it.scheme == "https" && it.host in TRUSTED_HTTPS_HOSTS)
+                }?.getQueryParameter("watcher")
+                ?.safeIdentifier()
+        if (watcher != null) {
+            return Uri
+                .Builder()
+                .scheme(APP_SCHEME)
+                .authority("watchers")
+                .appendQueryParameter("watcher", watcher)
+                .appendQueryParameter(NOTIFICATION_ID, notificationId)
+                .build()
+        }
         val conversationId = parsed?.conversationId()
         if (conversationId != null) {
-            return Uri.Builder()
+            return Uri
+                .Builder()
                 .scheme(APP_SCHEME)
                 .authority(CHAT_HOST)
                 .appendPath(conversationId)
@@ -19,7 +39,8 @@ object NotificationDeepLink {
         if (parsed?.scheme == APP_SCHEME && parsed.host in TRUSTED_APP_HOSTS) {
             return parsed.buildUpon().appendQueryParameter(NOTIFICATION_ID, notificationId).build()
         }
-        return Uri.Builder()
+        return Uri
+            .Builder()
             .scheme(APP_SCHEME)
             .authority(NOTIFICATIONS_HOST)
             .appendQueryParameter(NOTIFICATION_ID, notificationId)
@@ -27,18 +48,24 @@ object NotificationDeepLink {
     }
 
     fun conversationId(rawUrl: String?): String? =
-        rawUrl?.trim()?.takeIf(String::isNotEmpty)?.let(Uri::parse)?.conversationId()
+        rawUrl
+            ?.trim()
+            ?.takeIf(String::isNotEmpty)
+            ?.let(Uri::parse)
+            ?.conversationId()
 
     private fun Uri.conversationId(): String? {
         if (scheme == APP_SCHEME && host == CHAT_HOST) return pathSegments.firstOrNull()?.safeIdentifier()
         if (scheme != null && scheme != "https") return null
         if (scheme == "https" && host !in TRUSTED_HTTPS_HOSTS) return null
         val index = pathSegments.indexOf(CONVERSATIONS_SEGMENT)
-        return pathSegments.getOrNull(index + 1)?.safeIdentifier()
+        return if (index >= 0) pathSegments.getOrNull(index + 1)?.safeIdentifier() else null
     }
 
-    private fun Uri.Builder.copyQueryParameter(source: Uri, name: String): Uri.Builder =
-        apply { source.getQueryParameter(name)?.safeIdentifier()?.let { appendQueryParameter(name, it) } }
+    private fun Uri.Builder.copyQueryParameter(
+        source: Uri,
+        name: String,
+    ): Uri.Builder = apply { source.getQueryParameter(name)?.safeIdentifier()?.let { appendQueryParameter(name, it) } }
 
     private fun String.safeIdentifier(): String? = takeIf { it.matches(IDENTIFIER) }
 

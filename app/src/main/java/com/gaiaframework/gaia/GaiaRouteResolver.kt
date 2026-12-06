@@ -15,6 +15,7 @@ private val EXACT_ROUTES =
         "prompts" to GaiaRoute.Prompts,
         "projects" to GaiaRoute.Projects,
         "tasks" to GaiaRoute.Tasks,
+        "watchers" to GaiaRoute.Watchers(),
         "library" to GaiaRoute.Media,
         "speech" to GaiaRoute.Speech,
         "transcription" to GaiaRoute.Transcription,
@@ -75,7 +76,7 @@ private fun resolveTrustedGaiaWebRoute(
         path.isBlank() -> GaiaRoute.Chats
         else -> {
             val route =
-                if (path.startsWith("conversations/") || path.startsWith("chat/")) {
+                if (path.substringBefore('/') in setOf("watchers", "conversations", "chat")) {
                     path +
                         candidate.rawQuery
                             ?.takeIf(String::isNotBlank)
@@ -120,6 +121,11 @@ private fun detailGaiaRoute(route: String): GaiaRoute? =
 
 private fun itemGaiaRoute(route: String): GaiaRoute? =
     when {
+        route.startsWith("watchers?watcher=") ->
+            route
+                .substringAfter("watcher=")
+                .takeIf { it.matches(Regex("[a-zA-Z0-9_-]{1,160}")) }
+                ?.let { GaiaRoute.Watchers(it) }
         route.startsWith("media/") -> route.substringAfter("media/").nativeItemId()?.let { GaiaRoute.MediaItem(it) }
         route.startsWith("cameras/") -> route.substringAfter("cameras/").nativeItemId()?.let { GaiaRoute.Cameras(it) }
         else -> null

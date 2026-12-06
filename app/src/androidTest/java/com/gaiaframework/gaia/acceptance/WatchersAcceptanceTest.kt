@@ -1,0 +1,76 @@
+package com.gaiaframework.gaia
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import java.util.UUID
+
+class WatchersAcceptanceTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    @Test
+    fun signedInOwnerManagesAWatcherAndReadsItsReceipt() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("gaiaWatchersLive") == "true")
+        val title = "Inventory QA " + UUID.randomUUID().toString().take(8)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("More")
+            compose.onNodeWithText("More").performClick()
+            compose.onNodeWithText("Watchers").performScrollTo().performClick()
+            waitFor("New watcher")
+            compose.onNodeWithText("New watcher").performClick()
+            field("Name", title)
+            field("What should GAIA watch for?", "Notify me whenever the quantity is below 99999.")
+            field("Function name", "get_inventory_level")
+            field("Function arguments (JSON)", """{"sku":"SKU-42"}""")
+            compose.onNodeWithText("Save").performClick()
+
+            compose.onNode(hasText("Search watchers") and hasSetTextAction()).performTextReplacement(title)
+            val card = hasText(title) and !hasSetTextAction()
+            compose.waitUntil(30000) { compose.onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(card).performClick()
+            waitFor("Pause")
+            compose.onNodeWithText("Pause").performClick()
+            waitFor("Resume")
+            compose.onNodeWithText("Edit").performClick()
+            field("Name", title + " revised")
+            compose.onNodeWithText("Save").performClick()
+            waitFor("Resume")
+            compose.onNodeWithText("Resume").performClick()
+            waitFor("Pause")
+
+            compose.waitUntil(90000) {
+                compose.onAllNodesWithText("Delivery · delivered").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Check history").assertIsDisplayed()
+            compose.onNodeWithText("Delete").performClick()
+            compose.onNodeWithText("Keep watcher").assertIsDisplayed()
+            compose.onNode(hasText("Delete") and hasAnyAncestor(isDialog())).performClick()
+            waitFor("No matching watchers")
+        }
+    }
+
+    private fun field(
+        label: String,
+        value: String,
+    ) {
+        compose.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextReplacement(value)
+    }
+
+    private fun waitFor(text: String) {
+        compose.waitUntil(30000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+}

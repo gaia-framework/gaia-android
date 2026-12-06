@@ -1,0 +1,7 @@
+# Watchers
+
+Open **More → Watchers** to create a standing observation, search existing watchers, pause or resume checks, and review delivery history. Select a watcher to see its condition, source and recent checks. On a tablet the list and selected watcher appear side by side.
+
+For a tool source, supply the registered function name, its JSON arguments and an interval. For a device event, enter the advertised event, device ID and optional stream key. An empty event interval checks each matching event. Connected-device rules open in Devices. GAIA chat can also choose the source and set up a watcher from an instruction.
+
+A watcher notification opens its history. An observation gap means GAIA had insufficient evidence for that check. Watcher state is stored by the selected server under the signed-in account.
