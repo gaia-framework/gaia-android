@@ -1,5 +1,7 @@
 package com.gaiaframework.gaia
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -102,6 +104,28 @@ class WatchersAcceptanceTest {
             compose.waitUntil(30_000) { compose.onAllNodes(copy).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(copy).performClick()
             waitFor("Starting observation saved.")
+        }
+    }
+
+    @Test
+    fun unavailableNotificationClearsThePreviouslyOpenReceipt() {
+        val fixture = InstrumentationRegistry.getArguments().getString("gaiaWatchAgainId").orEmpty()
+        assumeTrue(fixture.isNotBlank())
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            fun openWatcher(id: String) =
+                scenario.onActivity { activity ->
+                    val uri = Uri.parse("gaia://watchers?watcher=$id")
+                    val intent = Intent(Intent.ACTION_VIEW, uri, activity, MainActivity::class.java)
+                    activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                }
+
+            openWatcher(fixture)
+            waitFor("Delivery · delivered")
+            openWatcher(UUID.randomUUID().toString())
+            waitFor("This watcher is no longer available.")
+            compose.onNodeWithText("Check history").assertDoesNotExist()
+            openWatcher(fixture)
+            waitFor("Delivery · delivered")
         }
     }
 

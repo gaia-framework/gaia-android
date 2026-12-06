@@ -58,8 +58,8 @@ fun WatchersScreen(
     initialId: String? = null,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
-    WatcherEffects(initialId, state, model)
-    var deleting by remember { mutableStateOf<Watcher?>(null) }
+    WatcherEffects(initialId, model)
+    var deleting by remember(initialId) { mutableStateOf<Watcher?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
         val wide = maxWidth >= 720.dp
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -91,7 +91,6 @@ fun WatchersScreen(
 @Composable
 private fun WatcherEffects(
     initialId: String?,
-    state: WatchersState,
     model: WatchersViewModel,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -103,14 +102,8 @@ private fun WatcherEffects(
             }
         }
     }
-    var opened by remember(initialId) { mutableStateOf(false) }
-    LaunchedEffect(initialId, state.items) {
-        if (!opened && initialId != null) {
-            state.items.find { it.id == initialId }?.let {
-                opened = true
-                model.select(it)
-            }
-        }
+    LaunchedEffect(model, initialId) {
+        initialId?.let(model::openFromNotification)
     }
 }
 

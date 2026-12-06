@@ -71,6 +71,7 @@ internal sealed interface GaiaRoute : NavKey {
     @Serializable
     data class Watchers(
         val id: String? = null,
+        val requestGeneration: Long = 0,
     ) : GaiaRoute
 
     @Serializable

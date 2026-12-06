@@ -397,6 +397,7 @@ internal fun nativeDeepLinkRoute(
     return when {
         route == "voice/call" -> GaiaRoute.VoiceCall(generation)
         destination is GaiaRoute.Chat -> destination.copy(requestGeneration = generation)
+        destination is GaiaRoute.Watchers && destination.id != null -> destination.copy(requestGeneration = generation)
         else -> destination
     }
 }

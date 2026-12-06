@@ -30,7 +30,12 @@ internal fun PrivateMoreRouteContent(
                 val vm: ProjectsViewModel = hiltViewModel(viewModelStoreOwner = owner)
                 ProjectsScreen(vm, openRoute, projectFilePicker(vm), projectFileSaver(vm))
             }
-        is GaiaRoute.Watchers -> SessionContent { owner -> WatchersScreen(hiltViewModel(viewModelStoreOwner = owner), openRoute, route.id) }
+        is GaiaRoute.Watchers ->
+            SessionContent { owner ->
+                key(route.requestGeneration) {
+                    WatchersScreen(hiltViewModel(viewModelStoreOwner = owner), openRoute, route.id)
+                }
+            }
         GaiaRoute.Tasks ->
             SessionContent { owner ->
                 val vm: TasksViewModel = hiltViewModel(viewModelStoreOwner = owner)

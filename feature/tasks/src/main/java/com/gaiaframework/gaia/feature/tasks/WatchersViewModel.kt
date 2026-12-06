@@ -137,7 +137,17 @@ class WatchersViewModel
             refresh()
         }
 
-        fun refresh() {
+        fun refresh() = loadWatchers()
+
+        fun openFromNotification(id: String) {
+            if (state.value.selected?.id != id) {
+                select(null)
+                draft(null)
+            }
+            loadWatchers(id)
+        }
+
+        private fun loadWatchers(notificationTarget: String? = null) {
             read?.cancel()
             read =
                 viewModelScope.launch {
@@ -150,6 +160,13 @@ class WatchersViewModel
                                 loading = false,
                                 error = null,
                             )
+                        }
+                        if (notificationTarget != null) {
+                            val target = items.find { it.id == notificationTarget }
+                            select(target)
+                            if (target == null) {
+                                mutable.update { it.copy(editor = null, error = "This watcher is no longer available.") }
+                            }
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
