@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -51,10 +52,16 @@ class WatchersAcceptanceTest {
             compose.onNodeWithText("Pause").performClick()
             waitFor("Resume")
             compose.onNodeWithText("Edit").performClick()
-            field("Name", title + " revised")
+            val revisedTitle = "$title revised"
+            field("Name", revisedTitle)
             compose.onNodeWithText("Save").performClick()
-            waitFor("Resume")
-            compose.onNodeWithText("Resume").performClick()
+            val resume = hasText("Resume") and hasClickAction() and isEnabled()
+            compose.waitUntil(30_000) {
+                compose.onAllNodesWithText("Save").fetchSemanticsNodes().isEmpty() &&
+                    compose.onAllNodesWithText(revisedTitle).fetchSemanticsNodes().isNotEmpty() &&
+                    compose.onAllNodes(resume).fetchSemanticsNodes().size == 1
+            }
+            compose.onNode(resume).performClick()
             waitFor("Pause")
 
             compose.waitUntil(90000) {
