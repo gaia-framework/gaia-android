@@ -17,6 +17,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -111,14 +113,16 @@ class WatchersAcceptanceTest {
     fun unavailableNotificationClearsThePreviouslyOpenReceipt() {
         val fixture = InstrumentationRegistry.getArguments().getString("gaiaWatchAgainId").orEmpty()
         assumeTrue(fixture.isNotBlank())
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            fun openWatcher(id: String) =
-                scenario.onActivity { activity ->
-                    val uri = Uri.parse("gaia://watchers?watcher=$id")
-                    val intent = Intent(Intent.ACTION_VIEW, uri, activity, MainActivity::class.java)
-                    activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
-                }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
 
+        fun openWatcher(id: String) {
+            val uri = Uri.parse("gaia://watchers?watcher=$id")
+            val intent = Intent(Intent.ACTION_VIEW, uri, context, MainActivity::class.java)
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        }
+
+        try {
             openWatcher(fixture)
             waitFor("Delivery · delivered")
             openWatcher(UUID.randomUUID().toString())
@@ -126,6 +130,14 @@ class WatchersAcceptanceTest {
             compose.onNodeWithText("Check history").assertDoesNotExist()
             openWatcher(fixture)
             waitFor("Delivery · delivered")
+        } finally {
+            instrumentation.runOnMainSync {
+                ActivityLifecycleMonitorRegistry
+                    .getInstance()
+                    .getActivitiesInStage(Stage.RESUMED)
+                    .filterIsInstance<MainActivity>()
+                    .forEach { it.finish() }
+            }
         }
     }
 
