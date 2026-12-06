@@ -67,6 +67,7 @@ fun WatchersScreen(
             val item = state.selected
             if (wide && item != null) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    Text(item.name.ifBlank { "Watcher details" }, style = MaterialTheme.typography.headlineSmall)
                     WatcherDetail(item, state, model, { deleting = item }, openRoute)
                 }
             } else if (item != null && state.editor == null && deleting == null) {
