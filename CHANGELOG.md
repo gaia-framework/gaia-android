@@ -5,6 +5,10 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.4.0 - 2026-12-05
+
+- After publication, GitHub Actions opens or reuses a pull request to bring the released commit back into develop. The caller pins the organization's shared workflow to a full commit SHA.
+
 ## v1.3.0 - 2026-12-05
 
 - Watch the [Friday rehearsal walkthrough](docs/android-demo.md) from the README.
