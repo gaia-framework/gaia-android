@@ -174,7 +174,8 @@ private fun WatcherDialogs(
             title = { Text(if (state.original == null) "New watcher" else "Edit watcher") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WatcherFields(draft, state.original == null, model::draft)
+                    LaunchedEffect(draft.event) { model.loadSources(draft.event) }
+                    WatcherFields(draft, state, model::draft)
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
@@ -254,26 +255,20 @@ private fun WatcherActions(
 @Composable
 private fun WatcherFields(
     draft: WatcherDraft,
-    creating: Boolean,
+    state: WatchersState,
     change: (WatcherDraft) -> Unit,
 ) {
     OutlinedTextField(draft.name, { change(draft.copy(name = it)) }, label = { Text("Name") })
     OutlinedTextField(draft.instruction, { change(draft.copy(instruction = it)) }, label = { Text("What should GAIA watch for?") })
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(!draft.event, { change(draft.copy(event = false, seconds = draft.seconds.ifBlank { "300" })) }, { Text("Tool") })
-        FilterChip(draft.event, { change(draft.copy(event = true, seconds = "")) }, { Text("Device event") })
+        FilterChip(!draft.event, {
+            change(if (draft.event) draft.copy(event = false, source = "", arguments = "{}", seconds = "300") else draft)
+        }, { Text("Tool") })
+        FilterChip(draft.event, {
+            change(if (!draft.event) draft.copy(event = true, source = "", stream = "", seconds = "") else draft)
+        }, { Text("Device event") })
     }
-    OutlinedTextField(
-        draft.source,
-        { change(draft.copy(source = it)) },
-        label = { Text(if (draft.event) "Event name" else "Function name") },
-    )
-    if (draft.event) {
-        OutlinedTextField(draft.device, { change(draft.copy(device = it)) }, label = { Text("Device ID") })
-        OutlinedTextField(draft.stream, { change(draft.copy(stream = it)) }, label = { Text("Stream key (optional)") })
-    } else {
-        OutlinedTextField(draft.arguments, { change(draft.copy(arguments = it)) }, label = { Text("Function arguments (JSON)") })
-    }
+    WatcherSourceFields(draft, state, change)
     OutlinedTextField(
         draft.seconds,
         { change(draft.copy(seconds = it)) },
@@ -284,5 +279,5 @@ private fun WatcherFields(
         Checkbox(draft.ongoing, { change(draft.copy(ongoing = it)) })
         Text("Keep watching after a match")
     }
-    AdvancedWatcherFields(draft.settings, creating) { change(draft.copy(settings = it)) }
+    AdvancedWatcherFields(draft.settings, state.original == null) { change(draft.copy(settings = it)) }
 }

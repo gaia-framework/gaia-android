@@ -2,6 +2,7 @@ package com.gaiaframework.gaia
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -34,8 +35,12 @@ class WatchersAcceptanceTest {
             compose.onNodeWithText("New watcher").performClick()
             field("Name", title)
             field("What should GAIA watch for?", "Notify me whenever the quantity is below 99999.")
-            field("Function name", "get_inventory_level")
-            field("Function arguments (JSON)", """{"sku":"SKU-42"}""")
+            compose.onNodeWithText("Function name").performScrollTo().performClick()
+            compose.onNode(hasText("Search") and hasSetTextAction()).performTextReplacement("get_inventory_level")
+            val result = hasText("get_inventory_level") and hasClickAction() and !hasSetTextAction() and hasAnyAncestor(isDialog())
+            compose.waitUntil(20_000) { compose.onAllNodes(result).fetchSemanticsNodes().size == 1 }
+            compose.onNode(result).performClick()
+            field("sku (required)", "SKU-42")
             compose.onNodeWithText("Save").performClick()
 
             compose.onNode(hasText("Search watchers") and hasSetTextAction()).performTextReplacement(title)

@@ -8,6 +8,7 @@ import com.gaiaframework.gaia.core.model.ImageModelCapabilities
 import com.gaiaframework.gaia.core.model.ToolFunction
 import com.gaiaframework.gaia.core.network.ImageCatalogApi
 import com.gaiaframework.gaia.core.network.dto.CatalogModelDto
+import com.gaiaframework.gaia.core.network.dto.ToolCatalogDto
 import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,6 +19,13 @@ class NetworkImageCatalogRepository
     constructor(
         private val api: ImageCatalogApi,
     ) : ImageCatalogRepository {
+        override suspend fun functions(): List<ToolFunction> = api.tools().functions()
+
+        private fun ToolCatalogDto.functions(): List<ToolFunction> =
+            tools.flatMap { group ->
+                group.functions.map { ToolFunction(it.name, it.description, group.id, it.parameters, group.provider) }
+            }
+
         override suspend fun discover(): ImageCatalog {
             val chats = safely { api.models("llm") }
             val images = safely { api.models("image") }
@@ -33,12 +41,7 @@ class NetworkImageCatalogRepository
                 generationModels = images?.models.orEmpty().map { it.model("image") },
                 editingModels = editing?.models.orEmpty().map { it.model("image") },
                 tools =
-                    tools
-                        ?.tools
-                        .orEmpty()
-                        .flatMap { group ->
-                            group.functions.map { ToolFunction(it.name, it.description, group.id) }
-                        }.distinctBy { it.name },
+                    tools?.functions().orEmpty().distinctBy { it.name },
                 editingEnabled = editing?.enabled == true,
                 maximumReferences = (editing?.limits?.maxInputImages ?: 4).coerceIn(0, 4),
                 discoveryFailed = chats == null || images == null || tools == null || editing == null,

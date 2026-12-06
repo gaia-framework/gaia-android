@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.core.network.dto
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 @Serializable
 data class ModelCatalogDto(
@@ -54,12 +55,14 @@ data class ToolCatalogDto(
 data class ToolGroupDto(
     val id: String,
     val functions: List<ToolFunctionDto> = emptyList(),
+    val provider: String = "",
 )
 
 @Serializable
 data class ToolFunctionDto(
     val name: String,
     val description: String = "",
+    val parameters: JsonObject? = null,
 )
 
 @Serializable

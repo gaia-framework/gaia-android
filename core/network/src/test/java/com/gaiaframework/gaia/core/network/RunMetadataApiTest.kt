@@ -28,6 +28,7 @@ class RunMetadataApiTest {
                     MockResponse().setBody(
                         """{"runs":[{"id":"run","conversationId":"chat","status":"running",
                            "createdAt":"2026-10-21T10:00:00Z","completedAt":null,
+                           "origin":"watcher","watcherId":"w","watcherCheckId":"c",
                            "statusDetail":"waiting_for_workspace","resultMessageId":"result"}]}""",
                     ),
                 )
@@ -36,6 +37,9 @@ class RunMetadataApiTest {
                 assertEquals("2026-10-21T10:00:00Z", run.createdAt)
                 assertEquals("waiting_for_workspace", run.statusDetail)
                 assertEquals("result", run.resultMessageId)
+                assertEquals("watcher", run.origin)
+                assertEquals("w", run.watcherId)
+                assertEquals("c", run.watcherCheckId)
                 assertNull(run.completedAt)
                 server.enqueue(MockResponse().setBody("""{"id":"run","conversationId":"chat","status":"completed"}"""))
                 assertNull(api.run("run").createdAt)

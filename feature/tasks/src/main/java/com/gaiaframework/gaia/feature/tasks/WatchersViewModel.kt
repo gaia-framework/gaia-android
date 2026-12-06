@@ -2,7 +2,11 @@ package com.gaiaframework.gaia.feature.tasks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gaiaframework.gaia.core.domain.features.ConnectedDeviceRepository
+import com.gaiaframework.gaia.core.domain.features.ImageCatalogRepository
 import com.gaiaframework.gaia.core.domain.features.WatcherRepository
+import com.gaiaframework.gaia.core.model.ConnectedDevice
+import com.gaiaframework.gaia.core.model.ToolFunction
 import com.gaiaframework.gaia.core.model.Watcher
 import com.gaiaframework.gaia.core.model.WatcherCheck
 import com.gaiaframework.gaia.core.model.watcherText
@@ -14,9 +18,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import javax.inject.Inject
 
@@ -99,6 +105,9 @@ data class WatcherDraft(
 }
 
 data class WatchersState(
+    val functions: List<ToolFunction> = emptyList(),
+    val devices: List<ConnectedDevice> = emptyList(),
+    val catalogError: String? = null,
     val items: List<Watcher> = emptyList(),
     val selected: Watcher? = null,
     val checks: List<WatcherCheck> = emptyList(),
@@ -115,6 +124,8 @@ class WatchersViewModel
     @Inject
     constructor(
         private val repository: WatcherRepository,
+        private val catalog: ImageCatalogRepository,
+        private val devices: ConnectedDeviceRepository,
     ) : ViewModel() {
         private val mutable = MutableStateFlow(WatchersState())
         val state = mutable.asStateFlow()
@@ -173,6 +184,23 @@ class WatchersViewModel
                 }
         }
 
+        suspend fun loadSources(event: Boolean) {
+            mutable.update { it.copy(catalogError = null) }
+            try {
+                if (event) {
+                    val list = devices.devices().filter { it.status != "revoked" }
+                    mutable.update { it.copy(devices = list) }
+                } else {
+                    val list = catalog.functions().filter { it.provider == "gaia-framework" }.sortedBy { it.name }
+                    mutable.update { it.copy(functions = list) }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                mutable.update { it.copy(catalogError = "Couldn’t load observation sources. Reopen the editor to retry.") }
+            }
+        }
+
         fun edit(original: Watcher?) {
             mutable.update {
                 it.copy(
@@ -193,6 +221,18 @@ class WatchersViewModel
             val draft = state.value.editor ?: return
             mutate {
                 val changes = draft.body(original)
+                if (!draft.event && "observe" in changes) {
+                    val fn = state.value.functions.firstOrNull { it.name == draft.source }
+                    val required = (fn?.parameters?.get("required") as? JsonArray).orEmpty()
+                    val arguments =
+                        changes
+                            .getValue("observe")
+                            .jsonObject
+                            .getValue("arguments")
+                            .jsonObject
+                    val missing = required.firstOrNull { it.jsonPrimitive.content !in arguments }
+                    require(missing == null) { "Enter a value for ${missing?.jsonPrimitive?.content}." }
+                }
                 if (original == null || changes.isNotEmpty()) repository.save(original?.id, changes)
                 mutable.update { it.copy(editor = null) }
             }

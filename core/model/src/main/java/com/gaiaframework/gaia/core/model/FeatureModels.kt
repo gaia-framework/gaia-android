@@ -127,6 +127,7 @@ data class ConnectedDevice(
     val clientVersion: String? = null,
     val workingDirectory: String? = null,
     val supportedEvents: List<String> = emptyList(),
+    val eventLabels: Map<String, String> = emptyMap(),
     val activeConnectionCount: Int = 0,
     val reconnectCount: Int = 0,
     val lastIssue: String? = null,
@@ -373,7 +374,11 @@ sealed interface IdentityLinkResult {
     ) : IdentityLinkResult
 }
 
-class HostedPasskeyAction(val token: String, val browser: IdentityLinkResult.HostedProvider, val attemptId: Long)
+class HostedPasskeyAction(
+    val token: String,
+    val browser: IdentityLinkResult.HostedProvider,
+    val attemptId: Long,
+)
 
 class NativeIdentityLinkRequest(
     val linkToken: String,
