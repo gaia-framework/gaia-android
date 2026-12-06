@@ -98,73 +98,113 @@ private fun SourceChoice(
     }
 }
 
+private data class ArgumentField(
+    val name: String,
+    val schema: JsonObject,
+    val required: Boolean,
+) {
+    val type get() = (schema["type"] as? JsonPrimitive)?.content.orEmpty()
+    val label get() = "$name (${if (required) "required" else "optional"})"
+    val description get() = (schema["description"] as? JsonPrimitive)?.contentOrNull
+    val isScalar get() = type in setOf("string", "integer", "number", "boolean")
+
+    fun choices(): Map<String, String>? {
+        val options =
+            if (type == "boolean") {
+                listOf("true", "false")
+            } else {
+                (schema["enum"] as? JsonArray)?.map { it.jsonPrimitive.content } ?: return null
+            }
+        val blank = if (required) emptyMap() else mapOf("" to "Use tool default")
+        return blank + options.associateWith { it }
+    }
+
+    fun update(
+        values: JsonObject,
+        input: String,
+    ): String {
+        val result = values.toMutableMap()
+        if (input.isEmpty()) result.remove(name) else result[name] = parse(input)
+        return JsonObject(result).toString()
+    }
+
+    private fun parse(input: String): JsonPrimitive =
+        when (type) {
+            "integer" -> input.toLongOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(input)
+            "number" -> input.toDoubleOrNull()?.takeIf(Double::isFinite)?.let(::JsonPrimitive) ?: JsonPrimitive(input)
+            "boolean" -> JsonPrimitive(input == "true")
+            else -> JsonPrimitive(input)
+        }
+}
+
+private fun fieldsFor(schema: JsonObject?): List<ArgumentField> {
+    val required = (schema?.get("required") as? JsonArray).orEmpty().map { it.jsonPrimitive.content }
+    val properties = schema?.get("properties") as? JsonObject ?: return emptyList()
+    return properties.map { (name, field) -> ArgumentField(name, field as? JsonObject ?: JsonObject(emptyMap()), name in required) }
+}
+
+private fun supportsFields(
+    fields: List<ArgumentField>,
+    values: JsonObject,
+): Boolean {
+    if (fields.isEmpty() || fields.any { !it.isScalar }) return false
+    val known = fields.map { it.name }.toSet()
+    return values.all { (key, value) -> key in known && value is JsonPrimitive }
+}
+
 @Composable
 private fun ArgumentFields(
     function: ToolFunction?,
     text: String,
     change: (String) -> Unit,
 ) {
-    val schema = function?.parameters
-    val fields = schema?.get("properties") as? JsonObject
-    val required = (schema?.get("required") as? JsonArray).orEmpty().map { it.jsonPrimitive.content }
-    val values = runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull()
+    val fields = remember(function) { fieldsFor(function?.parameters) }
+    val values = remember(text) { runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull() }
+    val guided = values != null && supportsFields(fields, values)
     var raw by remember(function?.name) { mutableStateOf(false) }
-    val guided =
-        !fields.isNullOrEmpty() &&
-            fields.values.all {
-                (it as? JsonObject)?.get("type")?.jsonPrimitive?.content in listOf("string", "integer", "number", "boolean")
-            } &&
-            values != null &&
-            values.all { (key, value) -> key in fields && value is JsonPrimitive }
-
     if (guided || raw) {
-        TextButton(onClick = { raw = !raw }, enabled = !raw || guided) {
+        TextButton(onClick = { raw = !raw }, enabled = guided) {
             Text(if (raw) "Use argument fields" else "Edit arguments as JSON")
         }
     }
-    if (raw || !guided || fields == null || values == null) {
-        OutlinedTextField(text, change, label = { Text("Function arguments (JSON)") })
-        if (values != null && required.any { it !in values }) {
-            TextButton(onClick = { change(JsonObject(required.associateWith { JsonNull } + values).toString()) }) {
-                Text("Insert missing required keys")
-            }
-        }
-        fields?.forEach { (key, _) ->
-            Text("$key (${if (key in required) "required" else "optional"})", style = MaterialTheme.typography.bodySmall)
-        }
-        return
+
+    if (guided && !raw) {
+        fields.forEach { field -> ScalarArgument(field, values, change) }
+    } else {
+        RawArguments(text, values, fields, change)
     }
-    fields.forEach { (key, definition) ->
-        val field = definition as JsonObject
-        val type = field.getValue("type").jsonPrimitive.content
-        val label = "$key (${if (key in required) "required" else "optional"})"
-        val options = if (type == "boolean") listOf("true", "false") else (field["enum"] as? JsonArray)?.map { it.jsonPrimitive.content }
-        val current = values[key]?.jsonPrimitive?.contentOrNull.orEmpty()
-        val set: (String) -> Unit = { input ->
-            val next = values.toMutableMap()
-            if (input.isEmpty()) {
-                next.remove(key)
-            } else {
-                next[key] =
-                    when (type) {
-                        "integer" -> input.toLongOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(input)
-                        "number" -> input.toDoubleOrNull()?.takeIf { it.isFinite() }?.let(::JsonPrimitive) ?: JsonPrimitive(input)
-                        "boolean" -> JsonPrimitive(input == "true")
-                        else -> JsonPrimitive(input)
-                    }
-            }
-            change(JsonObject(next).toString())
-        }
-        if (options == null) {
-            OutlinedTextField(current, set, label = { Text(label) })
-        } else {
-            SourceChoice(
-                label,
-                current,
-                (if (key in required) emptyMap() else mapOf("" to "Use tool default")) + options.associateWith { it },
-                set,
-            )
-        }
-        field["description"]?.jsonPrimitive?.contentOrNull?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+}
+
+@Composable
+private fun ScalarArgument(
+    field: ArgumentField,
+    values: JsonObject,
+    change: (String) -> Unit,
+) {
+    val current = values[field.name]?.jsonPrimitive?.contentOrNull.orEmpty()
+    val options = field.choices()
+    val set: (String) -> Unit = { input -> change(field.update(values, input)) }
+    if (options == null) {
+        OutlinedTextField(current, set, label = { Text(field.label) })
+    } else {
+        SourceChoice(field.label, current, options, set)
     }
+    field.description?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+}
+
+@Composable
+private fun RawArguments(
+    text: String,
+    values: JsonObject?,
+    fields: List<ArgumentField>,
+    change: (String) -> Unit,
+) {
+    OutlinedTextField(text, change, label = { Text("Function arguments (JSON)") })
+    val required = fields.filter { it.required }.map { it.name }
+    if (values != null && required.any { it !in values }) {
+        TextButton(onClick = { change(JsonObject(required.associateWith { JsonNull } + values).toString()) }) {
+            Text("Insert missing required keys")
+        }
+    }
+    fields.forEach { Text(it.label, style = MaterialTheme.typography.bodySmall) }
 }
