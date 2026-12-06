@@ -171,16 +171,30 @@ private fun WatcherDialogs(
     state.editor?.let { draft ->
         AlertDialog(
             onDismissRequest = { if (!state.busy) model.draft(null) },
-            title = { Text(if (state.original == null) "New watcher" else "Edit watcher") },
+            title = {
+                Text(
+                    when {
+                        state.watchingAgain -> "Watch again"
+                        state.original != null -> "Edit watcher"
+                        else -> "New watcher"
+                    },
+                )
+            },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LaunchedEffect(draft.event) { model.loadSources(draft.event) }
-                    if (state.original?.status == "completed") Text("Edits keep this watcher completed.")
+                    if (state.watchingAgain) {
+                        Text("The new watcher starts with a quiet baseline. The original keeps its history.")
+                    } else if (state.original?.status == "completed") {
+                        Text("Edits keep this watcher completed.")
+                    }
                     WatcherFields(draft, state, model::draft)
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
-            confirmButton = { TextButton(onClick = model::save, enabled = !state.busy) { Text("Save") } },
+            confirmButton = {
+                TextButton(onClick = model::save, enabled = !state.busy) { Text(if (state.watchingAgain) "Create watcher" else "Save") }
+            },
             dismissButton = { TextButton(onClick = { model.draft(null) }, enabled = !state.busy) { Text("Cancel") } },
         )
     }
@@ -240,6 +254,9 @@ private fun WatcherActions(
     delete: () -> Unit,
     openRoute: (String) -> Unit,
 ) {
+    if (item.status == "completed" && item.kind != "device_rule") {
+        Button(enabled = !state.busy, onClick = { model.edit(item, watchingAgain = true) }) { Text("Watch again") }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(enabled = !state.busy, onClick = {
             if (item.kind == "device_rule") openRoute("devices") else model.edit(item)
@@ -280,5 +297,5 @@ private fun WatcherFields(
         Checkbox(draft.ongoing, { change(draft.copy(ongoing = it)) })
         Text("Keep watching after a match")
     }
-    AdvancedWatcherFields(draft.settings, state.original == null) { change(draft.copy(settings = it)) }
+    AdvancedWatcherFields(draft.settings, state.original == null, state.watchingAgain) { change(draft.copy(settings = it)) }
 }

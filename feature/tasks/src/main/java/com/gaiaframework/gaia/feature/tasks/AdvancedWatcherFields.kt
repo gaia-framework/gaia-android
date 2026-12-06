@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 internal fun AdvancedWatcherFields(
     settings: WatcherSettings,
     creating: Boolean,
+    watchingAgain: Boolean,
     change: (WatcherSettings) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -29,12 +30,17 @@ internal fun AdvancedWatcherFields(
         "new_match" to "New matching items",
     ).forEach { (value, label) ->
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(settings.behavior == value, { change(settings.copy(behavior = value, baseline = value != "condition")) })
+            RadioButton(
+                selected = settings.behavior == value,
+                onClick = {
+                    change(settings.copy(behavior = value, baseline = watchingAgain || value != "condition"))
+                },
+            )
             Text(label)
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(settings.baseline, { change(settings.copy(baseline = it)) })
+        Checkbox(settings.baseline, { change(settings.copy(baseline = it)) }, enabled = !watchingAgain)
         Text("Use the first check as a baseline")
     }
     Row(verticalAlignment = Alignment.CenterVertically) {

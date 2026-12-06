@@ -75,6 +75,36 @@ class WatchersAcceptanceTest {
         }
     }
 
+    @Test
+    fun signedInOwnerStartsAgainFromCompletedInventory() {
+        val title = InstrumentationRegistry.getArguments().getString("gaiaWatchAgainFixture").orEmpty()
+        assumeTrue(title.isNotBlank())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("More")
+            compose.onNodeWithText("More").performClick()
+            compose.onNodeWithText("Watchers").performScrollTo().performClick()
+            val search = hasText("Search watchers") and hasSetTextAction()
+            compose.onNode(search).performTextReplacement(title)
+            val card = hasText(title) and !hasSetTextAction()
+            compose.waitUntil(30_000) { compose.onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(card).performClick()
+            waitFor("Delivery · delivered")
+            compose.onNodeWithText("Watch again").performScrollTo().performClick()
+            compose.onNode(hasText("Name") and hasText(title) and hasSetTextAction()).assertExists()
+            compose.onNodeWithText("Cancel").performClick()
+            compose.onNodeWithText("Watch again").performScrollTo().performClick()
+            field("Name", "$title copy")
+            compose.onNodeWithText("Create watcher").performClick()
+            compose.waitUntil(30_000) { compose.onAllNodesWithText("Create watcher").fetchSemanticsNodes().isEmpty() }
+            val close = compose.onAllNodesWithText("Close")
+            if (close.fetchSemanticsNodes().isNotEmpty()) close[0].performClick()
+            val copy = hasText("$title copy") and !hasSetTextAction()
+            compose.waitUntil(30_000) { compose.onAllNodes(copy).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(copy).performClick()
+            waitFor("Starting observation saved.")
+        }
+    }
+
     private fun field(
         label: String,
         value: String,

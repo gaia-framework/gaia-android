@@ -117,6 +117,7 @@ data class WatchersState(
     val error: String? = null,
     val editor: WatcherDraft? = null,
     val original: Watcher? = null,
+    val watchingAgain: Boolean = false,
 )
 
 @HiltViewModel
@@ -201,14 +202,16 @@ class WatchersViewModel
             }
         }
 
-        fun edit(original: Watcher?) {
+        fun edit(
+            source: Watcher?,
+            watchingAgain: Boolean = false,
+        ) {
+            val draft = source?.let(WatcherDraft::from) ?: WatcherDraft()
             mutable.update {
                 it.copy(
-                    original = original,
-                    editor =
-                        original?.let { value ->
-                            WatcherDraft.from(value)
-                        } ?: WatcherDraft(),
+                    original = if (watchingAgain) null else source,
+                    editor = if (watchingAgain) draft.copy(settings = draft.settings.copy(baseline = true)) else draft,
+                    watchingAgain = watchingAgain,
                     error = null,
                 )
             }
