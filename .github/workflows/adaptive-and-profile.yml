@@ -58,7 +58,7 @@ jobs:
           script: |
             ANDROID_TEST_DEVICE_STABLE_CHECKS=3 bash scripts/ci/wait-for-android-test-device.sh 1020
             ./gradlew --no-daemon --stacktrace -Dorg.gradle.jvmargs=-Xmx1536m connectedDevelopmentDebugAndroidTest
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: api-37-preview-canary-reports
@@ -134,7 +134,7 @@ jobs:
           script: >-
             ./gradlew --no-daemon --stacktrace :app:generateBaselineProfile
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.enabledRules=BaselineProfile
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: baseline-profile
           path: app/src/*/generated/baselineProfiles/**
