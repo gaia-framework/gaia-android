@@ -24,6 +24,9 @@ class RunMetadataMappingTest {
                     createdAt = "2026-10-21T10:00:00Z",
                     completedAt = "2026-10-21T10:02:00Z",
                     statusDetail = "waiting_for_approval",
+                    origin = "watcher",
+                    watcherId = "watcher",
+                    watcherCheckId = "check",
                 )
             val api = mockk<GaiaApi>()
             coEvery { api.run("run") } returns dto
@@ -35,6 +38,9 @@ class RunMetadataMappingTest {
             assertEquals(dto.createdAt, run.createdAt)
             assertEquals(dto.completedAt, run.completedAt)
             assertEquals(dto.statusDetail, run.statusDetail)
+            assertEquals(dto.origin, run.origin)
+            assertEquals(dto.watcherId, run.watcherId)
+            assertEquals(dto.watcherCheckId, run.watcherCheckId)
             assertEquals(listOf(run), repository.conversationRuns("chat"))
             val messages =
                 ConversationJsonMapper.messages(

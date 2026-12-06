@@ -148,4 +148,7 @@ private fun RunDto.toModel(): Run =
         statusDetail = statusDetail,
         createdAt = createdAt,
         completedAt = completedAt,
+        origin = origin,
+        watcherId = watcherId,
+        watcherCheckId = watcherCheckId,
     )
