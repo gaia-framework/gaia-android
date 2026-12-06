@@ -5,7 +5,7 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
-- Manage watchers and review check history from More.
+- Manage watchers from More, search function names and descriptions, and edit completed watchers while retaining their history.
 
 ## v1.4.0 - 2026-12-05
 

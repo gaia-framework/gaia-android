@@ -175,6 +175,7 @@ private fun WatcherDialogs(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LaunchedEffect(draft.event) { model.loadSources(draft.event) }
+                    if (state.original?.status == "completed") Text("Edits keep this watcher completed.")
                     WatcherFields(draft, state, model::draft)
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
@@ -240,10 +241,10 @@ private fun WatcherActions(
     openRoute: (String) -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(enabled = !state.busy, onClick = {
+            if (item.kind == "device_rule") openRoute("devices") else model.edit(item)
+        }) { Text(if (item.kind == "device_rule") "Device rules" else "Edit") }
         if (item.status != "completed") {
-            TextButton(enabled = !state.busy, onClick = {
-                if (item.kind == "device_rule") openRoute("devices") else model.edit(item)
-            }) { Text(if (item.kind == "device_rule") "Device rules" else "Edit") }
             TextButton(enabled = !state.busy, onClick = { if (item.status == "active") model.pause(item) else model.resume(item) }) {
                 Text(if (item.status == "active") "Pause" else "Resume")
             }

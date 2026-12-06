@@ -16,7 +16,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.ToolFunction
 import kotlinx.serialization.json.Json
@@ -50,7 +52,12 @@ internal fun WatcherSourceFields(
             supportingText = { Text("Leave blank for all streams of this event. For example, bench follows the Pi workbench sensor.") },
         )
     } else {
-        SourceChoice("Function name", draft.source, state.functions.associate { it.name to it.name }) {
+        SourceChoice(
+            label = "Function name",
+            selected = draft.source,
+            options = state.functions.associate { it.name to it.name },
+            descriptions = state.functions.associate { it.name to it.description.orEmpty() },
+        ) {
             if (it != draft.source) change(draft.copy(source = it, arguments = "{}"))
         }
         val function = state.functions.find { it.name == draft.source }
@@ -64,6 +71,7 @@ private fun SourceChoice(
     label: String,
     selected: String,
     options: Map<String, String>,
+    descriptions: Map<String, String> = emptyMap(),
     choose: (String) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -81,20 +89,45 @@ private fun SourceChoice(
             text = {
                 Column {
                     OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("Search") })
-                    val matches = options.filter { (id, value) -> value.contains(query, true) || id.contains(query, true) }
+                    val matches =
+                        options.filter { (id, value) ->
+                            id.contains(query, true) || value.contains(query, true) || descriptions[id]?.contains(query, true) == true
+                        }
                     if (matches.isEmpty()) Text("No matching options.")
                     LazyColumn(Modifier.heightIn(max = 320.dp)) {
                         items(matches.keys.toList(), key = { it }) { id ->
-                            TextButton(onClick = {
+                            SourceRow(matches.getValue(id), descriptions[id]) {
                                 choose(id)
                                 open = false
-                            }) { Text(matches.getValue(id)) }
+                            }
                         }
                     }
                 }
             },
             confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
         )
+    }
+}
+
+@Composable
+private fun SourceRow(
+    name: String,
+    description: String?,
+    select: () -> Unit,
+) {
+    TextButton(onClick = select, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+            Text(name, style = MaterialTheme.typography.titleSmall)
+            if (!description.isNullOrBlank()) {
+                Text(
+                    description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
@@ -187,7 +220,7 @@ private fun ScalarArgument(
     if (options == null) {
         OutlinedTextField(current, set, label = { Text(field.label) })
     } else {
-        SourceChoice(field.label, current, options, set)
+        SourceChoice(field.label, current, options, choose = set)
     }
     field.description?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
