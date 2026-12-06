@@ -113,6 +113,7 @@ data class WatchersState(
     val checks: List<WatcherCheck> = emptyList(),
     val loading: Boolean = true,
     val checking: Boolean = false,
+    val historyError: String? = null,
     val busy: Boolean = false,
     val error: String? = null,
     val editor: WatcherDraft? = null,
@@ -184,7 +185,7 @@ class WatchersViewModel
 
         fun select(item: Watcher?) {
             history?.cancel()
-            mutable.update { it.copy(selected = item, checks = emptyList(), checking = item != null, error = null) }
+            mutable.update { it.copy(selected = item, checks = emptyList(), checking = item != null, historyError = null, error = null) }
             if (item != null) loadHistory(item)
         }
 
@@ -193,11 +194,11 @@ class WatchersViewModel
                 viewModelScope.launch {
                     try {
                         val checks = repository.history(item.id)
-                        mutable.update { it.copy(checks = checks, checking = false) }
+                        mutable.update { it.copy(checks = checks, checking = false, historyError = null) }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
-                        mutable.update { it.copy(checking = false, error = "Couldn’t load check history.") }
+                        mutable.update { it.copy(checking = false, historyError = "Couldn’t load check history.") }
                     }
                 }
         }

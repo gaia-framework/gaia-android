@@ -69,10 +69,11 @@ class WatchersAcceptanceTest {
             waitFor("Pause")
 
             compose.waitUntil(90000) {
-                compose.onAllNodesWithText("Delivery · delivered").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithText("Delivered").fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithText("Check history").assertIsDisplayed()
-            compose.onNodeWithText("Delete").performClick()
+            compose.onNodeWithText("More actions").performScrollTo().performClick()
+            compose.onNodeWithText("Delete watcher…").performClick()
             compose.onNodeWithText("Keep watcher").assertIsDisplayed()
             compose.onNode(hasText("Delete") and hasAnyAncestor(isDialog())).performClick()
             waitFor("No matching watchers")
@@ -92,7 +93,7 @@ class WatchersAcceptanceTest {
             val card = hasText(title) and !hasSetTextAction()
             compose.waitUntil(30_000) { compose.onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(card).performClick()
-            waitFor("Delivery · delivered")
+            waitFor("Delivered")
             compose.onNodeWithText("Watch again").performScrollTo().performClick()
             compose.onNode(hasText("Name") and hasText(title) and hasSetTextAction()).assertExists()
             compose.onNodeWithText("Cancel").performClick()
@@ -124,12 +125,12 @@ class WatchersAcceptanceTest {
 
         try {
             openWatcher(fixture)
-            waitFor("Delivery · delivered")
+            waitFor("Delivered")
             openWatcher(UUID.randomUUID().toString())
             waitFor("This watcher is no longer available.")
             compose.onNodeWithText("Check history").assertDoesNotExist()
             openWatcher(fixture)
-            waitFor("Delivery · delivered")
+            waitFor("Delivered")
         } finally {
             instrumentation.runOnMainSync {
                 ActivityLifecycleMonitorRegistry

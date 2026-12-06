@@ -1,8 +1,10 @@
 package com.gaiaframework.gaia.feature.tasks
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -222,23 +226,44 @@ private fun WatcherDetail(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(item.instruction, style = MaterialTheme.typography.titleMedium)
-        Text(item.source)
+        Text(item.status.replace('_', ' ').replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.labelLarge)
+        Text(item.source, color = MaterialTheme.colorScheme.onSurfaceVariant)
         item.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         WatcherActions(item, state, model, delete, openRoute)
         Text("Check history", style = MaterialTheme.typography.titleMedium)
         if (state.checking) LinearProgressIndicator()
-        if (!state.checking && state.checks.isEmpty()) Text("No checks recorded yet.")
+        state.historyError?.let {
+            Text(it, color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = { model.select(item) }) { Text("Retry history") }
+        }
+        if (!state.checking && state.historyError == null && state.checks.isEmpty()) Text("No checks recorded yet.")
         state.checks.forEach { WatcherReceipt(it) }
     }
 }
 
+private fun outcomeLabel(value: String): String =
+    when (value) {
+        "notify" -> "Match found"
+        "quiet" -> "Quiet check"
+        "insufficient_evidence" -> "Not enough information"
+        else -> value.replace('_', ' ').replaceFirstChar(Char::uppercase)
+    }
+
 @Composable
 private fun WatcherReceipt(check: WatcherCheck) {
     HorizontalDivider()
-    Text(check.outcome.replace('_', ' ').replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.labelLarge)
+    Text(outcomeLabel(check.outcome), style = MaterialTheme.typography.titleSmall)
     Text(localTime(check.scheduledAt), style = MaterialTheme.typography.bodySmall)
     check.summary?.let { Text(it) }
-    check.delivery?.let { Text("Delivery · " + it) }
+    check.delivery?.let {
+        val label =
+            when (it) {
+                "delivered" -> "Delivered"
+                "dispatching" -> "Delivery in progress"
+                else -> "Delivery " + it.replace('_', ' ')
+            }
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     if (check.gapStartedAt != null && check.gapEndedAt != null) {
         Text("Observation gap · " + localTime(check.gapStartedAt!!) + " – " + localTime(check.gapEndedAt!!))
     }
@@ -255,7 +280,7 @@ private fun WatcherActions(
     if (item.status == "completed" && item.kind != "device_rule") {
         Button(enabled = !state.busy, onClick = { model.edit(item, watchingAgain = true) }) { Text("Watch again") }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(enabled = !state.busy, onClick = {
             if (item.kind == "device_rule") openRoute("devices") else model.edit(item)
         }) { Text(if (item.kind == "device_rule") "Device rules" else "Edit") }
@@ -264,7 +289,16 @@ private fun WatcherActions(
                 Text(if (item.status == "active") "Pause" else "Resume")
             }
         }
-        TextButton(enabled = !state.busy, onClick = delete) { Text("Delete") }
+        Box {
+            var expanded by remember { mutableStateOf(false) }
+            TextButton(enabled = !state.busy, onClick = { expanded = true }) { Text("More actions") }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                DropdownMenuItem(text = { Text("Delete watcher…") }, onClick = {
+                    expanded = false
+                    delete()
+                })
+            }
+        }
     }
 }
 
