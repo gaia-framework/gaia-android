@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -53,6 +54,73 @@ class WorkflowRegionalPerformanceTest {
                 instrumentation.uiAutomation.executeShellCommand(command),
             ).bufferedReader()
             .use { it.readText() }
+
+    @Test fun groupMembersAcrossSearchesInRegionalDraft() {
+        val id = args.getString("workflowRegionalId")
+        val bridge = args.getString("workflowBridge")
+        assumeNotNull(id, bridge)
+        val connection = runBlocking { NativeAcceptanceConnection.create(checkNotNull(bridge)) }
+        try {
+            val repository = NetworkWorkflowRepository(connection.retrofit.create(WorkflowApi::class.java))
+            val graph = runBlocking { repository.get(checkNotNull(id)) }.draft
+            assertEquals(256, graph.getValue("nodes").jsonArray.size)
+            val model = compose.runOnUiThread { WorkflowsViewModel(repository, connection.runRepository()) }
+            compose.setContent { MaterialTheme { WorkflowsScreen(model, null, {}, {}, {}) } }
+            compose.waitUntil(30_000) { model.state.value.capabilities != null && !model.state.value.busy }
+            compose.runOnIdle {
+                model.newDraft()
+                model.editName(
+                    "QA · Android group round trip " +
+                        java.util.UUID
+                            .randomUUID()
+                            .toString()
+                            .take(8),
+                )
+                model.editGraph(graph.toString())
+            }
+            click("Full screen")
+            click("Add group")
+            val name = compose.onNode(hasText("Group name") and hasSetTextAction())
+            val search = compose.onNode(hasText("Find steps by name or ID") and hasSetTextAction())
+            val visible = compose.onAllNodes(hasContentDescription("Include step ", substring = true)).fetchSemanticsNodes()
+            assertTrue("Only visible picker rows should be composed", visible.size in 1 until 256)
+            name.performTextReplacement("Regional dispatch")
+            for (member in listOf("route-127", "gate-90")) {
+                search.performTextReplacement(member.uppercase())
+                compose.onNode(hasContentDescription("Include step " + member + " in group")).performClick()
+            }
+            search.performTextReplacement("no-such-regional-step")
+            compose.onNodeWithText("No matching steps.").assertExists()
+            compose.onNodeWithText("2 selected").assertExists()
+            click("Save group")
+            click("Collapse Regional dispatch")
+            click("Expand Regional dispatch")
+            click("Edit group Regional dispatch")
+            search.performTextReplacement("gate-90")
+            compose.onNode(hasContentDescription("Include step gate-90 in group")).performClick()
+            name.performTextReplacement("Regional output")
+            click("Save group")
+            val changed = Json.parseToJsonElement(model.state.value.draft).jsonObject
+            val group = changed.getValue("groups").jsonArray.single { it.jsonObject["label"]?.jsonPrimitive?.content == "Regional output" }
+            assertEquals(
+                listOf("route-127"),
+                group.jsonObject
+                    .getValue("nodeIds")
+                    .jsonArray
+                    .map { it.jsonPrimitive.content },
+            )
+            assertEquals(graph.getValue("nodes"), changed.getValue("nodes"))
+            assertEquals(graph.getValue("edges"), changed.getValue("edges"))
+            click("Done")
+            click("Save draft")
+            compose.waitUntil(30_000) { model.state.value.selected != null && !model.state.value.busy }
+            val copyId = checkNotNull(model.state.value.selected).id
+            assertTrue(copyId != id)
+            assertEquals(changed, runBlocking { repository.get(copyId) }.draft)
+        } finally {
+            connection.close()
+        }
+    }
 
     @Test fun measureExpandedRegionalTree() {
         val id = args.getString("workflowRegionalId")

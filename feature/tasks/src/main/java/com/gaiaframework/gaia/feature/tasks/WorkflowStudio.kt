@@ -102,7 +102,7 @@ private fun WorkflowBoard(
     }
     val inspect: @Composable () -> Unit = {
         WorkflowGroupControls(groups, toggle)
-        GroupAuthoring(graph, diagram, editable) { model.editGraph(WorkflowGraphEditor.show(it)) }
+        GroupAuthoring(documentId, graph, diagram, editable) { model.editGraph(WorkflowGraphEditor.show(it)) }
         StudioInspector(inspector, model, editable, state.capabilities)
     }
     DiagramHeader { fullscreen = true }
