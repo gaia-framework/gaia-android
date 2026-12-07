@@ -108,12 +108,17 @@ internal object WorkflowGraphLayout {
         graph: JsonObject,
         id: String,
         point: GraphPoint,
+        displayed: WorkflowDiagram = diagram(graph),
     ): JsonObject {
         require(point.x.isFinite() && point.y.isFinite() && id in WorkflowGraphEditor.targets(graph))
-        val old = graph["layout"] as? JsonObject ?: JsonObject(emptyMap())
-        val saved = (old[id] as? JsonObject).orEmpty()
-        val position = JsonObject(saved + mapOf("x" to JsonPrimitive(point.x), "y" to JsonPrimitive(point.y)))
-        return JsonObject(graph + ("layout" to JsonObject(old + (id to position))))
+        val layout = (graph["layout"] as? JsonObject).orEmpty().toMutableMap()
+        for (node in displayed.nodes) {
+            val saved = layout[node.id] as? JsonObject
+            if (node.id != id && savedPoint(saved) != null) continue
+            val target = if (node.id == id) point else node.position
+            layout[node.id] = JsonObject(saved.orEmpty() + mapOf("x" to JsonPrimitive(target.x), "y" to JsonPrimitive(target.y)))
+        }
+        return JsonObject(graph + ("layout" to JsonObject(layout)))
     }
 
     fun replaceNode(

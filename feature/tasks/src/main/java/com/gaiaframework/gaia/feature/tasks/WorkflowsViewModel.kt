@@ -48,6 +48,7 @@ data class WorkflowsState(
     val template: String = "",
     val busy: Boolean = false,
     val retryReads: Boolean = false,
+    val requestedExecution: String? = null,
     val message: String = "",
 ) {
     val hasLocalEdits: Boolean get() {
@@ -75,12 +76,19 @@ class WorkflowsViewModel
         private val mutable = MutableStateFlow(WorkflowsState())
         val state = mutable.asStateFlow()
         private val keys = mutableMapOf<String, String>()
+        private var queuedExecution: String? = null
+        private var pendingTemplate: String? = null
         internal val current get() = mutable.value
 
         internal fun update(block: (WorkflowsState) -> WorkflowsState) = mutable.update(block)
 
-        fun load(id: String?) =
+        fun load(id: String?) {
+            if (id != null && current.busy) {
+                queuedExecution = id
+                return
+            }
             action {
+                update { it.copy(requestedExecution = id) }
                 val capabilities = repository.capabilities()
                 update {
                     it.copy(
@@ -88,8 +96,14 @@ class WorkflowsViewModel
                         profile = it.profile.ifBlank { capabilities.defaultProfile },
                     )
                 }
-                if (id == null) refreshCatalog(current.catalog.query) else inspectRun(id)
+                if (id == null) {
+                    refreshCatalog(current.catalog.query)
+                } else {
+                    inspectRun(id)
+                    update { it.copy(libraryVisible = false, requestedExecution = null) }
+                }
             }
+        }
 
         fun editName(value: String) = update { it.copy(name = value) }
 
@@ -103,7 +117,24 @@ class WorkflowsViewModel
                 update { it.copy(template = template) }
             }
 
-        fun writeTemplateFile(write: suspend () -> Unit) = action { write() }
+        fun prepareTemplateExport(template: String) {
+            pendingTemplate = template
+        }
+
+        fun completeTemplateExport(write: (suspend (String) -> Unit)?) {
+            val template = pendingTemplate
+            pendingTemplate = null
+            if (write == null) return
+            viewModelScope.launch {
+                try {
+                    write(requireNotNull(template) { "Choose Save JSON file again." })
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    update { it.copy(message = error.localizedMessage ?: "Unable to save the workflow template.") }
+                }
+            }
+        }
 
         fun profile(value: String) = update { it.copy(profile = value) }
 
@@ -207,6 +238,9 @@ class WorkflowsViewModel
                     }
                 } finally {
                     update { it.copy(busy = false) }
+                    val next = queuedExecution
+                    queuedExecution = null
+                    if (next != null) load(next)
                 }
             }
         }

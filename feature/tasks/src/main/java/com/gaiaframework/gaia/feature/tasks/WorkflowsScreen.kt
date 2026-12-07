@@ -487,15 +487,13 @@ private fun ConnectionRecovery(
     state: WorkflowsState,
     model: WorkflowsViewModel,
 ) {
-    if (state.retryReads) {
+    if (state.retryReads || state.requestedExecution != null) {
         TextButton(onClick = {
-            if (state.selected ==
-                null
-            ) {
-                model.load(null)
+            if (state.requestedExecution != null || state.selected == null) {
+                model.load(state.requestedExecution)
             } else {
                 model.refreshActivity()
             }
-        }) { Text("Refresh connection") }
+        }, enabled = !state.busy) { Text("Refresh connection") }
     }
 }

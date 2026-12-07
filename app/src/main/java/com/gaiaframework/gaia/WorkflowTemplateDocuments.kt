@@ -3,10 +3,6 @@ package com.gaiaframework.gaia
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.gaiaframework.gaia.feature.tasks.WorkflowsViewModel
 import kotlinx.coroutines.Dispatchers
@@ -44,14 +40,12 @@ internal fun workflowTemplatePicker(model: WorkflowsViewModel): () -> Unit {
 @Composable
 internal fun workflowTemplateSaver(model: WorkflowsViewModel): (String) -> Unit {
     val resolver = LocalContext.current.applicationContext.contentResolver
-    var pending by remember { mutableStateOf<String?>(null) }
     val launcher =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-            val template = pending
-            pending = null
-            if (uri != null) {
-                model.writeTemplateFile {
-                    val json = requireNotNull(template) { "Choose Save JSON file again." }
+            if (uri == null) {
+                model.completeTemplateExport(null)
+            } else {
+                model.completeTemplateExport { json ->
                     withContext(Dispatchers.IO) {
                         requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(json.encodeToByteArray()) }
                     }
@@ -59,7 +53,7 @@ internal fun workflowTemplateSaver(model: WorkflowsViewModel): (String) -> Unit 
             }
         }
     return { template ->
-        pending = template
+        model.prepareTemplateExport(template)
         launcher.launch("workflow-template.json")
     }
 }

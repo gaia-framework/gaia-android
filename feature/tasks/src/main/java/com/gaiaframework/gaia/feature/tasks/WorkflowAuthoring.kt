@@ -16,7 +16,14 @@ fun WorkflowsViewModel.archive(record: WorkflowRecord) =
     editableAction {
         check(current.selected?.id == record.id) { "The selected workflow changed." }
         val archived = repository.archive(record.id, record.revision)
-        update { it.copy(selected = archived, name = archived.name, draft = WorkflowGraphEditor.show(archived.draft)) }
+        update {
+            it.copy(
+                selected = archived,
+                name = archived.name,
+                draft = WorkflowGraphEditor.show(archived.draft),
+                resources = WorkflowGraphEditor.show(archived.resourceBindings),
+            )
+        }
         refreshCatalog(current.catalog.query)
     }
 

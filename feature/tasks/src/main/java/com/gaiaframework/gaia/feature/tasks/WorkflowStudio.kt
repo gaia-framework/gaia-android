@@ -87,7 +87,7 @@ private fun WorkflowBoard(
         val group = groups.firstOrNull { it.id == visual.groupByCard[nodeId] }
         if (group == null) pick(nodeId) else toggle(group)
     }
-    val moveCard = editableMove(graph, model, editable, visual)
+    val moveCard = editableMove(graph, diagram, model, editable, visual)
     val findStep: (String) -> Unit = { id ->
         localGroups = localGroups + groups.filter { it.collapsed && id in it.nodeIds }.associate { it.id to false }
         pick(id)
@@ -141,6 +141,7 @@ internal data class StudioSelection(
 
 private fun editableMove(
     graph: JsonObject,
+    diagram: WorkflowDiagram,
     model: WorkflowsViewModel,
     editable: Boolean,
     visual: GroupedDiagram,
@@ -149,7 +150,7 @@ private fun editableMove(
 )? {
     if (!editable) return null
     return { id, point ->
-        if (id !in visual.groupByCard) model.editGraph(WorkflowGraphEditor.show(WorkflowGraphLayout.move(graph, id, point)))
+        if (id !in visual.groupByCard) model.editGraph(WorkflowGraphEditor.show(WorkflowGraphLayout.move(graph, id, point, diagram)))
     }
 }
 

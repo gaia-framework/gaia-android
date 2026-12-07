@@ -52,6 +52,14 @@ class WorkflowDiagramTest {
         assertTrue(positions.getValue("timer").x + 160f < positions.getValue("output").x)
     }
 
+    @Test fun movingTheFirstPhoneCardKeepsTheOtherCardsInPlace() {
+        val displayed = WorkflowGraphLayout.diagram(graph, WorkflowOrientation.Down)
+        val moved = WorkflowGraphLayout.move(graph, "first", GraphPoint(23f, 81f), displayed)
+        val after = WorkflowGraphLayout.diagram(moved, WorkflowOrientation.Down)
+        assertEquals(displayed.nodes.last().position, after.nodes.last().position)
+        assertEquals(GraphPoint(23f, 81f), after.nodes.first().position)
+    }
+
     @Test fun collapsingAndExpandingGroupsPreservesSemanticGraph() {
         val collapsed = setGroupCollapsed(graph, "stage", true)
         val groups = readWorkflowGroups(collapsed)

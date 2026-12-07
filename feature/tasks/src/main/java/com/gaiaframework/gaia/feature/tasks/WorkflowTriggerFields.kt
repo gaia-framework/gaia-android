@@ -10,7 +10,6 @@ import androidx.compose.runtime.setValue
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonPrimitive
 
 @Composable
 internal fun TriggerSourceFields(
@@ -19,7 +18,7 @@ internal fun TriggerSourceFields(
     change: (String) -> Unit,
 ) {
     val source = runCatching { WorkflowGraphEditor.parse(raw) }.getOrNull() ?: return
-    val kind = source["kind"]?.jsonPrimitive?.content ?: return
+    val kind = (source["kind"] as? JsonPrimitive)?.content ?: return
 
     fun put(
         key: String,
@@ -30,10 +29,10 @@ internal fun TriggerSourceFields(
     }
     TriggerReferencePicker(kind, source, model) { change(WorkflowGraphEditor.show(it)) }
     triggerFields(kind).forEach { (key, label) ->
-        Field(label, source[key]?.jsonPrimitive?.content.orEmpty()) { value -> put(key, triggerValue(key, value)) }
+        Field(label, (source[key] as? JsonPrimitive)?.content.orEmpty()) { value -> put(key, triggerValue(key, value)) }
     }
     if (kind == "watcher") {
-        Choices(listOf("per-match" to "One run per match", "per-item" to "One run per item"), source["mode"]?.jsonPrimitive?.content) {
+        Choices(listOf("per-match" to "One run per match", "per-item" to "One run per item"), (source["mode"] as? JsonPrimitive)?.content) {
             put("mode", JsonPrimitive(it))
         }
     }
