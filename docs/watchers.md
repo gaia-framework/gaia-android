@@ -9,3 +9,5 @@ For a tool source, supply the registered function name, its JSON arguments and a
 The function picker searches names and descriptions. Edit is available in watcher details, including after completion. Saving a completed watcher keeps it completed. A watcher notification opens its history. An observation gap means GAIA had insufficient evidence for that check. Watcher state is stored by the selected server under the signed-in account.
 
 A check can find a match before delivery finishes. The history shows the decision and delivery separately. Use **Retry history** if loading fails. Use **More actions → Delete watcher** to remove a watcher and its history.
+
+On larger screens, selecting a watcher highlights its card and opens its history alongside the list.

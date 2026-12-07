@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -34,6 +35,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -136,7 +139,7 @@ private fun WatcherList(
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(visible, key = { it.id }) { item ->
-                WatcherCard(item) { model.select(item) }
+                WatcherCard(item, isSelected = item.id == state.selected?.id) { model.select(item) }
             }
         }
     }
@@ -145,9 +148,16 @@ private fun WatcherList(
 @Composable
 private fun WatcherCard(
     item: Watcher,
+    isSelected: Boolean,
     open: () -> Unit,
 ) {
-    OutlinedCard(onClick = open, modifier = Modifier.fillMaxWidth()) {
+    val colors =
+        if (isSelected) {
+            CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+        } else {
+            CardDefaults.outlinedCardColors()
+        }
+    OutlinedCard(onClick = open, modifier = Modifier.fillMaxWidth().semantics { selected = isSelected }, colors = colors) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(item.name.ifBlank { item.instruction }, style = MaterialTheme.typography.titleMedium)
             Text(
