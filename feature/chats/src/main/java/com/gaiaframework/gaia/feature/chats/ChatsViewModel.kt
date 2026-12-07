@@ -712,6 +712,7 @@ class ChatsViewModel
             require(snapshot.run.id == runId) { "Run recovery identity did not match." }
             if (!snapshot.matches(lookup)) return
             mutableState.update { delegation.restore(it.withRecoveredRun(snapshot)).copy(runDiscoveryPending = false) }
+            runMetadata.onRecovery(snapshot.run, resumeEvents)
             publishActiveConversation()
             if (snapshot.run.status.name in TERMINAL_STATUSES) {
                 finishRun()

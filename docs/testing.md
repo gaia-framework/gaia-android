@@ -55,6 +55,10 @@ streaming interruption and recovery, notification routing, camera and photo
 permissions, the microphone foreground service, light and dark dynamic themes, large
 fonts, TalkBack, keyboard insets, rotation and widget actions.
 
+`NativeRunRecoveryAcceptanceTest` exercises a paused chat run after its event stream closes.
+The fixture acknowledges cancellation, then reports a terminal status through the HTTP API.
+The chat must reopen the composer and keep the partial response without sending a second cancellation.
+
 ## Presentation fixtures
 
 Most Compose tests render real screens with controlled state and fake repositories.

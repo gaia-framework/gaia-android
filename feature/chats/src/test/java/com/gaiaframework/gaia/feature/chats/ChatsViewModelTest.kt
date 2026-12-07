@@ -372,6 +372,35 @@ class ChatsViewModelTest {
             coVerify(exactly = 0) { runs.requestCancellation(any()) }
         }
 
+    @Test fun `a paused run discovered after empty history keeps polling for terminal status`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubStreamingSend()
+            val discovered = CompletableDeferred<String>()
+            val terminal = CompletableDeferred<Run>()
+            val running = Run("run", "one", RunStatus.RUNNING)
+            coEvery { runs.conversationRuns("one") } returns emptyList()
+            coEvery { runs.pendingRunId("one") } coAnswers { discovered.await() }
+            coEvery { runs.run("run") } coAnswers { terminal.await() }
+            coEvery { runs.recovery("run") } returns RunRecovery(running, 1, emptyList(), null, "waiting_for_recovery")
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.onAction(ChatsAction.ScreenVisibilityChanged("screen", true))
+            vm.onAction(ChatsAction.SelectConversation("one"))
+            runCurrent()
+            coVerify(exactly = 1) { runs.conversationRuns("one") }
+            discovered.complete("run")
+            runCurrent()
+            assertTrue(vm.state.value.executionPause != null)
+
+            val cancelled = running.copy(status = RunStatus.CANCELLED)
+            coEvery { runs.recovery("run") } returns RunRecovery(cancelled, 2, emptyList(), null)
+            terminal.complete(cancelled)
+            advanceUntilIdle()
+            assertNull(vm.state.value.activeRunId)
+            coVerify(exactly = 0) { runs.requestCancellation(any()) }
+        }
+
     private fun stubStreamingSend() {
         stubFoundation(emptyList())
         coEvery { drafts.write(any()) } returns Unit

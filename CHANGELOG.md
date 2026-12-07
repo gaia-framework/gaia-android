@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- A paused run opened from a workflow or notification keeps checking its status even when chat history finished loading first.
+
 - Removing a step or its selected outcome cancels an unfinished connection. Switching workflows or archiving the draft also clears it.
 
 - Choose published child workflows and versions by name in the workflow designer, including independent parallel branches. Step and trigger forms offer authorized resources, and the canvas supports mouse panning and directional connectors.
