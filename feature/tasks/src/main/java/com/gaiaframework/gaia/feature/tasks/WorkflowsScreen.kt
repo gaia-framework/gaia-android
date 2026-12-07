@@ -224,7 +224,9 @@ private fun WorkflowStartControls(
     )
     WorkflowSelectedPin(state, "This run will use version")
     Field("Run input JSON", state.input, model::editInput)
-    Button(onClick = model::start, enabled = !state.busy && state.canUseVersion) { Text("Run published version") }
+    Button(onClick = model::start, enabled = !state.busy && state.canUseVersion && state.requestedExecution == null) {
+        Text("Run published version")
+    }
 }
 
 @Composable
@@ -457,7 +459,7 @@ private fun ExecutionSummary(
         ConfirmWorkflowAction(
             "Run again",
             "Start a separate execution with the original version and input?",
-            state.busy,
+            state.busy || state.requestedExecution != null,
             model::rerun,
         )
     }
@@ -491,6 +493,9 @@ private fun ConnectionRecovery(
     model: WorkflowsViewModel,
 ) {
     if (state.retryReads || state.requestedExecution != null) {
+        if (state.retryReads && state.run != null && state.requestedExecution == state.run.id) {
+            Text("Execution accepted. Refresh to load its details.")
+        }
         TextButton(onClick = {
             if (state.requestedExecution != null || state.selected == null) {
                 model.load(state.requestedExecution)

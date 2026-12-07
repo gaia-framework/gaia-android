@@ -90,7 +90,8 @@ class WorkflowsViewModel
                 return
             }
             action {
-                update { it.copy(requestedExecution = id) }
+                val target = id ?: current.requestedExecution
+                update { it.copy(requestedExecution = target) }
                 val capabilities = repository.capabilities()
                 update {
                     it.copy(
@@ -98,10 +99,10 @@ class WorkflowsViewModel
                         profile = it.profile.ifBlank { capabilities.defaultProfile },
                     )
                 }
-                if (id == null) {
+                if (target == null) {
                     refreshCatalog(current.catalog.query)
                 } else {
-                    inspectRun(id)
+                    inspectRun(target)
                     update { it.copy(libraryVisible = false, requestedExecution = null) }
                 }
             }
@@ -149,7 +150,14 @@ class WorkflowsViewModel
         fun resumeDraft() = update { it.copy(libraryVisible = false) }
 
         fun select(id: String) {
-            if (id == current.selected?.id && current.hasLocalEdits) resumeDraft() else action { open(id) }
+            if (id == current.selected?.id && current.hasLocalEdits) {
+                resumeDraft()
+            } else {
+                action {
+                    open(id)
+                    update { it.copy(requestedExecution = null) }
+                }
+            }
         }
 
         internal suspend fun open(id: String) {

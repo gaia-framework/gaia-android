@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- If the connection drops after GAIA accepts a run, Refresh connection reopens that execution without starting another one.
+
 - A paused run opened from a workflow or notification keeps checking its status even when chat history finished loading first.
 
 - Removing a step or its selected outcome cancels an unfinished connection. Switching workflows or archiving the draft also clears it.

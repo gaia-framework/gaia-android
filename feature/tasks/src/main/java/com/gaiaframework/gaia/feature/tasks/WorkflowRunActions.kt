@@ -48,24 +48,40 @@ fun WorkflowsViewModel.openChild(
 }
 
 fun WorkflowsViewModel.start() =
-    editableAction {
+    launchExecution {
         val record = requireNotNull(current.selected) { "Save and publish a workflow first." }
         val version = requireNotNull(current.chosenVersion) { "Publish a version first." }
         check(current.canUseVersion) { "This version needs a newer server or app to run." }
         val profile = current.profile
         val input = Json.parseToJsonElement(current.input)
-        val run =
-            command(
-                "start:" + listOf(record.id, version, profile, input),
-            ) { repository.start(record.id, version, input, profile, it) }
-        inspectRun(run.id)
+        command("start:" + listOf(record.id, version, profile, input)) { repository.start(record.id, version, input, profile, it) }
     }
 
 fun WorkflowsViewModel.rerun() =
-    editableAction {
+    launchExecution {
         val run = requireNotNull(current.run)
-        inspectRun(command("rerun:" + run.id) { repository.rerun(run.id, it) })
+        command("rerun:" + run.id) { repository.rerun(run.id, it) }
     }
+
+private fun WorkflowsViewModel.launchExecution(send: suspend () -> WorkflowExecution) {
+    current.requestedExecution?.let { return load(it) }
+    editableAction {
+        val received = send()
+        update {
+            it.copy(
+                requestedExecution = received.id,
+                run = received,
+                executions = listOf(received) + it.executions.filterNot { row -> row.id == received.id },
+                steps = emptyList(),
+                events = emptyList(),
+                approval = null,
+                prompts = emptyMap(),
+            )
+        }
+        inspectRun(received)
+        update { it.copy(requestedExecution = null) }
+    }
+}
 
 fun WorkflowsViewModel.cancel() =
     action {
