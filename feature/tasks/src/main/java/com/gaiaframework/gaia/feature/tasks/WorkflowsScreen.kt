@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.gaiaframework.gaia.core.model.WorkflowStep
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -492,15 +494,16 @@ private fun ConnectionRecovery(
     state: WorkflowsState,
     model: WorkflowsViewModel,
 ) {
+    val scope = rememberCoroutineScope()
     if (state.retryReads || state.requestedExecution != null) {
         if (state.retryReads && state.run != null && state.requestedExecution == state.run.id) {
             Text("Execution accepted. Refresh to load its details.")
         }
         TextButton(onClick = {
-            if (state.requestedExecution != null || state.selected == null) {
+            if (state.requestedExecution != null || state.selected == null || state.libraryVisible) {
                 model.load(state.requestedExecution)
             } else {
-                model.refreshActivity()
+                scope.launch { model.refreshActivity() }
             }
         }, enabled = !state.busy) { Text("Refresh connection") }
     }

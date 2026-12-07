@@ -16,16 +16,6 @@ internal fun WorkflowCapabilities.recognizes(definition: JsonObject): Boolean {
     }
 }
 
-internal fun WorkflowsViewModel.refreshActivity() {
-    val id = current.selected?.id ?: return
-    action {
-        val runs = repository.executions(id)
-        val bindings = repository.bindings(id)
-        update { it.copy(executions = runs, bindings = bindings) }
-        current.run?.id?.let { inspectRun(it) }
-    }
-}
-
 internal val WorkflowsState.canUseVersion: Boolean get() {
     if (!canEdit || !hasPublishedPin) return false
     val candidate = versions.first { it.version == chosenVersion }

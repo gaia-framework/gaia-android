@@ -10,7 +10,12 @@ import com.gaiaframework.gaia.core.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,6 +41,56 @@ class WorkflowExecutionRecoveryTest {
         verifyRecovery { rerun() }
         coVerify(exactly = 1) { repository.rerun(any(), any()) }
     }
+
+    @Test
+    fun lifecycleRefreshKeepsTheEditorInteractiveDuringNetworkReads() =
+        runTest(main.dispatcher) {
+            val model = editingModel()
+            val ready = CompletableDeferred<Unit>()
+            coEvery { repository.bindings(prior.workflowId) } returns emptyList()
+            coEvery { repository.executions(prior.workflowId) } coAnswers {
+                ready.await()
+                listOf(prior)
+            }
+
+            val refresh = async(start = CoroutineStart.UNDISPATCHED) { model.refreshActivity() }
+            assertFalse(model.current.busy)
+            model.editName("Pending edit")
+            ready.complete(Unit)
+            refresh.await()
+
+            assertEquals("Pending edit", model.current.name)
+            assertEquals(listOf(prior), model.current.executions)
+        }
+
+    @Test
+    fun lifecycleRefreshDiscardsAResponseAfterTheWorkflowChanges() =
+        runTest(main.dispatcher) {
+            val model = editingModel()
+            val ready = CompletableDeferred<Unit>()
+            coEvery { repository.bindings(prior.workflowId) } returns emptyList()
+            coEvery { repository.executions(prior.workflowId) } coAnswers {
+                ready.await()
+                listOf(prior)
+            }
+
+            val refresh = async(start = CoroutineStart.UNDISPATCHED) { model.refreshActivity() }
+            model.update { it.copy(selected = it.selected?.copy(id = "another-workflow")) }
+            ready.complete(Unit)
+            refresh.await()
+
+            assertTrue(model.current.executions.isEmpty())
+        }
+
+    private fun editingModel() =
+        WorkflowsViewModel(repository, mockk()).also { model ->
+            model.update {
+                it.copy(
+                    selected = WorkflowRecord(prior.workflowId, "Example", 1, 1, WorkflowGraphEditor.empty, "active"),
+                    libraryVisible = false,
+                )
+            }
+        }
 
     private fun verifyRecovery(launch: WorkflowsViewModel.() -> Unit) {
         val model = WorkflowsViewModel(repository, mockk())

@@ -4,6 +4,7 @@ import com.gaiaframework.gaia.core.model.WorkflowExecution
 import com.gaiaframework.gaia.core.model.WorkflowStep
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -11,6 +12,40 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 fun WorkflowsViewModel.inspect(id: String) = action { inspectRun(id) }
+
+internal suspend fun WorkflowsViewModel.refreshActivity() {
+    val id = current.selected?.id ?: return
+    val run = current.run
+    val generation = actionGeneration
+
+    fun stillCurrent() = generation == actionGeneration && current.canRefreshActivity(id, run)
+
+    activityRefreshLock.withLock {
+        if (!stillCurrent()) return
+        runCatching {
+            val bindings = repository.bindings(id)
+            val executions = repository.executions(id)
+            if (!stillCurrent()) return
+            update { state ->
+                state.copy(
+                    bindings = bindings,
+                    executions = executions,
+                    retryReads = false,
+                    message = if (state.retryReads) "" else state.message,
+                )
+            }
+            if (run != null) {
+                val latest = repository.execution(run.id)
+                if (stillCurrent()) inspectRun(latest, ::stillCurrent)
+            }
+        }.onFailure { reportPollFailure(it, ::stillCurrent) }
+    }
+}
+
+private fun WorkflowsState.canRefreshActivity(
+    id: String,
+    inspected: WorkflowExecution?,
+) = selected?.id == id && run === inspected && !busy && !libraryVisible && approval == null
 
 suspend fun WorkflowsViewModel.poll() {
     val run = current.run ?: return

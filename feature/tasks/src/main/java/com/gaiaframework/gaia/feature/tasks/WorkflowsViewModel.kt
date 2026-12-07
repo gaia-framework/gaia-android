@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -78,6 +79,7 @@ class WorkflowsViewModel
         private val keys = mutableMapOf<String, String>()
         private var queuedExecution: String? = null
         var pendingTemplateExport: String? = null
+        internal val activityRefreshLock = Mutex()
         internal var actionGeneration = 0L
             private set
         internal val current get() = mutable.value
