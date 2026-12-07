@@ -41,6 +41,7 @@ private fun TranscriptionModelDto.model() =
         diarizationRequiresTimestamps = diarizationRequiresTimestamps,
         annotationExcludesKeywords = annotationExcludesKeywords,
         timestampGranularity = timestampGranularity,
+        annotationsRequireCompletedFile = annotationsRequireCompletedFile,
         languages = supportedLanguages.map { TranscriptionLanguage(it.code, it.name) },
         delays = delays,
         liveBehavior = liveBehavior,

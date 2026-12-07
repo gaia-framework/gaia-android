@@ -142,6 +142,8 @@ private fun TranscriptResultContent(
     platform: TranscriptionPlatformActions,
 ) {
     if (state.result.text.isBlank()) return
+    val timedWords = state.result.words.filter { it.startSeconds != null || it.endSeconds != null }
+    var wordTimings by rememberSaveable { mutableStateOf(false) }
     var segments by rememberSaveable { mutableStateOf(false) }
     GaiaCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -152,6 +154,9 @@ private fun TranscriptResultContent(
                 GaiaCopyButton(state.result.text, stringResource(R.string.transcription_copy))
                 TextButton({ platform.export(false) }) { Text(stringResource(R.string.transcription_export_text)) }
                 TextButton({ platform.export(true) }) { Text(stringResource(R.string.transcription_export_json)) }
+                if (timedWords.isNotEmpty()) {
+                    TextButton({ wordTimings = true }) { Text(stringResource(R.string.transcription_word_timings)) }
+                }
                 if (state.result.segments.isNotEmpty()) {
                     TextButton(
                         { segments = true },
@@ -159,6 +164,9 @@ private fun TranscriptResultContent(
                 }
             }
         }
+    }
+    if (wordTimings && timedWords.isNotEmpty()) {
+        TranscriptSegmentsDialog(timedWords, wordTimings = true) { wordTimings = false }
     }
     if (segments) TranscriptSegmentsDialog(state.result.segments) { segments = false }
 }

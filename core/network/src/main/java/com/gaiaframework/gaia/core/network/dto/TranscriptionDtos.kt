@@ -46,6 +46,7 @@ data class TranscriptionModelDto(
     val maxSessionMs: Long? = null,
     val diarizationRequiresTimestamps: Boolean = false,
     val annotationExcludesKeywords: Boolean = false,
+    val annotationsRequireCompletedFile: Boolean = false,
     val timestampGranularity: String? = null,
     val supportedLanguages: List<TranscriptionLanguageDto> = emptyList(),
     val delays: List<String> = emptyList(),

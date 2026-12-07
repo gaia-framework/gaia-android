@@ -50,7 +50,8 @@ Tool selections are disabled while Settings is saving.
 Open **Create → Transcribe**. In File mode, choose an audio file with the system
 picker or record a voice note of up to one minute. Select a configured model and
 open Options for its supported language, spelling, timestamp and speaker settings.
-Streaming file results remain provisional until the provider finishes.
+Streaming file results remain provisional until the provider finishes. Open **Word timings**
+to see the start and end in seconds for each timed word returned by the model.
 
 Live mode accepts the microphone or paced replay of an imported audio file. Replay
 does not play through the speaker. Finish turn commits a phrase on models that

@@ -17,6 +17,10 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 - Create workflows on a native touch canvas, inspect and connect steps, bind account or device slots, compare and restore published versions, and manage trigger bindings from More. Review execution history, exact approvals and recovery actions. Filter the catalog by status and archive workflows while retaining access to their histories and published templates.
 
+- File transcripts can show individual word timings when the server returns them.
+
+## v1.5.0 - 2026-12-06
+
 - Watcher notifications retry loading their check history after reconnecting. Match options respond to taps on their labels, and action failures stay visible in the detail view.
 
 - Watcher history distinguishes matches, quiet checks, and delivery. Unavailable history has a retry action, and deletion is under More actions.
