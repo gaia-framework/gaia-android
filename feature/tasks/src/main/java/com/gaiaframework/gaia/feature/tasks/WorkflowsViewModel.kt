@@ -77,7 +77,7 @@ class WorkflowsViewModel
         val state = mutable.asStateFlow()
         private val keys = mutableMapOf<String, String>()
         private var queuedExecution: String? = null
-        private var pendingTemplate: String? = null
+        var pendingTemplateExport: String? = null
         internal val current get() = mutable.value
 
         internal fun update(block: (WorkflowsState) -> WorkflowsState) = mutable.update(block)
@@ -117,20 +117,15 @@ class WorkflowsViewModel
                 update { it.copy(template = template) }
             }
 
-        fun prepareTemplateExport(template: String) {
-            pendingTemplate = template
-        }
-
         fun completeTemplateExport(write: (suspend (String) -> Unit)?) {
-            val template = pendingTemplate
-            pendingTemplate = null
+            val template = pendingTemplateExport
+            pendingTemplateExport = null
             if (write == null) return
             viewModelScope.launch {
-                try {
+                runCatching {
                     write(requireNotNull(template) { "Choose Save JSON file again." })
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
+                }.onFailure { error ->
+                    if (error is CancellationException || error is Error) throw error
                     update { it.copy(message = error.localizedMessage ?: "Unable to save the workflow template.") }
                 }
             }

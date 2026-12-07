@@ -53,7 +53,7 @@ internal fun workflowTemplateSaver(model: WorkflowsViewModel): (String) -> Unit 
             }
         }
     return { template ->
-        model.prepareTemplateExport(template)
+        model.pendingTemplateExport = template
         launcher.launch("workflow-template.json")
     }
 }
