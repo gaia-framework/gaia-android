@@ -118,6 +118,7 @@ private fun WorkflowAuthor(
     if (targets.isNotEmpty()) {
         Text("Insert before")
         Choices(targets.map { it to it }, target) { target = it }
+        Text("Step type")
         Choices(
             state.capabilities
                 ?.nodeKinds
@@ -136,9 +137,11 @@ private fun WorkflowAuthor(
             }
         }
     }
-    WorkflowConnections(state.draft, targets, model::connect)
     TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Hide graph editor" else "Edit graph and connections") }
-    if (advanced) Field("Workflow graph JSON", state.draft, model::editGraph)
+    if (advanced) {
+        WorkflowConnections(state.draft, targets, model::connect)
+        Field("Workflow graph JSON", state.draft, model::editGraph)
+    }
 }
 
 @Composable
