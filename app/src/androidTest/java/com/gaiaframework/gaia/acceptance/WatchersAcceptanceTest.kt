@@ -21,6 +21,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import com.gaiaframework.gaia.core.notifications.NotificationDeepLink
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -29,6 +31,16 @@ import java.util.UUID
 class WatchersAcceptanceTest {
     @get:Rule
     val compose = createEmptyComposeRule()
+
+    @Test
+    fun nativeWatcherNotificationRoundTripsItsIdentifier() {
+        val id = "watch.42:bench"
+        val native = NotificationDeepLink.resolve("/watchers?watcher=$id", "first")
+        val next = NotificationDeepLink.resolve(native.toString(), "next")
+        assertEquals("watchers", next.host)
+        assertEquals(id, next.getQueryParameter("watcher"))
+        assertEquals("next", next.getQueryParameter("notificationId"))
+    }
 
     @Test
     fun signedInOwnerManagesAWatcherAndReadsItsReceipt() {

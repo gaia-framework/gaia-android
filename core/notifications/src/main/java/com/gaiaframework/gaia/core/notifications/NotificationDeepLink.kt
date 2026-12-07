@@ -8,16 +8,7 @@ object NotificationDeepLink {
         notificationId: String,
     ): Uri {
         val parsed = rawUrl?.trim()?.takeIf(String::isNotEmpty)?.let(Uri::parse)
-        val watcher =
-            parsed
-                ?.takeIf {
-                    it.scheme == APP_SCHEME &&
-                        it.authority == "watchers" &&
-                        it.path.isNullOrEmpty() ||
-                        it.path == "/watchers" &&
-                        (it.scheme == null && it.authority == null || it.scheme == "https" && it.host in TRUSTED_HTTPS_HOSTS)
-                }?.getQueryParameter("watcher")
-                ?.safeIdentifier()
+        val watcher = parsed?.takeIf { it.isWatcherLink() }?.getQueryParameter("watcher")?.safeIdentifier()
         if (watcher != null) {
             return Uri
                 .Builder()
@@ -56,6 +47,14 @@ object NotificationDeepLink {
             ?.takeIf(String::isNotEmpty)
             ?.let(Uri::parse)
             ?.conversationId()
+
+    private fun Uri.isWatcherLink(): Boolean =
+        when (scheme) {
+            APP_SCHEME -> authority == "watchers" && path.isNullOrEmpty()
+            "https" -> host in TRUSTED_HTTPS_HOSTS && path == "/watchers"
+            null -> authority == null && path == "/watchers"
+            else -> false
+        }
 
     private fun Uri.conversationId(): String? {
         if (scheme == APP_SCHEME && host == CHAT_HOST) return pathSegments.firstOrNull()?.safeIdentifier()
