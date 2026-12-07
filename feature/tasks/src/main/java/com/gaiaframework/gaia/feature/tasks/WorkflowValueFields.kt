@@ -117,7 +117,7 @@ private fun JsonSetting(
     node: JsonObject,
     change: (JsonObject) -> Unit,
 ) {
-    var raw by remember(node["id"], key) { mutableStateOf(node[key]?.let(WorkflowGraphEditor::show).orEmpty()) }
+    var raw by remember(node["id"], key, node[key]) { mutableStateOf(node[key]?.let(WorkflowGraphEditor::show).orEmpty()) }
     Field(label, raw) { raw = it }
     val value = runCatching { Json.parseToJsonElement(raw) }.getOrNull()
     TextButton(onClick = {
@@ -245,7 +245,7 @@ private fun NumberSetting(
     node: JsonObject,
     change: (JsonObject) -> Unit,
 ) {
-    var text by remember(node["id"], key) { mutableStateOf((node[key] as? JsonPrimitive)?.content.orEmpty()) }
+    var text by remember(node["id"], key, node[key]) { mutableStateOf((node[key] as? JsonPrimitive)?.content.orEmpty()) }
     Field(label, text) { next ->
         text = next
         val number = next.toLongOrNull()

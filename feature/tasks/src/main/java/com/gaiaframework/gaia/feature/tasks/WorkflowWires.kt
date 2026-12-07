@@ -4,7 +4,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -19,6 +24,9 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun WorkflowWires(
@@ -29,8 +37,7 @@ internal fun WorkflowWires(
 ) {
     val colors = MaterialTheme.colorScheme
     val text = rememberTextMeasurer()
-    val static = remember(diagram) { workflowWires(diagram, null) }
-    val wires = remember(static, dragging) { draggedWires(diagram, static, dragging) }
+    val wires = rememberRoutedWires(diagram, dragging)
     val branches = remember(diagram) { diagram.links.groupingBy { it.from }.eachCount() }
     val paths =
         remember(wires, selected) {
@@ -112,6 +119,22 @@ private fun DrawScope.drawIndividualWires(
         val width = if (active) 2.3.dp.toPx() else minOf(1.4.dp.toPx(), maxOf(0.6.dp.toPx(), 2.5f * scale))
         drawPath(path, ink, style = Stroke(width = width / scale, join = StrokeJoin.Round))
         if (scale / density > 0.16f) arrowHead(wire, ink, 5.dp.toPx() / scale)
+    }
+}
+
+@Composable
+private fun rememberRoutedWires(
+    diagram: WorkflowDiagram,
+    dragging: Pair<String, GraphPoint>?,
+): List<WorkflowWire> {
+    val drag by rememberUpdatedState(dragging)
+    return key(diagram) {
+        produceState<List<WorkflowWire>>(initialValue = emptyList()) {
+            val stable = withContext(Dispatchers.Default) { workflowWires(diagram, null) }
+            snapshotFlow { drag }.conflate().collect { position ->
+                value = if (position == null) stable else withContext(Dispatchers.Default) { draggedWires(diagram, stable, position) }
+            }
+        }.value
     }
 }
 
