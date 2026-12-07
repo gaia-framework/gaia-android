@@ -1,6 +1,8 @@
 package com.gaiaframework.gaia.feature.tasks
 
+import com.gaiaframework.gaia.core.model.WorkflowExecution
 import com.gaiaframework.gaia.core.model.WorkflowStep
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -10,14 +12,31 @@ import kotlinx.serialization.json.put
 
 fun WorkflowsViewModel.inspect(id: String) = action { inspectRun(id) }
 
-fun WorkflowsViewModel.poll() {
+suspend fun WorkflowsViewModel.poll() {
     val run = current.run ?: return
-    if (run.status in setOf("completed", "failed", "cancelled") || current.approval != null) return
-    action {
+    if (run.status in setOf("completed", "failed", "cancelled")) return
+    val generation = actionGeneration
+
+    fun stillCurrent() = actionGeneration == generation && current.canPoll(run)
+    if (!stillCurrent()) return
+    runCatching {
         val latest = repository.execution(run.id)
-        if (latest.sequence != run.sequence || latest.status != run.status) inspectRun(latest)
-    }
+        if (latest.changedSince(run) && stillCurrent()) inspectRun(latest, ::stillCurrent)
+    }.onFailure { reportPollFailure(it, ::stillCurrent) }
 }
+
+private fun WorkflowExecution.changedSince(previous: WorkflowExecution) = sequence != previous.sequence || status != previous.status
+
+private fun WorkflowsViewModel.reportPollFailure(
+    error: Throwable,
+    stillCurrent: () -> Boolean,
+) {
+    if (error is CancellationException || error is Error) throw error
+    if (stillCurrent()) update { it.copy(message = error.localizedMessage ?: "Could not refresh execution.", retryReads = true) }
+}
+
+private fun WorkflowsState.canPoll(execution: WorkflowExecution): Boolean =
+    !busy && approval == null && !libraryVisible && selected?.id == execution.workflowId && run === execution
 
 fun WorkflowsViewModel.openChild(
     step: WorkflowStep,

@@ -89,6 +89,40 @@ internal object WorkflowGraphLayout {
         return JsonObject(graph + ("layout" to JsonObject(layout)))
     }
 
+    fun placeInsertion(
+        original: JsonObject,
+        inserted: JsonObject,
+        target: String,
+        id: String,
+    ): JsonObject {
+        val layout = (original["layout"] as? JsonObject)?.takeIf { it.isNotEmpty() } ?: return inserted
+        val nodes = diagram(original).nodes
+        val anchor = nodes.first { it.id == target }.position
+        val x = anchor.x - 250f
+        val column = nodes.map { it.position }.filter { kotlin.math.abs(it.x - x) < 196f }.sortedBy { it.y }
+        var y = anchor.y
+        for (point in column) {
+            if (kotlin.math.abs(point.y - y) < 120f) y = point.y + 132f
+        }
+
+        val positions = layout.toMutableMap()
+        for (node in nodes) {
+            if (savedPoint(positions[node.id] as? JsonObject) == null) {
+                positions[node.id] =
+                    buildJsonObject {
+                        put("x", node.position.x)
+                        put("y", node.position.y)
+                    }
+            }
+        }
+        positions[id] =
+            buildJsonObject {
+                put("x", x)
+                put("y", y)
+            }
+        return JsonObject(inserted + ("layout" to JsonObject(positions)))
+    }
+
     private fun savedPoint(value: JsonObject?): GraphPoint? {
         val x = (value?.get("x") as? JsonPrimitive)?.floatOrNull ?: return null
         val y = (value["y"] as? JsonPrimitive)?.floatOrNull ?: return null

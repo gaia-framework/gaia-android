@@ -18,7 +18,7 @@ class WorkflowGraphEditorTest {
         val step = WorkflowGraphEditor.node("decision")
         val result = WorkflowGraphEditor.insert(graph, step, "done")
         assertEquals(step["id"], result["entry"])
-        assertEquals(graph["layout"], result["layout"])
+        assertEquals(graph.getValue("layout").jsonObject["done"], result.getValue("layout").jsonObject["done"])
         val edges = result.getValue("edges").jsonArray
         assertEquals(setOf(JsonPrimitive("approve"), JsonPrimitive("reject")), edges.map { it.jsonObject["outcome"] }.toSet())
         assertEquals(JsonPrimitive("done"), graph["entry"])

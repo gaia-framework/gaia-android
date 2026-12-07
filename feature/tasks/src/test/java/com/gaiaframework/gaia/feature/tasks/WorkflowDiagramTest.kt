@@ -52,6 +52,15 @@ class WorkflowDiagramTest {
         assertTrue(positions.getValue("timer").x + 160f < positions.getValue("output").x)
     }
 
+    @Test fun insertionKeepsArrangedNodesAndUsesAFreeLane() {
+        val original = WorkflowGraphLayout.arrange(graph)
+        val before = WorkflowGraphLayout.diagram(original).nodes
+        val edited = WorkflowGraphEditor.insert(original, WorkflowGraphEditor.node("timer"), before.last().id)
+        val after = WorkflowGraphLayout.diagram(edited).nodes
+        assertEquals(before, after.take(before.size))
+        assertTrue(before.none { it.position == after.last().position })
+    }
+
     @Test fun movingTheFirstPhoneCardKeepsTheOtherCardsInPlace() {
         val displayed = WorkflowGraphLayout.diagram(graph, WorkflowOrientation.Down)
         val moved = WorkflowGraphLayout.move(graph, "first", GraphPoint(23f, 81f), displayed)

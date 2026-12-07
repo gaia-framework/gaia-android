@@ -64,9 +64,9 @@ internal object WorkflowGraphEditor {
         val id = step.getValue("id").jsonPrimitive.content
         val ids = targets(graph)
         require(target in ids && id !in ids) { "Choose an existing target and a unique step ID." }
-        if (step["kind"] == JsonPrimitive("output")) {
-            return JsonObject(graph + ("nodes" to JsonArray(graph.getValue("nodes").jsonArray + step)))
-        }
+        val inserted = JsonObject(graph + ("nodes" to JsonArray(graph.getValue("nodes").jsonArray + step)))
+        val positioned = WorkflowGraphLayout.placeInsertion(graph, inserted, target, id)
+        if (step["kind"] == JsonPrimitive("output")) return positioned
         val edges =
             graph.getValue("edges").jsonArray.map { edge ->
                 if (edge.jsonObject["to"] == JsonPrimitive(target)) JsonObject(edge.jsonObject + ("to" to JsonPrimitive(id))) else edge
@@ -82,9 +82,8 @@ internal object WorkflowGraphEditor {
             }
         val entry = if (graph["entry"] == JsonPrimitive(target)) JsonPrimitive(id) else graph.getValue("entry")
         return JsonObject(
-            graph +
+            positioned +
                 mapOf(
-                    "nodes" to JsonArray(graph.getValue("nodes").jsonArray + step),
                     "edges" to JsonArray(edges + links),
                     "entry" to entry,
                 ),

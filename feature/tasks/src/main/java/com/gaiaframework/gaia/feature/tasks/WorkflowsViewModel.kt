@@ -78,6 +78,8 @@ class WorkflowsViewModel
         private val keys = mutableMapOf<String, String>()
         private var queuedExecution: String? = null
         var pendingTemplateExport: String? = null
+        internal var actionGeneration = 0L
+            private set
         internal val current get() = mutable.value
 
         internal fun update(block: (WorkflowsState) -> WorkflowsState) = mutable.update(block)
@@ -182,7 +184,10 @@ class WorkflowsViewModel
 
         internal suspend fun inspectRun(id: String) = inspectRun(repository.execution(id))
 
-        internal suspend fun inspectRun(run: WorkflowExecution) {
+        internal suspend fun inspectRun(
+            run: WorkflowExecution,
+            stillCurrent: () -> Boolean = { true },
+        ) {
             val id = run.id
             if (current.selected?.id != run.workflowId) open(run.workflowId)
             val steps = repository.steps(id)
@@ -209,7 +214,9 @@ class WorkflowsViewModel
                 } else {
                     emptyMap()
                 }
-            update { it.copy(run = run, steps = steps, events = events, executions = executions, approval = null, prompts = prompts) }
+            if (stillCurrent()) {
+                update { it.copy(run = run, steps = steps, events = events, executions = executions, approval = null, prompts = prompts) }
+            }
         }
 
         internal suspend fun <T> command(
@@ -224,6 +231,7 @@ class WorkflowsViewModel
 
         internal fun action(work: suspend () -> Unit) {
             if (current.busy) return
+            actionGeneration++
             update { it.copy(busy = true, message = "", retryReads = false) }
             viewModelScope.launch {
                 try {

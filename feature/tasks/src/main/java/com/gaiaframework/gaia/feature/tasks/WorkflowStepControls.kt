@@ -19,8 +19,9 @@ internal fun WorkflowStepControls(
     model: WorkflowsViewModel,
     change: (JsonObject) -> Unit,
 ) {
+    val kind = (node["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return
     val source =
-        when ((node["kind"] as? JsonPrimitive)?.content) {
+        when (kind) {
             "tool" -> ToolFunctionField(node, model, change)
             "agent" -> {
                 AgentToolsField(node, model, change)
