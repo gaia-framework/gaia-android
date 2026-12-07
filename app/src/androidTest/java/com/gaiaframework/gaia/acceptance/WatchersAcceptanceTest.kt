@@ -36,6 +36,8 @@ class WatchersAcceptanceTest {
     fun nativeWatcherNotificationRoundTripsItsIdentifier() {
         val id = "watch.42:bench"
         val native = NotificationDeepLink.resolve("/watchers?watcher=$id", "first")
+        assertEquals("watchers", native.host)
+        assertEquals(id, native.getQueryParameter("watcher"))
         val next = NotificationDeepLink.resolve(native.toString(), "next")
         assertEquals("watchers", next.host)
         assertEquals(id, next.getQueryParameter("watcher"))

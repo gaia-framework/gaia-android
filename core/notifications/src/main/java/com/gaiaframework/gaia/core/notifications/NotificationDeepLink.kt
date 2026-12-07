@@ -7,7 +7,11 @@ object NotificationDeepLink {
         rawUrl: String?,
         notificationId: String,
     ): Uri {
-        val parsed = rawUrl?.trim()?.takeIf(String::isNotEmpty)?.let(Uri::parse)
+        val parsed =
+            rawUrl?.trim()?.takeIf(String::isNotEmpty)?.let { url ->
+                // Android Uri can mistake a colon in a relative query value for a scheme separator.
+                Uri.parse(if (url.startsWith("/watchers?")) "$APP_SCHEME:/$url" else url)
+            }
         val watcher = parsed?.takeIf { it.isWatcherLink() }?.getQueryParameter("watcher")?.safeIdentifier()
         if (watcher != null) {
             return Uri
