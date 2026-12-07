@@ -254,7 +254,7 @@ private fun GaiaRoute.contentWidth() =
         GaiaRoute.Voice, is GaiaRoute.VoiceCall, is GaiaRoute.Cameras -> 1120.dp
         GaiaRoute.Speech, GaiaRoute.Transcription,
         GaiaRoute.Notifications, is GaiaRoute.Integrations, GaiaRoute.Memory, is GaiaRoute.Account,
-        GaiaRoute.ApiKeys, GaiaRoute.Tasks, GaiaRoute.Projects, GaiaRoute.Computers,
+        GaiaRoute.ApiKeys, GaiaRoute.Tasks, is GaiaRoute.Watchers, GaiaRoute.Projects, GaiaRoute.Computers,
         -> 840.dp
         is GaiaRoute.ComputerDesktop -> 1600.dp
     }
@@ -357,7 +357,8 @@ private fun MoreRouteContent(
 ) {
     when (route) {
         GaiaRoute.More -> MoreHubScreen(openRoute, onSignOut)
-        GaiaRoute.ApiKeys, is GaiaRoute.Cameras, GaiaRoute.Tasks, GaiaRoute.Projects, GaiaRoute.Computers, is GaiaRoute.ComputerDesktop,
+        GaiaRoute.ApiKeys, is GaiaRoute.Cameras, GaiaRoute.Tasks, is GaiaRoute.Watchers, GaiaRoute.Projects,
+        GaiaRoute.Computers, is GaiaRoute.ComputerDesktop,
         -> PrivateMoreRouteContent(route, openRoute)
         GaiaRoute.Notifications -> NotificationsScreen(openRoute)
         is GaiaRoute.Integrations -> IntegrationsScreen(route.externalReturn)
@@ -396,12 +397,15 @@ internal fun nativeDeepLinkRoute(
     return when {
         route == "voice/call" -> GaiaRoute.VoiceCall(generation)
         destination is GaiaRoute.Chat -> destination.copy(requestGeneration = generation)
+        destination is GaiaRoute.Watchers && destination.id != null -> destination.copy(requestGeneration = generation)
         else -> destination
     }
 }
 
 private fun Uri.toGaiaRoute(): String =
     when {
+        scheme == "gaia" && host == "watchers" || path == "/watchers" ->
+            getQueryParameter("watcher")?.let { "watchers?watcher=$it" } ?: "watchers"
         scheme == "gaia" -> customSchemeRoute()
         pathSegments.firstOrNull() == "conversations" -> conversationRoute()
         else -> pathSegments.firstOrNull().orEmpty()

@@ -1,5 +1,7 @@
 package com.gaiaframework.gaia.core.model
 
+import kotlinx.serialization.json.JsonObject
+
 data class CatalogModel(
     val id: String,
     val name: String,
@@ -35,6 +37,8 @@ data class ToolFunction(
     val name: String,
     val description: String,
     val group: String,
+    val parameters: JsonObject? = null,
+    val provider: String = "",
 )
 
 data class ImageCatalog(

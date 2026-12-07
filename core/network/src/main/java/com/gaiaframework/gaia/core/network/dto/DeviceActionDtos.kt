@@ -42,6 +42,8 @@ data class DeviceActionAvailabilityDto(
 
 @Serializable
 data class DeviceCapabilitySnapshotDto(
+    val supportedEvents: List<String>? = null,
+    val eventDescriptors: List<DeviceEventDescriptorDto>? = null,
     val supportedActions: List<String> = emptyList(),
     val actionDescriptors: List<DeviceActionDescriptorDto> = emptyList(),
     val actionAvailability: List<DeviceActionAvailabilityDto> = emptyList(),

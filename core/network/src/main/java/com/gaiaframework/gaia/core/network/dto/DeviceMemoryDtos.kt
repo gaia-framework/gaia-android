@@ -39,11 +39,18 @@ data class ConnectedDeviceDto(
     val clientVersion: String? = null,
     val workingDirectory: String? = null,
     val supportedEvents: List<String> = emptyList(),
+    val eventDescriptors: List<DeviceEventDescriptorDto> = emptyList(),
     val actionDescriptors: List<DeviceActionDescriptorDto> = emptyList(),
     val actionAvailability: List<DeviceActionAvailabilityDto> = emptyList(),
     val realtimeMediaSources: List<CameraSourceDto> = emptyList(),
     val latestConnection: DeviceCapabilitySnapshotDto? = null,
     val systemInfo: DeviceCapabilitySnapshotDto? = null,
+)
+
+@Serializable
+data class DeviceEventDescriptorDto(
+    val event: String,
+    val label: String? = null,
 )
 
 @Serializable

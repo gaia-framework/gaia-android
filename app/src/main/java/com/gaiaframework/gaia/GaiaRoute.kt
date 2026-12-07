@@ -62,8 +62,17 @@ internal sealed interface GaiaRoute : NavKey {
     data object Computers : GaiaRoute
 
     @Serializable
-    data class ComputerDesktop(val workspaceId: String) : GaiaRoute
+    data class ComputerDesktop(
+        val workspaceId: String,
+    ) : GaiaRoute
+
     data object Tasks : GaiaRoute
+
+    @Serializable
+    data class Watchers(
+        val id: String? = null,
+        val requestGeneration: Long = 0,
+    ) : GaiaRoute
 
     @Serializable
     data object Projects : GaiaRoute
@@ -114,6 +123,7 @@ internal fun GaiaRoute.topLevelDestination(): TopLevelDestination =
             TopLevelDestination.CREATE
         GaiaRoute.More,
         GaiaRoute.Tasks,
+        is GaiaRoute.Watchers,
         GaiaRoute.Projects,
         GaiaRoute.Notifications,
         is GaiaRoute.Integrations,

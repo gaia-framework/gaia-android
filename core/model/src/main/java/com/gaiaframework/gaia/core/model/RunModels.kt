@@ -39,6 +39,9 @@ data class Run(
     val createdAt: String? = null,
     val completedAt: String? = null,
     val triggerEditMaskMediaId: String? = null,
+    val origin: String? = null,
+    val watcherId: String? = null,
+    val watcherCheckId: String? = null,
 )
 
 data class NewRun(
