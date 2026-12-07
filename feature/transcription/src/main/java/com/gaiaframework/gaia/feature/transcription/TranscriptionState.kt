@@ -48,6 +48,9 @@ data class TranscriptionUiState(
         }
     val model: TranscriptionModel? get() = models.firstOrNull { it.id == form.modelId }
 
+    val requiresCompletedFile: Boolean get() =
+        model?.annotationsRequireCompletedFile == true && (form.timestamps || form.diarization)
+
     override fun toString(): String = "TranscriptionUiState(phase=$phase)"
 }
 

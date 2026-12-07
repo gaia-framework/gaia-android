@@ -148,7 +148,8 @@ class TranscriptionViewModel
         private fun transcribeFile(current: TranscriptionUiState) =
             launchOperation(TranscriptPhase.Transcribing) {
                 val stream =
-                    "file-stream" in current.model?.modes.orEmpty() &&
+                    !current.requiresCompletedFile &&
+                        "file-stream" in current.model?.modes.orEmpty() &&
                         (current.form.streamFile || "file" !in current.model?.modes.orEmpty())
                 repository.transcribe(checkNotNull(current.audio), current.options(), stream).collect { result ->
                     mutable.update { it.copy(result = result, provisional = true) }

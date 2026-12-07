@@ -35,7 +35,13 @@
     <string name="transcription_languages_hint">Leave blank for automatic detection. For example: en, es.</string>
     <string name="transcription_auto">Automatic detection</string>
     <string name="transcription_smart">Smart formatting</string>
-    <string name="transcription_timestamps">Timestamps</string>
+    <string name="transcription_word_timings">Word timings</string>
+    <string name="transcription_close_timings">Close word timings</string>
+    <string name="transcription_word_timestamps">Include word timestamps</string>
+    <string name="transcription_turn_timestamps">Include turn timestamps</string>
+    <string name="transcription_time_range">%1$.2f–%2$.2f s</string>
+    <string name="transcription_time_from">From %1$.2f s</string>
+    <string name="transcription_time_to">Until %1$.2f s</string>
     <string name="transcription_speakers">Speaker labels</string>
     <string name="transcription_delay">Response delay</string>
     <string name="transcription_default">Provider default</string>
