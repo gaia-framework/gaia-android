@@ -2,8 +2,8 @@ package com.gaiaframework.gaia.feature.tasks
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import kotlin.math.max
-import kotlin.math.min
+import java.util.PriorityQueue
+import kotlin.math.abs
 
 internal data class WorkflowWire(
     val link: GraphLink,
@@ -17,8 +17,8 @@ internal fun workflowWires(
     subset: List<GraphLink> = diagram.links,
 ): List<WorkflowWire> {
     val positions = diagram.nodes.associate { it.id to it.position }.let { if (drag == null) it else it + drag }
-    val cards = positions.values.map { Rect(it.x, it.y, it.x + NODE_WIDTH, it.y + NODE_HEIGHT) }
-    val obstacles = cards.map { it.inflate(7f) }
+    val cards = WorkflowWireObstacles(positions.values.map { Rect(it.x, it.y, it.x + NODE_WIDTH, it.y + NODE_HEIGHT) })
+    val obstacles = WorkflowWireObstacles(cards.boxes.map { it.inflate(7f) })
     val outgoing = diagram.links.groupBy { it.from }
     val axes = preferredAxis(positions, diagram.links)
     return subset.mapNotNull { link ->
@@ -38,12 +38,12 @@ internal fun wirePoints(
     start: Offset,
     end: Offset,
     direction: Offset,
-    cards: List<Rect>,
-    padded: List<Rect>,
+    cards: WorkflowWireObstacles,
+    padded: WorkflowWireObstacles,
 ): List<Offset> {
     val outside = start + direction * 17f
     val before = end - direction * 17f
-    if (segmentClear(start, outside, cards) && segmentClear(before, end, cards)) {
+    if (cards.clear(start, outside) && cards.clear(before, end)) {
         val points = orthogonalRoute(outside, before, padded)
         if (points.isNotEmpty()) return listOf(start) + points + end
     }
@@ -67,26 +67,12 @@ private fun preferredAxis(
     }
 }
 
-private fun segmentClear(
-    a: Offset,
-    b: Offset,
-    obstacles: List<Rect>,
-): Boolean =
-    obstacles.none { box ->
-        if (a.x == b.x) {
-            a.x > box.left && a.x < box.right && max(a.y, b.y) > box.top && min(a.y, b.y) < box.bottom
-        } else {
-            a.y > box.top && a.y < box.bottom && max(a.x, b.x) > box.left && min(a.x, b.x) < box.right
-        }
-    }
-
 internal fun orthogonalRoute(
     start: Offset,
     end: Offset,
-    boxes: List<Rect>,
+    obstacles: WorkflowWireObstacles,
 ): List<Offset> {
-    fun inside(point: Offset) = boxes.any { point.x > it.left && point.x < it.right && point.y > it.top && point.y < it.bottom }
-    if (inside(start) || inside(end)) return emptyList()
+    if (!obstacles.clear(start, start) || !obstacles.clear(end, end)) return emptyList()
     val midX = (start.x + end.x) / 2f
     val midY = (start.y + end.y) / 2f
     val candidates =
@@ -94,15 +80,19 @@ internal fun orthogonalRoute(
             listOf(start, Offset(midX, start.y), Offset(midX, end.y), end),
             listOf(start, Offset(start.x, midY), Offset(end.x, midY), end),
         )
-    val simple = candidates.firstOrNull { path -> path.zipWithNext().all { (a, b) -> segmentClear(a, b, boxes) } }
+    val simple = candidates.firstOrNull { path -> path.zipWithNext().all { (a, b) -> obstacles.clear(a, b) } }
     if (simple != null) return simple.distinct()
-    return routeAroundCards(start, end, boxes)
+    val corridor = Rect(minOf(start.x, end.x), minOf(start.y, end.y), maxOf(start.x, end.x), maxOf(start.y, end.y)).inflate(NODE_WIDTH)
+    val nearby = obstacles.boxes.filter { corridor.overlaps(it) }
+    val path = routeAroundCards(start, end, nearby, obstacles)
+    return if (path.isNotEmpty() || nearby.size == obstacles.boxes.size) path else routeAroundCards(start, end, obstacles.boxes, obstacles)
 }
 
 private fun routeAroundCards(
     start: Offset,
     end: Offset,
     boxes: List<Rect>,
+    obstacles: WorkflowWireObstacles,
 ): List<Offset> {
     val xs = (boxes.flatMap { listOf(it.left, it.right) } + listOf(start.x, end.x)).distinct().sorted()
     val ys = (boxes.flatMap { listOf(it.top, it.bottom) } + listOf(start.y, end.y)).distinct().sorted()
@@ -110,19 +100,25 @@ private fun routeAroundCards(
     fun at(cell: Int) = Offset(xs[cell % xs.size], ys[cell / xs.size])
     val first = ys.indexOf(start.y) * xs.size + xs.indexOf(start.x)
     val last = ys.indexOf(end.y) * xs.size + xs.indexOf(end.x)
-    val prior = IntArray(xs.size * ys.size) { -1 }
-    val pending = ArrayDeque(listOf(first))
-    prior[first] = first
-    while (pending.isNotEmpty() && prior[last] < 0) {
-        val current = pending.removeFirst()
+    val prior = mutableMapOf(first to first)
+    val pending =
+        PriorityQueue<Int>(
+            compareBy<Int> { cell ->
+                val point = at(cell)
+                abs(point.x - end.x) + abs(point.y - end.y)
+            }.thenBy { it },
+        )
+    pending.add(first)
+    while (pending.isNotEmpty() && last !in prior) {
+        val current = pending.remove()
         for (next in neighbors(current, xs.size, ys.size)) {
-            if (prior[next] == -1 && segmentClear(at(current), at(next), boxes)) {
+            if (next !in prior && obstacles.clear(at(current), at(next))) {
                 prior[next] = current
-                pending.addLast(next)
+                pending.add(next)
             }
         }
     }
-    if (prior[last] == -1) return emptyList()
+    if (last !in prior) return emptyList()
     val path = generateSequence(last) { if (it == first) null else prior[it] }.map(::at).toList().asReversed()
     return removeStraightWaypoints(path)
 }
