@@ -3,6 +3,10 @@
 All notable changes to GAIA for Android are recorded here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- File transcripts can show individual word timings when the server returns them.
+
 ## v1.5.0 - 2026-12-06
 
 - Watcher notifications retry loading their check history after reconnecting. Match options respond to taps on their labels, and action failures stay visible in the detail view.

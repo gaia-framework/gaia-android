@@ -29,6 +29,7 @@ import java.util.Locale
 @Composable
 internal fun TranscriptSegmentsDialog(
     segments: List<TranscriptSegment>,
+    wordTimings: Boolean = false,
     close: () -> Unit,
 ) {
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -41,14 +42,21 @@ internal fun TranscriptSegmentsDialog(
         ) {
             Column(Modifier.safeDrawingPadding()) {
                 Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GaiaIconButton(stringResource(R.string.transcription_close_segments), Icons.Outlined.Close, close)
-                    Text(stringResource(R.string.transcription_segments), style = MaterialTheme.typography.titleMedium)
+                    val closeLabel = if (wordTimings) R.string.transcription_close_timings else R.string.transcription_close_segments
+                    val title = if (wordTimings) R.string.transcription_word_timings else R.string.transcription_segments
+                    GaiaIconButton(stringResource(closeLabel), Icons.Outlined.Close, close)
+                    Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
                 }
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     itemsIndexed(segments) { _, segment ->
                         Column(Modifier.padding(horizontal = 16.dp)) {
-                            Text(segmentLabel(segment), style = MaterialTheme.typography.labelMedium)
-                            Text(segment.text)
+                            if (wordTimings) {
+                                Text(segment.text)
+                                Text(wordTime(segment), style = MaterialTheme.typography.labelMedium)
+                            } else {
+                                Text(segmentLabel(segment), style = MaterialTheme.typography.labelMedium)
+                                Text(segment.text)
+                            }
                         }
                     }
                 }
@@ -62,6 +70,18 @@ private fun segmentLabel(segment: TranscriptSegment): String =
         segment.speaker,
         segment.startSeconds?.let { start -> segment.endSeconds?.let { "${transcriptTime(start)}–${transcriptTime(it)}" } },
     ).joinToString(" · ")
+
+@Composable
+private fun wordTime(word: TranscriptSegment): String {
+    val start = word.startSeconds
+    val end = word.endSeconds
+    return when {
+        start != null && end != null -> stringResource(R.string.transcription_time_range, start, end)
+        start != null -> stringResource(R.string.transcription_time_from, start)
+        end != null -> stringResource(R.string.transcription_time_to, end)
+        else -> ""
+    }
+}
 
 private fun transcriptTime(seconds: Double): String {
     val whole = seconds.toLong().coerceAtLeast(0)
