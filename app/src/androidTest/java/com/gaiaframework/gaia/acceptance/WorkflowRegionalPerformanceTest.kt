@@ -245,6 +245,8 @@ class WorkflowRegionalPerformanceTest {
         val raw = shell("dumpsys gfxinfo " + packageName + " framestats")
         File(dir, "regional-" + stage + ".txt").writeText(raw)
         val timings = mutableListOf<Long>()
+        var slowest = 0L
+        var slowestPhases = ""
         var late = 0
         var columns = emptyList<String>()
         for (line in raw.lineSequence()) {
@@ -260,6 +262,10 @@ class WorkflowRegionalPerformanceTest {
             val complete = number("FrameCompleted")
             if (intended < start || complete <= intended || complete - intended > 60_000_000_000) continue
             timings += complete - intended
+            if (complete - intended > slowest) {
+                slowest = complete - intended
+                slowestPhases = describePhases(intended, number("HandleInputStart"), number("SyncQueued"), complete)
+            }
             val deadline = number("FrameDeadline")
             if (deadline > intended && complete > deadline) late++
         }
@@ -270,8 +276,21 @@ class WorkflowRegionalPerformanceTest {
         val report =
             stage + " frames=" + timings.size + " deadlineMisses=" + late + " p50ms=" + percentile(.5) + " p95ms=" + percentile(.95) +
                 " maxMs=" +
-                percentile(1.0)
+                percentile(1.0) + slowestPhases
         File(dir, "regional-" + stage + "-summary.txt").writeText(report)
         android.util.Log.i("WorkflowFrameTiming", report)
+    }
+
+    private fun describePhases(
+        intended: Long,
+        input: Long,
+        queued: Long,
+        complete: Long,
+    ): String {
+        if (input !in intended..queued || queued > complete) return ""
+        val nanosPerMs = 1_000_000.0
+        return " maxPreInputMs=" + (input - intended) / nanosPerMs +
+            " maxUiMs=" + (queued - input) / nanosPerMs +
+            " maxPostQueueMs=" + (complete - queued) / nanosPerMs
     }
 }
