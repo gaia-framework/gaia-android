@@ -61,6 +61,20 @@ fun WatchersScreen(
     model: WatchersViewModel,
     openRoute: (String) -> Unit,
     initialId: String? = null,
+    checkId: String? = null,
+) {
+    if (initialId != null && checkId != null) {
+        WatcherCheckScreen(initialId, checkId, model) { openRoute("watchers?watcher=$initialId") }
+    } else {
+        WatcherLibrary(model, openRoute, initialId)
+    }
+}
+
+@Composable
+private fun WatcherLibrary(
+    model: WatchersViewModel,
+    openRoute: (String) -> Unit,
+    initialId: String?,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     WatcherEffects(initialId, model)
@@ -259,7 +273,7 @@ private fun outcomeLabel(value: String): String =
     }
 
 @Composable
-private fun WatcherReceipt(check: WatcherCheck) {
+internal fun WatcherReceipt(check: WatcherCheck) {
     HorizontalDivider()
     Text(outcomeLabel(check.outcome), style = MaterialTheme.typography.titleSmall)
     Text(localTime(check.scheduledAt), style = MaterialTheme.typography.bodySmall)

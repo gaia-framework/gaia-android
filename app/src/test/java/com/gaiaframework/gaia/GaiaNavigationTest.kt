@@ -7,6 +7,26 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GaiaNavigationTest {
+    @Test
+    fun repeatedWorkflowNotificationsRefreshTheSameExecution() {
+        val first = nativeDeepLinkRoute("workflow-executions/run-7", 3)
+        val repeated = nativeDeepLinkRoute("workflow-executions/run-7", 4)
+        assertEquals(GaiaRoute.Workflows("run-7", 3), first)
+        assertEquals(GaiaRoute.Workflows("run-7", 4), repeated)
+        assertEquals(GaiaRoute.More, nativeGaiaRoute("workflow-executions/run-7/another"))
+    }
+
+    @Test
+    fun workflowExecutionLinksRemainInsideTheirTrustedOrigin() {
+        val path = "workflow-executions/b0a7ce08-a93a-4dee-9de2-b88adc4b22e2"
+        val origin = "https://chat.example.test"
+        val expected = GaiaRoute.Workflows(path.substringAfter('/'))
+        assertEquals(expected, nativeGaiaRoute(path))
+        assertEquals(expected, trustedGaiaWebRoute("$origin/$path", origin))
+        assertNull(trustedGaiaWebRoute("https://other.example.test/$path", origin))
+        assertEquals(GaiaRoute.More, nativeGaiaRoute("$path/elsewhere"))
+    }
+
     @Test fun confirmedBackAtRootUsesHostFallbackAndDetailBackOnlyPops() {
         var rootBacks = 0
         val stack: MutableList<NavKey> = mutableListOf(GaiaRoute.Settings)

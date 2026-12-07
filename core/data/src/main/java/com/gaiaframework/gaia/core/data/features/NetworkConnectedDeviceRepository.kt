@@ -125,6 +125,7 @@ private fun mapDevice(value: ConnectedDeviceDto): ConnectedDevice {
         runtimeKind = value.runtimeKind,
         transport = value.transport,
         trusted = value.trusted,
+        revokedAt = value.revokedAt,
         clientVersion = value.clientVersion,
         workingDirectory = value.workingDirectory,
         supportedEvents = value.latestConnection?.supportedEvents ?: value.supportedEvents,

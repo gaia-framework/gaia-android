@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var cameraViewerFactory: CameraViewerFactory
 
     private val deepLink = MutableStateFlow<DeepLinkRequest?>(null)
+    internal val incomingLinks: kotlinx.coroutines.flow.StateFlow<DeepLinkRequest?> get() = deepLink
     private var deepLinkGeneration = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,7 +92,7 @@ class MainActivity : ComponentActivity() {
                         GaiaApp(
                             sessions = sessions,
                             server = server,
-                            deepLinks = deepLink,
+                            deepLinks = incomingLinks,
                             onDeepLinkConsumed = ::consumeDeepLink,
                             imageMedia = imageMedia,
                             media = media,
@@ -116,7 +117,7 @@ class MainActivity : ComponentActivity() {
             runCatching { sessions.completeAuthorization(callback.toString()) }
             return
         }
-        val notificationId = callback.getQueryParameter("notificationId")?.safeIdentifier() ?: return
+        val notificationId = callback.notificationReadId() ?: return
         if (sessions.state.value is AuthSessionState.SignedIn) runCatching { notifications.setRead(notificationId, true) }
     }
 
@@ -135,20 +136,20 @@ class MainActivity : ComponentActivity() {
                 DeepLinkRequest(
                     generation = generation,
                     uri = it,
+                    webOrigin = configuration.webBaseUrl,
                     nativeReturn = NativeCallbackParser(configuration, hostedReturns::consume).parse(it.toString(), generation),
                 )
             }
     }
 
     private fun parseAccountReturn(value: String): NativeExternalReturn? =
-        NativeCallbackParser(configuration, hostedReturns::consume).parse(value, ++deepLinkGeneration)
+        NativeCallbackParser(configuration, hostedReturns::consume)
+            .parse(value, ++deepLinkGeneration)
             ?.takeIf { it.flow == NativeExternalFlow.ACCOUNT_ACCESS }
 
-    private fun consumeDeepLink(generation: Long) {
+    internal fun consumeDeepLink(generation: Long) {
         deepLink.update { request -> request?.takeUnless { it.generation == generation } }
     }
-
-    private fun String.safeIdentifier(): String? = takeIf { it.matches(Regex("[A-Za-z0-9._:-]{1,160}")) }
 
     private fun Uri.matchesConfiguredCallback(value: String): Boolean {
         val expected = Uri.parse(value)
@@ -166,4 +167,18 @@ data class DeepLinkRequest(
     val generation: Long,
     val uri: Uri,
     val nativeReturn: NativeExternalReturn? = null,
+    val webOrigin: String? = null,
 )
+
+private fun Uri.notificationReadId(): String? {
+    if (!isHierarchical) return null
+    val workflow = host == "workflow-executions" || pathSegments.firstOrNull() == "workflow-executions"
+    if (workflow && scheme != "gaia") return null
+    if (workflow &&
+        com.gaiaframework.gaia.core.notifications.NotificationDeepLink
+            .workflowExecutionId(this) == null
+    ) {
+        return null
+    }
+    return getQueryParameters("notificationId").singleOrNull()?.takeIf { it.matches(Regex("[A-Za-z0-9._:-]{1,160}")) }
+}

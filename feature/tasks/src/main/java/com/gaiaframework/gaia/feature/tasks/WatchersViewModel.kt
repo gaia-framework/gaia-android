@@ -144,6 +144,11 @@ class WatchersViewModel
 
         fun refresh() = loadWatchers()
 
+        internal suspend fun check(
+            watcherId: String,
+            checkId: String,
+        ) = repository.check(watcherId, checkId)
+
         fun openFromNotification(id: String) {
             select(null)
             draft(null)

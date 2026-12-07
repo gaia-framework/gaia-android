@@ -12,6 +12,8 @@ import com.gaiaframework.gaia.feature.settings.SettingsScreen
 import com.gaiaframework.gaia.feature.tasks.TasksScreen
 import com.gaiaframework.gaia.feature.tasks.TasksViewModel
 import com.gaiaframework.gaia.feature.tasks.WatchersScreen
+import com.gaiaframework.gaia.feature.tasks.WorkflowsScreen
+import com.gaiaframework.gaia.feature.tasks.WorkflowsViewModel
 
 @Composable
 private fun NativeApiKeysScreen() {
@@ -33,7 +35,20 @@ internal fun PrivateMoreRouteContent(
         is GaiaRoute.Watchers ->
             SessionContent { owner ->
                 key(route.requestGeneration) {
-                    WatchersScreen(hiltViewModel(viewModelStoreOwner = owner), openRoute, route.id)
+                    WatchersScreen(hiltViewModel(viewModelStoreOwner = owner), openRoute, route.id, route.checkId)
+                }
+            }
+        is GaiaRoute.Workflows ->
+            SessionContent { owner ->
+                val model: WorkflowsViewModel = hiltViewModel(viewModelStoreOwner = owner)
+                key(route.requestGeneration) {
+                    WorkflowsScreen(
+                        model,
+                        route.executionId,
+                        openRoute,
+                        workflowTemplatePicker(model),
+                        workflowTemplateSaver(model),
+                    )
                 }
             }
         GaiaRoute.Tasks ->
@@ -41,10 +56,20 @@ internal fun PrivateMoreRouteContent(
                 val vm: TasksViewModel = hiltViewModel(viewModelStoreOwner = owner)
                 TasksScreen(openRoute, vm)
             }
-        GaiaRoute.Computers -> SessionContent { owner -> ComputersScreen(hiltViewModel(viewModelStoreOwner = owner), openRoute) }
-        is GaiaRoute.ComputerDesktop -> key(route.workspaceId) { ComputerDesktopScreen(route.workspaceId) }
         GaiaRoute.ApiKeys -> NativeApiKeysScreen()
         is GaiaRoute.Cameras -> NativeCamerasScreen(route.deviceId, openRoute)
+        else -> PrivateSystemRoute(route, openRoute)
+    }
+}
+
+@Composable
+private fun PrivateSystemRoute(
+    route: GaiaRoute,
+    openRoute: (String) -> Unit,
+) {
+    when (route) {
+        GaiaRoute.Computers -> SessionContent { owner -> ComputersScreen(hiltViewModel(viewModelStoreOwner = owner), openRoute) }
+        is GaiaRoute.ComputerDesktop -> key(route.workspaceId) { ComputerDesktopScreen(route.workspaceId) }
         else -> SettingsScreen()
     }
 }

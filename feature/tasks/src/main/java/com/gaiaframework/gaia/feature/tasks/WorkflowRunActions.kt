@@ -1,0 +1,99 @@
+package com.gaiaframework.gaia.feature.tasks
+
+import com.gaiaframework.gaia.core.model.WorkflowStep
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+
+fun WorkflowsViewModel.inspect(id: String) = action { inspectRun(id) }
+
+fun WorkflowsViewModel.poll() {
+    val run = current.run ?: return
+    if (run.status in setOf("completed", "failed", "cancelled") || current.approval != null) return
+    action {
+        val latest = repository.execution(run.id)
+        if (latest.sequence != run.sequence || latest.status != run.status) inspectRun(latest)
+    }
+}
+
+fun WorkflowsViewModel.openChild(
+    step: WorkflowStep,
+    navigate: (String) -> Unit,
+) = action {
+    val id = step.reference ?: (step.output as? JsonObject)?.get("runId")?.jsonPrimitive?.content
+    val child = runs.run(requireNotNull(id) { "Agent run unavailable." })
+    navigate("chat/" + child.conversationId + "?runId=" + child.id)
+}
+
+fun WorkflowsViewModel.start() =
+    editableAction {
+        val record = requireNotNull(current.selected) { "Save and publish a workflow first." }
+        val version = requireNotNull(current.chosenVersion) { "Publish a version first." }
+        check(current.canUseVersion) { "This version needs a newer server or app to run." }
+        val profile = current.profile
+        val input = Json.parseToJsonElement(current.input)
+        val run =
+            command(
+                "start:" + listOf(record.id, version, profile, input),
+            ) { repository.start(record.id, version, input, profile, it) }
+        inspectRun(run.id)
+    }
+
+fun WorkflowsViewModel.rerun() =
+    editableAction {
+        val run = requireNotNull(current.run)
+        inspectRun(command("rerun:" + run.id) { repository.rerun(run.id, it) })
+    }
+
+fun WorkflowsViewModel.cancel() =
+    action {
+        val run = requireNotNull(current.run)
+        command("cancel:" + run.id) { repository.cancel(run.id, it) }
+        inspectRun(run.id)
+    }
+
+fun WorkflowsViewModel.review(step: WorkflowStep) =
+    action {
+        val preview = repository.approval(step.operationId)
+        update { it.copy(approval = preview) }
+    }
+
+fun WorkflowsViewModel.closePreview() = update { it.copy(approval = null) }
+
+fun WorkflowsViewModel.decide(
+    step: WorkflowStep,
+    choice: String,
+) = action {
+    val run = requireNotNull(current.run)
+    val preview = current.approval
+    if (step.kind == "decision") {
+        command("decision:" + listOf(step.id, choice)) { repository.decide(run.id, step.id, choice, it) }
+    } else {
+        require(preview != null && preview.id == step.operationId) { "Review the exact action first." }
+        command("tool:" + listOf(step.operationId, choice, preview.requestHash)) {
+            repository.decideTool(step.operationId, choice, preview.requestHash, it)
+        }
+    }
+    inspectRun(run.id)
+}
+
+fun WorkflowsViewModel.resolve(
+    step: WorkflowStep,
+    outcome: String,
+    evidence: String,
+) = action {
+    require(evidence.isNotBlank()) { "Enter the evidence used to verify the outcome." }
+    val id = requireNotNull(current.run).id
+    val body =
+        buildJsonObject {
+            put("stepId", step.id)
+            put("outcome", outcome)
+            put("evidence", evidence)
+            if (outcome == "repeat") put("acknowledgeDuplicateRisk", true)
+        }
+    command("resolve:" + listOf(id, body)) { repository.resolve(id, body, it) }
+    inspectRun(id)
+}

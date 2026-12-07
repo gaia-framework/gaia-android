@@ -5,6 +5,12 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Removing a step or its selected outcome cancels an unfinished connection. Switching workflows or archiving the draft also clears it.
+
+- Choose published child workflows and versions by name in the workflow designer, including independent parallel branches. Step and trigger forms offer authorized resources, and the canvas supports mouse panning and directional connectors.
+
+- Create workflows on a native touch canvas, inspect and connect steps, bind account or device slots, compare and restore published versions, and manage trigger bindings from More. Review execution history, exact approvals and recovery actions. Filter the catalog by status and archive workflows while retaining access to their histories and published templates.
+
 - Watcher notifications retry loading their check history after reconnecting. Match options respond to taps on their labels, and action failures stay visible in the detail view.
 
 - Watcher history distinguishes matches, quiet checks, and delivery. Unavailable history has a retry action, and deletion is under More actions.

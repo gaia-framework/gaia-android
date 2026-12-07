@@ -4,7 +4,9 @@ import com.gaiaframework.gaia.core.domain.features.WatcherRepository
 import com.gaiaframework.gaia.core.model.Watcher
 import com.gaiaframework.gaia.core.model.WatcherCheck
 import com.gaiaframework.gaia.core.network.WatcherApi
+import com.gaiaframework.gaia.core.network.WatcherCheckDto
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
 import javax.inject.Inject
 
 class NetworkWatcherRepository
@@ -33,13 +35,17 @@ class NetworkWatcherRepository
                     it.lookupTools,
                     it.actionTools,
                     it.model,
+                    (it.contextScope?.get("projectId") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull,
+                    it.engine,
                 )
             }
 
-        override suspend fun history(id: String) =
-            api.history(id).checks.map {
-                WatcherCheck(it.id, it.scheduledAt, it.decision ?: it.status, it.summary, it.deliveryStatus, it.gapStartedAt, it.gapEndedAt)
-            }
+        override suspend fun history(id: String) = api.history(id).checks.map(WatcherCheckDto::toModel)
+
+        override suspend fun check(
+            id: String,
+            checkId: String,
+        ) = api.check(id, checkId).check.toModel()
 
         override suspend fun save(
             id: String?,
@@ -54,3 +60,5 @@ class NetworkWatcherRepository
 
         override suspend fun delete(id: String) = api.delete(id)
     }
+
+private fun WatcherCheckDto.toModel() = WatcherCheck(id, scheduledAt, decision ?: status, summary, deliveryStatus, gapStartedAt, gapEndedAt)

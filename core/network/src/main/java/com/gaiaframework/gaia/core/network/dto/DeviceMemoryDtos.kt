@@ -36,6 +36,7 @@ data class ConnectedDeviceDto(
     val runtimeKind: String? = null,
     val transport: String? = null,
     val trusted: Boolean = false,
+    val revokedAt: String? = null,
     val clientVersion: String? = null,
     val workingDirectory: String? = null,
     val supportedEvents: List<String> = emptyList(),

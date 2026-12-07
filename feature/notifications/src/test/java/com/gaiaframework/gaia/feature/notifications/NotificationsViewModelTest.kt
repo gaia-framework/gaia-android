@@ -36,6 +36,13 @@ class NotificationsViewModelTest {
     private val userEvents = mockk<UserEventRepository>()
     private val pushRegistration = mockk<PushRegistrationCoordinator>(relaxed = true)
 
+    @Test fun workflowChannelUsesToastByDefaultAndPreservesOwnerChoices() {
+        val defaults = NotificationPreferences(emptyMap()).channel(NotificationPreferences.WORKFLOWS)
+        assertEquals(NotificationChannelPreference(toast = true, push = false), defaults)
+        val optedIn = NotificationPreferences(mapOf(NotificationPreferences.WORKFLOWS to NotificationChannelPreference(false, true)))
+        assertEquals(NotificationChannelPreference(false, true), optedIn.channel(NotificationPreferences.WORKFLOWS))
+    }
+
     @Test
     fun `archive switch replaces items and clears selection`() =
         runTest(mainDispatcherRule.dispatcher) {

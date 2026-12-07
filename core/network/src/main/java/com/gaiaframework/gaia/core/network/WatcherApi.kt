@@ -13,6 +13,12 @@ interface WatcherApi {
     @GET("watchers")
     suspend fun list(): WatcherListDto
 
+    @GET("watchers/{id}/checks/{checkId}")
+    suspend fun check(
+        @Path("id") id: String,
+        @Path("checkId") checkId: String,
+    ): WatcherCheckResponseDto
+
     @GET("watchers/{id}/checks")
     suspend fun history(
         @Path("id") id: String,
@@ -51,6 +57,11 @@ data class WatcherListDto(
 )
 
 @Serializable
+data class WatcherCheckResponseDto(
+    val check: WatcherCheckDto,
+)
+
+@Serializable
 data class WatcherHistoryDto(
     val checks: List<WatcherCheckDto>,
 )
@@ -75,6 +86,8 @@ data class WatcherDto(
     val lookupTools: List<String> = emptyList(),
     val actionTools: List<String> = emptyList(),
     val model: String? = null,
+    val contextScope: JsonObject? = null,
+    val engine: String? = null,
 )
 
 @Serializable

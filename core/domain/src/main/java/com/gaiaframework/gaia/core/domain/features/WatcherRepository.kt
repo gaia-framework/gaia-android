@@ -9,6 +9,11 @@ interface WatcherRepository {
 
     suspend fun history(id: String): List<WatcherCheck>
 
+    suspend fun check(
+        id: String,
+        checkId: String,
+    ): WatcherCheck
+
     suspend fun save(
         id: String?,
         body: JsonObject,
