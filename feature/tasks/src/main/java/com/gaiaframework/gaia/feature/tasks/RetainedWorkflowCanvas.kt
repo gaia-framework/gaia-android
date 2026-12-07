@@ -16,6 +16,7 @@ import kotlin.math.round
 import kotlin.math.roundToInt
 
 private const val WINDOW_TILE = 128f
+private const val WINDOW_STRIDE = 2f * WINDOW_TILE
 internal const val DETAILED_SCALE = 0.7f
 
 internal data class WorkflowRenderWindow(
@@ -33,11 +34,12 @@ internal data class WorkflowRenderWindow(
             height: Float,
         ): WorkflowRenderWindow {
             val center = (Offset(width, height) / 2f - viewport.origin) / viewport.scale
-            val spanX = (ceil(width / (WINDOW_TILE * DETAILED_SCALE)) + 2f) * WINDOW_TILE
-            val spanY = (ceil(height / (WINDOW_TILE * DETAILED_SCALE)) + 2f) * WINDOW_TILE
+            // Snapping can move the center by half a stride. Reserve that margin on both sides.
+            val spanX = ceil(width / (WINDOW_TILE * DETAILED_SCALE)) * WINDOW_TILE + WINDOW_STRIDE
+            val spanY = ceil(height / (WINDOW_TILE * DETAILED_SCALE)) * WINDOW_TILE + WINDOW_STRIDE
             return WorkflowRenderWindow(
-                round(center.x / WINDOW_TILE) * WINDOW_TILE - spanX / 2f,
-                round(center.y / WINDOW_TILE) * WINDOW_TILE - spanY / 2f,
+                round(center.x / WINDOW_STRIDE) * WINDOW_STRIDE - spanX / 2f,
+                round(center.y / WINDOW_STRIDE) * WINDOW_STRIDE - spanY / 2f,
                 spanX,
                 spanY,
             )
