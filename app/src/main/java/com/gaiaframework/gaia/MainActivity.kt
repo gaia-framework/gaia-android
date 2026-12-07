@@ -172,7 +172,7 @@ data class DeepLinkRequest(
 
 private fun Uri.notificationReadId(): String? {
     if (!isHierarchical) return null
-    val workflow = host == "workflow-executions" || pathSegments.firstOrNull() == "workflow-executions"
+    val workflow = isWorkflowLink()
     if (workflow && scheme != "gaia") return null
     if (workflow &&
         com.gaiaframework.gaia.core.notifications.NotificationDeepLink

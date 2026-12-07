@@ -57,7 +57,10 @@ private fun Uri.conversationRoute(): String =
         ?.let { conversationId -> "chat/$conversationId${encodedQuery?.let { query -> "?$query" }.orEmpty()}" }
         .orEmpty()
 
-private fun Uri.isWorkflowLink() = host == "workflow-executions" || pathSegments.firstOrNull() == "workflow-executions"
+internal fun Uri.isWorkflowLink(): Boolean =
+    isHierarchical && (host.workflowRoutePrefix() || pathSegments.firstOrNull().workflowRoutePrefix())
+
+private fun String?.workflowRoutePrefix(): Boolean = this?.trim()?.trimStart('/')?.substringBefore('/') == "workflow-executions"
 
 private fun Uri.workflowRoute(webOrigin: String?): String =
     com.gaiaframework.gaia.core.notifications.NotificationDeepLink
