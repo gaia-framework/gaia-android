@@ -65,6 +65,16 @@ class GaiaNavigationTest {
     }
 
     @Test
+    fun repeatedWatcherNotificationsReopenTheRequestedReceipt() {
+        val id = "inventory.pi:bench"
+        val route = "watchers?watcher=$id"
+
+        assertEquals(GaiaRoute.Watchers(id, 1), nativeDeepLinkRoute(route, generation = 1))
+        assertEquals(GaiaRoute.Watchers(id, 2), nativeDeepLinkRoute(route, generation = 2))
+        assertEquals(GaiaRoute.Watchers(), nativeDeepLinkRoute("watchers", generation = 3))
+    }
+
+    @Test
     fun initialDeepLinkIsNotAppliedTwiceButAReplacementIsApplied() {
         assertEquals(false, shouldApplyDeepLink(initialGeneration = 41, requestGeneration = 41))
         assertEquals(true, shouldApplyDeepLink(initialGeneration = 41, requestGeneration = 42))
@@ -98,6 +108,7 @@ class GaiaNavigationTest {
     fun trustedGaiaWebFeatureLinksRemainInsideNativeComposeNavigation() {
         val base = "https://chat.gaiaframework.com/"
 
+        assertEquals(GaiaRoute.Watchers("watch-42"), trustedGaiaWebRoute("${base}watchers?watcher=watch-42", base))
         assertEquals(GaiaRoute.Memory, trustedGaiaWebRoute("${base}memory", base))
         assertEquals(GaiaRoute.Memory, trustedGaiaWebRoute("$base#settings/memory", base))
         assertEquals(GaiaRoute.Account(), trustedGaiaWebRoute("$base#settings/linked-accounts", base))

@@ -12,13 +12,13 @@ import com.gaiaframework.gaia.core.data.features.NetworkMcpRepository
 import com.gaiaframework.gaia.core.data.features.NetworkMediaRepository
 import com.gaiaframework.gaia.core.data.features.NetworkMemoryRepository
 import com.gaiaframework.gaia.core.data.features.NetworkNotificationRepository
+import com.gaiaframework.gaia.core.data.features.NetworkProjectsRepository
 import com.gaiaframework.gaia.core.data.features.NetworkPromptRepository
 import com.gaiaframework.gaia.core.data.features.NetworkRealtimeRepository
-import com.gaiaframework.gaia.core.data.features.NetworkProjectsRepository
-import com.gaiaframework.gaia.core.domain.features.ProjectsRepository
 import com.gaiaframework.gaia.core.data.features.NetworkScheduledTaskRepository
 import com.gaiaframework.gaia.core.data.features.NetworkSpeechRepository
 import com.gaiaframework.gaia.core.data.features.NetworkSystemStatusRepository
+import com.gaiaframework.gaia.core.data.features.NetworkWatcherRepository
 import com.gaiaframework.gaia.core.data.features.ProtoSettingsRepository
 import com.gaiaframework.gaia.core.data.store.ProtoChatDraftStore
 import com.gaiaframework.gaia.core.data.store.ProtoRunRecoveryStore
@@ -39,6 +39,7 @@ import com.gaiaframework.gaia.core.domain.features.McpRepository
 import com.gaiaframework.gaia.core.domain.features.MediaRepository
 import com.gaiaframework.gaia.core.domain.features.MemoryRepository
 import com.gaiaframework.gaia.core.domain.features.NotificationRepository
+import com.gaiaframework.gaia.core.domain.features.ProjectsRepository
 import com.gaiaframework.gaia.core.domain.features.PromptRepository
 import com.gaiaframework.gaia.core.domain.features.RealtimeRepository
 import com.gaiaframework.gaia.core.domain.features.ScheduledTaskRepository
@@ -46,6 +47,7 @@ import com.gaiaframework.gaia.core.domain.features.SettingsRepository
 import com.gaiaframework.gaia.core.domain.features.SpeechRepository
 import com.gaiaframework.gaia.core.domain.features.SystemStatusRepository
 import com.gaiaframework.gaia.core.domain.features.UserEventCursorStore
+import com.gaiaframework.gaia.core.domain.features.WatcherRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -55,6 +57,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class ScheduledTaskDataModule {
+    @Binds
+    abstract fun bindWatcherRepository(implementation: NetworkWatcherRepository): WatcherRepository
+
     @Binds
     abstract fun bindScheduledTaskRepository(implementation: NetworkScheduledTaskRepository): ScheduledTaskRepository
 }
@@ -69,7 +74,6 @@ abstract class ProjectsDataModule {
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class DataModule {
-
     @Binds
     @Singleton
     abstract fun bindSecureSessionStore(implementation: ProtoSecureSessionStore): SecureSessionStore

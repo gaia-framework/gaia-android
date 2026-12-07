@@ -19,15 +19,16 @@ import com.gaiaframework.gaia.core.network.MediaApi
 import com.gaiaframework.gaia.core.network.MemoryApi
 import com.gaiaframework.gaia.core.network.MicrosoftIntegrationApi
 import com.gaiaframework.gaia.core.network.NotificationApi
+import com.gaiaframework.gaia.core.network.PersonalVoiceApi
 import com.gaiaframework.gaia.core.network.ProjectsApi
 import com.gaiaframework.gaia.core.network.PromptApi
 import com.gaiaframework.gaia.core.network.RealtimeApi
 import com.gaiaframework.gaia.core.network.ScheduledTaskApi
-import com.gaiaframework.gaia.core.network.PersonalVoiceApi
 import com.gaiaframework.gaia.core.network.SpeechApi
 import com.gaiaframework.gaia.core.network.SubagentApi
 import com.gaiaframework.gaia.core.network.TranscriptionApi
 import com.gaiaframework.gaia.core.network.VoiceApi
+import com.gaiaframework.gaia.core.network.WatcherApi
 import com.gaiaframework.gaia.core.network.auth.AccessTokenInterceptor
 import com.gaiaframework.gaia.core.network.auth.NetworkOAuthGateway
 import com.gaiaframework.gaia.core.network.auth.OAuthApi
@@ -234,6 +235,13 @@ object NetworkProviders {
 @InstallIn(SingletonComponent::class)
 object ScheduledTaskApiProvider {
     @Provides
+    fun watcherApi(
+        retrofit: Retrofit,
+        @AuthenticatedHttpClient client: OkHttpClient,
+        sessions: SessionManager,
+    ): WatcherApi = sessionRetrofit(retrofit, client, sessions).create(WatcherApi::class.java)
+
+    @Provides
     fun scheduledTaskApi(
         retrofit: Retrofit,
         @AuthenticatedHttpClient client: OkHttpClient,
@@ -252,10 +260,15 @@ object ProjectsApiProviders {
     ): ProjectsApi = sessionRetrofit(retrofit, client, sessions).create(ProjectsApi::class.java)
 }
 
-private fun sessionRetrofit(retrofit: Retrofit, client: OkHttpClient, sessions: SessionManager): Retrofit {
+private fun sessionRetrofit(
+    retrofit: Retrofit,
+    client: OkHttpClient,
+    sessions: SessionManager,
+): Retrofit {
     val origin = RequestSession((sessions.state.value as? AuthSessionState.SignedIn)?.sessionGeneration)
     val transport = client.newBuilder().retryOnConnectionFailure(false).build()
-    return retrofit.newBuilder()
+    return retrofit
+        .newBuilder()
         .callFactory { request -> transport.newCall(request.newBuilder().tag(RequestSession::class.java, origin).build()) }
         .build()
 }
@@ -264,6 +277,7 @@ private fun sessionRetrofit(retrofit: Retrofit, client: OkHttpClient, sessions: 
 @InstallIn(SingletonComponent::class)
 object AuthenticatedApiProviders {
     @Provides fun mcpApi(retrofit: Retrofit): McpApi = retrofit.create(McpApi::class.java)
+
     @Provides
     fun apiKeysApi(
         retrofit: Retrofit,
@@ -317,7 +331,6 @@ object AuthenticatedApiProviders {
     @Provides fun realtimeApi(retrofit: Retrofit): RealtimeApi = retrofit.create(RealtimeApi::class.java)
 
     @Provides fun voiceApi(retrofit: Retrofit): VoiceApi = retrofit.create(VoiceApi::class.java)
-
 }
 
 @Module
