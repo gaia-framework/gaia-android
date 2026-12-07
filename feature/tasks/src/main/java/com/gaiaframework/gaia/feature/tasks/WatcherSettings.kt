@@ -69,7 +69,10 @@ data class WatcherSettings(
     ) {
         if (run != before.run) put("onMatch", if (run) "run" else "notify")
         if (creating && conversation.isNotBlank()) put("conversationId", conversation.trim())
-        if (model.isNotBlank() && model != before.model) put("model", model.trim())
+        if (model.trim() != before.model) {
+            require(model.isNotBlank()) { "Enter a model ID to replace the existing override." }
+            put("model", model.trim())
+        }
         functionFields(before)
     }
 

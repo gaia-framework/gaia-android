@@ -131,6 +131,8 @@ private fun SourceRow(
     }
 }
 
+private val jsonNumber = Regex("""-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?""")
+
 private data class ArgumentField(
     val name: String,
     val schema: JsonObject,
@@ -164,7 +166,7 @@ private data class ArgumentField(
     private fun parse(input: String): JsonPrimitive =
         when (type) {
             "integer" -> input.toLongOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(input)
-            "number" -> input.toDoubleOrNull()?.takeIf(Double::isFinite)?.let(::JsonPrimitive) ?: JsonPrimitive(input)
+            "number" -> if (jsonNumber.matches(input)) Json.parseToJsonElement(input).jsonPrimitive else JsonPrimitive(input)
             "boolean" -> JsonPrimitive(input == "true")
             else -> JsonPrimitive(input)
         }

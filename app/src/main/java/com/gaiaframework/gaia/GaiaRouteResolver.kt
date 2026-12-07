@@ -124,7 +124,7 @@ private fun itemGaiaRoute(route: String): GaiaRoute? =
         route.startsWith("watchers?watcher=") ->
             route
                 .substringAfter("watcher=")
-                .takeIf { it.matches(Regex("[a-zA-Z0-9_-]{1,160}")) }
+                .nativeItemId()
                 ?.let { GaiaRoute.Watchers(it) }
         route.startsWith("media/") -> route.substringAfter("media/").nativeItemId()?.let { GaiaRoute.MediaItem(it) }
         route.startsWith("cameras/") -> route.substringAfter("cameras/").nativeItemId()?.let { GaiaRoute.Cameras(it) }

@@ -11,7 +11,10 @@ object NotificationDeepLink {
         val watcher =
             parsed
                 ?.takeIf {
-                    it.path == "/watchers" &&
+                    it.scheme == APP_SCHEME &&
+                        it.authority == "watchers" &&
+                        it.path.isNullOrEmpty() ||
+                        it.path == "/watchers" &&
                         (it.scheme == null && it.authority == null || it.scheme == "https" && it.host in TRUSTED_HTTPS_HOSTS)
                 }?.getQueryParameter("watcher")
                 ?.safeIdentifier()

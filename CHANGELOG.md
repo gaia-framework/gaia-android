@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Watcher notifications retry loading their check history after reconnecting. Match options respond to taps on their labels, and action failures stay visible in the detail view.
+
 - Watcher history distinguishes matches, quiet checks, and delivery. Unavailable history has a retry action, and deletion is under More actions.
 
 - Choose **Watch again** on a completed watcher to create a separate watcher with a fresh baseline.

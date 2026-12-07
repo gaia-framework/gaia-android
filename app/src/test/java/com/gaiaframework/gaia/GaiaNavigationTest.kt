@@ -66,7 +66,7 @@ class GaiaNavigationTest {
 
     @Test
     fun repeatedWatcherNotificationsReopenTheRequestedReceipt() {
-        val id = "inventory"
+        val id = "inventory.pi:bench"
         val route = "watchers?watcher=$id"
 
         assertEquals(GaiaRoute.Watchers(id, 1), nativeDeepLinkRoute(route, generation = 1))

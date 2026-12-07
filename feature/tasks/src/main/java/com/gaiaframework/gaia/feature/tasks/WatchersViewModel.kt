@@ -61,7 +61,10 @@ data class WatcherDraft(
             val before = original?.let { from(it) }
             settings.patch(before?.settings, original == null).forEach { (key, value) -> put(key, value) }
             require(instruction.isNotBlank()) { "Enter the condition GAIA should watch." }
-            if (name.isNotBlank() && name != before?.name) put("name", name.trim())
+            if (name.trim() != before?.name.orEmpty()) {
+                require(name.isNotBlank()) { "Enter a name to replace the current watcher name." }
+                put("name", name.trim())
+            }
             if (instruction != before?.instruction) put("instruction", instruction.trim())
             if (repeatMode != original?.repeat) put("repeat", repeatMode)
             val observation = observation()
@@ -133,6 +136,7 @@ class WatchersViewModel
         val state = mutable.asStateFlow()
         private var read: Job? = null
         private var history: Job? = null
+        private var pendingNotification: String? = null
 
         init {
             refresh()
@@ -141,14 +145,13 @@ class WatchersViewModel
         fun refresh() = loadWatchers()
 
         fun openFromNotification(id: String) {
-            if (state.value.selected?.id != id) {
-                select(null)
-                draft(null)
-            }
-            loadWatchers(id)
+            select(null)
+            draft(null)
+            pendingNotification = id
+            loadWatchers()
         }
 
-        private fun loadWatchers(notificationTarget: String? = null) {
+        private fun loadWatchers() {
             read?.cancel()
             read =
                 viewModelScope.launch {
@@ -162,6 +165,7 @@ class WatchersViewModel
                                 error = null,
                             )
                         }
+                        val notificationTarget = pendingNotification
                         if (notificationTarget != null) {
                             val target = items.find { it.id == notificationTarget }
                             select(target)
@@ -184,6 +188,7 @@ class WatchersViewModel
         }
 
         fun select(item: Watcher?) {
+            pendingNotification = null
             history?.cancel()
             mutable.update { it.copy(selected = item, checks = emptyList(), checking = item != null, historyError = null, error = null) }
             if (item != null) loadHistory(item)
@@ -224,6 +229,7 @@ class WatchersViewModel
             source: Watcher?,
             watchingAgain: Boolean = false,
         ) {
+            pendingNotification = null
             val draft = source?.let(WatcherDraft::from) ?: WatcherDraft()
             mutable.update {
                 it.copy(

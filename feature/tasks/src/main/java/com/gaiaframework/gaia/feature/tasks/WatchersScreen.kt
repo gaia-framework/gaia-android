@@ -16,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -33,7 +32,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -238,6 +236,7 @@ private fun WatcherDetail(
         Text(item.instruction, style = MaterialTheme.typography.titleMedium)
         Text(item.status.replace('_', ' ').replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.labelLarge)
         Text(item.source, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         item.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         WatcherActions(item, state, model, delete, openRoute)
         Text("Check history", style = MaterialTheme.typography.titleMedium)
@@ -333,11 +332,14 @@ private fun WatcherFields(
         draft.seconds,
         { change(draft.copy(seconds = it)) },
         label = { Text("Interval in seconds") },
-        supportingText = if (draft.event) ({ Text("Leave empty to check each event.") }) else null,
+        enabled = draft.settings.cron.isBlank(),
+        supportingText =
+            when {
+                draft.settings.cron.isNotBlank() -> ({ Text("Clear the calendar schedule in Match settings to use an interval.") })
+                draft.event -> ({ Text("Leave empty to check each event.") })
+                else -> null
+            },
     )
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(draft.ongoing, { change(draft.copy(ongoing = it)) })
-        Text("Keep watching after a match")
-    }
+    WatcherCheckbox("Keep watching after a match", draft.ongoing) { change(draft.copy(ongoing = it)) }
     AdvancedWatcherFields(draft.settings, state.original == null, state.watchingAgain) { change(draft.copy(settings = it)) }
 }
