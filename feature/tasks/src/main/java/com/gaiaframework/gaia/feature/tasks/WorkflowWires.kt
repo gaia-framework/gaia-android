@@ -121,8 +121,9 @@ private fun draggedWires(
     drag: Pair<String, GraphPoint>?,
 ): List<WorkflowWire> {
     if (drag == null) return stable
-    val (moving, fixed) = stable.partition { it.link.from == drag.first || it.link.to == drag.first }
-    return fixed + workflowWires(diagram, drag, moving.map { it.link })
+    val fixed = stable.filterNot { it.link.from == drag.first || it.link.to == drag.first }
+    val moving = diagram.links.filter { it.from == drag.first || it.to == drag.first }
+    return fixed + workflowWires(diagram, drag, moving)
 }
 
 private fun wirePath(wire: WorkflowWire) =

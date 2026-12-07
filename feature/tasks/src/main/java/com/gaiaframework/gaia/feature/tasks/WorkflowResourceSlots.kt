@@ -21,7 +21,6 @@ internal fun WorkflowResourceSlots(
     val resources = remember(raw) { runCatching { WorkflowGraphEditor.parse(raw) }.getOrNull() } ?: return
     var name by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("account") }
-    var resourceId by remember { mutableStateOf("") }
     for ((slot, value) in resources) {
         val binding = value as? JsonObject ?: continue
         val type = (binding["kind"] as? JsonPrimitive)?.content.orEmpty()
@@ -38,6 +37,7 @@ internal fun WorkflowResourceSlots(
             source,
         ) { source = it }
     }
+    var resourceId by remember(kind, source) { mutableStateOf("") }
     ResourceChoices(source, directory, resourceId) { resourceId = it.id }
     Field("Bound resource ID", resourceId) { resourceId = it }
     val key = name.trim()

@@ -1,5 +1,7 @@
 package com.gaiaframework.gaia.feature.tasks
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import com.gaiaframework.gaia.core.model.WorkflowCapabilities
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -153,6 +155,18 @@ class WorkflowDiagramTest {
         val result = workflowOutline(WorkflowGraphLayout.diagram(graph), readWorkflowGroups(graph)).matchingOutline("stage")
         assertEquals(listOf("first"), result.map { it.node.id })
         assertTrue(result.single().routes.contains("success → last"))
+    }
+
+    @Test fun tightConnectionsStayOutsideTheCardsAndOverlappingPortsAreHidden() {
+        val start = Offset(224f, 78f)
+        val end = Offset(230f, 31f)
+        val cards = listOf(Rect(0f, 0f, 224f, 100f), Rect(230f, 0f, 454f, 100f))
+        val path = wirePoints(start, end, Offset(1f, 0f), cards, cards.map { it.inflate(7f) })
+
+        assertEquals(start, path.first())
+        assertEquals(end, path.last())
+        assertTrue(path.zipWithNext().none { (a, b) -> cards.any { crossesInterior(a, b, it) } })
+        assertTrue(orthogonalRoute(Offset(10f, 10f), end, cards).isEmpty())
     }
 
     private fun crossesInterior(

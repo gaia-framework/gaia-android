@@ -17,7 +17,8 @@ internal fun workflowWires(
     subset: List<GraphLink> = diagram.links,
 ): List<WorkflowWire> {
     val positions = diagram.nodes.associate { it.id to it.position }.let { if (drag == null) it else it + drag }
-    val obstacles = positions.values.map { Rect(it.x - 7f, it.y - 7f, it.x + NODE_WIDTH + 7f, it.y + NODE_HEIGHT + 7f) }
+    val cards = positions.values.map { Rect(it.x, it.y, it.x + NODE_WIDTH, it.y + NODE_HEIGHT) }
+    val obstacles = cards.map { it.inflate(7f) }
     val outgoing = diagram.links.groupBy { it.from }
     val axes = preferredAxis(positions, diagram.links)
     return subset.mapNotNull { link ->
@@ -28,11 +29,25 @@ internal fun workflowWires(
         val lane = (siblings.indexOf(link) - (siblings.size - 1) / 2f) * 12f
         val portOffset = Offset(-ports.direction.y, ports.direction.x) * lane.coerceIn(-21f, 21f)
         val start = ports.start + portOffset
-        val outside = start + ports.direction * 17f
-        val before = ports.end - ports.direction * 17f
-        val points = orthogonalRoute(outside, before, obstacles)
-        WorkflowWire(link, listOf(start) + points + ports.end, ports.direction)
+        val points = wirePoints(start, ports.end, ports.direction, cards, obstacles)
+        if (points.isEmpty()) null else WorkflowWire(link, points, ports.direction)
     }
+}
+
+internal fun wirePoints(
+    start: Offset,
+    end: Offset,
+    direction: Offset,
+    cards: List<Rect>,
+    padded: List<Rect>,
+): List<Offset> {
+    val outside = start + direction * 17f
+    val before = end - direction * 17f
+    if (segmentClear(start, outside, cards) && segmentClear(before, end, cards)) {
+        val points = orthogonalRoute(outside, before, padded)
+        if (points.isNotEmpty()) return listOf(start) + points + end
+    }
+    return orthogonalRoute(start, end, cards)
 }
 
 private fun preferredAxis(
@@ -70,6 +85,8 @@ internal fun orthogonalRoute(
     end: Offset,
     boxes: List<Rect>,
 ): List<Offset> {
+    fun inside(point: Offset) = boxes.any { point.x > it.left && point.x < it.right && point.y > it.top && point.y < it.bottom }
+    if (inside(start) || inside(end)) return emptyList()
     val midX = (start.x + end.x) / 2f
     val midY = (start.y + end.y) / 2f
     val candidates =
@@ -105,7 +122,7 @@ private fun routeAroundCards(
             }
         }
     }
-    if (prior[last] == -1) return listOf(start, Offset(end.x, start.y), end)
+    if (prior[last] == -1) return emptyList()
     val path = generateSequence(last) { if (it == first) null else prior[it] }.map(::at).toList().asReversed()
     return removeStraightWaypoints(path)
 }
