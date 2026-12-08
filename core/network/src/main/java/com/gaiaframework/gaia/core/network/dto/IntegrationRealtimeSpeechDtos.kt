@@ -1,6 +1,8 @@
 package com.gaiaframework.gaia.core.network.dto
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 data class AvailableIntegrationDto(
@@ -56,12 +58,31 @@ data class IntegrationUrlDto(
     val installUrl: String? = null,
 )
 
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
 data class GithubInstallationDto(
+    @kotlinx.serialization.json.JsonNames("installationId")
+    @Serializable(with = GithubIdentifierSerializer::class)
     val id: String,
     val accountLogin: String? = null,
     val accountType: String? = null,
     val permissions: Map<String, String> = emptyMap(),
+)
+
+internal object GithubIdentifierSerializer : kotlinx.serialization.json.JsonTransformingSerializer<String>(String.serializer()) {
+    override fun transformDeserialize(element: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement =
+        kotlinx.serialization.json.JsonPrimitive(element.jsonPrimitive.content)
+}
+
+@Serializable
+data class GithubRepositoryDto(
+    val id: String,
+    val fullName: String,
+)
+
+@Serializable
+data class GithubRepositoryListDto(
+    val repositories: List<GithubRepositoryDto> = emptyList(),
 )
 
 @Serializable

@@ -72,6 +72,13 @@ internal sealed interface GaiaRoute : NavKey {
     data class Watchers(
         val id: String? = null,
         val requestGeneration: Long = 0,
+        val checkId: String? = null,
+    ) : GaiaRoute
+
+    @Serializable
+    data class Workflows(
+        val executionId: String? = null,
+        val requestGeneration: Long = 0,
     ) : GaiaRoute
 
     @Serializable
@@ -124,6 +131,7 @@ internal fun GaiaRoute.topLevelDestination(): TopLevelDestination =
         GaiaRoute.More,
         GaiaRoute.Tasks,
         is GaiaRoute.Watchers,
+        is GaiaRoute.Workflows,
         GaiaRoute.Projects,
         GaiaRoute.Notifications,
         is GaiaRoute.Integrations,

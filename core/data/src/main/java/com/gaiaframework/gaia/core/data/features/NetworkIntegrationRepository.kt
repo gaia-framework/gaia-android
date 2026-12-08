@@ -50,8 +50,18 @@ class NetworkIntegrationRepository
             return api.githubAppDiscoveryUrl(transaction).oauthUrl ?: error("Missing GitHub discovery URL.")
         }
 
-        override suspend fun githubInstallations(): List<GithubInstallation> =
-            api.githubAppInstallations().installations.map(GithubInstallationDto::toModel)
+        override suspend fun githubInstallations(linkedOnly: Boolean): List<GithubInstallation> =
+            api.githubAppInstallations(if (linkedOnly) "linked" else null).installations.map(GithubInstallationDto::toModel)
+
+        override suspend fun githubRepositories(installationId: String) =
+            api
+                .githubAppRepositories(
+                    installationId,
+                ).repositories
+                .map {
+                    com.gaiaframework.gaia.core.model
+                        .GithubRepository(it.id, it.fullName)
+                }
 
         override suspend fun linkGithubInstallation(installation: GithubInstallation) {
             api.linkGithubAppInstallation(

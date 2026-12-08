@@ -279,7 +279,15 @@ private fun NotificationPreferencesDialog(
             GaiaDialogContent {
                 preferences?.categories?.toSortedMap()?.forEach { (category, value) ->
                     Column {
-                        Text(category.replace('_', ' ').replaceFirstChar(Char::uppercase))
+                        Text(
+                            if (category ==
+                                NotificationPreferences.WORKFLOWS
+                            ) {
+                                stringResource(R.string.gaia_notifications_workflows)
+                            } else {
+                                category.replace('_', ' ').replaceFirstChar(Char::uppercase)
+                            },
+                        )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PreferenceToggle("In-app", value.toast, !busy) {
                                 onAction(NotificationsAction.TogglePreference(category, "toast"))

@@ -43,6 +43,17 @@ class SignedOutSmokeTest {
     }
 
     @Test
+    fun onlyCanonicalWorkflowLinksOpenExecutions() {
+        val origin = "https://chat.gaiaframework.com"
+        val canonical = Uri.parse("$origin/workflow-executions/run-7")
+
+        assertEquals(GaiaRoute.Workflows("run-7", requestGeneration = 3), DeepLinkRequest(3, canonical, webOrigin = origin).toRoute())
+        for (url in listOf("https://other.example/workflow-executions%2Frun-7", "gaia://workflow-executions%2Frun-7")) {
+            assertEquals(GaiaRoute.Notifications, DeepLinkRequest(3, Uri.parse(url), webOrigin = origin).toRoute())
+        }
+    }
+
+    @Test
     fun notificationLinkRetainsTrustedRecoveryTargets() {
         val result =
             NotificationDeepLink.resolve(

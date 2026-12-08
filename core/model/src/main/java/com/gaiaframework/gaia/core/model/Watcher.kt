@@ -22,6 +22,8 @@ data class Watcher(
     val lookupTools: List<String> = emptyList(),
     val actionTools: List<String> = emptyList(),
     val model: String? = null,
+    val projectId: String? = null,
+    val engine: String? = null,
 ) {
     val kind get() = observe.watcherText("kind")
     val source get() =

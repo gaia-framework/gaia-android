@@ -2,14 +2,11 @@ package com.gaiaframework.gaia
 
 import android.content.Context
 import com.gaiaframework.gaia.core.data.chat.NetworkConversationRepository
-import com.gaiaframework.gaia.core.data.chat.NetworkRunRepository
 import com.gaiaframework.gaia.core.data.chat.NetworkSubagentRepository
 import com.gaiaframework.gaia.core.data.features.NetworkAssistantRepository
 import com.gaiaframework.gaia.core.data.features.NetworkImageCatalogRepository
 import com.gaiaframework.gaia.core.data.features.NetworkImageMediaRepository
 import com.gaiaframework.gaia.core.domain.chat.ChatDraftStore
-import com.gaiaframework.gaia.core.domain.chat.RunRecoveryScheduler
-import com.gaiaframework.gaia.core.domain.chat.RunRecoveryStore
 import com.gaiaframework.gaia.core.domain.computers.ComputerRepository
 import com.gaiaframework.gaia.core.domain.features.SettingsRepository
 import com.gaiaframework.gaia.core.domain.features.SpeechRepository
@@ -24,7 +21,6 @@ import com.gaiaframework.gaia.core.network.GaiaApi
 import com.gaiaframework.gaia.core.network.ImageCatalogApi
 import com.gaiaframework.gaia.core.network.MediaApi
 import com.gaiaframework.gaia.core.network.SubagentApi
-import com.gaiaframework.gaia.core.network.stream.RunEventStreamClient
 import com.gaiaframework.gaia.core.notifications.ActiveConversationTracker
 import com.gaiaframework.gaia.feature.chats.ChatDependencies
 import com.gaiaframework.gaia.feature.chats.ChatRunStarter
@@ -83,7 +79,6 @@ internal class NativeImageLiveFixture private constructor(
         ): NativeImageLiveFixture {
             val connection = NativeAcceptanceConnection.create(bridge)
             val configuration = connection.configuration
-            val sessions = connection.sessions
             val client = connection.client
             // The debug manifest permits cleartext only on numeric loopback. Filesystem storage may sign
             // the equivalent localhost URL; change only that host on this explicitly reversed fixture port.
@@ -105,25 +100,7 @@ internal class NativeImageLiveFixture private constructor(
             val json = connection.json
             val retrofit = connection.retrofit
             val api = retrofit.create(GaiaApi::class.java)
-            val runs =
-                NetworkRunRepository(
-                    api,
-                    RunEventStreamClient(client, configuration, json, sessions),
-                    object : RunRecoveryStore {
-                        private var id: String? = null
-
-                        override suspend fun pendingRunId() = id
-
-                        override suspend fun setPendingRunId(runId: String?) {
-                            id = runId
-                        }
-                    },
-                    object : RunRecoveryScheduler {
-                        override suspend fun schedule() = Unit
-
-                        override suspend fun cancel() = Unit
-                    },
-                )
+            val runs = connection.runRepository()
             val settings = MutableStateFlow(AppSettings(model = model, selectedToolFunctions = selectedFunctions))
             val dependencies =
                 ChatDependencies(
