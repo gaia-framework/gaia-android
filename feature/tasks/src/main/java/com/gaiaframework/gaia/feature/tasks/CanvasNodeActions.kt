@@ -19,6 +19,7 @@ internal class CanvasNodeActions(
     val select: (String) -> Unit,
     val selectForMove: (String) -> Unit,
     val move: ((String, GraphPoint) -> Unit)?,
+    val dragPosition: Pair<String, GraphPoint>?,
     val preview: (Pair<String, GraphPoint>?) -> Unit,
 )
 

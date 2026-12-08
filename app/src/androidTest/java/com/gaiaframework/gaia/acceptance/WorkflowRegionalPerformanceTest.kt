@@ -211,6 +211,15 @@ class WorkflowRegionalPerformanceTest {
                     zoom("Zoom in")
                 }
             }
+            measureTouchZoom()
+            zoom("Zoom out")
+            measure("detail-transition") {
+                repeat(4) {
+                    zoom("Zoom out")
+                    zoom("Zoom in")
+                }
+            }
+            zoom("Zoom in")
             val nativeCanvas = checkNotNull(device.findObject(By.desc("Workflow canvas")))
             measure("pinch") {
                 repeat(2) {
@@ -241,6 +250,22 @@ class WorkflowRegionalPerformanceTest {
         } finally {
             connection.close()
         }
+    }
+
+    private fun measureTouchZoom() {
+        fun button(label: String) = checkNotNull(device.findObject(By.desc(label))).visibleCenter
+
+        val minus = button("Zoom out")
+        val plus = button("Zoom in")
+        measure("touch-zoom") {
+            repeat(7) { index ->
+                val point = if (index % 2 == 0) minus else plus
+                assertTrue(device.click(point.x, point.y))
+                SystemClock.sleep(160)
+            }
+        }
+        compose.onNode(hasText("80%") and hasAnyAncestor(isDialog())).assertExists()
+        zoom("Zoom in")
     }
 
     private fun verifyPhysicalEditing(model: WorkflowsViewModel) {

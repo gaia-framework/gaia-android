@@ -51,8 +51,8 @@ internal data class WorkflowRenderWindow(
 @Composable
 internal fun RetainedWorkflowCanvas(
     diagram: WorkflowDiagram,
+    wires: WireShapes,
     selection: CanvasSelection,
-    dragging: Pair<String, GraphPoint>?,
     actions: CanvasNodeActions,
     screen: androidx.compose.ui.geometry.Size,
 ) {
@@ -74,8 +74,8 @@ internal fun RetainedWorkflowCanvas(
                 clip = true
             },
         ) {
-            WorkflowWires(diagram, basis, dragging, selection.selected)
-            PositionedGraphCards(visible, diagram, selection.copy(camera = basis), dragging, actions)
+            WorkflowWires(wires, basis, selection.selected)
+            PositionedGraphCards(visible, diagram, selection.copy(camera = basis), actions)
         }
     }) { children, constraints ->
         val scene =

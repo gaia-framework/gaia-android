@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Large workflow diagrams reuse their connection routes when zooming between detailed cards and the overview.
+
 - Search the workflow group member picker by step name or ID. The picker keeps selections across searches and loads rows as you scroll.
 
 - If the connection drops after GAIA accepts a run, Refresh connection reopens that execution without starting another one.

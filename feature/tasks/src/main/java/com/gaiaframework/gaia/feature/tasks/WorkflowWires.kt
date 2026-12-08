@@ -29,32 +29,35 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun WorkflowWires(
+internal fun rememberWireShapes(
     diagram: WorkflowDiagram,
-    viewport: CanvasViewport,
     dragging: Pair<String, GraphPoint>?,
+    selected: String?,
+): WireShapes {
+    val wires = rememberRoutedWires(diagram, dragging)
+    val branching = remember(diagram, selected) { selected != null && diagram.links.count { it.from == selected } > 1 }
+    return remember(wires, selected, branching) {
+        val background = Path()
+        val highlight = Path()
+        val paths =
+            wires.sortedBy { selected == it.link.from || selected == it.link.to }.map { wire ->
+                val path = wirePath(wire)
+                if (selected == wire.link.from || selected == wire.link.to) highlight.addPath(path) else background.addPath(path)
+                Triple(wire, path, path.getBounds().inflate(1f))
+            }
+        val outgoing = if (branching) wires.filter { it.link.from == selected } else emptyList()
+        WireShapes(paths, background to highlight, outgoing)
+    }
+}
+
+@Composable
+internal fun WorkflowWires(
+    shapes: WireShapes,
+    viewport: CanvasViewport,
     selected: String?,
 ) {
     val colors = MaterialTheme.colorScheme
     val text = rememberTextMeasurer()
-    val wires = rememberRoutedWires(diagram, dragging)
-    val branches = remember(diagram) { diagram.links.groupingBy { it.from }.eachCount() }
-    val paths =
-        remember(wires, selected) {
-            wires.sortedBy { selected == it.link.from || selected == it.link.to }.map { wire ->
-                val path = wirePath(wire)
-                Triple(wire, path, path.getBounds().inflate(1f))
-            }
-        }
-    val fit =
-        remember(paths, selected) {
-            val background = Path()
-            val highlight = Path()
-            for ((wire, path) in paths) {
-                if (selected == wire.link.from || selected == wire.link.to) highlight.addPath(path) else background.addPath(path)
-            }
-            background to highlight
-        }
     Canvas(Modifier.fillMaxSize()) {
         val scale = viewport.scale * density
         val origin = viewport.origin * density
@@ -66,18 +69,19 @@ internal fun WorkflowWires(
                     (size.width - origin.x) / scale,
                     (size.height - origin.y) / scale,
                 ).inflate(8f / scale)
-        drawCameraPaths(WireShapes(paths, fit), WireCamera(scale, origin, bounds), selected, colors)
-        if (selected != null && viewport.scale >= 0.45f && branches.getOrDefault(selected, 0) > 1) {
-            wires.filter { it.link.from == selected }.forEach { wire ->
+        drawCameraPaths(shapes, WireCamera(scale, origin, bounds), selected, colors)
+        if (viewport.scale >= 0.45f && shapes.outcomes.isNotEmpty()) {
+            shapes.outcomes.forEach { wire ->
                 outcomeLabel(wire.points.map { origin + it * scale }, wire.link.outcome, text, colors.onSurface, colors.surfaceContainerLow)
             }
         }
     }
 }
 
-private data class WireShapes(
+internal class WireShapes(
     val paths: List<Triple<WorkflowWire, Path, Rect>>,
     val fit: Pair<Path, Path>,
+    val outcomes: List<WorkflowWire>,
 )
 
 private data class WireCamera(

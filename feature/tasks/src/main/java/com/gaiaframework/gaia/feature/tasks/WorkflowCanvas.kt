@@ -155,28 +155,29 @@ internal fun WorkflowCanvas(
                     detectTransformGestures { centroid, delta, scale, _ -> viewport.transform(centroid / density, delta / density, scale) }
                 },
             ) {
-                val actions = CanvasNodeActions(select, selection.selectForMove, onMove) { dragging = it }
+                val actions = CanvasNodeActions(select, selection.selectForMove, onMove, dragging) { dragging = it }
                 val overview by remember(diagram, viewport) {
                     androidx.compose.runtime.derivedStateOf { viewport.scale < DETAILED_SCALE }
                 }
+                val wires = rememberWireShapes(diagram, dragging, selected)
                 if (diagram.nodes.size > 64 && !overview) {
                     RetainedWorkflowCanvas(
                         diagram,
+                        wires,
                         selection,
-                        dragging,
                         actions,
                         androidx.compose.ui.geometry
                             .Size(width, height),
                     )
                 } else {
-                    WorkflowWires(diagram, viewport, dragging, selected)
+                    WorkflowWires(wires, viewport, selected)
                     if (diagram.nodes.size > 64) {
                         OverviewNodes(diagram, selection, dragging, actions)
                     } else {
                         val visible by remember(diagram, viewport, width, height) {
                             androidx.compose.runtime.derivedStateOf { visibleGraphNodes(diagram.nodes, viewport, width, height) }
                         }
-                        PositionedGraphCards(visible, diagram, selection, dragging, actions)
+                        PositionedGraphCards(visible, diagram, selection, actions, Modifier.scaled(viewport))
                     }
                 }
             }
@@ -190,8 +191,8 @@ internal fun PositionedGraphCards(
     nodes: List<GraphNode>,
     diagram: WorkflowDiagram,
     selection: CanvasSelection,
-    dragging: Pair<String, GraphPoint>?,
     actions: CanvasNodeActions,
+    cardScale: Modifier = Modifier,
 ) {
     val viewport = selection.camera
     val selected = selection.selected
@@ -199,13 +200,13 @@ internal fun PositionedGraphCards(
     val density = LocalDensity.current.density
     nodes.forEach { node ->
         androidx.compose.runtime.key(node.id) {
-            val position = node.positionDuring(dragging)
+            val position = node.positionDuring(actions.dragPosition)
             val offset =
                 Modifier.offset {
                     val screen = viewport.project(position)
                     IntOffset((screen.x * density).roundToInt(), (screen.y * density).roundToInt())
                 }
-            val placement = offset.scaled(viewport).canvasNodeInput(node, density, actions)
+            val placement = offset.then(cardScale).canvasNodeInput(node, density, actions)
             GraphCard(node, selected == node.id, entry == node.id, placement) { actions.select(node.id) }
         }
     }
