@@ -66,6 +66,7 @@ object NotificationDeepLink {
             ?.trim()
             ?.takeIf(String::isNotEmpty)
             ?.let(Uri::parse)
+            ?.takeUnless(::isWorkflowLink)
             ?.conversationId()
 
     private fun Uri.isWatcherLink(): Boolean =
@@ -77,7 +78,6 @@ object NotificationDeepLink {
         }
 
     private fun Uri.conversationId(): String? {
-        if (isWorkflowLink(this)) return null
         if (scheme == APP_SCHEME && host == CHAT_HOST) return pathSegments.firstOrNull()?.safeIdentifier()
         if (scheme != null && scheme != "https") return null
         if (scheme == "https" && host !in TRUSTED_HTTPS_HOSTS) return null
