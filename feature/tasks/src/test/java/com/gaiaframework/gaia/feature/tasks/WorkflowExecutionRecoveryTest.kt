@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.tasks
 
 import com.gaiaframework.gaia.core.domain.features.WorkflowRepository
 import com.gaiaframework.gaia.core.model.WorkflowCapabilities
+import com.gaiaframework.gaia.core.model.WorkflowEvent
 import com.gaiaframework.gaia.core.model.WorkflowEventPage
 import com.gaiaframework.gaia.core.model.WorkflowExecution
 import com.gaiaframework.gaia.core.model.WorkflowRecord
@@ -14,6 +15,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -41,6 +44,53 @@ class WorkflowExecutionRecoveryTest {
         verifyRecovery { rerun() }
         coVerify(exactly = 1) { repository.rerun(any(), any()) }
     }
+
+    @Test
+    fun rerunChecksTheHistoricalVersionWhenANewerVersionIsSelected() {
+        val model = editingModel()
+        val graph = WorkflowGraphEditor.empty
+        model.update {
+            it.copy(
+                run = prior,
+                chosenVersion = 2,
+                versions = listOf(WorkflowSnapshot(2, graph)),
+                capabilities = WorkflowCapabilities(listOf("native"), "native", listOf("output")),
+            )
+        }
+        coEvery { repository.version(prior.workflowId, prior.version) } returns JsonObject(graph + ("schemaVersion" to JsonPrimitive(99)))
+
+        model.rerun()
+        main.dispatcher.scheduler.runCurrent()
+
+        assertTrue(model.current.message.contains("newer server or app"))
+        coVerify(exactly = 0) { repository.rerun(any(), any()) }
+    }
+
+    @Test
+    fun pollOnlyAppendsNewPagesAndRetriesFromTheLastSuccessfulCursor() =
+        runTest(main.dispatcher) {
+            val model = editingModel()
+            val running = prior.copy(status = "running")
+            val latest = running.copy(sequence = 3)
+
+            fun event(sequence: Int) = WorkflowEvent(sequence, "event", "")
+
+            model.update { it.copy(run = running, events = listOf(event(1))) }
+            coEvery { repository.execution(prior.id) } returns latest
+            coEvery { repository.steps(prior.id) } returns emptyList()
+            coEvery { repository.executions(prior.workflowId) } returns listOf(latest)
+            coEvery { repository.events(prior.id, 1) } returns WorkflowEventPage(listOf(event(2)), 2, 3)
+            coEvery { repository.events(prior.id, 2) } throws IOException("Disconnected")
+
+            model.poll()
+            assertEquals(listOf(event(1)), model.current.events)
+            coEvery { repository.events(prior.id, 2) } returns WorkflowEventPage(listOf(event(3)), 3, 3)
+            model.poll()
+
+            assertEquals(listOf(event(1), event(2), event(3)), model.current.events)
+            assertEquals(latest, model.current.run)
+            coVerify(exactly = 0) { repository.events(prior.id, 0) }
+        }
 
     @Test
     fun lifecycleRefreshKeepsTheEditorInteractiveDuringNetworkReads() =

@@ -196,19 +196,14 @@ class WorkflowsViewModel
 
         internal suspend fun inspectRun(
             run: WorkflowExecution,
+            appendEvents: Boolean = false,
             stillCurrent: () -> Boolean = { true },
         ) {
             val id = run.id
             if (current.selected?.id != run.workflowId) open(run.workflowId)
             val steps = repository.steps(id)
-            val events = mutableListOf<WorkflowEvent>()
-            var cursor = 0
-            do {
-                val page = repository.events(id, cursor)
-                events.addAll(page.events)
-                if (page.nextCursor <= cursor) break
-                cursor = page.nextCursor
-            } while (cursor < page.highWater)
+            val priorEvents = if (appendEvents && current.run?.id == id) current.events else emptyList()
+            val events = repository.loadEvents(id, priorEvents)
             val executions = repository.executions(run.workflowId)
             val prompts =
                 if (steps.any { it.kind == "decision" && it.status == "waiting" }) {
@@ -258,3 +253,18 @@ class WorkflowsViewModel
             }
         }
     }
+
+private suspend fun WorkflowRepository.loadEvents(
+    id: String,
+    previous: List<WorkflowEvent>,
+): List<WorkflowEvent> {
+    var cursor = previous.lastOrNull()?.sequence ?: 0
+    val added = mutableListOf<WorkflowEvent>()
+    do {
+        val page = events(id, cursor)
+        added.addAll(page.events)
+        if (page.nextCursor <= cursor) break
+        cursor = page.nextCursor
+    } while (cursor < page.highWater)
+    return if (added.isEmpty()) previous else previous + added
+}

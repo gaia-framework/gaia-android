@@ -36,7 +36,7 @@ internal suspend fun WorkflowsViewModel.refreshActivity() {
             }
             if (run != null) {
                 val latest = repository.execution(run.id)
-                if (stillCurrent()) inspectRun(latest, ::stillCurrent)
+                if (stillCurrent()) inspectRun(latest, appendEvents = true, stillCurrent = ::stillCurrent)
             }
         }.onFailure { reportPollFailure(it, ::stillCurrent) }
     }
@@ -56,7 +56,7 @@ suspend fun WorkflowsViewModel.poll() {
     if (!stillCurrent()) return
     runCatching {
         val latest = repository.execution(run.id)
-        if (latest.changedSince(run) && stillCurrent()) inspectRun(latest, ::stillCurrent)
+        if (latest.changedSince(run) && stillCurrent()) inspectRun(latest, appendEvents = true, stillCurrent = ::stillCurrent)
     }.onFailure { reportPollFailure(it, ::stillCurrent) }
 }
 
@@ -95,6 +95,10 @@ fun WorkflowsViewModel.start() =
 fun WorkflowsViewModel.rerun() =
     launchExecution {
         val run = requireNotNull(current.run)
+        val definition =
+            current.versions.firstOrNull { it.version == run.version }?.definition
+                ?: repository.version(run.workflowId, run.version)
+        check(current.capabilities?.recognizes(definition) == true) { "This version needs a newer server or app to run." }
         command("rerun:" + run.id) { repository.rerun(run.id, it) }
     }
 
