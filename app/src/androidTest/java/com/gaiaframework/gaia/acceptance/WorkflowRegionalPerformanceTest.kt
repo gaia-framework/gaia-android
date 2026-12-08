@@ -45,6 +45,7 @@ import org.junit.Assume.assumeNotNull
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+import kotlin.math.roundToInt
 
 /** Opt-in compositor benchmark against the published regional-delivery workflow on the signed-in QA server. */
 class WorkflowRegionalPerformanceTest {
@@ -253,14 +254,12 @@ class WorkflowRegionalPerformanceTest {
     }
 
     private fun measureTouchZoom() {
-        fun button(label: String) = checkNotNull(device.findObject(By.desc(label))).visibleCenter
-
-        val minus = button("Zoom out")
-        val plus = button("Zoom in")
+        val minus = screenCenter("Zoom out")
+        val plus = screenCenter("Zoom in")
         measure("touch-zoom") {
             repeat(7) { index ->
                 val point = if (index % 2 == 0) minus else plus
-                assertTrue(device.click(point.x, point.y))
+                tapScreen(point)
                 SystemClock.sleep(160)
             }
         }
@@ -268,13 +267,29 @@ class WorkflowRegionalPerformanceTest {
         zoom("Zoom in")
     }
 
+    private fun tapScreen(point: android.graphics.Point) {
+        val down = SystemClock.uptimeMillis()
+        injectTouch(down, MotionEvent.ACTION_DOWN, point.x.toFloat(), point.y.toFloat())
+        injectTouch(down, MotionEvent.ACTION_UP, point.x.toFloat(), point.y.toFloat())
+    }
+
+    private fun screenCenter(description: String): android.graphics.Point {
+        val node = compose.onNode(hasContentDescription(description) and hasAnyAncestor(isDialog())).fetchSemanticsNode()
+        return compose.runOnIdle {
+            val bounds = node.boundsInWindow
+            check(!bounds.isEmpty) { "$description must be visible before injecting touch" }
+            val coordinates = node.layoutInfo.coordinates
+            val center = coordinates.localToScreen(coordinates.windowToLocal(bounds.center))
+            android.graphics.Point(center.x.roundToInt(), center.y.roundToInt())
+        }
+    }
+
     private fun verifyPhysicalEditing(model: WorkflowsViewModel) {
         click("Fit")
         click("Focus")
         zoom("Zoom out")
-        val target = checkNotNull(device.findObject(By.desc("Select step route-126")))
-        val box = target.visibleBounds
-        device.click(box.centerX(), box.centerY())
+        val target = screenCenter("Select step route-126")
+        tapScreen(target)
         val graph = Json.parseToJsonElement(model.state.value.draft).jsonObject
         val node = graph.getValue("nodes").jsonArray.single { it.jsonObject["id"]?.jsonPrimitive?.content == "route-126" }
         val caption =
@@ -291,7 +306,7 @@ class WorkflowRegionalPerformanceTest {
                 .getValue("x")
                 .jsonPrimitive.content
                 .toFloat()
-        dragFrom(box.centerX().toFloat(), box.centerY().toFloat(), 68f)
+        dragFrom(target.x.toFloat(), target.y.toFloat(), 68f)
         compose.waitForIdle()
         val current = Json.parseToJsonElement(model.state.value.draft).jsonObject
         val x =
@@ -314,29 +329,32 @@ class WorkflowRegionalPerformanceTest {
     ) {
         val down = SystemClock.uptimeMillis()
 
-        fun pointer(
-            action: Int,
-            position: Float,
-        ) {
-            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, position, y, 0)
-            event.source = InputDevice.SOURCE_TOUCHSCREEN
-            try {
-                assertTrue(instrumentation.uiAutomation.injectInputEvent(event, true))
-            } finally {
-                event.recycle()
-            }
-        }
-        pointer(MotionEvent.ACTION_DOWN, x)
+        injectTouch(down, MotionEvent.ACTION_DOWN, x, y)
         val hold = ViewConfiguration.getLongPressTimeout().toLong() + 250
         SystemClock.sleep(hold)
         compose.mainClock.advanceTimeBy(hold)
         compose.waitForIdle()
         for (step in 1..12) {
-            pointer(MotionEvent.ACTION_MOVE, x + deltaX * step / 12f)
+            injectTouch(down, MotionEvent.ACTION_MOVE, x + deltaX * step / 12f, y)
             SystemClock.sleep(22)
             compose.mainClock.advanceTimeBy(22)
         }
-        pointer(MotionEvent.ACTION_UP, x + deltaX)
+        injectTouch(down, MotionEvent.ACTION_UP, x + deltaX, y)
+    }
+
+    private fun injectTouch(
+        down: Long,
+        action: Int,
+        x: Float,
+        y: Float,
+    ) {
+        val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        try {
+            assertTrue("Touch $action at ($x, $y) was not injected", instrumentation.uiAutomation.injectInputEvent(event, true))
+        } finally {
+            event.recycle()
+        }
     }
 
     private fun click(label: String) {
