@@ -6,12 +6,25 @@ import com.gaiaframework.gaia.core.model.WorkflowRecord
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WorkflowPickersTest {
     private val empty = JsonObject(emptyMap())
+
+    @Test fun deviceChangeKeepsOnlyAnAdvertisedAction() {
+        val node = Json.parseToJsonElement("""{"deviceId":"a","action":"ring","arguments":{"volume":2}}""").jsonObject
+        val compatible = selectWorkflowDevice(node, WorkflowResourceChoice("b", "Desk", listOf("ring")))
+        val incompatible = selectWorkflowDevice(node, WorkflowResourceChoice("c", "Display", listOf("show")))
+
+        assertEquals(JsonPrimitive("ring"), compatible["action"])
+        assertEquals(JsonPrimitive("c"), incompatible["deviceId"])
+        assertEquals(JsonPrimitive(""), incompatible["action"])
+        assertEquals(node["arguments"], incompatible["arguments"])
+        assertEquals(node, selectWorkflowDevice(node, WorkflowResourceChoice("a", "Original")))
+    }
 
     private fun row(
         id: String,

@@ -127,7 +127,7 @@ internal fun WorkflowNodeResources(
         }
         "device" -> {
             val id = (node["deviceId"] as? JsonPrimitive)?.content
-            ResourceChoices("device", directory, id, "Choose device") { assign("deviceId", it.id) }
+            ResourceChoices("device", directory, id, "Choose device") { change(selectWorkflowDevice(node, it)) }
             DeviceOptions(directory, id, "action", (node["action"] as? JsonPrimitive)?.content) { assign("action", it) }
         }
         "tool" ->
@@ -137,6 +137,18 @@ internal fun WorkflowNodeResources(
                 (node["accountSlot"] as? JsonPrimitive)?.content,
             ) { assign("accountSlot", it.id) }
     }
+}
+
+internal fun selectWorkflowDevice(
+    node: JsonObject,
+    device: WorkflowResourceChoice,
+): JsonObject {
+    val deviceId = JsonPrimitive(device.id)
+    if (node["deviceId"] == deviceId) return node
+    val updated = node.toMutableMap()
+    updated["deviceId"] = deviceId
+    if ((node["action"] as? JsonPrimitive)?.content !in device.actions) updated["action"] = JsonPrimitive("")
+    return JsonObject(updated)
 }
 
 @Composable

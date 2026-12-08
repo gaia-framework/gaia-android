@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -115,6 +117,16 @@ private fun WorkflowBoard(
             WorkflowCanvas(visual.diagram, CanvasSelection(selected, focus, camera), choose, moveCard, modifier)
         }, tools, inspect)
     }
+}
+
+@Composable
+private fun SelectedStepHeading(
+    diagram: WorkflowDiagram,
+    selected: String?,
+) {
+    val step = remember(diagram, selected) { diagram.nodes.firstOrNull { it.id == selected } } ?: return
+    Text("Selected step", style = MaterialTheme.typography.labelMedium)
+    Text(step.label, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 }
 
 @Composable
@@ -224,6 +236,7 @@ private fun StudioInspector(
     val diagram = selection.diagram
     val selected = selection.selected
     val select = selection.select
+    SelectedStepHeading(diagram, selected)
     if (diagram.nodes.size <= 12) {
         Text("Step outline", style = MaterialTheme.typography.titleMedium)
         Choices(diagram.nodes.map { it.id to it.label }, selected, select)

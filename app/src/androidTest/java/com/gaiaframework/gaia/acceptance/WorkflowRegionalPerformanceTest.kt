@@ -7,6 +7,9 @@ import android.view.MotionEvent
 import android.view.ViewConfiguration
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -20,7 +23,9 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
@@ -30,6 +35,7 @@ import com.gaiaframework.gaia.feature.tasks.WorkflowsScreen
 import com.gaiaframework.gaia.feature.tasks.WorkflowsViewModel
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -79,6 +85,7 @@ class WorkflowRegionalPerformanceTest {
                 model.editGraph(graph.toString())
             }
             click("Full screen")
+            checkFullStepLabel(graph)
             click("Add group")
             val name = compose.onNode(hasText("Group name") and hasSetTextAction())
             val search = compose.onNode(hasText("Find steps by name or ID") and hasSetTextAction())
@@ -120,6 +127,19 @@ class WorkflowRegionalPerformanceTest {
         } finally {
             connection.close()
         }
+    }
+
+    private fun checkFullStepLabel(graph: JsonObject) {
+        val label =
+            graph.getValue("nodes").jsonArray.single { it.jsonObject["id"]?.jsonPrimitive?.content == "route-127" }
+                .jsonObject.getValue("label").jsonPrimitive.content
+        click("Find step")
+        compose.onNode(hasText("Find by name, kind or group") and hasSetTextAction()).performTextReplacement("route-127")
+        compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("workflow-outline-results")) and hasClickAction()).performClick()
+        val heading = compose.onNode(hasText(label) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        val layouts = mutableListOf<TextLayoutResult>()
+        heading.performScrollTo().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertTrue("The inspector must display the entire step name", layouts.single().let { !it.hasVisualOverflow })
     }
 
     @Test fun measureExpandedRegionalTree() {
