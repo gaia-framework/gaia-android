@@ -131,8 +131,13 @@ class WorkflowRegionalPerformanceTest {
 
     private fun checkFullStepLabel(graph: JsonObject) {
         val label =
-            graph.getValue("nodes").jsonArray.single { it.jsonObject["id"]?.jsonPrimitive?.content == "route-127" }
-                .jsonObject.getValue("label").jsonPrimitive.content
+            graph
+                .getValue("nodes")
+                .jsonArray
+                .single { it.jsonObject["id"]?.jsonPrimitive?.content == "route-127" }
+                .jsonObject
+                .getValue("label")
+                .jsonPrimitive.content
         click("Find step")
         compose.onNode(hasText("Find by name, kind or group") and hasSetTextAction()).performTextReplacement("route-127")
         compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("workflow-outline-results")) and hasClickAction()).performClick()
