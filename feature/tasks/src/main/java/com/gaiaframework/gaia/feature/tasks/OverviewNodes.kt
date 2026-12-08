@@ -138,7 +138,7 @@ private fun Modifier.compactDragging(
                 active = hitNode(diagram.nodes, (touch / density - viewport.origin) / viewport.scale)?.takeIf { it.groupSize == null }
                 active?.let {
                     point = it.position
-                    latest.select(it.id)
+                    latest.selectForMove(it.id)
                 }
             },
             onDragEnd = {

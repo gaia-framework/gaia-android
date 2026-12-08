@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 
 internal class CanvasNodeActions(
     val select: (String) -> Unit,
+    val selectForMove: (String) -> Unit,
     val move: ((String, GraphPoint) -> Unit)?,
     val preview: (Pair<String, GraphPoint>?) -> Unit,
 )
@@ -39,7 +40,7 @@ internal fun Modifier.canvasNodeInput(
     val latest by rememberUpdatedState(actions)
 
     fun nudge(delta: GraphPoint): Boolean {
-        latest.select(node.id)
+        latest.selectForMove(node.id)
         latest.move?.invoke(node.id, GraphPoint(node.position.x + delta.x, node.position.y + delta.y))
         return true
     }
@@ -55,7 +56,7 @@ internal fun Modifier.canvasNodeInput(
         detectDragGesturesAfterLongPress(
             onDragStart = {
                 position = node.position
-                latest.select(node.id)
+                latest.selectForMove(node.id)
             },
             onDragEnd = {
                 latest.move?.invoke(node.id, position)

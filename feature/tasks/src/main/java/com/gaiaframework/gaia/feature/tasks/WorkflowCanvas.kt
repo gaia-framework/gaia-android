@@ -47,6 +47,7 @@ internal data class CanvasSelection(
     val selected: String?,
     val focus: WorkflowFocus?,
     val camera: CanvasViewport,
+    val selectForMove: (String) -> Unit,
 )
 
 internal class CanvasViewport(
@@ -154,7 +155,7 @@ internal fun WorkflowCanvas(
                     detectTransformGestures { centroid, delta, scale, _ -> viewport.transform(centroid / density, delta / density, scale) }
                 },
             ) {
-                val actions = CanvasNodeActions(select, onMove) { dragging = it }
+                val actions = CanvasNodeActions(select, selection.selectForMove, onMove) { dragging = it }
                 val overview by remember(diagram, viewport) {
                     androidx.compose.runtime.derivedStateOf { viewport.scale < DETAILED_SCALE }
                 }

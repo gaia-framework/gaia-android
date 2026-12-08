@@ -51,16 +51,16 @@ internal fun WorkflowStudio(
             WorkflowOrientation.Across
         }
     val data = remember(state.draft, direction) { readDiagram(state.draft, direction) } ?: return
-    WorkflowBoard(state, model, data)
+    WorkflowBoard(state, model, data.first, data.second)
 }
 
 @Composable
 private fun WorkflowBoard(
     state: WorkflowsState,
     model: WorkflowsViewModel,
-    data: Pair<JsonObject, WorkflowDiagram>,
+    graph: JsonObject,
+    diagram: WorkflowDiagram,
 ) {
-    val (graph, diagram) = data
     var selected by rememberSaveable(state.selected?.id) { mutableStateOf<String?>(null) }
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     val editable = state.canEdit && !state.busy
@@ -90,6 +90,7 @@ private fun WorkflowBoard(
         if (group == null) pick(nodeId) else toggle(group)
     }
     val moveCard = editableMove(graph, diagram, model, editable, visual)
+    val canvasSelection = CanvasSelection(selected, focus, camera) { selected = it }
     val findStep: (String) -> Unit = { id ->
         localGroups = localGroups + groups.filter { it.collapsed && id in it.nodeIds }.associate { it.id to false }
         pick(id)
@@ -110,11 +111,11 @@ private fun WorkflowBoard(
     DiagramHeader { fullscreen = true }
     if (!fullscreen) {
         tools()
-        WorkflowCanvas(visual.diagram, CanvasSelection(selected, focus, camera), choose, moveCard, Modifier.fillMaxWidth().height(248.dp))
+        WorkflowCanvas(visual.diagram, canvasSelection, choose, moveCard, Modifier.fillMaxWidth().height(248.dp))
         inspect()
     } else {
         FullscreenStudio(state.name, { fullscreen = false }, { modifier ->
-            WorkflowCanvas(visual.diagram, CanvasSelection(selected, focus, camera), choose, moveCard, modifier)
+            WorkflowCanvas(visual.diagram, canvasSelection, choose, moveCard, modifier)
         }, tools, inspect)
     }
 }

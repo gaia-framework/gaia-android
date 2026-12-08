@@ -3,6 +3,7 @@ package com.gaiaframework.gaia
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.MouseButton
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -204,6 +205,7 @@ class WorkflowDesignerAcceptanceTest {
         click("Full screen")
         val dialog = hasAnyAncestor(isDialog())
         val card = compose.onNode(dialog and hasContentDescription("Select step task"))
+        checkMovingDestinationKeepsPendingConnection(model)
         card.performClick()
         card.performTouchInput {
             down(center)
@@ -263,6 +265,20 @@ class WorkflowDesignerAcceptanceTest {
         assertEquals(original - "nodes" - "layout", actual - "nodes" - "layout")
         assertEquals(moved, actual.getValue("layout").jsonObject.getValue("task"))
         compose.onNode(dialog and hasText("Done")).performClick()
+    }
+
+    private fun checkMovingDestinationKeepsPendingConnection(model: WorkflowsViewModel) {
+        val dialog = hasAnyAncestor(isDialog())
+        compose.onNode(dialog and hasContentDescription("Select step task")).performClick()
+        compose.onNode(dialog and hasText("Connect") and hasClickAction()).performClick()
+        compose.onNodeWithText("Connect success").performClick()
+        val before = Json.parseToJsonElement(model.state.value.draft).jsonObject
+        val destination = compose.onNode(dialog and hasContentDescription("Select step done"))
+        val move = destination.fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == "Move right" }
+        compose.runOnUiThread { org.junit.Assert.assertTrue(move.action()) }
+        waitFor(model) { Json.parseToJsonElement(it.draft).jsonObject["layout"] != before["layout"] }
+        assertEquals(before["edges"], Json.parseToJsonElement(model.state.value.draft).jsonObject["edges"])
+        compose.onNode(dialog and hasText("Cancel connection")).performClick()
     }
 
     private fun verifyNamedChildren(
