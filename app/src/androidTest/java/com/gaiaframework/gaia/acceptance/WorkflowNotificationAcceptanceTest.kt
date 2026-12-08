@@ -181,9 +181,11 @@ class WorkflowNotificationAcceptanceTest {
         for (href in listOf(
             "https://untrusted.example/workflow-executions/other",
             "/workflow-executions/ok/extra",
+            "/workflow-executions/archived/conversations/review",
             "gaia://workflow-executions/%2E%2E",
         )) {
             assertNull(NotificationDeepLink.workflowExecutionId(Uri.parse(href)))
+            assertNull(NotificationDeepLink.conversationId(href))
             assertEquals("notifications", NotificationDeepLink.resolve(href, id).host)
         }
         assertEquals(

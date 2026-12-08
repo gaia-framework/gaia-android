@@ -21,7 +21,7 @@ object NotificationDeepLink {
                 .appendPath(it)
                 .appendQueryParameter(NOTIFICATION_ID, notificationId)
                 .build()
-        } ?: resolveNotification(parsed, notificationId)
+        } ?: resolveNotification(parsed?.takeUnless(::isWorkflowLink), notificationId)
     }
 
     private fun resolveNotification(
@@ -77,12 +77,18 @@ object NotificationDeepLink {
         }
 
     private fun Uri.conversationId(): String? {
+        if (isWorkflowLink(this)) return null
         if (scheme == APP_SCHEME && host == CHAT_HOST) return pathSegments.firstOrNull()?.safeIdentifier()
         if (scheme != null && scheme != "https") return null
         if (scheme == "https" && host !in TRUSTED_HTTPS_HOSTS) return null
         val index = pathSegments.indexOf(CONVERSATIONS_SEGMENT)
         return if (index >= 0) pathSegments.getOrNull(index + 1)?.safeIdentifier() else null
     }
+
+    fun isWorkflowLink(uri: Uri): Boolean =
+        uri.isHierarchical && (uri.host.workflowRoutePrefix() || uri.pathSegments.firstOrNull().workflowRoutePrefix())
+
+    private fun String?.workflowRoutePrefix(): Boolean = this?.trim()?.trimStart('/')?.substringBefore('/') == "workflow-executions"
 
     fun workflowExecutionId(
         uri: Uri,

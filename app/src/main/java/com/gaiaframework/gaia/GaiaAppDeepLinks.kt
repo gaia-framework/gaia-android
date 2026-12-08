@@ -2,6 +2,7 @@ package com.gaiaframework.gaia
 
 import android.net.Uri
 import com.gaiaframework.gaia.core.model.NativeExternalFlow
+import com.gaiaframework.gaia.core.notifications.NotificationDeepLink
 
 internal fun deepLinkRoute(
     uri: Uri?,
@@ -57,10 +58,7 @@ private fun Uri.conversationRoute(): String =
         ?.let { conversationId -> "chat/$conversationId${encodedQuery?.let { query -> "?$query" }.orEmpty()}" }
         .orEmpty()
 
-internal fun Uri.isWorkflowLink(): Boolean =
-    isHierarchical && (host.workflowRoutePrefix() || pathSegments.firstOrNull().workflowRoutePrefix())
-
-private fun String?.workflowRoutePrefix(): Boolean = this?.trim()?.trimStart('/')?.substringBefore('/') == "workflow-executions"
+internal fun Uri.isWorkflowLink(): Boolean = NotificationDeepLink.isWorkflowLink(this)
 
 private fun Uri.workflowRoute(webOrigin: String?): String =
     com.gaiaframework.gaia.core.notifications.NotificationDeepLink
