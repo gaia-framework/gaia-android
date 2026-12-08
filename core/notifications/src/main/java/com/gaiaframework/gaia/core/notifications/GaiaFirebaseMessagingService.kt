@@ -1,12 +1,6 @@
 package com.gaiaframework.gaia.core.notifications
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import androidx.core.app.NotificationCompat
 import com.gaiaframework.gaia.core.domain.notifications.PushRegistrationCoordinator
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -20,6 +14,8 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class GaiaFirebaseMessagingService : FirebaseMessagingService() {
+    @Inject lateinit var configuration: com.gaiaframework.gaia.core.model.EnvironmentConfiguration
+
     @Inject lateinit var registration: PushRegistrationCoordinator
 
     @Inject lateinit var activeConversation: ActiveConversationTracker
@@ -34,7 +30,7 @@ class GaiaFirebaseMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         if (FirebaseApp.getApps(this).isEmpty()) return
         message.notificationEnvelope()?.let { notification ->
-            showNotification(notification.id, notification.title, notification.body, notification.deepLink)
+            postGaiaNotification(notification.id, notification.title, notification.body, notification.deepLink)
         }
     }
 
@@ -46,42 +42,8 @@ class GaiaFirebaseMessagingService : FirebaseMessagingService() {
             id = payload.id,
             title = payload.title,
             body = payload.preview,
-            deepLink = NotificationDeepLink.resolve(payload.url, payload.id),
+            deepLink = NotificationDeepLink.resolve(payload.url, payload.id, configuration.webBaseUrl),
         )
-    }
-
-    private fun showNotification(
-        id: String,
-        title: String,
-        body: String,
-        deepLink: Uri,
-    ) {
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "GAIA updates", NotificationManager.IMPORTANCE_DEFAULT))
-        val launchIntent =
-            packageManager.getLaunchIntentForPackage(packageName)?.apply {
-                action = Intent.ACTION_VIEW
-                data = deepLink
-                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            } ?: return
-        val pendingIntent =
-            PendingIntent.getActivity(
-                this,
-                id.hashCode(),
-                launchIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        val notification =
-            NotificationCompat
-                .Builder(this, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle(title)
-                .setContentText(body)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                .setAutoCancel(true)
-                .setContentIntent(pendingIntent)
-                .build()
-        manager.notify(id.hashCode(), notification)
     }
 
     private data class NotificationEnvelope(
@@ -90,8 +52,4 @@ class GaiaFirebaseMessagingService : FirebaseMessagingService() {
         val body: String,
         val deepLink: Uri,
     )
-
-    private companion object {
-        const val CHANNEL_ID = "gaia_updates"
-    }
 }

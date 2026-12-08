@@ -3,6 +3,24 @@
 All notable changes to GAIA for Android are recorded here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## v1.6.0 - 2026-12-08
+
+- Large workflow diagrams reuse their connection routes when zooming between detailed cards and the overview.
+
+- Search the workflow group member picker by step name or ID. The picker keeps selections across searches and loads rows as you scroll.
+
+- If the connection drops after GAIA accepts a run, Refresh connection reopens that execution without starting another one.
+
+- A paused run opened from a workflow or notification keeps checking its status even when chat history finished loading first.
+
+- Removing a step or its selected outcome cancels an unfinished connection. Switching workflows or archiving the draft also clears it.
+
+- Choose published child workflows and versions by name in the workflow designer, including independent parallel branches. Step and trigger forms offer authorized resources, and the canvas supports mouse panning and directional connectors.
+
+- Create workflows on a native touch canvas, inspect and connect steps, bind account or device slots, compare and restore published versions, and manage trigger bindings from More. Review execution history, exact approvals and recovery actions. Filter the catalog by status and archive workflows while retaining access to their histories and published templates.
+
+- File transcripts can show individual word timings when the server returns them.
+
 ## v1.5.0 - 2026-12-06
 
 - Watcher notifications retry loading their check history after reconnecting. Match options respond to taps on their labels, and action failures stay visible in the detail view.

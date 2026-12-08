@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.gaiaframework.gaia.core.domain.features.NotificationRepository
 import com.gaiaframework.gaia.core.domain.features.UserEventRepository
 import com.gaiaframework.gaia.core.domain.notifications.PushRegistrationCoordinator
-import com.gaiaframework.gaia.core.model.NotificationChannelPreference
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -223,7 +222,7 @@ class NotificationsViewModel
         private fun togglePreference(action: NotificationsAction.TogglePreference) {
             mutableState.update { state ->
                 val preferences = state.preferences ?: return@update state
-                val current = preferences.categories[action.category] ?: NotificationChannelPreference(false, false)
+                val current = preferences.channel(action.category)
                 val updated =
                     when (action.channel) {
                         "toast" -> current.copy(toast = !current.toast)

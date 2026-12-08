@@ -38,7 +38,6 @@ import com.gaiaframework.gaia.core.model.AppSettings
 import com.gaiaframework.gaia.core.model.AuthSessionState
 import com.gaiaframework.gaia.core.model.GoogleDownloadLink
 import com.gaiaframework.gaia.core.model.MicrosoftDownloadLink
-import com.gaiaframework.gaia.core.model.NativeExternalFlow
 import com.gaiaframework.gaia.core.model.SavedImageReference
 import com.gaiaframework.gaia.core.model.shouldClearPrivateMedia
 import com.gaiaframework.gaia.core.ui.LocalImageEditDraft
@@ -191,6 +190,17 @@ private fun SignedInGaia(
     server: AppServer,
     onSignOut: () -> Unit,
 ) {
+    SignedInShell(deepLink, onDeepLinkConsumed) { route, stack, onDetail ->
+        GaiaRouteContent(route, stack, server, onSignOut, onDetail)
+    }
+}
+
+@Composable
+internal fun SignedInShell(
+    deepLink: DeepLinkRequest?,
+    onDeepLinkConsumed: (Long) -> Unit,
+    content: @Composable (NavKey, MutableList<NavKey>, (Boolean) -> Unit) -> Unit,
+) {
     val initialRoute = deepLink?.takeUnless { isOAuthCallback(it.uri) }?.toRoute() ?: GaiaRoute.Home
     val initialDeepLinkGeneration = remember { deepLink?.generation }
     val backStack = rememberNavBackStack(initialRoute)
@@ -231,7 +241,7 @@ private fun SignedInGaia(
                         entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
                         entryProvider = { route ->
                             NavEntry(route) {
-                                GaiaRouteContent(route, backStack, server, onSignOut) { detail ->
+                                content(route, backStack) { detail ->
                                     if (backStack.lastOrNull() == route) conversationDetail = detail
                                 }
                             }
@@ -254,7 +264,7 @@ private fun GaiaRoute.contentWidth() =
         GaiaRoute.Voice, is GaiaRoute.VoiceCall, is GaiaRoute.Cameras -> 1120.dp
         GaiaRoute.Speech, GaiaRoute.Transcription,
         GaiaRoute.Notifications, is GaiaRoute.Integrations, GaiaRoute.Memory, is GaiaRoute.Account,
-        GaiaRoute.ApiKeys, GaiaRoute.Tasks, is GaiaRoute.Watchers, GaiaRoute.Projects, GaiaRoute.Computers,
+        GaiaRoute.ApiKeys, GaiaRoute.Tasks, is GaiaRoute.Watchers, is GaiaRoute.Workflows, GaiaRoute.Projects, GaiaRoute.Computers,
         -> 840.dp
         is GaiaRoute.ComputerDesktop -> 1600.dp
     }
@@ -357,7 +367,7 @@ private fun MoreRouteContent(
 ) {
     when (route) {
         GaiaRoute.More -> MoreHubScreen(openRoute, onSignOut)
-        GaiaRoute.ApiKeys, is GaiaRoute.Cameras, GaiaRoute.Tasks, is GaiaRoute.Watchers, GaiaRoute.Projects,
+        GaiaRoute.ApiKeys, is GaiaRoute.Cameras, GaiaRoute.Tasks, is GaiaRoute.Watchers, is GaiaRoute.Workflows, GaiaRoute.Projects,
         GaiaRoute.Computers, is GaiaRoute.ComputerDesktop,
         -> PrivateMoreRouteContent(route, openRoute)
         GaiaRoute.Notifications -> NotificationsScreen(openRoute)
@@ -376,50 +386,3 @@ private fun MoreRouteContent(
 }
 
 private fun isOAuthCallback(uri: Uri): Boolean = uri.path == "/oauth/native/android/callback"
-
-internal fun deepLinkRoute(uri: Uri?): String = uri?.toGaiaRoute().orEmpty()
-
-internal fun DeepLinkRequest.toRoute(): GaiaRoute {
-    nativeReturn?.let { result ->
-        return when (result.flow) {
-            NativeExternalFlow.ACCOUNT_ACCESS -> GaiaRoute.Account(result)
-            NativeExternalFlow.INTEGRATION -> GaiaRoute.Integrations(result)
-        }
-    }
-    return nativeDeepLinkRoute(deepLinkRoute(uri), generation)
-}
-
-internal fun nativeDeepLinkRoute(
-    route: String,
-    generation: Long,
-): GaiaRoute {
-    val destination = nativeGaiaRoute(route)
-    return when {
-        route == "voice/call" -> GaiaRoute.VoiceCall(generation)
-        destination is GaiaRoute.Chat -> destination.copy(requestGeneration = generation)
-        destination is GaiaRoute.Watchers && destination.id != null -> destination.copy(requestGeneration = generation)
-        else -> destination
-    }
-}
-
-private fun Uri.toGaiaRoute(): String =
-    when {
-        scheme == "gaia" && host == "watchers" || path == "/watchers" ->
-            getQueryParameter("watcher")?.let { "watchers?watcher=$it" } ?: "watchers"
-        scheme == "gaia" -> customSchemeRoute()
-        pathSegments.firstOrNull() == "conversations" -> conversationRoute()
-        else -> pathSegments.firstOrNull().orEmpty()
-    }
-
-private fun Uri.customSchemeRoute(): String =
-    buildString {
-        append(host.orEmpty())
-        pathSegments.filter(String::isNotBlank).forEach { segment -> append('/').append(segment) }
-        if (host == "chat") encodedQuery?.takeIf(String::isNotBlank)?.let { append('?').append(it) }
-    }
-
-private fun Uri.conversationRoute(): String =
-    pathSegments
-        .getOrNull(1)
-        ?.let { conversationId -> "chat/$conversationId${encodedQuery?.let { query -> "?$query" }.orEmpty()}" }
-        .orEmpty()

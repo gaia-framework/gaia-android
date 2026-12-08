@@ -19,6 +19,7 @@ import com.gaiaframework.gaia.core.data.features.NetworkScheduledTaskRepository
 import com.gaiaframework.gaia.core.data.features.NetworkSpeechRepository
 import com.gaiaframework.gaia.core.data.features.NetworkSystemStatusRepository
 import com.gaiaframework.gaia.core.data.features.NetworkWatcherRepository
+import com.gaiaframework.gaia.core.data.features.NetworkWorkflowRepository
 import com.gaiaframework.gaia.core.data.features.ProtoSettingsRepository
 import com.gaiaframework.gaia.core.data.store.ProtoChatDraftStore
 import com.gaiaframework.gaia.core.data.store.ProtoRunRecoveryStore
@@ -48,6 +49,7 @@ import com.gaiaframework.gaia.core.domain.features.SpeechRepository
 import com.gaiaframework.gaia.core.domain.features.SystemStatusRepository
 import com.gaiaframework.gaia.core.domain.features.UserEventCursorStore
 import com.gaiaframework.gaia.core.domain.features.WatcherRepository
+import com.gaiaframework.gaia.core.domain.features.WorkflowRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -57,6 +59,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class ScheduledTaskDataModule {
+    @Binds
+    abstract fun bindWorkflowRepository(implementation: NetworkWorkflowRepository): WorkflowRepository
+
     @Binds
     abstract fun bindWatcherRepository(implementation: NetworkWatcherRepository): WatcherRepository
 

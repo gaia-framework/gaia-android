@@ -6,12 +6,28 @@ object NotificationDeepLink {
     fun resolve(
         rawUrl: String?,
         notificationId: String,
+        webOrigin: String? = null,
     ): Uri {
         val parsed =
             rawUrl?.trim()?.takeIf(String::isNotEmpty)?.let { url ->
                 // Android Uri can mistake a colon in a relative query value for a scheme separator.
                 Uri.parse(if (url.startsWith("/watchers?")) "$APP_SCHEME:/$url" else url)
             }
+        return parsed?.let { workflowExecutionId(it, webOrigin) }?.let {
+            Uri
+                .Builder()
+                .scheme(APP_SCHEME)
+                .authority("workflow-executions")
+                .appendPath(it)
+                .appendQueryParameter(NOTIFICATION_ID, notificationId)
+                .build()
+        } ?: resolveNotification(parsed?.takeUnless(::isWorkflowLink), notificationId)
+    }
+
+    private fun resolveNotification(
+        parsed: Uri?,
+        notificationId: String,
+    ): Uri {
         val watcher = parsed?.takeIf { it.isWatcherLink() }?.getQueryParameter("watcher")?.safeIdentifier()
         if (watcher != null) {
             return Uri
@@ -50,6 +66,7 @@ object NotificationDeepLink {
             ?.trim()
             ?.takeIf(String::isNotEmpty)
             ?.let(Uri::parse)
+            ?.takeUnless(::isWorkflowLink)
             ?.conversationId()
 
     private fun Uri.isWatcherLink(): Boolean =
@@ -67,6 +84,42 @@ object NotificationDeepLink {
         val index = pathSegments.indexOf(CONVERSATIONS_SEGMENT)
         return if (index >= 0) pathSegments.getOrNull(index + 1)?.safeIdentifier() else null
     }
+
+    fun isWorkflowLink(uri: Uri): Boolean =
+        uri.isHierarchical && (uri.host.workflowRoutePrefix() || uri.pathSegments.firstOrNull().workflowRoutePrefix())
+
+    private fun String?.workflowRoutePrefix(): Boolean = this?.trim()?.trimStart('/')?.substringBefore('/') == "workflow-executions"
+
+    fun workflowExecutionId(
+        uri: Uri,
+        webOrigin: String? = null,
+    ): String? {
+        if (!uri.canonicalPath()) return null
+        val segments = uri.pathSegments
+        val candidate =
+            when {
+                uri.scheme == APP_SCHEME && uri.encodedAuthority == "workflow-executions" -> segments.singleOrNull()
+                segments.size == 2 && segments.first() == "workflow-executions" && uri.trustedWorkflowOrigin(webOrigin) -> segments.last()
+                else -> null
+            }
+        return candidate?.safeIdentifier()?.takeUnless { it == "." || it == ".." }
+    }
+
+    private fun Uri.canonicalPath(): Boolean {
+        val rawPath = encodedPath ?: return false
+        return fragment == null && !rawPath.endsWith('/') && !rawPath.contains("//")
+    }
+
+    private fun Uri.trustedWorkflowOrigin(webOrigin: String?): Boolean {
+        if (scheme == null) return authority == null
+        if (scheme != "https" || userInfo != null) return false
+        return host in TRUSTED_HTTPS_HOSTS && effectivePort() == 443 || webOrigin?.let(Uri::parse)?.let { matchesOrigin(it) } == true
+    }
+
+    private fun Uri.matchesOrigin(trusted: Uri): Boolean =
+        trusted.scheme == "https" && host == trusted.host && effectivePort() == trusted.effectivePort()
+
+    private fun Uri.effectivePort() = if (port < 0) 443 else port
 
     private fun Uri.Builder.copyQueryParameter(
         source: Uri,

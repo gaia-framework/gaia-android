@@ -37,6 +37,14 @@ internal class ConversationRunMetadata(
         request.update { it.copy(conversationId = conversationId) }
     }
 
+    fun onRecovery(
+        run: Run,
+        resumeEvents: Boolean,
+    ) {
+        // History can finish loading before discovery supplies the active run.
+        if (resumeEvents && run.isActive) refresh(run.id)
+    }
+
     fun refresh(
         runId: String? = null,
         history: Boolean = false,

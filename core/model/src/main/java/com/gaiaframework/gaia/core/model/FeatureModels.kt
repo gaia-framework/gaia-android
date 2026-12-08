@@ -81,7 +81,14 @@ data class NotificationChannelPreference(
 
 data class NotificationPreferences(
     val categories: Map<String, NotificationChannelPreference>,
-)
+) {
+    fun channel(category: String): NotificationChannelPreference =
+        categories[category] ?: NotificationChannelPreference(toast = category == WORKFLOWS, push = false)
+
+    companion object {
+        const val WORKFLOWS = "workflows"
+    }
+}
 
 data class IntegrationAccount(
     val id: String,
@@ -104,6 +111,11 @@ data class AvailableIntegration(
     val enabled: Boolean,
     val supportsAppInstallFlow: Boolean,
     val capabilities: List<IntegrationCapability> = emptyList(),
+)
+
+data class GithubRepository(
+    val id: String,
+    val fullName: String,
 )
 
 data class GithubInstallation(
@@ -135,6 +147,7 @@ data class ConnectedDevice(
     val actionDescriptors: List<DeviceActionDescriptor> = emptyList(),
     val actionAvailability: List<DeviceActionAvailability> = emptyList(),
     val realtimeMediaSources: List<CameraSource> = emptyList(),
+    val revokedAt: String? = null,
 )
 
 data class DeviceEnrollment(

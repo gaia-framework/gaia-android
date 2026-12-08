@@ -29,6 +29,7 @@ import com.gaiaframework.gaia.core.network.SubagentApi
 import com.gaiaframework.gaia.core.network.TranscriptionApi
 import com.gaiaframework.gaia.core.network.VoiceApi
 import com.gaiaframework.gaia.core.network.WatcherApi
+import com.gaiaframework.gaia.core.network.WorkflowApi
 import com.gaiaframework.gaia.core.network.auth.AccessTokenInterceptor
 import com.gaiaframework.gaia.core.network.auth.NetworkOAuthGateway
 import com.gaiaframework.gaia.core.network.auth.OAuthApi
@@ -234,6 +235,13 @@ object NetworkProviders {
 @Module
 @InstallIn(SingletonComponent::class)
 object ScheduledTaskApiProvider {
+    @Provides
+    fun workflowApi(
+        retrofit: Retrofit,
+        @AuthenticatedHttpClient client: OkHttpClient,
+        sessions: SessionManager,
+    ): WorkflowApi = sessionRetrofit(retrofit, client, sessions).create(WorkflowApi::class.java)
+
     @Provides
     fun watcherApi(
         retrofit: Retrofit,

@@ -65,16 +65,21 @@ class NetworkNotificationRepository
 
         private fun notificationRoute(action: NotificationActionDto): String? {
             val targetId = action.targetId?.safeIdentifier()
-            if (action.type == "open_conversation" && targetId != null) {
-                val query =
-                    listOf("runId" to action.data?.runId, "approvalRequestId" to action.data?.approvalRequestId)
-                        .mapNotNull { (name, value) -> value?.safeIdentifier()?.let { "$name=$it" } }
-                        .joinToString("&")
-                return "chat/$targetId${query.takeIf(String::isNotEmpty)?.let { "?$it" }.orEmpty()}"
-            }
-            if (action.type == "open_watcher") return action.watcherRoute(targetId)
-            if (action.type == "open_settings") return "settings"
-            return action.href?.conversationRoute()
+            return when (action.type) {
+                "open_conversation" -> targetId?.let { action.chatRoute(it) }
+                "open_watcher" -> action.watcherRoute(targetId)
+                "open_workflow_run" -> targetId?.let { "workflow-executions/$it" }
+                "open_settings" -> "settings"
+                else -> null
+            } ?: action.href?.conversationRoute()
+        }
+
+        private fun NotificationActionDto.chatRoute(id: String): String {
+            val query =
+                listOf("runId" to data?.runId, "approvalRequestId" to data?.approvalRequestId)
+                    .mapNotNull { (name, value) -> value?.safeIdentifier()?.let { "$name=$it" } }
+                    .joinToString("&")
+            return "chat/$id${query.takeIf(String::isNotEmpty)?.let { "?$it" }.orEmpty()}"
         }
 
         private fun NotificationActionDto.watcherRoute(targetId: String?): String {

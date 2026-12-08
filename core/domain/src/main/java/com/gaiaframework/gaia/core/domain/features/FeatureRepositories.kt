@@ -128,7 +128,9 @@ interface IntegrationRepository {
         challenge: String,
     ): String
 
-    suspend fun githubInstallations(): List<GithubInstallation>
+    suspend fun githubInstallations(linkedOnly: Boolean = false): List<GithubInstallation>
+
+    suspend fun githubRepositories(installationId: String): List<com.gaiaframework.gaia.core.model.GithubRepository>
 
     suspend fun linkGithubInstallation(installation: GithubInstallation)
 
@@ -206,7 +208,10 @@ interface MemoryRepository {
 }
 
 interface AccountRepository {
-    suspend fun startHostedPasskey(action: String, nickname: String?): com.gaiaframework.gaia.core.model.HostedPasskeyAction
+    suspend fun startHostedPasskey(
+        action: String,
+        nickname: String?,
+    ): com.gaiaframework.gaia.core.model.HostedPasskeyAction
 
     suspend fun capabilities(): AccountAccessCapabilities
 

@@ -38,7 +38,11 @@ internal fun TranscriptionOptionsContent(
             if (state.form.live) {
                 LiveOptions(state, edit)
             } else if (state.model?.modes?.containsAll(listOf("file", "file-stream")) == true) {
-                TranscriptToggle(stringResource(R.string.transcription_stream_file), state.form.streamFile, !state.busy) {
+                TranscriptToggle(
+                    stringResource(R.string.transcription_stream_file),
+                    state.form.streamFile && !state.requiresCompletedFile,
+                    !state.busy && !state.requiresCompletedFile,
+                ) {
                     edit(state.form.copy(streamFile = it))
                 }
             }
@@ -113,7 +117,15 @@ private fun AnnotationOptions(
         ) { edit(state.form.copy(smart = it)) }
     }
     if ("timestamps" in settings) {
-        TranscriptToggle(stringResource(R.string.transcription_timestamps), state.form.timestamps, !state.busy) {
+        val label =
+            if (state.model?.timestampGranularity ==
+                "turn"
+            ) {
+                R.string.transcription_turn_timestamps
+            } else {
+                R.string.transcription_word_timestamps
+            }
+        TranscriptToggle(stringResource(label), state.form.timestamps, !state.busy) {
             edit(
                 state.form.copy(
                     timestamps = it,

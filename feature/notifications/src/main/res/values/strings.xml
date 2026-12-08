@@ -27,4 +27,5 @@
     <string name="gaia_notifications_delete_success">Selected notifications deleted</string>
     <string name="gaia_notifications_preferences_success">Notification preferences saved</string>
     <string name="gaia_notifications_action_failed">Could not complete the action. Refresh to check the latest status before trying again.</string>
+    <string name="gaia_notifications_workflows">Workflows</string>
 </resources>

@@ -16,6 +16,7 @@ private val EXACT_ROUTES =
         "projects" to GaiaRoute.Projects,
         "tasks" to GaiaRoute.Tasks,
         "watchers" to GaiaRoute.Watchers(),
+        "workflows" to GaiaRoute.Workflows(),
         "library" to GaiaRoute.Media,
         "speech" to GaiaRoute.Speech,
         "transcription" to GaiaRoute.Transcription,
@@ -121,15 +122,27 @@ private fun detailGaiaRoute(route: String): GaiaRoute? =
 
 private fun itemGaiaRoute(route: String): GaiaRoute? =
     when {
-        route.startsWith("watchers?watcher=") ->
-            route
-                .substringAfter("watcher=")
-                .nativeItemId()
-                ?.let { GaiaRoute.Watchers(it) }
+        route.startsWith("workflow-executions/") -> workflowExecutionRoute(route)
+        route.startsWith("watchers") -> watcherRoute(route)
         route.startsWith("media/") -> route.substringAfter("media/").nativeItemId()?.let { GaiaRoute.MediaItem(it) }
         route.startsWith("cameras/") -> route.substringAfter("cameras/").nativeItemId()?.let { GaiaRoute.Cameras(it) }
         else -> null
     }
+
+private val watcherCheckPath = Regex("watchers/([A-Za-z0-9_:-][A-Za-z0-9._:-]{0,159})/checks/([A-Za-z0-9_:-][A-Za-z0-9._:-]{0,159})")
+
+private fun watcherRoute(route: String): GaiaRoute.Watchers? {
+    if (route.startsWith("watchers?watcher=")) {
+        return route.substringAfter("watcher=").nativeItemId()?.let { GaiaRoute.Watchers(it) }
+    }
+    return watcherCheckRoute(route)
+}
+
+private fun watcherCheckRoute(route: String): GaiaRoute.Watchers? =
+    watcherCheckPath.matchEntire(route)?.destructured?.let { (watcherId, checkId) -> GaiaRoute.Watchers(watcherId, checkId = checkId) }
+
+private fun workflowExecutionRoute(route: String): GaiaRoute? =
+    route.substringAfter("workflow-executions/").nativeItemId()?.let { GaiaRoute.Workflows(it) }
 
 private val computerWorkspaceId = Regex("[A-Za-z0-9_-]{1,128}")
 

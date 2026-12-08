@@ -239,7 +239,14 @@ interface IntegrationApi {
     ): IntegrationUrlDto
 
     @GET("integrations/github/app/installations")
-    suspend fun githubAppInstallations(): GithubInstallationListDto
+    suspend fun githubAppInstallations(
+        @Query("scope") scope: String? = null,
+    ): GithubInstallationListDto
+
+    @GET("integrations/github/app/installations/{installationId}/repositories")
+    suspend fun githubAppRepositories(
+        @Path("installationId") installationId: String,
+    ): com.gaiaframework.gaia.core.network.dto.GithubRepositoryListDto
 
     @POST("integrations/github/app/link-installation")
     suspend fun linkGithubAppInstallation(

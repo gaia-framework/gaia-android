@@ -65,6 +65,13 @@ class TranscriptionPresentationTest {
         compose.onNodeWithText("Record a voice note").performScrollTo().performClick()
         scrollTo("Options")
         compose.onNodeWithText("Options").performScrollTo().performClick()
+        scrollTo("Include word timestamps")
+        compose.onNodeWithText("Include word timestamps").performScrollTo().assertIsDisplayed()
+        compose.runOnIdle {
+            val caps = checkNotNull(state.capabilities)
+            state = state.copy(capabilities = caps.copy(models = caps.models.map { it.copy(settings = listOf("prompt")) }))
+        }
+        compose.onNodeWithText("Include word timestamps").assertDoesNotExist()
         compose.onNodeWithContentDescription("Expand Context / spelling hints").performScrollTo().performClick()
         compose.onNodeWithTag("expanded-text-input").performTextReplacement("Spell GAIA correctly.\nKeep natural punctuation.")
         closeSoftKeyboard()
@@ -78,7 +85,15 @@ class TranscriptionPresentationTest {
         compose.onNodeWithTag("transcription-content").performScrollToNode(hasText("Export text"))
         compose.onNodeWithText("Export text").performScrollTo().performClick()
         compose.onNodeWithText("Export JSON").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(listOf(false, true), exports) }
+        compose.onNodeWithText("Word timings").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(listOf(false, true), exports)
+            state = state.copy(result = TranscriptionResult("Hello", words = listOf(TranscriptSegment("", "Hello", null, 0.08, 0.24))))
+        }
+        scrollTo("Word timings")
+        compose.onNodeWithText("Word timings").performScrollTo().performClick()
+        compose.onNodeWithText("0.08–0.24 s").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close word timings").performClick()
     }
 
     private fun live(

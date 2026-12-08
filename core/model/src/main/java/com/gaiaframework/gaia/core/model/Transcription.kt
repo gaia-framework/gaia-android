@@ -34,6 +34,7 @@ data class TranscriptionModel(
     val delays: List<String> = emptyList(),
     val liveBehavior: String? = null,
     val turnDetections: List<String> = emptyList(),
+    val annotationsRequireCompletedFile: Boolean = false,
 )
 
 data class TranscriptionLanguage(

@@ -80,6 +80,7 @@ private fun moreActions(): List<FeatureAction> =
     listOf(
         FeatureAction("Projects", "Project chats, knowledge and memories", "projects"),
         FeatureAction("Watchers", "Conditions, alerts and check history", "watchers"),
+        FeatureAction("Workflows", "Design automations and review executions", "workflows"),
         FeatureAction("Tasks", "Scheduled reminders, AI work and execution history", "tasks"),
         FeatureAction(
             stringResource(R.string.gaia_shell_notifications),
