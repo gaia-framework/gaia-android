@@ -19,6 +19,8 @@ private fun obj(vararg fields: Pair<String, JsonElement>) = JsonObject(mapOf(*fi
 
 private val inputReference = obj("from" to JsonPrimitive("input"))
 
+private fun JsonObject.textField(key: String): String? = (this[key] as? JsonPrimitive)?.content
+
 @Composable
 internal fun StepFields(
     node: JsonObject,
@@ -32,8 +34,8 @@ internal fun StepFields(
     ) {
         change(JsonObject(node + (key to value)))
     }
-    val kind = node.getValue("kind").jsonPrimitive.content
-    Field("Step label", (node["label"] as? JsonPrimitive)?.content.orEmpty()) { set("label", JsonPrimitive(it)) }
+    val kind = node.textField("kind")
+    Field("Step label", node.textField("label").orEmpty()) { set("label", JsonPrimitive(it)) }
     when (kind) {
         "condition" -> ValueMapping("Condition", node["when"], stepIds) { set("when", it) }
         "output", "transform" -> ValueMapping("Value", node["value"], stepIds) { set("value", it) }
@@ -47,7 +49,7 @@ internal fun StepFields(
             NumberSetting("Maximum concurrent children", "maxConcurrency", node, change)
             Choices(
                 listOf("all" to "Wait for all", "any" to "Wait for any"),
-                node["join"]?.jsonPrimitive?.content,
+                node.textField("join"),
             ) { set("join", JsonPrimitive(it)) }
         }
         "timer" -> NumberSetting("Delay in milliseconds", "delayMs", node, change)
@@ -65,7 +67,7 @@ private fun ExternalStepFields(
         key: String,
         value: JsonElement,
     ) = change(JsonObject(node + (key to value)))
-    when (node["kind"]?.jsonPrimitive?.content) {
+    when (node.textField("kind")) {
         "agent" -> {
             ValueMapping("Agent prompt", node["prompt"], stepIds) { set("prompt", it) }
             OptionalTextField("Model", "model", node, change)
@@ -76,7 +78,7 @@ private fun ExternalStepFields(
         "tool" -> {
             Choices(
                 listOf("true" to "Require approval", "false" to "Use tool policy"),
-                (node["requireApproval"] as? JsonPrimitive)?.content,
+                node.textField("requireApproval"),
             ) {
                 set(
                     "requireApproval",
@@ -183,7 +185,7 @@ internal fun ValueMapping(
         }
         "op" -> {
             val options = listOf("eq", "lt", "gt", "and", "or", "not")
-            Choices(options.map { it to it }, expression.getValue("op").jsonPrimitive.content) {
+            Choices(options.map { it to it }, expression.textField("op")) {
                 change(
                     JsonObject(
                         expression + ("op" to JsonPrimitive(it)),
@@ -196,7 +198,7 @@ internal fun ValueMapping(
             if (mode ==
                 "step"
             ) {
-                Choices(stepIds.map { it to it }, expression["nodeId"]?.jsonPrimitive?.content) {
+                Choices(stepIds.map { it to it }, expression.textField("nodeId")) {
                     change(
                         JsonObject(
                             expression + ("nodeId" to JsonPrimitive(it)),
@@ -204,7 +206,7 @@ internal fun ValueMapping(
                     )
                 }
             }
-            val path = (expression["path"] as? JsonArray).orEmpty().map { it.jsonPrimitive.content }
+            val path = (expression["path"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }
             var pathText by remember(expression["from"], expression["nodeId"], path) { mutableStateOf(path.joinToString("\n")) }
             Field(label + " field path (one key per line)", pathText) { pathText = it }
             TextButton(onClick = {
@@ -222,7 +224,7 @@ private fun expressionMode(expression: JsonObject): String =
     when {
         "literal" in expression -> "literal"
         "op" in expression -> "op"
-        else -> expression["from"]?.jsonPrimitive?.content ?: "input"
+        else -> expression.textField("from") ?: "input"
     }
 
 private fun defaultExpression(

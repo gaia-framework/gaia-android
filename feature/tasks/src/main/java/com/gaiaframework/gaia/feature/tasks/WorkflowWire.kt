@@ -30,8 +30,15 @@ internal fun workflowWires(
         val portOffset = Offset(-ports.direction.y, ports.direction.x) * lane.coerceIn(-21f, 21f)
         val start = ports.start + portOffset
         val points = wirePoints(start, ports.end, ports.direction, cards, obstacles)
-        if (points.isEmpty()) null else WorkflowWire(link, points, ports.direction)
+        arrivalDirection(points)?.let { WorkflowWire(link, points, it) }
     }
+}
+
+internal fun arrivalDirection(points: List<Offset>): Offset? {
+    val tip = points.lastOrNull() ?: return null
+    val previous = points.lastOrNull { it != tip } ?: return null
+    val segment = tip - previous
+    return segment / segment.getDistance()
 }
 
 internal fun wirePoints(

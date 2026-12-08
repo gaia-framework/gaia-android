@@ -236,6 +236,19 @@ class WorkflowDesignerAcceptanceTest {
         org.junit.Assert.assertTrue(x > -400f && x < 0f)
         assertEquals("left", moved.getValue("port").jsonPrimitive.content)
         compose.onNode(dialog and hasText("Edit step")).performScrollTo().performClick()
+        click("Advanced step JSON")
+        field("Step configuration JSON", "{}")
+        field("Step configuration JSON", """{"id":"task","kind":"output","value":{"op":{}}}""")
+        field("Step configuration JSON", """{"id":"task","kind":"output","value":{"from":"step","nodeId":{},"path":[{}]}}""")
+        field(
+            "Step configuration JSON",
+            original
+                .getValue("nodes")
+                .jsonArray
+                .first()
+                .toString(),
+        )
+        click("Hide step JSON")
         field("Step label", "Preserved fields")
         compose.onNode(dialog and hasText("Apply step changes")).performScrollTo().performClick()
         val actual = Json.parseToJsonElement(model.state.value.draft).jsonObject

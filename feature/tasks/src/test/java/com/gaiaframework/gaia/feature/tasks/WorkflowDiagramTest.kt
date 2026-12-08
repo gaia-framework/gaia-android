@@ -157,6 +157,13 @@ class WorkflowDiagramTest {
         assertTrue(result.single().routes.contains("success → last"))
     }
 
+    @Test fun arrowFollowsTheFinalNonzeroSegmentOfARoutedPath() {
+        val corner = Offset(60f, 20f)
+        val tip = Offset(60f, 9f)
+        assertEquals(Offset(0f, -1f), arrivalDirection(listOf(Offset.Zero, corner, tip, tip)))
+        assertEquals(null, arrivalDirection(listOf(tip, tip)))
+    }
+
     @Test fun tightConnectionsStayOutsideTheCardsAndOverlappingPortsAreHidden() {
         val start = Offset(224f, 78f)
         val end = Offset(230f, 31f)
