@@ -3,7 +3,7 @@
 All notable changes to GAIA for Android are recorded here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## v1.6.0 - 2026-12-08
 
 - Large workflow diagrams reuse their connection routes when zooming between detailed cards and the overview.
 
