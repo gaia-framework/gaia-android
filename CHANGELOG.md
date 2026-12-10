@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.7.0 - 2026-12-10
+
 - Memory settings group chat preferences, project organization, learned evidence, and saved items. Saved dates use local time, and forgetting a learned memory asks for confirmation.
 
 - Memory settings explain that opt-in learning includes caller speech in regular chats.
