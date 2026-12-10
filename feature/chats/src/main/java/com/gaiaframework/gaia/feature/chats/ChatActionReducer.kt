@@ -56,6 +56,8 @@ internal sealed interface ChatCommand {
 
         data object Send : Remote
 
+        data class SetFresh(val id: String, val fresh: Boolean) : Remote
+
         data class SetDelegation(
             val enabled: Boolean,
         ) : Remote
@@ -113,6 +115,7 @@ internal object ChatActionReducer {
             selectedAssistantId = launch.assistantId,
             assistantDelegationEnabled = null,
             assistantPolicyLoading = launch.assistantId != null,
+            fresh = null,
             delegationEnabled = null,
             delegationSaving = false,
             delegationRecoveryRequired = false,
@@ -204,6 +207,12 @@ internal object ChatActionReducer {
                     ChatCommand.Local.PersistDraft(persistableDraft(state, action.value)),
                 )
             is ChatsAction.ImageComposer -> reduceImages(state, action)
+            is ChatsAction.FreshChanged -> {
+                val id = state.selectedConversationId
+                if (id == null) ChatReduction(state.copy(fresh = action.fresh))
+                else if (state.savingFreshId != null || action.fresh == null) ChatReduction(state)
+                else ChatReduction(state.copy(savingFreshId = id), ChatCommand.Remote.SetFresh(id, action.fresh))
+            }
             is ChatsAction.DelegationChanged -> reduceDelegation(state, action.enabled)
             is ChatsAction.SelectAssistant -> reduceAssistantSelection(state, action.id)
             is ChatsAction.ModelSelection -> reduceModelChoice(state, action)

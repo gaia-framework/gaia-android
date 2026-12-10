@@ -487,6 +487,13 @@ internal fun ChatConfigurationDialog(
                     label = stringResource(R.string.gaia_chats_instructions),
                 )
                 Text("Assistant", style = MaterialTheme.typography.labelLarge)
+                Text("Memory", style = MaterialTheme.typography.labelLarge)
+                for ((label, value) in listOf("Use account default" to null, "Fresh chat" to true, "Use memory" to false)) {
+                    if (value != null || state.selectedConversationId == null)
+                        androidx.compose.material3.FilterChip(selected = state.fresh == value, enabled = state.savingFreshId == null,
+                            onClick = { onAction(ChatsAction.FreshChanged(value)) }, label = { Text(label) })
+                }
+                Text("Fresh keeps this chat out of recall and learning. Turning Fresh off lets recall index its transcript again.")
                 ChatDelegationOption(state, onAction)
                 Text(
                     "GAIA may delegate work to child tasks. Each child keeps its own history and approvals.",

@@ -192,6 +192,15 @@ interface ConnectedDeviceRepository {
 }
 
 interface MemoryRepository {
+    suspend fun chatDefault(): Boolean
+    suspend fun setChatDefault(fresh: Boolean): Boolean
+    suspend fun organize(projectId: String?): Int
+    suspend fun learningPreference(): com.gaiaframework.gaia.core.model.MemoryLearningPreference
+    suspend fun setLearning(enabled: Boolean): com.gaiaframework.gaia.core.model.MemoryLearningPreference
+    suspend fun learnedMemories(cursor:String?=null): com.gaiaframework.gaia.core.model.LearnedMemoryPage
+    suspend fun changeLearned(id: String, content: String? = null, pinned: Boolean? = null, state: String? = null)
+    suspend fun forgetLearned(id: String)
+
     suspend fun memories(
         query: String? = null,
         cursor: String? = null,

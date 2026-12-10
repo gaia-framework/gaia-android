@@ -11,6 +11,29 @@ import javax.inject.Singleton
 
 @Singleton
 class NetworkMemoryRepository @Inject constructor(private val api: MemoryApi) : MemoryRepository {
+    override suspend fun organize(projectId: String?) = api.organize(kotlinx.serialization.json.buildJsonObject {
+        put("projectId", projectId?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+    }).queued
+
+    override suspend fun chatDefault() = api.chatDefault().fresh
+    override suspend fun setChatDefault(fresh: Boolean) = api.setChatDefault(com.gaiaframework.gaia.core.network.dto.FreshChatDto(fresh)).fresh
+    override suspend fun learningPreference() = api.learningPreference().let { com.gaiaframework.gaia.core.model.MemoryLearningPreference(it.enabled, it.available) }
+    override suspend fun setLearning(enabled: Boolean) = api.setLearning(com.gaiaframework.gaia.core.network.dto.SetMemoryLearningDto(enabled)).let {
+        com.gaiaframework.gaia.core.model.MemoryLearningPreference(it.enabled, it.available)
+    }
+    override suspend fun learnedMemories(cursor:String?): com.gaiaframework.gaia.core.model.LearnedMemoryPage {
+        val page=api.learnedMemories(cursor)
+        return com.gaiaframework.gaia.core.model.LearnedMemoryPage(page.memories.map {
+        com.gaiaframework.gaia.core.model.LearnedMemory(it.id, it.kind, it.state, it.quote, it.verification, it.conversationId, it.messageId, it.projectId, it.observedAt, it.pinned, it.basis, it.supersededAt,
+            it.actions.joinToString { action -> listOfNotNull(action.kind, action.status, action.deliveryStatus, action.deliveryReceipt?.at, action.executionReceipt?.status, action.executionReceipt?.at).joinToString(" · ") },
+            it.support.map { link -> listOfNotNull(link.role,link.quote,link.conversationId,link.observedAt?.let { java.util.Date(it).toString() }).joinToString(" · ") })
+        },page.nextCursor)
+    }
+    override suspend fun changeLearned(id: String, content: String?, pinned: Boolean?, state: String?) {
+        api.changeLearned(id, com.gaiaframework.gaia.core.network.dto.LearnedChangeDto(content, pinned, state))
+    }
+    override suspend fun forgetLearned(id: String) = api.forgetLearned(id)
+
     override suspend fun memories(query: String?, cursor: String?): MemoryPage {
         val response = api.memories(query, cursor = cursor)
         return MemoryPage(

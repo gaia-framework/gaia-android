@@ -141,3 +141,7 @@ Tap **Use for edit** on a Library image or a result in chat. With an image-editi
 The editor keeps unfinished strokes when the phone rotates. The selection stays in memory until you send or leave the draft. The original message shows the selected area when you reopen the conversation. Servers and editors that do not advertise selection support continue to offer whole-image edits. Voice and native conversational image-generation models support their existing unpainted workflows.
 
 If a saved image takes too long to load, the app shows “Image unavailable.” Reopen the conversation to try again.
+
+### Fresh chats
+
+Open conversation settings to choose **Fresh chat** or **Use memory**. For a new chat you can also use the account default. In **Memory → Chat preferences**, the Fresh default and background-learning switches operate independently. Under **Learned memories**, select Personal or a project and tap **Organize now**. Open **Review learned memories** to inspect evidence and actions. Forgetting an item requires confirmation. Search and manage explicitly saved items below. Fresh keeps the transcript. Switching it off lets recall index that conversation again. With **Learn from future conversations** enabled, a new regular voice call can learn from caller speech. Fresh calls are excluded.

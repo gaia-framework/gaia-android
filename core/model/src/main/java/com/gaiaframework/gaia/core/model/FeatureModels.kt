@@ -528,3 +528,10 @@ data class UserEvent(
     val payload: JsonObject,
     val replayed: Boolean,
 )
+
+data class LearnedMemoryPage(val memories:List<LearnedMemory>,val nextCursor:String?)
+data class LearnedMemory(val id: String, val kind: String, val state: String, val quote: String,
+    val verification: String, val conversationId: String, val messageId: String, val projectId: String?, val observedAt: Long,
+    val pinned: Boolean, val basis: String, val supersededAt: Long?, val actionSummary: String, val supportingEvidence: List<String> = emptyList())
+
+data class MemoryLearningPreference(val enabled: Boolean, val available: Boolean)
