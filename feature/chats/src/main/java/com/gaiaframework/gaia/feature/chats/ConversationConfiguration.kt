@@ -101,6 +101,7 @@ internal fun conversationListLoaded(
 private fun ChatsUiState.applyConversationConfiguration(conversation: ConversationSummary): ChatsUiState =
     copy(
         selectedModel = conversation.model,
+        fresh = conversation.fresh,
         delegationEnabled = conversation.delegationEnabled,
         selectedAssistantId = conversation.assistantId,
         instructions = conversation.instructions.orEmpty(),

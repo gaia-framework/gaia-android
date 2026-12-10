@@ -15,6 +15,9 @@
     <string name="gaia_memory_clear_every_memory">Clear every memory?</string>
     <string name="gaia_memory_delete_this_memory">Delete this memory?</string>
     <string name="gaia_memory_delete">Delete</string>
-    <string name="gaia_memory_value_saved_memories">%1$s saved memories</string>
+    <plurals name="gaia_memory_saved_count">
+        <item quantity="one">%1$d saved memory</item>
+        <item quantity="other">%1$d saved memories</item>
+    </plurals>
     <string name="gaia_memory_updated_value">Updated %1$s</string>
 </resources>

@@ -33,6 +33,11 @@ interface ConversationRepository {
         instructions: String,
     )
 
+    suspend fun updateFresh(
+        id: String,
+        fresh: Boolean,
+    )
+
     suspend fun updateDelegation(
         id: String,
         enabled: Boolean,

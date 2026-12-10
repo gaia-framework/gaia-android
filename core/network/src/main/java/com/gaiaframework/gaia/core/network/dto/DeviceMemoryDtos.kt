@@ -287,3 +287,86 @@ data class ClearMemoriesDto(
     val deletedCount: Int? = null,
     val message: String? = null,
 )
+
+@Serializable
+data class LearnedMemoryDto(
+    val id: String,
+    val kind: String,
+    val state: String,
+    val quote: String,
+    val verification: String,
+    val conversationId: String,
+    val messageId: String,
+    val projectId: String?,
+    val observedAt: Long,
+    val pinned: Boolean,
+    val basis: String,
+    val supersededAt: Long? = null,
+    val actions: List<LearnedActionDto> = emptyList(),
+    val support: List<MemorySupportDto> = emptyList(),
+)
+
+@Serializable
+data class LearnedActionDto(
+    val kind: String,
+    val resourceId: String,
+    val status: String,
+    val deliveryStatus: String? = null,
+    val executionReceipt: MemoryExecutionDto? = null,
+    val deliveryReceipt: MemoryExecutionDto? = null,
+)
+
+@Serializable
+data class LearnedChangeDto(
+    val content: String? = null,
+    val pinned: Boolean? = null,
+    val state: String? = null,
+)
+
+@Serializable
+data class LearnedChangeReceiptDto(
+    val id: String,
+)
+
+@Serializable
+data class LearnedMemoryPageDto(
+    val memories: List<LearnedMemoryDto>,
+    val nextCursor: String? = null,
+)
+
+@Serializable
+data class FreshChatDto(
+    val fresh: Boolean,
+)
+
+@Serializable
+data class MemoryLearningPreferenceDto(
+    val enabled: Boolean,
+    val available: Boolean,
+)
+
+@Serializable
+data class SetMemoryLearningDto(
+    val enabled: Boolean,
+)
+
+@Serializable
+data class MemoryExecutionDto(
+    val id: String,
+    val status: String,
+    val at: String,
+)
+
+@Serializable
+data class MemorySupportDto(
+    val messageId: String,
+    val conversationId: String,
+    val role: String,
+    val quote: String,
+    val observedAt: Long? = null,
+)
+
+@kotlinx.serialization.Serializable
+data class OrganizeMemoryReceiptDto(
+    val queued: Int,
+)

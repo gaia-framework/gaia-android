@@ -54,7 +54,14 @@ class FeatureApiContractTest {
                 """{"id":"a/b","userId":"user","externalVoiceId":"v",
                     "provider":"elevenlabs","name":"sample","createdAt":"2026-01-01"}"""
             enqueue("""{"voices":[$voice]}""")
-            assertEquals("a/b", voices.ownedVoices().voices.single().id)
+            assertEquals(
+                "a/b",
+                voices
+                    .ownedVoices()
+                    .voices
+                    .single()
+                    .id,
+            )
             assertEquals("/v1/voices/mine", server.takeRequest().path)
             enqueue(voice)
             val samples =
@@ -353,7 +360,13 @@ class FeatureApiContractTest {
             val prompt = api<PromptApi>().prompts().prompts.single()
             val media = api<MediaApi>().mediaPage().items.single()
 
-            assertEquals("web", assistant.tools.orEmpty().single().name)
+            assertEquals(
+                "web",
+                assistant.tools
+                    .orEmpty()
+                    .single()
+                    .name,
+            )
             assertEquals("p1", prompt.id)
             assertEquals("https://media.example/image.png", media.signedUrl)
         }
