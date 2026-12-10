@@ -1105,6 +1105,11 @@ internal class ChildTaskFixture :
         throughSequence: Long?,
     ) = error("Not used")
 
+    override suspend fun updateFresh(
+        id: String,
+        fresh: Boolean,
+    ) = error("Not used")
+
     override suspend fun updateInstructions(
         id: String,
         instructions: String,
