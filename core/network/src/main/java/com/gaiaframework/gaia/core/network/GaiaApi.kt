@@ -61,6 +61,12 @@ interface GaiaApi :
     )
 
     @PUT("conversations/{id}")
+    suspend fun updateFresh(
+        @Path("id") id: String,
+        @Body request: com.gaiaframework.gaia.core.network.dto.FreshChatDto,
+    )
+
+    @PUT("conversations/{id}")
     suspend fun updateConversationDelegation(
         @Path("id") id: String,
         @Body request: UpdateDelegationDto,

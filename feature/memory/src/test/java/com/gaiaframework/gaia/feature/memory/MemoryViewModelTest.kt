@@ -30,7 +30,7 @@ class MemoryViewModelTest {
             val second = memory("two")
             coEvery { repository.memories(null, null) } returns MemoryPage(listOf(first), 2, "next")
             coEvery { repository.memories(null, "next") } returns MemoryPage(listOf(first, second), 2, null)
-            val viewModel = MemoryViewModel(repository)
+            val viewModel = MemoryViewModel(repository) { emptyList() }
             advanceUntilIdle()
 
             viewModel.onAction(MemoryAction.LoadMore)
@@ -47,7 +47,7 @@ class MemoryViewModelTest {
         runTest(mainDispatcherRule.dispatcher) {
             val item = memory("one")
             coEvery { repository.memories(null, null) } returns MemoryPage(listOf(item), 1, null)
-            val viewModel = MemoryViewModel(repository)
+            val viewModel = MemoryViewModel(repository) { emptyList() }
             advanceUntilIdle()
 
             viewModel.onAction(MemoryAction.Edit(item))
@@ -66,7 +66,7 @@ class MemoryViewModelTest {
             coEvery { repository.memories(null, null) } returnsMany
                 listOf(MemoryPage(listOf(item), 1, null), MemoryPage(listOf(updated), 1, null))
             coEvery { repository.update("one", "Updated") } returns updated
-            val viewModel = MemoryViewModel(repository)
+            val viewModel = MemoryViewModel(repository) { emptyList() }
             advanceUntilIdle()
 
             viewModel.onAction(MemoryAction.Edit(item))

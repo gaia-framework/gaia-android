@@ -16,6 +16,7 @@ data class ConversationSummary(
     val reasoningEffort: String? = null,
     val llmSettings: JsonObject? = null,
     val delegationEnabled: Boolean = false,
+    val fresh: Boolean? = null,
 )
 
 data class NewConversation(
@@ -25,6 +26,7 @@ data class NewConversation(
     val assistantId: String? = null,
     val settings: JsonObject? = null,
     val delegationEnabled: Boolean? = null,
+    val fresh: Boolean? = null,
 )
 
 data class ConversationMessage(

@@ -25,6 +25,7 @@ data class ConversationDto(
     val assistantId: String? = null,
     val settings: JsonObject? = null,
     val delegation: DelegationDto? = null,
+    val fresh: Boolean? = null,
     val projectId: String? = null,
 )
 
@@ -36,6 +37,7 @@ data class CreateConversationDto(
     val assistantId: String? = null,
     val settings: JsonObject? = null,
     val delegation: DelegationDto? = null,
+    val fresh: Boolean? = null,
 )
 
 @Serializable

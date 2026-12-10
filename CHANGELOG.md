@@ -3,6 +3,16 @@
 All notable changes to GAIA for Android are recorded here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+## v1.7.0 - 2026-12-10
+
+- Memory settings group chat preferences, project organization, learned evidence, and saved items. Saved dates use local time, and forgetting a learned memory asks for confirmation.
+
+- Memory settings explain that opt-in learning includes caller speech in regular chats.
+
+- Choose Fresh for an individual chat or as the account default. Fresh chats keep their own history and skip memory, cross-chat recall and background learning.
+
 ## v1.6.0 - 2026-12-08
 
 - Large workflow diagrams reuse their connection routes when zooming between detailed cards and the overview.

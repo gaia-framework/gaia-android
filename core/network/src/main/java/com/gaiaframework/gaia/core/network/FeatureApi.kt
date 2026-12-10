@@ -359,6 +359,43 @@ interface ConnectedDeviceApi {
 }
 
 interface MemoryApi {
+    @GET("memories/chat-default")
+    suspend fun chatDefault(): com.gaiaframework.gaia.core.network.dto.FreshChatDto
+
+    @PUT("memories/chat-default")
+    suspend fun setChatDefault(
+        @Body body: com.gaiaframework.gaia.core.network.dto.FreshChatDto,
+    ): com.gaiaframework.gaia.core.network.dto.FreshChatDto
+
+    @POST("memories/organize")
+    suspend fun organize(
+        @Body scope: kotlinx.serialization.json.JsonObject,
+    ): com.gaiaframework.gaia.core.network.dto.OrganizeMemoryReceiptDto
+
+    @GET("memories/learning")
+    suspend fun learningPreference(): com.gaiaframework.gaia.core.network.dto.MemoryLearningPreferenceDto
+
+    @PUT("memories/learning")
+    suspend fun setLearning(
+        @Body body: com.gaiaframework.gaia.core.network.dto.SetMemoryLearningDto,
+    ): com.gaiaframework.gaia.core.network.dto.MemoryLearningPreferenceDto
+
+    @GET("memories/learned")
+    suspend fun learnedMemories(
+        @Query("cursor") cursor: String? = null,
+    ): com.gaiaframework.gaia.core.network.dto.LearnedMemoryPageDto
+
+    @PATCH("memories/learned/{id}")
+    suspend fun changeLearned(
+        @Path("id") id: String,
+        @Body change: com.gaiaframework.gaia.core.network.dto.LearnedChangeDto,
+    ): com.gaiaframework.gaia.core.network.dto.LearnedChangeReceiptDto
+
+    @DELETE("memories/learned/{id}")
+    suspend fun forgetLearned(
+        @Path("id") id: String,
+    )
+
     @GET("memories")
     suspend fun memories(
         @Query("query") query: String?,

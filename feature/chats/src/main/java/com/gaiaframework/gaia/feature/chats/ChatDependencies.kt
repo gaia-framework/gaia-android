@@ -110,6 +110,7 @@ class ChatRunStarter
                     model = snapshot.selectedModel,
                     instructions = snapshot.instructions.takeIf(String::isNotBlank),
                     assistantId = snapshot.selectedAssistantId,
+                    fresh = snapshot.fresh,
                     delegationEnabled = snapshot.delegationEnabled,
                     settings = snapshot.newConversationSettings(),
                 ),

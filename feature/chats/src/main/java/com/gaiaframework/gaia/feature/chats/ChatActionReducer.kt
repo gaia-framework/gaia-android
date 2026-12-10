@@ -56,6 +56,11 @@ internal sealed interface ChatCommand {
 
         data object Send : Remote
 
+        data class SetFresh(
+            val id: String,
+            val fresh: Boolean,
+        ) : Remote
+
         data class SetDelegation(
             val enabled: Boolean,
         ) : Remote
@@ -95,6 +100,7 @@ internal object ChatActionReducer {
         when (action) {
             is ChatsAction.Navigation -> reduceNavigation(state, action, restoredDraft)
             is ChatsAction.Composer -> reduceComposer(state, action)
+            is ChatsAction.FreshChanged -> reduceChatFresh(state, action.fresh)
             is ChatsAction.Run -> reduceRun(state, action)
             is ChatsAction.Conversation -> reduceConversation(state, action)
         }
@@ -113,6 +119,7 @@ internal object ChatActionReducer {
             selectedAssistantId = launch.assistantId,
             assistantDelegationEnabled = null,
             assistantPolicyLoading = launch.assistantId != null,
+            fresh = null,
             delegationEnabled = null,
             delegationSaving = false,
             delegationRecoveryRequired = false,

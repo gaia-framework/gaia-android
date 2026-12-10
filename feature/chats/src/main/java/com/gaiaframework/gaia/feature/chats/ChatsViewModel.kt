@@ -72,6 +72,8 @@ data class ChatsUiState(
     val selectedAssistantId: String? = null,
     val assistantDelegationEnabled: Boolean? = null,
     val assistantPolicyLoading: Boolean = false,
+    val fresh: Boolean? = null,
+    val savingFreshId: String? = null,
     val delegationEnabled: Boolean? = null,
     val delegationSaving: Boolean = false,
     val delegationRecoveryRequired: Boolean = false,
@@ -237,6 +239,10 @@ sealed interface ChatsAction {
     data class InstructionsChanged(
         val value: String,
     ) : Composer
+
+    data class FreshChanged(
+        val fresh: Boolean?,
+    ) : ChatsAction
 
     data class DelegationChanged(
         val enabled: Boolean,
@@ -498,6 +504,10 @@ class ChatsViewModel
                 }
                 ChatCommand.Remote.LoadImageCatalog -> imageDiscovery.refresh(viewModelScope, imageCatalog, mutableState)
                 ChatCommand.Remote.Send -> send()
+                is ChatCommand.Remote.SetFresh ->
+                    viewModelScope.launch {
+                        updateChatFresh(dependencies.conversations, mutableState, command.id, command.fresh)
+                    }
                 is ChatCommand.Remote.SetDelegation -> delegation.update(viewModelScope, mutableState, command.enabled)
                 ChatCommand.Remote.DeleteConversation -> deleteConversation()
                 ChatCommand.Remote.RenameConversation ->
@@ -1008,6 +1018,7 @@ private fun selectedConversationState(
         selectedAssistantId = summary?.assistantId,
         assistantDelegationEnabled = null,
         assistantPolicyLoading = false,
+        fresh = summary?.fresh,
         delegationEnabled = summary?.delegationEnabled,
         delegationSaving = false,
         delegationRecoveryRequired = false,
@@ -1072,6 +1083,7 @@ internal fun optimisticRunState(
         runs = retained.runs + (started.run ?: Run(started.runId, started.conversation.id, RunStatus.QUEUED)),
         selectedConversationId = started.conversation.id,
         selectedAssistantId = started.conversation.assistantId,
+        fresh = started.conversation.fresh,
         delegationEnabled = started.conversation.delegationEnabled,
         assistantDelegationEnabled = null,
         assistantPolicyLoading = false,
