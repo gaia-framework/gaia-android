@@ -240,7 +240,9 @@ sealed interface ChatsAction {
         val value: String,
     ) : Composer
 
-    data class FreshChanged(val fresh: Boolean?) : Composer
+    data class FreshChanged(
+        val fresh: Boolean?,
+    ) : Composer
 
     data class DelegationChanged(
         val enabled: Boolean,
@@ -502,18 +504,29 @@ class ChatsViewModel
                 }
                 ChatCommand.Remote.LoadImageCatalog -> imageDiscovery.refresh(viewModelScope, imageCatalog, mutableState)
                 ChatCommand.Remote.Send -> send()
-                is ChatCommand.Remote.SetFresh -> viewModelScope.launch {
-                    val id = command.id
-                    try {
-                        dependencies.conversations.updateFresh(id, command.fresh)
-                        mutableState.update { state -> state.copy(
-                            conversations = state.conversations.map { if (it.id == id) it.copy(fresh = command.fresh) else it },
-                            fresh = if (state.selectedConversationId == id) command.fresh else state.fresh,
-                        ) }
-                    } catch (error: kotlinx.coroutines.CancellationException) { throw error }
-                    catch (_: Exception) { mutableState.update { it.copy(errorMessage = "Could not confirm the Fresh chat setting.") } }
-                    finally { mutableState.update { it.copy(savingFreshId = null) } }
-                }
+                is ChatCommand.Remote.SetFresh ->
+                    viewModelScope.launch {
+                        val id = command.id
+                        try {
+                            dependencies.conversations.updateFresh(id, command.fresh)
+                            mutableState.update { state ->
+                                state.copy(
+                                    conversations = state.conversations.map { if (it.id == id) it.copy(fresh = command.fresh) else it },
+                                    fresh = if (state.selectedConversationId == id) command.fresh else state.fresh,
+                                )
+                            }
+                        } catch (
+                            error: kotlinx.coroutines.CancellationException,
+                        ) {
+                            throw error
+                        } catch (
+                            _: Exception,
+                        ) {
+                            mutableState.update { it.copy(errorMessage = "Could not confirm the Fresh chat setting.") }
+                        } finally {
+                            mutableState.update { it.copy(savingFreshId = null) }
+                        }
+                    }
                 is ChatCommand.Remote.SetDelegation -> delegation.update(viewModelScope, mutableState, command.enabled)
                 ChatCommand.Remote.DeleteConversation -> deleteConversation()
                 ChatCommand.Remote.RenameConversation ->

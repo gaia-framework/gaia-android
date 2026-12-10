@@ -56,7 +56,10 @@ internal sealed interface ChatCommand {
 
         data object Send : Remote
 
-        data class SetFresh(val id: String, val fresh: Boolean) : Remote
+        data class SetFresh(
+            val id: String,
+            val fresh: Boolean,
+        ) : Remote
 
         data class SetDelegation(
             val enabled: Boolean,
@@ -209,9 +212,13 @@ internal object ChatActionReducer {
             is ChatsAction.ImageComposer -> reduceImages(state, action)
             is ChatsAction.FreshChanged -> {
                 val id = state.selectedConversationId
-                if (id == null) ChatReduction(state.copy(fresh = action.fresh))
-                else if (state.savingFreshId != null || action.fresh == null) ChatReduction(state)
-                else ChatReduction(state.copy(savingFreshId = id), ChatCommand.Remote.SetFresh(id, action.fresh))
+                if (id == null) {
+                    ChatReduction(state.copy(fresh = action.fresh))
+                } else if (state.savingFreshId != null || action.fresh == null) {
+                    ChatReduction(state)
+                } else {
+                    ChatReduction(state.copy(savingFreshId = id), ChatCommand.Remote.SetFresh(id, action.fresh))
+                }
             }
             is ChatsAction.DelegationChanged -> reduceDelegation(state, action.enabled)
             is ChatsAction.SelectAssistant -> reduceAssistantSelection(state, action.id)

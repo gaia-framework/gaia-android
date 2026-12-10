@@ -80,7 +80,14 @@ class NetworkConversationRepository
 
         override suspend fun delete(id: String) = api.deleteConversation(id)
 
-        override suspend fun updateFresh(id: String, fresh: Boolean) = api.updateFresh(id, com.gaiaframework.gaia.core.network.dto.FreshChatDto(fresh))
+        override suspend fun updateFresh(
+            id: String,
+            fresh: Boolean,
+        ) = api.updateFresh(
+            id,
+            com.gaiaframework.gaia.core.network.dto
+                .FreshChatDto(fresh),
+        )
 
         override suspend fun updateDelegation(
             id: String,

@@ -31,86 +31,165 @@ class FeatureApiContractTest {
     private lateinit var server: MockWebServer
     private val json = Json { ignoreUnknownKeys = true }
 
-    @Test fun freshChatContract() = runBlocking {
-        val live = System.getenv("GAIA_MEMORY_FIXTURE_API")
-        val client = if (live == null) {
-            enqueue("""{"fresh":false}""")
-            enqueue("""{"fresh":true}""")
-            enqueue("""{"fresh":true}""")
-            enqueue("""{"fresh":false}""")
-            api<MemoryApi>()
-        } else {
-            check(java.net.URI(live).host == "127.0.0.1")
-            val token = requireNotNull(System.getenv("GAIA_MEMORY_FIXTURE_TOKEN"))
-            Retrofit.Builder().baseUrl(live.trimEnd('/') + "/")
-                .client(OkHttpClient.Builder().addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("Authorization", "Bearer $token").build()) }.build())
-                .addConverterFactory(json.asConverterFactory("application/json".toMediaType())).build().create(MemoryApi::class.java)
-        }
-        val initial = client.chatDefault().fresh
-        try {
-            assertEquals(!initial, client.setChatDefault(com.gaiaframework.gaia.core.network.dto.FreshChatDto(!initial)).fresh)
-            assertEquals(!initial, client.chatDefault().fresh)
-        } finally { client.setChatDefault(com.gaiaframework.gaia.core.network.dto.FreshChatDto(initial)) }
-        if (live == null) {
-            assertEquals("/v1/memories/chat-default", server.takeRequest().path)
-            assertEquals("""{"fresh":true}""", server.takeRequest().body.readUtf8())
-        }
-    }
-
-    @Test fun organizeScopes() = runBlocking {
-        val live = System.getenv("GAIA_MEMORY_FIXTURE_API")
-        val project = System.getenv("GAIA_MEMORY_FIXTURE_PROJECT") ?: "c8a84dd8-b00a-4888-9f0c-49a34abb6bf9"
-        val client = if (live == null) {
-            repeat(2) { enqueue("""{"queued":2}""") }
-            api<MemoryApi>()
-        } else {
-            check(java.net.URI(live).host == "127.0.0.1")
-            val token = requireNotNull(System.getenv("GAIA_MEMORY_FIXTURE_TOKEN"))
-            Retrofit.Builder().baseUrl(live.trimEnd('/') + "/")
-                .client(OkHttpClient.Builder().addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("Authorization", "Bearer $token").build()) }.build())
-                .addConverterFactory(json.asConverterFactory("application/json".toMediaType())).build().create(MemoryApi::class.java)
-        }
-        for (scope in listOf(null,project)) {
-            val body = kotlinx.serialization.json.buildJsonObject {
-                put("projectId",scope?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+    @Test fun freshChatContract() =
+        runBlocking {
+            val live = System.getenv("GAIA_MEMORY_FIXTURE_API")
+            val client =
+                if (live == null) {
+                    enqueue("""{"fresh":false}""")
+                    enqueue("""{"fresh":true}""")
+                    enqueue("""{"fresh":true}""")
+                    enqueue("""{"fresh":false}""")
+                    api<MemoryApi>()
+                } else {
+                    check(java.net.URI(live).host == "127.0.0.1")
+                    val token = requireNotNull(System.getenv("GAIA_MEMORY_FIXTURE_TOKEN"))
+                    Retrofit
+                        .Builder()
+                        .baseUrl(live.trimEnd('/') + "/")
+                        .client(
+                            OkHttpClient
+                                .Builder()
+                                .addInterceptor { chain ->
+                                    chain.proceed(
+                                        chain
+                                            .request()
+                                            .newBuilder()
+                                            .header("Authorization", "Bearer $token")
+                                            .build(),
+                                    )
+                                }.build(),
+                        ).addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+                        .build()
+                        .create(MemoryApi::class.java)
+                }
+            val initial = client.chatDefault().fresh
+            try {
+                assertEquals(
+                    !initial,
+                    client
+                        .setChatDefault(
+                            com.gaiaframework.gaia.core.network.dto
+                                .FreshChatDto(!initial),
+                        ).fresh,
+                )
+                assertEquals(!initial, client.chatDefault().fresh)
+            } finally {
+                client.setChatDefault(
+                    com.gaiaframework.gaia.core.network.dto
+                        .FreshChatDto(initial),
+                )
             }
-            assertTrue(client.organize(body).queued >= 0)
             if (live == null) {
-                val request = server.takeRequest()
-                assertEquals("/v1/memories/organize",request.path)
-                assertEquals("POST",request.method)
-                assertEquals(body,json.parseToJsonElement(request.body.readUtf8()))
+                assertEquals("/v1/memories/chat-default", server.takeRequest().path)
+                assertEquals("""{"fresh":true}""", server.takeRequest().body.readUtf8())
             }
         }
-    }
 
-    @Test fun memoryLearningContract() = runBlocking {
-        val live = System.getenv("GAIA_MEMORY_FIXTURE_API")
-        val client = if (live == null) {
-            enqueue("""{"enabled":true,"available":true}""")
-            enqueue("""{"memories":[{"id":"procedure","kind":"procedural","state":"verified","quote":"Fixed staging.","verification":"TLS passed.","conversationId":"c","messageId":"m","projectId":null,"observedAt":1,"pinned":false,"basis":"owner_statement","actions":[]}]}""")
-            enqueue("""{"id":"procedure"}""")
-            api<MemoryApi>()
-        } else {
-            check(java.net.URI(live).host == "127.0.0.1")
-            val token = requireNotNull(System.getenv("GAIA_MEMORY_FIXTURE_TOKEN"))
-            Retrofit.Builder().baseUrl(live.trimEnd('/') + "/")
-                .client(OkHttpClient.Builder().addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("Authorization", "Bearer $token").build()) }.build())
-                .addConverterFactory(json.asConverterFactory("application/json".toMediaType())).build().create(MemoryApi::class.java)
+    @Test fun organizeScopes() =
+        runBlocking {
+            val live = System.getenv("GAIA_MEMORY_FIXTURE_API")
+            val project = System.getenv("GAIA_MEMORY_FIXTURE_PROJECT") ?: "c8a84dd8-b00a-4888-9f0c-49a34abb6bf9"
+            val client =
+                if (live == null) {
+                    repeat(2) { enqueue("""{"queued":2}""") }
+                    api<MemoryApi>()
+                } else {
+                    check(java.net.URI(live).host == "127.0.0.1")
+                    val token = requireNotNull(System.getenv("GAIA_MEMORY_FIXTURE_TOKEN"))
+                    Retrofit
+                        .Builder()
+                        .baseUrl(live.trimEnd('/') + "/")
+                        .client(
+                            OkHttpClient
+                                .Builder()
+                                .addInterceptor { chain ->
+                                    chain.proceed(
+                                        chain
+                                            .request()
+                                            .newBuilder()
+                                            .header("Authorization", "Bearer $token")
+                                            .build(),
+                                    )
+                                }.build(),
+                        ).addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+                        .build()
+                        .create(MemoryApi::class.java)
+                }
+            for (scope in listOf(null, project)) {
+                val body =
+                    kotlinx.serialization.json.buildJsonObject {
+                        put("projectId", scope?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+                    }
+                assertTrue(client.organize(body).queued >= 0)
+                if (live == null) {
+                    val request = server.takeRequest()
+                    assertEquals("/v1/memories/organize", request.path)
+                    assertEquals("POST", request.method)
+                    assertEquals(body, json.parseToJsonElement(request.body.readUtf8()))
+                }
+            }
         }
-        assertTrue(client.learningPreference().enabled)
-        val item = client.learnedMemories().memories.first { it.kind == "procedural" && it.supersededAt == null }
-        assertTrue(item.verification.isNotBlank())
-        val result = client.changeLearned(item.id, com.gaiaframework.gaia.core.network.dto.LearnedChangeDto(pinned = false))
-        assertEquals(item.id,result.id)
-        if (live == null) {
-            assertEquals("/v1/memories/learning",server.takeRequest().path)
-            assertEquals("/v1/memories/learned",server.takeRequest().path)
-            val edit = server.takeRequest()
-            assertEquals("PATCH",edit.method)
-            assertEquals("""{"pinned":false}""",edit.body.readUtf8())
-        } else assertFalse(client.learnedMemories().memories.first { it.id == item.id }.pinned)
-    }
+
+    @Test fun memoryLearningContract() =
+        runBlocking {
+            val live = System.getenv("GAIA_MEMORY_FIXTURE_API")
+            val client =
+                if (live == null) {
+                    enqueue("""{"enabled":true,"available":true}""")
+                    enqueue(
+                        """{"memories":[{"id":"procedure","kind":"procedural","state":"verified","quote":"Fixed staging.","verification":"TLS passed.","conversationId":"c","messageId":"m","projectId":null,"observedAt":1,"pinned":false,"basis":"owner_statement","actions":[]}]}""",
+                    )
+                    enqueue("""{"id":"procedure"}""")
+                    api<MemoryApi>()
+                } else {
+                    check(java.net.URI(live).host == "127.0.0.1")
+                    val token = requireNotNull(System.getenv("GAIA_MEMORY_FIXTURE_TOKEN"))
+                    Retrofit
+                        .Builder()
+                        .baseUrl(live.trimEnd('/') + "/")
+                        .client(
+                            OkHttpClient
+                                .Builder()
+                                .addInterceptor { chain ->
+                                    chain.proceed(
+                                        chain
+                                            .request()
+                                            .newBuilder()
+                                            .header("Authorization", "Bearer $token")
+                                            .build(),
+                                    )
+                                }.build(),
+                        ).addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+                        .build()
+                        .create(MemoryApi::class.java)
+                }
+            assertTrue(client.learningPreference().enabled)
+            val item = client.learnedMemories().memories.first { it.kind == "procedural" && it.supersededAt == null }
+            assertTrue(item.verification.isNotBlank())
+            val result =
+                client.changeLearned(
+                    item.id,
+                    com.gaiaframework.gaia.core.network.dto
+                        .LearnedChangeDto(pinned = false),
+                )
+            assertEquals(item.id, result.id)
+            if (live == null) {
+                assertEquals("/v1/memories/learning", server.takeRequest().path)
+                assertEquals("/v1/memories/learned", server.takeRequest().path)
+                val edit = server.takeRequest()
+                assertEquals("PATCH", edit.method)
+                assertEquals("""{"pinned":false}""", edit.body.readUtf8())
+            } else {
+                assertFalse(
+                    client
+                        .learnedMemories()
+                        .memories
+                        .first { it.id == item.id }
+                        .pinned,
+                )
+            }
+        }
 
     @Test fun `assistant list preserves unset and empty tool policies`() =
         runBlocking {
@@ -135,7 +214,14 @@ class FeatureApiContractTest {
                 """{"id":"a/b","userId":"user","externalVoiceId":"v",
                     "provider":"elevenlabs","name":"sample","createdAt":"2026-01-01"}"""
             enqueue("""{"voices":[$voice]}""")
-            assertEquals("a/b", voices.ownedVoices().voices.single().id)
+            assertEquals(
+                "a/b",
+                voices
+                    .ownedVoices()
+                    .voices
+                    .single()
+                    .id,
+            )
             assertEquals("/v1/voices/mine", server.takeRequest().path)
             enqueue(voice)
             val samples =
@@ -434,7 +520,13 @@ class FeatureApiContractTest {
             val prompt = api<PromptApi>().prompts().prompts.single()
             val media = api<MediaApi>().mediaPage().items.single()
 
-            assertEquals("web", assistant.tools.orEmpty().single().name)
+            assertEquals(
+                "web",
+                assistant.tools
+                    .orEmpty()
+                    .single()
+                    .name,
+            )
             assertEquals("p1", prompt.id)
             assertEquals("https://media.example/image.png", media.signedUrl)
         }
