@@ -100,6 +100,7 @@ internal object ChatActionReducer {
         when (action) {
             is ChatsAction.Navigation -> reduceNavigation(state, action, restoredDraft)
             is ChatsAction.Composer -> reduceComposer(state, action)
+            is ChatsAction.FreshChanged -> reduceChatFresh(state, action.fresh)
             is ChatsAction.Run -> reduceRun(state, action)
             is ChatsAction.Conversation -> reduceConversation(state, action)
         }
@@ -210,16 +211,6 @@ internal object ChatActionReducer {
                     ChatCommand.Local.PersistDraft(persistableDraft(state, action.value)),
                 )
             is ChatsAction.ImageComposer -> reduceImages(state, action)
-            is ChatsAction.FreshChanged -> {
-                val id = state.selectedConversationId
-                if (id == null) {
-                    ChatReduction(state.copy(fresh = action.fresh))
-                } else if (state.savingFreshId != null || action.fresh == null) {
-                    ChatReduction(state)
-                } else {
-                    ChatReduction(state.copy(savingFreshId = id), ChatCommand.Remote.SetFresh(id, action.fresh))
-                }
-            }
             is ChatsAction.DelegationChanged -> reduceDelegation(state, action.enabled)
             is ChatsAction.SelectAssistant -> reduceAssistantSelection(state, action.id)
             is ChatsAction.ModelSelection -> reduceModelChoice(state, action)

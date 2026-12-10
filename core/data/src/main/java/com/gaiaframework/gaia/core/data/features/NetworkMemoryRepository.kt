@@ -6,11 +6,11 @@ import com.gaiaframework.gaia.core.model.MemoryPage
 import com.gaiaframework.gaia.core.network.MemoryApi
 import com.gaiaframework.gaia.core.network.dto.MemoryDto
 import com.gaiaframework.gaia.core.network.dto.UpdateMemoryDto
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import javax.inject.Inject
+import javax.inject.Singleton
 
 @Singleton
 class NetworkMemoryRepository
