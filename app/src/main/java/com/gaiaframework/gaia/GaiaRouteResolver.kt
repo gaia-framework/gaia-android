@@ -120,6 +120,7 @@ private fun detailGaiaRoute(route: String): GaiaRoute? =
         route.startsWith("conversations/") -> route.toConversationGaiaRoute()
         route.startsWith("connected-devices/") -> GaiaRoute.Devices
         route.startsWith("account-access/") -> GaiaRoute.Account()
+        route.startsWith("library?") -> route.libraryRoute()
         else -> itemGaiaRoute(route)
     }
 
@@ -128,7 +129,6 @@ private fun itemGaiaRoute(route: String): GaiaRoute? =
         route.startsWith("workflow-executions/") -> workflowExecutionRoute(route)
         route.startsWith("watchers") -> watcherRoute(route)
         route.startsWith("identity/") -> route.identityRoute()
-        route.startsWith("library?") -> route.libraryRoute()
         route.startsWith("media/") -> route.substringAfter("media/").nativeItemId()?.let { GaiaRoute.MediaItem(it) }
         route.startsWith("cameras/") -> route.substringAfter("cameras/").nativeItemId()?.let { GaiaRoute.Cameras(it) }
         else -> null

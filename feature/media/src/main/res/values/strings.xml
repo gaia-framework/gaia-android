@@ -51,4 +51,5 @@
     <string name="media_play_playback">Play video</string>
     <string name="media_seek_playback">Video position</string>
     <string name="media_view_named_details">View details for %1$s</string>
+    <string name="media_seek_state">%1$s of %2$s</string>
 </resources>

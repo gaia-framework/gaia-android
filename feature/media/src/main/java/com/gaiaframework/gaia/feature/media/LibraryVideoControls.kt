@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -48,6 +49,9 @@ internal fun LibraryVideoControls(
         }
     }
     val seekLabel = stringResource(R.string.media_seek_playback)
+    val elapsed = playbackTime(position)
+    val total = playbackTime(duration)
+    val seekState = stringResource(R.string.media_seek_state, elapsed, total)
     Row(
         modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.68f)).padding(end = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -74,10 +78,13 @@ internal fun LibraryVideoControls(
                 view.seekTo(position)
                 seeking = false
             },
-            modifier = Modifier.weight(1f).semantics { contentDescription = seekLabel },
+            modifier = Modifier.weight(1f).semantics {
+                contentDescription = seekLabel
+                stateDescription = seekState
+            },
             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White),
         )
-        Text(playbackTime(position) + " / " + playbackTime(duration), color = Color.White, style = MaterialTheme.typography.labelSmall)
+        Text("$elapsed / $total", color = Color.White, style = MaterialTheme.typography.labelSmall)
     }
 }
 
