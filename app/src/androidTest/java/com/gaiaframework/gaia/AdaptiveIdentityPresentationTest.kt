@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia
 
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +17,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
@@ -61,6 +64,7 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import retrofit2.Retrofit
@@ -71,6 +75,10 @@ private val identityTestJson = Json { ignoreUnknownKeys = true }
 
 class AdaptiveIdentityPresentationTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Before fun useAppSystemBars() {
+        compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+    }
 
     @Test fun builtInJournalAndCorrectionSource() = exerciseFixture(null)
 
@@ -278,11 +286,20 @@ class AdaptiveIdentityPresentationTest {
                         "shared" -> "Shared lesson"
                         else -> "Identity"
                     }
-                val version = hasText("Version " + revision.revision + " ·", substring = true)
-                compose.onNode(version and hasText(" · $label", substring = true)).performScrollTo().assertIsDisplayed()
+                val version = hasTestTag("identity-version-" + revision.revision)
+                compose.onNode(hasAnyAncestor(version) and hasText("$label · ", substring = true)).performScrollTo().assertIsDisplayed()
             }
             captureIfRequested("live-revision-authors")
         }
+        if (model.state.value.supporting
+                ?.actions
+                ?.isNotEmpty() == true
+        ) {
+            compose.onNodeWithText("Action receipts").performScrollTo()
+            compose.onNodeWithTag("identity-version-" + first.revision).performScrollTo()
+            captureIfRequested("live-evidence-history")
+        }
+        compose.onNodeWithText("Back").performScrollTo()
         captureIfRequested("live")
         compose.onNodeWithText("Forget").performScrollTo().performClick()
         compose.waitUntil(
@@ -296,7 +313,9 @@ class AdaptiveIdentityPresentationTest {
                 ?.related
                 ?.firstOrNull()
         if (related != null) {
-            compose.onNodeWithText(related.relation + " · " + related.entry.content).performScrollTo().performClick()
+            compose.onNodeWithTag("identity-related-" + related.entry.id).performScrollTo().assertIsDisplayed()
+            captureIfRequested("live-evidence-links")
+            compose.onNodeWithTag("identity-related-" + related.entry.id).performClick()
             compose.waitUntil(10000) {
                 model.state.value.detail
                     ?.id == related.entry.id &&

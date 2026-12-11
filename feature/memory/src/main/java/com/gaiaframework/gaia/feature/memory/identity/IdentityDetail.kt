@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -20,6 +22,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.IdentityEdit
 import com.gaiaframework.gaia.core.model.IdentityEntry
@@ -41,8 +45,16 @@ internal fun IdentityDetail(
     }
     BackHandler { if (editing) editing = false else model.previousDetail() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = model::previousDetail, enabled = !state.busy) { Text("Back") }
-        Text(entry.kind.label(), style = MaterialTheme.typography.headlineMedium)
+        TextButton(onClick = model::previousDetail, enabled = !state.busy) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
+            Text("Back", Modifier.padding(start = 6.dp))
+        }
+        Text(entry.kind.label(), modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+        Text(
+            state.destinationName(entry.projectId) + " · " + authorLabel(entry.author) + " · Recorded " + identityDate(entry.recordedAt),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (editing) {
             OutlinedTextField(text, { text = it }, label = { Text("Correction") })
             EntrySaveButton(text, entry, state, model)
@@ -99,45 +111,6 @@ private fun EntryActions(
 }
 
 @Composable
-private fun EntryEvidence(
-    entry: IdentityEntry,
-    state: IdentityUiState,
-    model: IdentityViewModel,
-    openChat: (String, String) -> Unit,
-) {
-    val author = authorLabel(entry.author)
-    Text("Recorded " + identityDate(entry.recordedAt) + " · " + author)
-    HorizontalDivider()
-    Text("Supporting experience", style = MaterialTheme.typography.titleMedium)
-    Text(identityDate(entry.occurredAt))
-    Text(entry.evidence)
-    TextButton(onClick = {
-        openChat(entry.conversationId, entry.messageId)
-    }) { Text("Open source message") }
-    SupportingRecords(state, model)
-    if (state.revisions.isNotEmpty()) EntryHistory(state.revisions)
-    if (state.error) Text("The entry may have changed. Close and refresh before trying again.")
-}
-
-@Composable
-private fun SupportingRecords(
-    state: IdentityUiState,
-    model: IdentityViewModel,
-) {
-    val records = state.supporting ?: return
-    if (records.related.isNotEmpty()) Text("Related entries", style = MaterialTheme.typography.titleSmall)
-    records.related.forEach {
-        TextButton(onClick = { model.inspect(it.entry.id, related = true) }, enabled = !state.busy) {
-            Text(
-                it.relation + " · " + it.entry.content,
-            )
-        }
-    }
-    if (records.actions.isNotEmpty()) Text("Action receipts", style = MaterialTheme.typography.titleSmall)
-    records.actions.forEach { Text(it.functionName + " · " + it.status) }
-}
-
-@Composable
 private fun EntryConfirmation(
     entry: IdentityEntry,
     state: IdentityUiState,
@@ -155,27 +128,6 @@ private fun EntryConfirmation(
         IdentityRemovalDialog(entry, state, model, dismiss) {
             model.forget(entry)
             dismiss()
-        }
-    }
-}
-
-private fun authorLabel(author: String): String =
-    when (author) {
-        "owner" -> "Owner edit"
-        "shared" -> "Shared lesson"
-        else -> "Identity"
-    }
-
-@Composable
-private fun EntryHistory(entries: List<IdentityEntry>) {
-    Text("Revision history", style = MaterialTheme.typography.titleMedium)
-    entries.forEach {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                "Version " + it.revision + " · " + identityDate(it.recordedAt) + " · " + authorLabel(it.author),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Text(it.content)
         }
     }
 }
