@@ -54,7 +54,7 @@ class IdentityViewModel
         private val assistants: AssistantRepository,
     ) : ViewModel() {
         private var openedScope: Pair<String?, String?>? = null
-        private val detailTrail = ArrayDeque<IdentityEntry>()
+        private val detailTrail = ArrayDeque<String>()
         private var changesJob: Job? = null
         private val mutable = MutableStateFlow(IdentityUiState())
         val state = mutable.asStateFlow()
@@ -146,7 +146,7 @@ class IdentityViewModel
             val revisions = repository.revisions(snapshot.assistantId, entryId)
             val entry = revisions.maxByOrNull(IdentityEntry::revision) ?: return@request
             val supporting = repository.supporting(snapshot.assistantId, entryId)
-            if (related) snapshot.detail?.let(detailTrail::addLast) else detailTrail.clear()
+            if (related) snapshot.detail?.id?.let(detailTrail::addLast) else detailTrail.clear()
             mutable.update { it.copy(detail = entry, revisions = revisions, supporting = supporting) }
         }
 
@@ -159,10 +159,11 @@ class IdentityViewModel
                 closeDetail()
             } else {
                 request { snapshot ->
-                    val revisions = repository.revisions(snapshot.assistantId, previous.id)
-                    val supporting = repository.supporting(snapshot.assistantId, previous.id)
+                    val revisions = repository.revisions(snapshot.assistantId, previous)
+                    val current = revisions.maxByOrNull(IdentityEntry::revision) ?: return@request closeDetail()
+                    val supporting = repository.supporting(snapshot.assistantId, previous)
                     detailTrail.removeLastOrNull()
-                    mutable.update { it.copy(detail = previous, revisions = revisions, supporting = supporting) }
+                    mutable.update { it.copy(detail = current, revisions = revisions, supporting = supporting) }
                 }
             }
         }

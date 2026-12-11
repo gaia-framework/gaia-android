@@ -262,6 +262,10 @@ private fun IdentityControls(
     GaiaChoicePicker("Adaptive identity", settings.mode.name, choices, enabled = settings.available && !state.busy) {
         model.mode(IdentityMode.valueOf(it))
     }
+    if (!settings.available && settings.mode != IdentityMode.OFF) {
+        Text("Adaptive identity is unavailable. You can still turn off your saved choice.")
+        TextButton(onClick = { model.mode(IdentityMode.OFF) }, enabled = !state.busy) { Text("Turn off adaptive identity") }
+    }
     if (settings.conversationLearningEnabled == false) Text("Learning from conversations is paused in Memory settings.")
     if (settings.historyEnabled == false) Text("Turn on chat history to allow background reflection.")
     if (settings.reflectionConfigured == false) Text("The server has no reflection model configured.")

@@ -53,7 +53,10 @@ internal fun EntryEvidence(
         ReceiptList(records.actions)
     }
     if (state.revisions.isNotEmpty()) EntryHistory(state.revisions, entry.revision)
-    if (state.error) Text("The entry may have changed. Close and refresh before trying again.")
+    if (state.error) {
+        Text("The entry may have changed. Return to the journal and refresh before trying again.")
+        OutlinedButton(onClick = model::closeDetail, enabled = !state.busy) { Text("Return to journal") }
+    }
 }
 
 @Composable

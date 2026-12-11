@@ -61,6 +61,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -70,6 +71,7 @@ import org.junit.Test
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.net.InetAddress
+import java.util.concurrent.atomic.AtomicBoolean
 
 private val identityTestJson = Json { ignoreUnknownKeys = true }
 
@@ -96,18 +98,39 @@ class AdaptiveIdentityPresentationTest {
                 "occurredAt":"2026-11-01T01:00:00Z","recordedAt":"2026-11-02T01:00:00Z","revision":1,"retired":false,"pinned":false
             }]}
             """.trimIndent()
+        val linked = JSONObject(journal).getJSONArray("entries").getJSONObject(0).put("id", "linked")
+        val edited = AtomicBoolean()
+        val paused = AtomicBoolean()
+        val consentRemoved = AtomicBoolean()
         MockWebServer().use { server ->
             server.dispatcher =
                 object : Dispatcher() {
                     override fun dispatch(request: RecordedRequest): MockResponse {
                         val body =
                             when (request.path?.substringBefore('?')) {
-                                "/api/v1$path" -> """{"mode":"learn","available":true,"learningAvailable":true,"revision":2}"""
-                                "/api/v1$path/journal", "/api/v1$path/profile", "/api/v1$path/journal/r/revisions" -> journal
+                                "/api/v1$path" -> {
+                                    if (paused.get() && request.method == "PUT") {
+                                        val input = JSONObject(request.body.readUtf8())
+                                        consentRemoved.set(input.getString("mode") == "off" && input.getInt("revision") == 2)
+                                    }
+                                    val mode = if (consentRemoved.get()) "off" else "learn"
+                                    """{"mode":"$mode","available":${!paused.get()},"learningAvailable":${!paused.get()},"revision":2}"""
+                                }
+                                "/api/v1$path/journal", "/api/v1$path/profile" -> journal
+                                "/api/v1$path/journal/r/revisions" ->
+                                    if (edited.get()) {
+                                        val row = JSONObject(journal).getJSONArray("entries").getJSONObject(0)
+                                        row.put("revision", 2).put("content", "A correction made on another device")
+                                        """{"entries":[$row]}"""
+                                    } else {
+                                        journal
+                                    }
+                                "/api/v1$path/journal/linked/revisions" -> """{"entries":[$linked]}"""
+                                "/api/v1$path/journal/linked" -> """{"related":[],"actions":[]}"""
                                 "/api/v1$path/changes" -> """{"entries":[]}"""
                                 "/api/v1$path/journal/r/impact", "/api/v1$path/journal/impact" ->
                                     """{"entries":1,"derivedEntries":2,"sharedLessons":3}"""
-                                "/api/v1$path/journal/r" -> """{"related":[],"actions":[]}"""
+                                "/api/v1$path/journal/r" -> """{"related":[{"relation":"supports","entry":$linked}],"actions":[]}"""
                                 "/api/v1$path/reflect" -> """{"queued":1}"""
                                 "/api/v1/projects" -> "[]"
                                 "/api/v1/assistants/atlas" -> """{"assistant":{"id":"atlas","name":"Atlas"}}"""
@@ -152,7 +175,46 @@ class AdaptiveIdentityPresentationTest {
             compose.onNodeWithText("Cancel").performClick()
             compose.onNodeWithText("Open source message").performScrollTo().performClick()
             compose.runOnIdle { assertEquals("voice-call/source", source) }
+            compose.onNodeWithTag("identity-related-linked").performScrollTo().performClick()
+            compose.waitUntil(10_000) {
+                model.state.value.detail
+                    ?.id == "linked" &&
+                    !model.state.value.busy
+            }
+            edited.set(true)
             compose.onNodeWithText("Back").performScrollTo().performClick()
+            compose.waitUntil(10_000) {
+                model.state.value.detail
+                    ?.id == "r" &&
+                    !model.state.value.busy
+            }
+            assertEquals(
+                2L,
+                model.state.value.detail
+                    ?.revision,
+            )
+            assertEquals(
+                "A correction made on another device",
+                model.state.value.detail
+                    ?.content,
+            )
+            compose.onNodeWithText("Back").performScrollTo().performClick()
+            compose.onAllNodes(hasScrollAction()).onFirst().performScrollToIndex(0)
+            compose.onNodeWithText("Overview").performClick()
+            paused.set(true)
+            compose.runOnIdle { model.refresh() }
+            compose.waitUntil(10000) {
+                model.state.value.settings
+                    ?.available == false &&
+                    !model.state.value.busy
+            }
+            compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Turn off adaptive identity"))
+            compose.onNodeWithText("Turn off adaptive identity").performClick()
+            compose.waitUntil(10_000) {
+                model.state.value.settings
+                    ?.mode == com.gaiaframework.gaia.core.model.IdentityMode.OFF
+            }
+            assertTrue(consentRemoved.get())
             compose.onAllNodes(hasScrollAction()).onFirst().performScrollToIndex(0)
             compose.onNodeWithContentDescription("Navigate up").performClick()
             compose.runOnIdle { assertTrue(navigatedUp) }
