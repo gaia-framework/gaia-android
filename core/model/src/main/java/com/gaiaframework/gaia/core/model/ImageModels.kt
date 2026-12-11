@@ -81,6 +81,7 @@ data class SavedImageReference(
     val urlExpiresAt: String? = null,
     val editMaskMediaId: String? = null,
     val paintedDraft: PaintedImageDraft? = null,
+    val generationModel: String? = null,
 ) {
     fun runContent(): RunContent = RunContent(type = "image", mediaId = mediaId)
 

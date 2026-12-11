@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,9 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -57,6 +56,7 @@ import com.gaiaframework.gaia.core.ui.SavedImageCard
 fun MediaScreen(
     viewModel: MediaViewModel = hiltViewModel(),
     initialMediaId: String? = null,
+    creation: MediaCreationViewModel? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -67,7 +67,7 @@ fun MediaScreen(
             viewModel.onAction(MediaAction.ExportHandled)
         }
     }
-    MediaLibrary(state, viewModel::onAction)
+    MediaLibrary(state, viewModel::onAction, creation)
     state.openingId?.let { id ->
         OpeningMediaDialog(
             state.previewLoading,
@@ -75,7 +75,8 @@ fun MediaScreen(
             { viewModel.onAction(MediaAction.CloseDetail) },
         )
     }
-    state.selected?.let { MediaDetail(it, state, viewModel::onAction) }
+    state.selected?.let { MediaDetail(it, state, viewModel::onAction, creation) }
+    creation?.let { CreationDialogs(it) { viewModel.onAction(MediaAction.Refresh) } }
     state.pendingDelete?.let { MediaDeleteConfirmation(it, viewModel::onAction) }
 }
 
@@ -115,6 +116,7 @@ private fun MediaDetail(
     item: MediaItem,
     state: MediaUiState,
     onAction: (MediaAction) -> Unit,
+    creation: MediaCreationViewModel?,
 ) {
     if (state.fullscreen && item.type in FULLSCREEN_MEDIA_TYPES) {
         FullscreenMedia(item, state.previewLoading, state.previewError, onClose = { onAction(MediaAction.ToggleFullscreen) })
@@ -123,12 +125,22 @@ private fun MediaDetail(
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = { onAction(MediaAction.CloseDetail) },
-        title = { Text(item.name) },
+        modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(0.94f),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        title = {
+            Text(
+                when (item.type) {
+                    "video" -> stringResource(R.string.media_video_details)
+                    "image" -> stringResource(R.string.media_image_details)
+                    else -> item.name
+                },
+            )
+        },
         text = {
             if (state.previewLoading) {
                 CircularProgressIndicator()
             } else {
-                MediaDetailBody(item, state, onAction, onCopyPrompt = { copyPrompt(context, it) })
+                MediaDetailBody(item, state, onAction, creation, onCopyPrompt = { copyPrompt(context, it) })
             }
         },
         confirmButton = { TextButton(onClick = { onAction(MediaAction.CloseDetail) }) { Text(stringResource(R.string.gaia_media_close)) } },
@@ -140,20 +152,23 @@ private fun MediaDetailBody(
     item: MediaItem,
     state: MediaUiState,
     onAction: (MediaAction) -> Unit,
+    creation: MediaCreationViewModel?,
     onCopyPrompt: (String) -> Unit,
 ) {
     val useForEdit = LocalImageEditDraft.current
+    var measured by remember(item.id) { mutableStateOf<VideoFacts?>(null) }
     GaiaDialogContent {
         ItemFailure(state.itemFailure, onAction)
         state.previewError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        MediaDetailPreview(item, state.items) {
+        MediaDetailPreview(item, state.items, { measured = it }) {
             onAction(MediaAction.CloseDetail)
             useForEdit(item.imageReference())
         }
-        Text(mediaFacts(item), style = MaterialTheme.typography.bodySmall)
+        MediaDetailTools(item, creation, onCopyPrompt)
+        Text(mediaFacts(item, measured), style = MaterialTheme.typography.bodySmall)
         item.prompt?.takeIf(String::isNotBlank)?.let { prompt ->
-            Text(prompt, maxLines = 5)
-            GaiaIconButton(stringResource(R.string.gaia_media_copy_prompt), Icons.Outlined.ContentCopy, { onCopyPrompt(prompt) })
+            Text(prompt)
+            TextButton(onClick = { onCopyPrompt(prompt) }) { Text(stringResource(R.string.gaia_media_copy_prompt)) }
         }
         if (item.type == "video") {
             GaiaIconButton(stringResource(R.string.gaia_media_fullscreen_preview), Icons.Outlined.Fullscreen, {
@@ -186,6 +201,25 @@ private fun MediaDetailBody(
 }
 
 @Composable
+private fun MediaDetailTools(
+    item: MediaItem,
+    creation: MediaCreationViewModel?,
+    onCopyPrompt: (String) -> Unit,
+) {
+    if (creation != null && item.type == "image") {
+        val studio by creation.state.collectAsStateWithLifecycle()
+        if (studio.catalogs["image"].orEmpty().any { it.id == item.generationModel && it.capabilities.supportsLayerEditor }) {
+            TextButton(onClick = { creation.openEditor(item) }) { Text("Edit layers") }
+        }
+    }
+    if (item.type == "video" || item.type == "image") {
+        item.createdAt?.let { Text(mediaDisplayTime(it)) }
+        Text(item.name, style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { onCopyPrompt(item.name) }) { Text(stringResource(R.string.media_copy_filename)) }
+    }
+}
+
+@Composable
 private fun ItemFailure(
     failure: MediaItemFailure?,
     onAction: (MediaAction) -> Unit,
@@ -208,10 +242,11 @@ private fun ItemFailure(
 private fun MediaDetailPreview(
     item: MediaItem,
     collection: List<MediaItem>,
+    onFacts: (VideoFacts) -> Unit,
     onUseForEdit: () -> Unit,
 ) {
     if (item.type == "video") {
-        VideoPlayback(item.previewUrl, Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 620.dp))
+        VideoPlayback(item.previewUrl, Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 620.dp), onFacts)
     } else if (item.type == "image") {
         SavedImageCard(
             item.imageReference(),
@@ -253,16 +288,28 @@ private fun FullscreenMedia(
     }
 }
 
+internal data class VideoFacts(
+    val width: Int,
+    val height: Int,
+    val seconds: Double,
+)
+
 @Composable
-private fun VideoPlayback(
+internal fun VideoPlayback(
     url: String?,
     modifier: Modifier = Modifier,
+    onFacts: (VideoFacts) -> Unit = {},
 ) {
     if (url == null) {
         Box(
             modifier = modifier,
             contentAlignment = Alignment.Center,
         ) { Text(stringResource(R.string.gaia_media_video_preview_unavailable)) }
+        return
+    }
+    var failed by remember(url) { mutableStateOf(false) }
+    if (failed) {
+        TextButton(onClick = { failed = false }) { Text("Video playback unavailable. Retry") }
         return
     }
     var videoView by remember(url) { mutableStateOf<VideoView?>(null) }
@@ -272,18 +319,31 @@ private fun VideoPlayback(
             videoView = null
         }
     }
+    var duration by remember(url) { androidx.compose.runtime.mutableIntStateOf(0) }
     key(url) {
-        AndroidView(
-            factory = { context ->
-                VideoView(context).apply {
-                    setMediaController(MediaController(context).also { it.setAnchorView(this) })
-                    setVideoURI(Uri.parse(url))
-                    setOnPreparedListener { it.isLooping = false }
-                    videoView = this
-                }
-            },
-            modifier = modifier,
-        )
+        Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+            AndroidView(
+                factory = { context ->
+                    VideoView(context).apply {
+                        setVideoURI(Uri.parse(url))
+                        setOnPreparedListener { player ->
+                            duration = player.duration
+                            onFacts(VideoFacts(player.videoWidth, player.videoHeight, player.duration / 1000.0))
+                            player.seekTo(1)
+                        }
+                        setOnErrorListener { _, _, _ ->
+                            failed = true
+                            true
+                        }
+                        videoView = this
+                    }
+                },
+                modifier = Modifier.matchParentSize(),
+            )
+            videoView?.takeIf { duration > 0 }?.let {
+                LibraryVideoControls(it, duration, Modifier.align(Alignment.BottomCenter))
+            }
+        }
     }
 }
 
@@ -332,15 +392,27 @@ private fun MediaDeleteConfirmation(
     )
 }
 
-private fun mediaFacts(item: MediaItem): String =
+private fun mediaFacts(
+    item: MediaItem,
+    measured: VideoFacts? = null,
+): String =
     listOfNotNull(
         item.origin?.replaceFirstChar(Char::uppercase),
-        item.format?.uppercase(),
-        item.width?.let { width -> item.height?.let { "$width×$it" } },
-        item.durationSeconds?.let { "${it.toInt()} seconds" },
+        item.mimeType ?: item.format?.uppercase(),
+        videoDimensions(item, measured),
+        (item.durationSeconds ?: measured?.seconds)?.let { "${(it * 10).toLong() / 10.0} seconds" },
         item.fileSize?.let { "${it / 1024} KB" },
         item.generationModel,
     ).joinToString(" · ")
+
+private fun videoDimensions(
+    item: MediaItem,
+    measured: VideoFacts?,
+): String? {
+    val width = item.width ?: measured?.width ?: return null
+    val height = item.height ?: measured?.height ?: return null
+    return if (width > 0 && height > 0) "$width \u00d7 $height" else null
+}
 
 private fun shareExport(
     context: Context,

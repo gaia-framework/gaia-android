@@ -79,7 +79,7 @@ private fun resolveTrustedGaiaWebRoute(
         path.isBlank() -> GaiaRoute.Chats
         else -> {
             val route =
-                if (path.substringBefore('/') in setOf("watchers", "conversations", "chat")) {
+                if (path.substringBefore('/') in setOf("watchers", "conversations", "chat", "library")) {
                     path +
                         candidate.rawQuery
                             ?.takeIf(String::isNotBlank)
@@ -128,6 +128,15 @@ private fun itemGaiaRoute(route: String): GaiaRoute? =
         route.startsWith("workflow-executions/") -> workflowExecutionRoute(route)
         route.startsWith("watchers") -> watcherRoute(route)
         route.startsWith("identity/") -> route.identityRoute()
+        route.startsWith("library?") ->
+            route
+                .substringAfter('?')
+                .split('&')
+                .firstOrNull { it.startsWith("video=") }
+                ?.substringAfter('=')
+                ?.nativeItemId()
+                ?.let { GaiaRoute.MediaItem(it) }
+                ?: GaiaRoute.Media
         route.startsWith("media/") -> route.substringAfter("media/").nativeItemId()?.let { GaiaRoute.MediaItem(it) }
         route.startsWith("cameras/") -> route.substringAfter("cameras/").nativeItemId()?.let { GaiaRoute.Cameras(it) }
         else -> null

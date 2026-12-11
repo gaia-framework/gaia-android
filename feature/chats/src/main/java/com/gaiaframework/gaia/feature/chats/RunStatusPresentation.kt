@@ -5,6 +5,7 @@ import com.gaiaframework.gaia.core.model.ImageResultProjection
 import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.RunStatus
+import com.gaiaframework.gaia.core.model.generatedVideoIds
 import java.time.Instant
 import java.time.format.DateTimeParseException
 
@@ -109,7 +110,11 @@ private fun RunContent.visible(settings: ChatsUiState): Boolean =
     when (type) {
         "intermediate_text" -> settings.showIntermediateMessages && !text.isNullOrBlank()
         "reasoning_text" -> settings.showReasoning && !text.isNullOrBlank()
-        "tool_invocation" -> settings.showToolInvocations || ImageResultProjection.images(this).isNotEmpty()
+        "tool_invocation" ->
+            settings.showToolInvocations ||
+                hasGeneratedMedia()
         "text" -> !text.isNullOrBlank()
         else -> true
     }
+
+private fun RunContent.hasGeneratedMedia() = ImageResultProjection.images(this).isNotEmpty() || generatedVideoIds().isNotEmpty()

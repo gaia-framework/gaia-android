@@ -34,6 +34,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,7 +53,7 @@ private fun MediaHeader(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier.fillMaxWidth().padding(20.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(stringResource(R.string.gaia_media_media), style = MaterialTheme.typography.headlineMedium)
@@ -70,6 +72,7 @@ private fun MediaHeader(
 internal fun MediaLibrary(
     state: MediaUiState,
     onAction: (MediaAction) -> Unit,
+    creation: MediaCreationViewModel? = null,
 ) {
     LazyVerticalGrid(
         columns = if (state.grid) GridCells.Adaptive(150.dp) else GridCells.Fixed(1),
@@ -80,6 +83,7 @@ internal fun MediaLibrary(
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 MediaHeader(state, onAction)
+                creation?.let { CreationToolbar(it) }
                 MediaLibraryFilters(state, onAction)
             }
         }
@@ -209,8 +213,9 @@ private fun MediaTile(
             style = MaterialTheme.typography.titleSmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp),
         )
+        DetailsButton(item, onAction)
     }
 }
 
@@ -226,9 +231,22 @@ private fun MediaRow(
                 Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(item.type.replaceFirstChar(Char::uppercase))
                 item.createdAt?.let { Text(mediaDisplayTime(it), style = MaterialTheme.typography.bodySmall) }
+                DetailsButton(item, onAction)
             }
         }
     }
+}
+
+@Composable
+private fun DetailsButton(
+    item: MediaItem,
+    onAction: (MediaAction) -> Unit,
+) {
+    val label = stringResource(R.string.media_view_named_details, item.name)
+    TextButton(
+        onClick = { onAction(MediaAction.Select(item)) },
+        modifier = Modifier.semantics { contentDescription = label },
+    ) { Text(stringResource(R.string.media_view_details)) }
 }
 
 @Composable

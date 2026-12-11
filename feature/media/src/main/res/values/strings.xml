@@ -43,4 +43,12 @@
     <string name="media_remove_failed">Couldn’t remove this item from the Library.</string>
     <string name="media_delete_failed">Couldn’t delete this item.</string>
     <string name="media_used_elsewhere">A conversation or run uses this item. You can still remove it from the Library.</string>
+    <string name="media_view_details">View details</string>
+    <string name="media_video_details">Video details</string>
+    <string name="media_image_details">Image details</string>
+    <string name="media_copy_filename">Copy filename</string>
+    <string name="media_pause_playback">Pause video</string>
+    <string name="media_play_playback">Play video</string>
+    <string name="media_seek_playback">Video position</string>
+    <string name="media_view_named_details">View details for %1$s</string>
 </resources>
