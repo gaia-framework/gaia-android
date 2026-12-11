@@ -263,7 +263,7 @@ private fun GaiaRoute.contentWidth() =
         -> 1600.dp
         GaiaRoute.Voice, is GaiaRoute.VoiceCall, is GaiaRoute.Cameras -> 1120.dp
         GaiaRoute.Speech, GaiaRoute.Transcription,
-        GaiaRoute.Notifications, is GaiaRoute.Integrations, GaiaRoute.Memory, is GaiaRoute.Account,
+        GaiaRoute.Notifications, is GaiaRoute.Integrations, GaiaRoute.Memory, is GaiaRoute.Identity, is GaiaRoute.Account,
         GaiaRoute.ApiKeys, GaiaRoute.Tasks, is GaiaRoute.Watchers, is GaiaRoute.Workflows, GaiaRoute.Projects, GaiaRoute.Computers,
         -> 840.dp
         is GaiaRoute.ComputerDesktop -> 1600.dp
@@ -321,7 +321,12 @@ private fun TopLevelRouteContent(
     onConversationDetailChanged: (Boolean) -> Unit,
 ) {
     val chatNavigation =
-        ChatScreenNavigation(openChatLink, onConversationDetailChanged, onOpenDesktop = { openRoute("computer-desktop/$it") })
+        ChatScreenNavigation(
+            openChatLink,
+            onConversationDetailChanged,
+            onOpenDesktop = { openRoute("computer-desktop/$it") },
+            onOpenIdentity = { id, project -> openRoute(identityPath(id, project)) },
+        )
     when (route) {
         GaiaRoute.Home -> HomeScreen(openRoute)
         GaiaRoute.Chats -> ChatsScreen(navigation = chatNavigation)
@@ -368,12 +373,13 @@ private fun MoreRouteContent(
     when (route) {
         GaiaRoute.More -> MoreHubScreen(openRoute, onSignOut)
         GaiaRoute.ApiKeys, is GaiaRoute.Cameras, GaiaRoute.Tasks, is GaiaRoute.Watchers, is GaiaRoute.Workflows, GaiaRoute.Projects,
-        GaiaRoute.Computers, is GaiaRoute.ComputerDesktop,
+        GaiaRoute.Computers, is GaiaRoute.ComputerDesktop, is GaiaRoute.Identity,
         -> PrivateMoreRouteContent(route, openRoute)
         GaiaRoute.Notifications -> NotificationsScreen(openRoute)
         is GaiaRoute.Integrations -> IntegrationsScreen(route.externalReturn)
         GaiaRoute.Devices -> DevicesScreen(openRoute)
-        GaiaRoute.Memory -> MemoryScreen()
+        GaiaRoute.Memory -> MemoryScreen(onOpenIdentity = { openRoute("identity") })
+
         is GaiaRoute.Account ->
             AccountScreen(
                 server.accountCallback,
@@ -381,7 +387,7 @@ private fun MoreRouteContent(
                 externalReturn = route.externalReturn,
                 onOpenApiKeys = { openRoute("api-keys") },
             )
-        else -> SettingsScreen()
+        else -> SettingsScreen(onOpenIdentity = { openRoute("identity") })
     }
 }
 

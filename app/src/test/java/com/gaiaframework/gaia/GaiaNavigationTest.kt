@@ -8,6 +8,15 @@ import org.junit.Test
 
 class GaiaNavigationTest {
     @Test
+    fun identityNavigationPreservesActorAndProject() {
+        assertEquals(GaiaRoute.Identity(), nativeActionRoute(identityPath(null, null)))
+        assertEquals(GaiaRoute.Identity("atlas"), nativeActionRoute(identityPath("atlas", null)))
+        assertEquals(GaiaRoute.Identity(null, "project"), nativeActionRoute(identityPath(null, "project")))
+        assertEquals(GaiaRoute.Identity("atlas", "project"), nativeActionRoute(identityPath("atlas", "project")))
+        assertEquals(GaiaRoute.More, nativeGaiaRoute("identity/atlas/project/extra/segment"))
+    }
+
+    @Test
     fun repeatedWorkflowNotificationsRefreshTheSameExecution() {
         val first = nativeDeepLinkRoute("workflow-executions/run-7", 3)
         val repeated = nativeDeepLinkRoute("workflow-executions/run-7", 4)

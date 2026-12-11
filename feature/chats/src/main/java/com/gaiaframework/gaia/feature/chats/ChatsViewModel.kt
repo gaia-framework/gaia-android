@@ -68,8 +68,10 @@ data class ChatsUiState(
     val runs: List<Run> = emptyList(),
     val assistants: List<Assistant> = emptyList(),
     val selectedConversationId: String? = null,
+    val sourceMessageId: String? = null,
     val computerTarget: ComputerTarget? = null,
     val selectedAssistantId: String? = null,
+    val selectedProjectId: String? = null,
     val assistantDelegationEnabled: Boolean? = null,
     val assistantPolicyLoading: Boolean = false,
     val fresh: Boolean? = null,
@@ -429,7 +431,7 @@ class ChatsViewModel
                         launch.computerId?.let { onAction(ChatsAction.ChooseComputer(ComputerTarget(null, it))) }
                     } else {
                         launch.conversationId?.let { conversationId ->
-                            selectConversation(conversationId, recoverRun = launch.runId == null)
+                            selectConversation(conversationId, recoverRun = launch.runId == null, sourceMessageId = launch.messageId)
                             launch.computerId?.let {
                                 onAction(ChatsAction.ChooseComputer(ComputerTarget(conversationId, it, launch.workspaceId)))
                             }
@@ -584,10 +586,11 @@ class ChatsViewModel
         private fun selectConversation(
             id: String,
             recoverRun: Boolean = true,
+            sourceMessageId: String? = null,
         ) {
             approvalObserver.invalidate()
             selectionGeneration += 1
-            mutableState.update { state -> delegation.restore(selectedConversationState(state, id, restoredDraft)) }
+            mutableState.update { delegation.restore(selectedConversationState(it, id, restoredDraft, sourceMessageId)) }
             runMetadata.refresh(history = true)
             publishActiveConversation()
             loadMessages(id)
@@ -938,10 +941,7 @@ class ChatsViewModel
         }
 
         private fun publishActiveConversation() {
-            val visibleConversationId =
-                mutableState.value.selectedConversationId.takeIf {
-                    visibleScreenOwners.isNotEmpty() && !mutableState.value.showConversationList
-                }
+            val visibleConversationId = mutableState.value.visibleConversationId(visibleScreenOwners.isNotEmpty())
             activeConversation.setActive(visibleConversationId)
             runMetadata.show(visibleConversationId)
         }
@@ -1010,12 +1010,15 @@ private fun selectedConversationState(
     state: ChatsUiState,
     id: String,
     draft: ChatDraft,
+    sourceMessageId: String?,
 ): ChatsUiState {
     val summary = state.conversations.firstOrNull { it.id == id }
 
     return state.copy(
         selectedConversationId = id,
+        sourceMessageId = sourceMessageId,
         selectedAssistantId = summary?.assistantId,
+        selectedProjectId = summary?.projectId,
         assistantDelegationEnabled = null,
         assistantPolicyLoading = false,
         fresh = summary?.fresh,
@@ -1083,6 +1086,7 @@ internal fun optimisticRunState(
         runs = retained.runs + (started.run ?: Run(started.runId, started.conversation.id, RunStatus.QUEUED)),
         selectedConversationId = started.conversation.id,
         selectedAssistantId = started.conversation.assistantId,
+        selectedProjectId = started.conversation.projectId,
         fresh = started.conversation.fresh,
         delegationEnabled = started.conversation.delegationEnabled,
         assistantDelegationEnabled = null,

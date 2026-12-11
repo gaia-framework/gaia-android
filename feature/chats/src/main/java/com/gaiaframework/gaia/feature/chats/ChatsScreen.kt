@@ -106,6 +106,7 @@ fun ChatsScreen(
                     linkHandler,
                     viewModel::onAction,
                     navigation.onOpenDesktop,
+                    navigation.onOpenIdentity,
                 )
             }
         }

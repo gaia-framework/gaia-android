@@ -15,6 +15,14 @@ class ChatLaunchParserTest {
     }
 
     @Test
+    fun `identity citation preserves both chat and source message`() {
+        val launch = ChatLaunchParser.parse("chat/conversation-1?messageId=source%3A2")
+
+        assertEquals("conversation-1", launch.conversationId)
+        assertEquals("source:2", launch.messageId)
+    }
+
+    @Test
     fun `camera shortcut opens a new camera chat`() {
         val launch = ChatLaunchParser.parse("chat/camera")
 

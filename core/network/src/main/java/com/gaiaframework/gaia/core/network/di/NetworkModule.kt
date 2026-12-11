@@ -12,6 +12,7 @@ import com.gaiaframework.gaia.core.network.ConnectedDeviceApi
 import com.gaiaframework.gaia.core.network.GaiaApi
 import com.gaiaframework.gaia.core.network.GoogleIdentityApi
 import com.gaiaframework.gaia.core.network.GoogleIntegrationApi
+import com.gaiaframework.gaia.core.network.IdentityApi
 import com.gaiaframework.gaia.core.network.ImageCatalogApi
 import com.gaiaframework.gaia.core.network.IntegrationApi
 import com.gaiaframework.gaia.core.network.McpApi
@@ -266,6 +267,17 @@ object ProjectsApiProviders {
         @AuthenticatedHttpClient client: OkHttpClient,
         sessions: SessionManager,
     ): ProjectsApi = sessionRetrofit(retrofit, client, sessions).create(ProjectsApi::class.java)
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object IdentityApiProvider {
+    @Provides
+    fun identityApi(
+        retrofit: Retrofit,
+        @AuthenticatedHttpClient client: OkHttpClient,
+        sessions: SessionManager,
+    ): IdentityApi = sessionRetrofit(retrofit, client, sessions).create(IdentityApi::class.java)
 }
 
 private fun sessionRetrofit(

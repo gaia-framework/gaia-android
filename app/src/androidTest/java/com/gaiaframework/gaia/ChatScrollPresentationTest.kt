@@ -26,6 +26,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
+import com.gaiaframework.gaia.core.ui.ChatTimelinePosition
 import com.gaiaframework.gaia.core.ui.ChatTimelineViewport
 import com.gaiaframework.gaia.core.ui.ReasoningDetails
 import org.junit.Assert.assertEquals
@@ -36,6 +37,34 @@ import org.junit.Test
 class ChatScrollPresentationTest {
     @get:Rule val compose = createComposeRule()
     private val latest = "Scroll to latest message"
+
+    @Test fun citationWaitsForLoadedHistoryAndKeepsAnOlderMessageVisible() {
+        var ready by mutableStateOf(false)
+        var count by mutableIntStateOf(60)
+        compose.setContent {
+            GaiaTheme {
+                ChatTimelineViewport(
+                    "chat",
+                    ready,
+                    Modifier.height(300.dp),
+                    position = ChatTimelinePosition(anchorIndex = 4.takeIf { ready }, anchorKey = "message-4"),
+                ) {
+                    if (ready) {
+                        items(count) { Text("Message $it", Modifier.height(68.dp)) }
+                    } else {
+                        item { Text("Loading messages") }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Loading messages").assertIsDisplayed()
+        compose.runOnIdle { ready = true }
+        compose.onNodeWithText("Message 4").assertIsDisplayed()
+        compose.runOnIdle { count += 2 }
+        compose.onNodeWithText("Message 4").assertIsDisplayed()
+        compose.onNodeWithContentDescription(latest).performClick()
+        compose.onNodeWithText("Message 61").assertIsDisplayed()
+    }
 
     @Test fun incomingMessagesPreserveReadingPositionAndArrowReturnsToEnd() {
         var count by mutableIntStateOf(30)
@@ -139,7 +168,12 @@ class ChatScrollPresentationTest {
         var request by mutableIntStateOf(0)
         compose.setContent {
             GaiaTheme {
-                ChatTimelineViewport("chat", true, Modifier.width(320.dp).height(360.dp).testTag("timeline"), request) {
+                ChatTimelineViewport(
+                    "chat",
+                    true,
+                    Modifier.width(320.dp).height(360.dp).testTag("timeline"),
+                    ChatTimelinePosition(request),
+                ) {
                     items(30, key = { it }) { Text("History $it", Modifier.height(72.dp).testTag("history-$it")) }
                     item { Text("Latest") }
                 }

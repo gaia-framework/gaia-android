@@ -44,23 +44,29 @@ import kotlinx.coroutines.launch
 /** Disclosures pause following before changing the height of visible content. */
 internal val LocalChatContentInteraction = staticCompositionLocalOf<() -> Unit> { {} }
 
+data class ChatTimelinePosition(
+    val latestRequest: Int = 0,
+    val anchorKey: String? = null,
+    val anchorIndex: Int? = null,
+)
+
 /** Follows streaming until the reader scrolls back; the end anchor handles oversized messages. */
 @Composable
 fun ChatTimelineViewport(
     conversationKey: String?,
     ready: Boolean,
     modifier: Modifier = Modifier,
-    latestRequest: Int = 0,
+    position: ChatTimelinePosition = ChatTimelinePosition(),
     content: LazyListScope.() -> Unit,
 ) {
-    key(conversationKey) { TimelineViewport(ready, modifier, latestRequest, content) }
+    key(conversationKey) { TimelineViewport(ready, modifier, position, content) }
 }
 
 @Composable
 private fun TimelineViewport(
     ready: Boolean,
     modifier: Modifier,
-    latestRequest: Int,
+    position: ChatTimelinePosition,
     content: LazyListScope.() -> Unit,
 ) {
     val list = rememberLazyListState()
@@ -69,6 +75,7 @@ private fun TimelineViewport(
     val following = rememberSaveable { mutableStateOf(true) }
     val resumeAfterUserScroll = remember { mutableStateOf(false) }
     val follow = remember { TimelineFollowing(following, resumeAfterUserScroll) }
+    FocusTimelineCitation(list, ready, position, following)
     val scope = rememberCoroutineScope()
     val scrollIntent =
         remember {
@@ -86,7 +93,7 @@ private fun TimelineViewport(
             }
         }
     val nearBottom = with(LocalDensity.current) { 48.dp.roundToPx() }
-    FollowTimeline(list, ready, follow, latestRequest, nearBottom)
+    FollowTimeline(list, ready, follow, position.latestRequest, nearBottom)
     Box(modifier) {
         CompositionLocalProvider(LocalChatContentInteraction provides { following.value = false }) {
             LazyColumn(
@@ -110,6 +117,25 @@ private fun TimelineViewport(
                     scope.launch { list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1) }
                 })
             }
+        }
+    }
+}
+
+@Composable
+private fun FocusTimelineCitation(
+    list: LazyListState,
+    ready: Boolean,
+    position: ChatTimelinePosition,
+    following: MutableState<Boolean>,
+) {
+    var applied by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(ready, position.anchorKey, position.anchorIndex) {
+        val key = position.anchorKey ?: return@LaunchedEffect
+        val index = position.anchorIndex ?: return@LaunchedEffect
+        if (ready && applied != key) {
+            following.value = false
+            list.scrollToItem(index)
+            applied = key
         }
     }
 }

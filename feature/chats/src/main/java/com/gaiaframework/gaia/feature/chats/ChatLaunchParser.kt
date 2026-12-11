@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets
 internal data class ChatLaunch(
     val newChat: Boolean = false,
     val conversationId: String? = null,
+    val messageId: String? = null,
     val prompt: String = "",
     val assistantId: String? = null,
     val openCamera: Boolean = false,
@@ -33,6 +34,7 @@ internal object ChatLaunchParser {
             path.startsWith("chat/") ->
                 ChatLaunch(
                     conversationId = path.substringAfter("chat/").takeIf(String::isNotBlank),
+                    messageId = values["messageId"]?.takeIf(String::isNotBlank),
                     runId = values["runId"],
                     approvalRequestId = values["approvalRequestId"],
                     computerId = values["computerId"],

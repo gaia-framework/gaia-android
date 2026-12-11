@@ -7,6 +7,7 @@ import com.gaiaframework.gaia.core.data.features.NetworkAccountSecurityRepositor
 import com.gaiaframework.gaia.core.data.features.NetworkAssistantRepository
 import com.gaiaframework.gaia.core.data.features.NetworkAuthorizationSessionRepository
 import com.gaiaframework.gaia.core.data.features.NetworkConnectedDeviceRepository
+import com.gaiaframework.gaia.core.data.features.NetworkIdentityRepository
 import com.gaiaframework.gaia.core.data.features.NetworkIntegrationRepository
 import com.gaiaframework.gaia.core.data.features.NetworkMcpRepository
 import com.gaiaframework.gaia.core.data.features.NetworkMediaRepository
@@ -35,6 +36,7 @@ import com.gaiaframework.gaia.core.domain.features.AccountSecurityRepository
 import com.gaiaframework.gaia.core.domain.features.AssistantRepository
 import com.gaiaframework.gaia.core.domain.features.AuthorizationSessionRepository
 import com.gaiaframework.gaia.core.domain.features.ConnectedDeviceRepository
+import com.gaiaframework.gaia.core.domain.features.IdentityRepository
 import com.gaiaframework.gaia.core.domain.features.IntegrationRepository
 import com.gaiaframework.gaia.core.domain.features.McpRepository
 import com.gaiaframework.gaia.core.domain.features.MediaRepository
@@ -67,6 +69,13 @@ abstract class ScheduledTaskDataModule {
 
     @Binds
     abstract fun bindScheduledTaskRepository(implementation: NetworkScheduledTaskRepository): ScheduledTaskRepository
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class IdentityDataModule {
+    @Binds
+    abstract fun bindIdentityRepository(implementation: NetworkIdentityRepository): IdentityRepository
 }
 
 @Module
