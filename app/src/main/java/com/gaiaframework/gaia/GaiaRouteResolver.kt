@@ -128,15 +128,7 @@ private fun itemGaiaRoute(route: String): GaiaRoute? =
         route.startsWith("workflow-executions/") -> workflowExecutionRoute(route)
         route.startsWith("watchers") -> watcherRoute(route)
         route.startsWith("identity/") -> route.identityRoute()
-        route.startsWith("library?") ->
-            route
-                .substringAfter('?')
-                .split('&')
-                .firstOrNull { it.startsWith("video=") }
-                ?.substringAfter('=')
-                ?.nativeItemId()
-                ?.let { GaiaRoute.MediaItem(it) }
-                ?: GaiaRoute.Media
+        route.startsWith("library?") -> route.libraryRoute()
         route.startsWith("media/") -> route.substringAfter("media/").nativeItemId()?.let { GaiaRoute.MediaItem(it) }
         route.startsWith("cameras/") -> route.substringAfter("cameras/").nativeItemId()?.let { GaiaRoute.Cameras(it) }
         else -> null
@@ -149,6 +141,15 @@ internal fun identityPath(
     projectId: String?,
 ): String =
     if (projectId != null) "identity/${assistantId ?: "@me"}/project/$projectId" else assistantId?.let { "identity/$it" } ?: "identity"
+
+private fun String.libraryRoute(): GaiaRoute =
+    substringAfter('?')
+        .split('&')
+        .firstOrNull { it.startsWith("video=") }
+        ?.substringAfter('=')
+        ?.nativeItemId()
+        ?.let { GaiaRoute.MediaItem(it) }
+        ?: GaiaRoute.Media
 
 private fun String.identityRoute(): GaiaRoute.Identity? {
     val path = substringAfter("identity/")
