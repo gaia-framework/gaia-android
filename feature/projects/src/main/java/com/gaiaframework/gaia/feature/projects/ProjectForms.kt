@@ -2,8 +2,8 @@ package com.gaiaframework.gaia.feature.projects
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -76,7 +76,7 @@ internal fun ProjectDialogDraft.ChoiceDialog(
             LazyColumn {
                 item {
                     Text(
-                        "Future messages use this project’s context. Existing messages stay in the chat."
+                        "Future messages use this project’s context. Existing messages stay in the chat.",
                     )
                 }
                 if (choices.isEmpty()) item { Text("No available chats.") }
@@ -148,7 +148,7 @@ internal fun ProjectDialogDraft.ProjectEditor(
                     label = { Text("Project instructions") },
                     enabled = !state.busy,
                 )
-                if (project == null)
+                if (project?.memoryMode != "project-only") {
                     Choice(
                         "Memory",
                         mode,
@@ -157,11 +157,17 @@ internal fun ProjectDialogDraft.ProjectEditor(
                     ) {
                         mode = it
                     }
+                }
                 Text(
-                    if (mode == "project-only")
-                        "Only this project's memories, history and Knowledge are eligible."
-                    else "Personal and Default-project context is eligible."
+                    if (mode == "project-only") {
+                        "Only this project's memories, identity journal, history and Knowledge are eligible."
+                    } else {
+                        "Personal and Default-project context is eligible."
+                    },
                 )
+                if (project != null && project.memoryMode != mode) {
+                    Text("Saving makes this project permanently project-only.")
+                }
                 Choice(
                     "Default Assistant",
                     assistant,
@@ -212,9 +218,11 @@ internal fun ProjectDialogDraft.ProjectChatDialog(
                 ) {
                     assistant = it
                 }
-                if (chosen == null)
+                if (chosen == null) {
                     Choice("Model", model, state.models.map { it.id to it.name }, enabled = !state.busy) { model = it }
-                else Text(chosen.name + " · " + modelId)
+                } else {
+                    Text(chosen.name + " · " + modelId)
+                }
             }
         },
         confirmButton = {
@@ -229,8 +237,11 @@ internal fun ProjectDialogDraft.ProjectChatDialog(
 }
 
 @Composable
-private fun ProjectManagementActions(project: Project, enabled: Boolean, action: (String) -> Unit) {
-
+private fun ProjectManagementActions(
+    project: Project,
+    enabled: Boolean,
+    action: (String) -> Unit,
+) {
     TextButton(enabled = enabled, onClick = { action("pin") }) {
         Text(if (project.pinned) "Unpin project" else "Pin project")
     }

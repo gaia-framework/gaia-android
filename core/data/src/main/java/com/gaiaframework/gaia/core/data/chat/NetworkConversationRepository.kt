@@ -114,6 +114,7 @@ class NetworkConversationRepository
                 instructions = instructions,
                 assistantId = assistantId,
                 fresh = fresh,
+                projectId = projectId,
                 delegationEnabled = delegation?.enabled == true,
                 reasoningEffort = (settings?.get("reasoningEffort") as? JsonPrimitive)?.contentOrNull,
                 llmSettings = settings,

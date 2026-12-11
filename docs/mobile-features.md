@@ -142,6 +142,18 @@ The editor keeps unfinished strokes when the phone rotates. The selection stays 
 
 If a saved image takes too long to load, the app shows “Image unavailable.” Reopen the conversation to try again.
 
+### GAIA identity
+
+Open **More → Settings → GAIA identity** to review your built-in GAIA. You can also open it from **Memory**. For a named Assistant, open its details and select **View identity**. Chat options open the participating identity and preselect the chat’s project. Use the back arrow to return to the screen that opened it.
+
+**Off** keeps retained entries available for management. If the server temporarily disables identity, you can still turn off a previously enabled mode. **Recall only** pauses new learning. **Recall and form new memories** allows eligible future interactions to contribute to the active identity. Fresh chats and calls skip adaptive recall and learning.
+
+On wider windows the overview places current tendencies beside identity settings. Journal entries use two columns, and the evidence view keeps a readable width. Compact windows and larger font settings use a single column. The overview shows the latest reflection and current tendencies. Select a project for its profile or choose the general profile across eligible destinations. In **Journal**, filter entries by destination, kind, author, status, date or search text. Open an entry to read its supporting experience, linked entries with their relationship, see actions and their outcomes, inspect who recorded each version, open the cited message in its conversation, or correct, pin, retire or forget it. Before **Forget** or **Reset entire journal**, a preview shows how many journal entries, dependent entries and shared lessons are affected and names the affected tendencies. The overview reports the reflection worker’s last heartbeat and age of pending work. Reset applies across all destinations for the selected identity. **Reflect now** prioritizes already eligible work in Personal or the selected project.
+
+Open **Changes** for a dated list of promoted and withdrawn tendencies. A named Assistant’s current lesson can be shared with built-in GAIA after reviewing its exact text and destination. Project lessons stay in their original project.
+
+You can tighten an existing default project in **Project settings → Memory → Project-only**. Saving permanently keeps that project’s learned identity, conversation context and memories inside its own boundary. GAIA checks the project revision before saving, so simultaneous edits must be refreshed.
+
 ### Fresh chats
 
 Open conversation settings to choose **Fresh chat** or **Use memory**. For a new chat you can also use the account default. In **Memory → Chat preferences**, the Fresh default and background-learning switches operate independently. Under **Learned memories**, select Personal or a project and tap **Organize now**. Open **Review learned memories** to inspect evidence and actions. Forgetting an item requires confirmation. Search and manage explicitly saved items below. Fresh keeps the transcript. Switching it off lets recall index that conversation again. With **Learn from future conversations** enabled, a new regular voice call can learn from caller speech. Fresh calls are excluded.

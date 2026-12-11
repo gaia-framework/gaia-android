@@ -115,8 +115,10 @@ internal object ChatActionReducer {
 
         return state.copy(
             selectedConversationId = null,
+            sourceMessageId = null,
             computerTarget = null,
             selectedAssistantId = launch.assistantId,
+            selectedProjectId = null,
             assistantDelegationEnabled = null,
             assistantPolicyLoading = launch.assistantId != null,
             fresh = null,

@@ -52,6 +52,7 @@ import com.gaiaframework.gaia.core.model.Assistant
 import com.gaiaframework.gaia.core.model.ImageToolPolicy
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionState
+import com.gaiaframework.gaia.core.ui.ChatTimelinePosition
 import com.gaiaframework.gaia.core.ui.ChatTimelineViewport
 import com.gaiaframework.gaia.core.ui.GaiaChoice
 import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
@@ -75,6 +76,7 @@ internal fun ConversationDetailPane(
     onOpenLink: (String) -> Unit,
     onAction: (ChatsAction) -> Unit,
     onOpenDesktop: ((String) -> Unit)? = null,
+    onOpenIdentity: ((String?, String?) -> Unit)? = null,
 ) {
     var latestRequest by rememberSaveable(state.selectedConversationId) { mutableStateOf(0) }
     val voiceSession = voice.session
@@ -115,7 +117,7 @@ internal fun ConversationDetailPane(
     }
 
     if (showConfiguration) {
-        ChatConfigurationDialog(state, onDismiss = { showConfiguration = false }, onAction = onAction)
+        ChatConfigurationDialog(state, onDismiss = { showConfiguration = false }, onAction = onAction, onOpenIdentity = onOpenIdentity)
     }
 
     if (showVoiceConfiguration) {
@@ -189,10 +191,12 @@ fun ConversationTimeline(
     onAction: (ChatsAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val rows = state.timeline()
+    val citedIndex = rows.citedIndex(state.sourceMessageId)
     ChatTimelineViewport(
         conversationKey = state.selectedConversationId,
         ready = !state.isLoadingMessages,
-        latestRequest = latestRequest,
+        position = ChatTimelinePosition(latestRequest, state.sourceMessageId, citedIndex),
         modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp),
     ) {
         if (state.isLoadingMessages) item { LoadingMessages() }
@@ -200,7 +204,8 @@ fun ConversationTimeline(
             item { NewChatIntro(state) }
         }
 
-        messageItems(state, onOpenLink, onAction)
+        messageItems(state, rows, onOpenLink, onAction)
+        missingCitation(state, citedIndex)
 
         val unanchored = state.unanchoredSubagentParents()
         items(unanchored.size, key = { "unanchored-subagents:${unanchored[it]}" }) { index ->
@@ -220,15 +225,16 @@ fun ConversationTimeline(
 
 private fun LazyListScope.messageItems(
     state: ChatsUiState,
+    rows: List<ChatTimelineRow>,
     onOpenLink: (String) -> Unit,
     onAction: (ChatsAction) -> Unit,
 ) {
-    val rows = state.timeline()
     val anchors =
         if (state.showRunStatusAndDuration) runStatusAnchors(rows, state.runs, state) else RunStatusAnchors(emptyMap(), emptyList())
     items(rows.size, key = { rows[it].key }) { index ->
         val run = anchors.rows[rows[index].key]
         Column(Modifier.padding(top = if (run == null) 4.dp else 0.dp)) {
+            CitationLabel(state.sourceMessageId, rows[index].message.id)
             run?.let {
                 RunStatusRow(
                     it,
@@ -458,6 +464,7 @@ private fun ChatError(
 internal fun ChatConfigurationDialog(
     state: ChatsUiState,
     onDismiss: () -> Unit,
+    onOpenIdentity: ((String?, String?) -> Unit)? = null,
     onAction: (ChatsAction) -> Unit,
 ) {
     AlertDialog(
@@ -487,6 +494,7 @@ internal fun ChatConfigurationDialog(
                     label = stringResource(R.string.gaia_chats_instructions),
                 )
                 Text("Assistant", style = MaterialTheme.typography.labelLarge)
+                if (onOpenIdentity != null) IdentityShortcut(state, onDismiss, onOpenIdentity)
                 Text("Memory", style = MaterialTheme.typography.labelLarge)
                 for ((label, value) in listOf("Use account default" to null, "Fresh chat" to true, "Use memory" to false)) {
                     if (value != null || state.selectedConversationId == null) {
@@ -517,6 +525,21 @@ internal fun ChatConfigurationDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.gaia_chats_done)) } },
     )
+}
+
+@Composable
+private fun IdentityShortcut(
+    state: ChatsUiState,
+    dismiss: () -> Unit,
+    open: (String?, String?) -> Unit,
+) {
+    val assistant = state.assistants.firstOrNull { it.id == state.selectedAssistantId }
+    val name = assistant?.name ?: if (state.selectedAssistantId == null) "GAIA" else "Assistant"
+    TextButton(onClick = {
+        dismiss()
+        open(state.selectedAssistantId, state.selectedProjectId)
+    }) { Text("View $name identity") }
+    if (state.fresh == true) Text("This Fresh chat does not use or contribute to the journal.")
 }
 
 @Composable

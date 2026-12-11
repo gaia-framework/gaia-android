@@ -4,6 +4,7 @@ import java.net.URI
 
 private val EXACT_ROUTES =
     mapOf(
+        "identity" to GaiaRoute.Identity(),
         "home" to GaiaRoute.Home,
         "chats" to GaiaRoute.Chats,
         "chat" to GaiaRoute.Chats,
@@ -39,6 +40,7 @@ private val EXACT_ROUTES =
 private val SETTINGS_ROUTES =
     mapOf(
         "" to GaiaRoute.Settings,
+        "identity" to GaiaRoute.Identity(),
         "profile" to GaiaRoute.Settings,
         "general" to GaiaRoute.Settings,
         "personalization" to GaiaRoute.Settings,
@@ -113,6 +115,7 @@ private fun detailGaiaRoute(route: String): GaiaRoute? =
     when {
         route.isBlank() -> GaiaRoute.Home
         route.startsWith("computer-desktop/") -> route.toComputerDesktopRoute()
+
         route.startsWith("chat/") -> GaiaRoute.Chat(route)
         route.startsWith("conversations/") -> route.toConversationGaiaRoute()
         route.startsWith("connected-devices/") -> GaiaRoute.Devices
@@ -124,12 +127,27 @@ private fun itemGaiaRoute(route: String): GaiaRoute? =
     when {
         route.startsWith("workflow-executions/") -> workflowExecutionRoute(route)
         route.startsWith("watchers") -> watcherRoute(route)
+        route.startsWith("identity/") -> route.identityRoute()
         route.startsWith("media/") -> route.substringAfter("media/").nativeItemId()?.let { GaiaRoute.MediaItem(it) }
         route.startsWith("cameras/") -> route.substringAfter("cameras/").nativeItemId()?.let { GaiaRoute.Cameras(it) }
         else -> null
     }
 
 private val watcherCheckPath = Regex("watchers/([A-Za-z0-9_:-][A-Za-z0-9._:-]{0,159})/checks/([A-Za-z0-9_:-][A-Za-z0-9._:-]{0,159})")
+
+internal fun identityPath(
+    assistantId: String?,
+    projectId: String?,
+): String =
+    if (projectId != null) "identity/${assistantId ?: "@me"}/project/$projectId" else assistantId?.let { "identity/$it" } ?: "identity"
+
+private fun String.identityRoute(): GaiaRoute.Identity? {
+    val path = substringAfter("identity/")
+    if (!path.contains('/')) return path.nativeItemId()?.let { GaiaRoute.Identity(it) }
+    val owner = path.substringBefore("/project/")
+    val project = path.substringAfter("/project/", "").nativeItemId() ?: return null
+    return if (owner == "@me") GaiaRoute.Identity(projectId = project) else owner.nativeItemId()?.let { GaiaRoute.Identity(it, project) }
+}
 
 private fun watcherRoute(route: String): GaiaRoute.Watchers? {
     if (route.startsWith("watchers?watcher=")) {
