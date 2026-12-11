@@ -78,10 +78,11 @@ internal fun LibraryVideoControls(
                 view.seekTo(position)
                 seeking = false
             },
-            modifier = Modifier.weight(1f).semantics {
-                contentDescription = seekLabel
-                stateDescription = seekState
-            },
+            modifier =
+                Modifier.weight(1f).semantics {
+                    contentDescription = seekLabel
+                    stateDescription = seekState
+                },
             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White),
         )
         Text("$elapsed / $total", color = Color.White, style = MaterialTheme.typography.labelSmall)
