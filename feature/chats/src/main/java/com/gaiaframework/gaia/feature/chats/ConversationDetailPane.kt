@@ -464,8 +464,8 @@ private fun ChatError(
 internal fun ChatConfigurationDialog(
     state: ChatsUiState,
     onDismiss: () -> Unit,
-    onAction: (ChatsAction) -> Unit,
     onOpenIdentity: ((String?, String?) -> Unit)? = null,
+    onAction: (ChatsAction) -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
