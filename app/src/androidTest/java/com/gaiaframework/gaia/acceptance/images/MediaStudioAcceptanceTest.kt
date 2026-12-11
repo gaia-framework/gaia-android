@@ -34,6 +34,7 @@ import com.gaiaframework.gaia.core.model.MediaPage
 import com.gaiaframework.gaia.core.ui.LayerCanvas
 import com.gaiaframework.gaia.core.ui.LayerInput
 import com.gaiaframework.gaia.core.ui.LocalImageMediaRepository
+import com.gaiaframework.gaia.core.ui.supportsLayerEditor
 import com.gaiaframework.gaia.feature.media.MediaCreationViewModel
 import com.gaiaframework.gaia.feature.media.MediaScreen
 import com.gaiaframework.gaia.feature.media.MediaViewModel
@@ -129,7 +130,7 @@ class MediaStudioAcceptanceTest {
                 MaterialTheme { LayerCanvas(LayerInput("fixture", "scene.png", document, "{}"), {}, { dirty = it }, { _, _ -> }) }
             }
         }
-        if (WebView.getCurrentWebViewPackage() == null) {
+        if (!supportsLayerEditor()) {
             compose.onNodeWithText("Update Android System WebView to use the layer editor.").assertExists()
             return
         }

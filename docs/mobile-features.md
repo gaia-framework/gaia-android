@@ -166,6 +166,9 @@ types and output settings. Upload PNG, JPEG or WebP images up to 20 MB each. You
 each image before saving it and reuse saved media as a reference. A video render continues
 when you navigate within the signed-in app and creates a notification when it finishes.
 
+On phones, use **Filters and sort** beside the search field to narrow the library or change its order.
+Videos show a play icon. For generated media with storage filenames, cards show the prompt or the media type and date.
+
 Choose **View details** on an item to see its filename, generation prompt and available
 media metadata. Tap an image to open the zoomable viewer. Videos have play, pause and
 scrubbing controls inside the preview.

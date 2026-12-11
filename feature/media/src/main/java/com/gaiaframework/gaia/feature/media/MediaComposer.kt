@@ -9,11 +9,20 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,9 +30,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
@@ -43,9 +56,14 @@ internal fun CreationToolbar(vm: MediaCreationViewModel) {
                 if (kind in state.catalogFailures) {
                     TextButton(onClick = { vm.discover(kind) }) { Text("Retry " + kind + " models") }
                 } else if (!state.catalogs[kind].isNullOrEmpty()) {
-                    FilledTonalButton(onClick = { vm.open(kind) }, enabled = !state.busy && !state.savingUploads) { Text("Create " + kind) }
+                    FilledTonalButton(onClick = { vm.open(kind) }, enabled = !state.busy && !state.savingUploads) {
+                        Icon(if (kind == "image") Icons.Outlined.PhotoLibrary else Icons.Outlined.Videocam, null, Modifier.size(18.dp))
+                        Text("Create " + kind, Modifier.padding(start = 7.dp))
+                    }
                 }
             }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = upload, enabled = !state.savingUploads) { Text("Upload images") }
             PasteMediaImages(!state.savingUploads) { vm.chooseUploads(it, false) }
         }
@@ -83,6 +101,8 @@ private fun CreationDialog(
     val kind = state.kind ?: return
     AlertDialog(
         onDismissRequest = vm::closeComposer,
+        modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(0.94f),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = { Text("Create " + kind) },
         text = {
             GaiaDialogContent {
@@ -112,15 +132,17 @@ private fun CreationFields(
     draft: GenerationDraft,
     vm: MediaCreationViewModel,
 ) {
-    ModelPicker(kind, state, draft, vm)
-    if (kind == "image") ImageForm(draft, vm::change) else VideoForm(draft, vm::change)
-    if ((kind == "video" || draft.imageOperation) && draft.referencePickerAvailable) {
-        SourcePicker(state, draft, vm)
-    }
     if (draft.mode != "upscale" && !(draft.mode == "cutout" && draft.model.id.startsWith("ideogram/"))) {
         OutlinedTextField(draft.prompt, { vm.change(draft.copy(prompt = it)) }, label = {
             Text(if (draft.imageOperation) "Instructions (optional)" else "Prompt")
-        }, modifier = Modifier.fillMaxWidth())
+        }, minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth())
+    }
+    SectionHeading(stringResource(R.string.media_generation_settings))
+    ModelPicker(kind, state, draft, vm)
+    if (kind == "image") ImageForm(draft, vm::change) else VideoForm(draft, vm::change)
+    if ((kind == "video" || draft.imageOperation) && draft.referencePickerAvailable) {
+        SectionHeading(stringResource(R.string.media_references))
+        SourcePicker(state, draft, vm)
     }
 }
 
@@ -252,15 +274,25 @@ private fun SourcePicker(
     val upload = uploadPicker { vm.chooseUploads(it, true) }
     val options = state.library.filter(draft::canAdd)
     if (options.isNotEmpty()) {
-        GaiaChoicePicker("Saved media", "", options.map { GaiaChoice(it.id, it.name, it.type) }) { id ->
+        val choices =
+            options.map { item ->
+                val title = item.libraryTitle()
+                val detail = if (title == item.name) item.type else item.type + " · " + item.name
+                GaiaChoice(item.id, title, detail)
+            }
+        GaiaChoicePicker("Saved media", "", choices) { id ->
             vm.change(draft.add(options.first { it.id == id }))
         }
     }
     if (state.more != null || state.message == "Could not load saved media.") {
         TextButton(onClick = { vm.loadLibrary(state.more != null) }, enabled = !state.loadingLibrary) { Text("Load more saved media") }
     }
-    if (draft.canAdd("image")) TextButton(onClick = upload, enabled = !state.savingUploads) { Text("Upload reference images") }
-    if (draft.canAdd("image")) PasteMediaImages(!state.savingUploads) { vm.chooseUploads(it, true) }
+    if (draft.canAdd("image")) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = upload, enabled = !state.savingUploads) { Text("Upload reference images") }
+            PasteMediaImages(!state.savingUploads) { vm.chooseUploads(it, true) }
+        }
+    }
     draft.caps.referenceLimits?.maxClipSeconds?.let {
         Text(
             if (draft.caps.referenceLimits?.clipLimitPerReference ==
@@ -281,26 +313,22 @@ private fun SelectedSources(
     vm: MediaCreationViewModel,
 ) {
     draft.sources.forEachIndexed { index, source ->
-        Text(source.item.name)
-        if (source.item.type == "image") MediaPreview(source.item, Modifier.fillMaxWidth().height(92.dp))
-        if (draft.frames && !draft.caps.singleFrame) {
-            SelectValue("Frame role", source.role, listOf("firstFrame", "lastFrame")) { role ->
-                vm.change(draft.copy(sources = draft.sources.mapIndexed { i, s -> if (i == index) s.copy(role = role) else s }))
+        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (source.item.type == "image") MediaPreview(source.item, Modifier.size(64.dp))
+                    Text(source.item.libraryTitle(), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                }
+                if (draft.frames && !draft.caps.singleFrame) {
+                    SelectValue("Frame role", source.role, listOf("firstFrame", "lastFrame")) { role ->
+                        vm.change(draft.copy(sources = draft.sources.mapIndexed { i, s -> if (i == index) s.copy(role = role) else s }))
+                    }
+                }
+                TextButton(onClick = { vm.change(draft.copy(sources = draft.sources.filterIndexed { i, _ -> i != index })) }) {
+                    Text("Remove reference")
+                }
             }
         }
-        TextButton(onClick = {
-            vm.change(
-                draft.copy(
-                    sources =
-                        draft.sources.filterIndexed {
-                            i,
-                            _,
-                            ->
-                            i != index
-                        },
-                ),
-            )
-        }) { Text("Remove reference") }
     }
 }
 
@@ -331,28 +359,46 @@ private fun UploadDialog(
 ) {
     AlertDialog(
         onDismissRequest = vm::dismissUploads,
+        modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(0.94f),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = { Text("Upload images") },
         text = {
             GaiaDialogContent {
+                SectionHeading(pluralStringResource(R.plurals.media_selected_images, state.uploads.size, state.uploads.size))
                 state.uploads.forEachIndexed { index, file ->
-                    AsyncImage(
-                        ImageRequest
-                            .Builder(
-                                LocalContext.current,
-                            ).data(
-                                Uri.parse(file.uri),
-                            ).diskCachePolicy(CachePolicy.DISABLED)
-                            .memoryCachePolicy(CachePolicy.DISABLED)
-                            .build(),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxWidth().height(92.dp),
-                    )
-                    OutlinedTextField(file.name, { vm.rename(index, it) }, label = { Text("Filename") }, enabled = !state.savingUploads)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        AsyncImage(
+                            ImageRequest
+                                .Builder(LocalContext.current)
+                                .data(Uri.parse(file.uri))
+                                .diskCachePolicy(CachePolicy.DISABLED)
+                                .memoryCachePolicy(CachePolicy.DISABLED)
+                                .build(),
+                            contentDescription = null,
+                            modifier = Modifier.size(60.dp),
+                        )
+                        OutlinedTextField(
+                            file.name,
+                            { vm.rename(index, it) },
+                            label = { Text("Filename") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                            enabled = !state.savingUploads,
+                        )
+                    }
                 }
                 if (state.message.isNotEmpty()) Text(state.message)
             }
         },
-        confirmButton = { Button(onClick = vm::saveUploads, enabled = !state.savingUploads) { Text("Save images") } },
+        confirmButton = {
+            Button(onClick = vm::saveUploads, enabled = !state.savingUploads) {
+                Text(if (state.savingUploads) stringResource(R.string.media_saving) else "Save images")
+            }
+        },
         dismissButton = { TextButton(onClick = vm::dismissUploads, enabled = !state.savingUploads) { Text("Cancel") } },
     )
 }

@@ -240,8 +240,17 @@ class MediaCreationViewModel
         internal val source = media::media
 
         internal fun openEditor(item: MediaItem) {
+            preparation?.cancel()
             val saved = drafts[item.id]
-            mutable.update { it.copy(editor = item, document = saved?.first, edits = saved?.second ?: "{}", message = "") }
+            mutable.update {
+                it.copy(
+                    editor = item,
+                    document = saved?.first,
+                    edits = saved?.second ?: "{}",
+                    preparing = false,
+                    message = "",
+                )
+            }
         }
 
         internal fun prepareLayers() {

@@ -5,7 +5,7 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
-- Create images and videos from the Media Library, upload named reference images, and edit layers on supported images. Generated videos play in chat.
+- Create images and videos from the Media Library, upload named reference images, and edit layers on supported images. Generated videos play in chat. Library cards show a prompt-based video title, and create dialogs put the prompt first.
 
 ## v1.8.0 - 2026-12-11
 

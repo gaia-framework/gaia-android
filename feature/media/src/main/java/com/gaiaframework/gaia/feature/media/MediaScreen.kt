@@ -15,14 +15,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,7 +53,6 @@ import com.gaiaframework.gaia.core.model.MediaExport
 import com.gaiaframework.gaia.core.model.MediaItem
 import com.gaiaframework.gaia.core.ui.GaiaDialogContent
 import com.gaiaframework.gaia.core.ui.GaiaFilledIconButton
-import com.gaiaframework.gaia.core.ui.GaiaIconButton
 import com.gaiaframework.gaia.core.ui.LocalImageEditDraft
 import com.gaiaframework.gaia.core.ui.SavedImageCard
 
@@ -104,6 +108,18 @@ internal fun MediaPreview(
 ) {
     if (item.type == "image") {
         SavedImageCard(item.imageReference(), modifier, showActions = false, gallery = null)
+    } else if (item.type == "video") {
+        Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(
+                    Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape).padding(9.dp),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Text(stringResource(R.string.media_video_kind), style = MaterialTheme.typography.labelMedium)
+            }
+        }
     } else {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             Text(item.type.replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.titleMedium)
@@ -164,16 +180,22 @@ private fun MediaDetailBody(
             onAction(MediaAction.CloseDetail)
             useForEdit(item.imageReference())
         }
-        MediaDetailTools(item, creation, onCopyPrompt)
-        Text(mediaFacts(item, measured), style = MaterialTheme.typography.bodySmall)
+        if (item.type == "video") {
+            OutlinedButton(onClick = { onAction(MediaAction.ToggleFullscreen) }) {
+                Icon(Icons.Outlined.Fullscreen, null)
+                Text(stringResource(R.string.gaia_media_fullscreen_preview), Modifier.padding(start = 6.dp))
+            }
+        }
         item.prompt?.takeIf(String::isNotBlank)?.let { prompt ->
-            Text(prompt)
+            SectionHeading(stringResource(R.string.media_prompt_heading))
+            Text(prompt, style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = { onCopyPrompt(prompt) }) { Text(stringResource(R.string.gaia_media_copy_prompt)) }
         }
-        if (item.type == "video") {
-            GaiaIconButton(stringResource(R.string.gaia_media_fullscreen_preview), Icons.Outlined.Fullscreen, {
-                onAction(MediaAction.ToggleFullscreen)
-            })
+        MediaDetailTools(item, creation, onCopyPrompt)
+        val facts = mediaFacts(item, measured)
+        if (facts.isNotEmpty()) {
+            SectionHeading(stringResource(R.string.media_file_details))
+            Text(facts, style = MaterialTheme.typography.bodyMedium)
         }
         if (item.type != "image") {
             Button(
@@ -213,8 +235,9 @@ private fun MediaDetailTools(
         }
     }
     if (item.type == "video" || item.type == "image") {
-        item.createdAt?.let { Text(mediaDisplayTime(it)) }
-        Text(item.name, style = MaterialTheme.typography.bodySmall)
+        SectionHeading(stringResource(R.string.media_filename_heading))
+        Text(item.name, style = MaterialTheme.typography.bodyMedium)
+        item.createdAt?.let { Text(mediaDisplayTime(it), style = MaterialTheme.typography.bodySmall) }
         TextButton(onClick = { onCopyPrompt(item.name) }) { Text(stringResource(R.string.media_copy_filename)) }
     }
 }

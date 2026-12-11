@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -18,8 +19,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -28,6 +33,10 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -107,10 +116,37 @@ private fun MediaLibraryFilters(
                 Box(Modifier.weight(1f)) { MediaSortOrder(state.oldestFirst) { onAction(MediaAction.Sort(it)) } }
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                MediaSearch(state, onAction)
-                MediaTypeFilter(state, onAction)
-                MediaSortOrder(state.oldestFirst) { onAction(MediaAction.Sort(it)) }
+            CompactMediaFilters(state, onAction)
+        }
+    }
+}
+
+@Composable
+private fun CompactMediaFilters(
+    state: MediaUiState,
+    onAction: (MediaAction) -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { MediaSearch(state, onAction) }
+            FilledTonalIconToggleButton(checked = expanded, onCheckedChange = { expanded = it }) {
+                Icon(Icons.Outlined.Tune, stringResource(R.string.media_filters_and_sort))
+            }
+        }
+        if (expanded) {
+            MediaTypeFilter(state, onAction)
+            MediaSortOrder(state.oldestFirst) { onAction(MediaAction.Sort(it)) }
+        } else if (state.type != null || state.oldestFirst) {
+            TextButton(onClick = { expanded = true }) {
+                Text(
+                    listOfNotNull(
+                        state.type?.replaceFirstChar(Char::uppercase),
+                        stringResource(
+                            if (state.oldestFirst) R.string.media_oldest_first else R.string.media_newest_first,
+                        ),
+                    ).joinToString(" · "),
+                )
             }
         }
     }
@@ -126,6 +162,7 @@ private fun MediaSearch(
         state.query,
         { onAction(MediaAction.Search(it)) },
         singleLine = true,
+        leadingIcon = { Icon(Icons.Outlined.Search, null) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         trailingIcon = {
@@ -207,10 +244,13 @@ private fun MediaTile(
     onAction: (MediaAction) -> Unit,
 ) {
     GaiaCard(modifier = Modifier.clickable { onAction(MediaAction.Select(item)) }) {
-        MediaPreview(item, Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 220.dp))
+        Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+            MediaPreview(item, if (item.type == "image") Modifier.fillMaxWidth() else Modifier.matchParentSize())
+        }
         Text(
-            item.name,
+            item.libraryTitle(),
             style = MaterialTheme.typography.titleSmall,
+            minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp),
@@ -228,7 +268,7 @@ private fun MediaRow(
         Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MediaPreview(item, Modifier.weight(0.35f).heightIn(min = 96.dp, max = 140.dp))
             Column(modifier = Modifier.weight(0.65f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(item.libraryTitle(), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(item.type.replaceFirstChar(Char::uppercase))
                 item.createdAt?.let { Text(mediaDisplayTime(it), style = MaterialTheme.typography.bodySmall) }
                 DetailsButton(item, onAction)
@@ -242,7 +282,7 @@ private fun DetailsButton(
     item: MediaItem,
     onAction: (MediaAction) -> Unit,
 ) {
-    val label = stringResource(R.string.media_view_named_details, item.name)
+    val label = stringResource(R.string.media_view_named_details, item.libraryTitle())
     TextButton(
         onClick = { onAction(MediaAction.Select(item)) },
         modifier = Modifier.semantics { contentDescription = label },

@@ -1,5 +1,5 @@
 <resources>
-    <string name="gaia_media_media">Media</string>
+    <string name="gaia_media_media">Media Library</string>
     <string name="gaia_media_close">Close</string>
     <string name="gaia_media_copy_prompt">Copy prompt</string>
     <string name="gaia_media_fullscreen_preview">Fullscreen preview</string>
@@ -52,4 +52,16 @@
     <string name="media_seek_playback">Video position</string>
     <string name="media_view_named_details">View details for %1$s</string>
     <string name="media_seek_state">%1$s of %2$s</string>
+    <string name="media_video_kind">Video</string>
+    <string name="media_filters_and_sort">Filters and sort</string>
+    <string name="media_generation_settings">Generation settings</string>
+    <string name="media_references">References</string>
+    <string name="media_prompt_heading">Prompt</string>
+    <string name="media_filename_heading">Filename</string>
+    <string name="media_file_details">File details</string>
+    <string name="media_saving">Saving…</string>
+    <plurals name="media_selected_images">
+        <item quantity="one">%d image selected</item>
+        <item quantity="other">%d images selected</item>
+    </plurals>
 </resources>
