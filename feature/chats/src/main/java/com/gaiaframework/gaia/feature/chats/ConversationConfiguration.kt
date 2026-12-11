@@ -104,6 +104,7 @@ private fun ChatsUiState.applyConversationConfiguration(conversation: Conversati
         fresh = conversation.fresh,
         delegationEnabled = conversation.delegationEnabled,
         selectedAssistantId = conversation.assistantId,
+        selectedProjectId = conversation.projectId,
         instructions = conversation.instructions.orEmpty(),
         reasoningEffort = conversation.reasoningEffort,
         reasoningEffortOverridden = false,

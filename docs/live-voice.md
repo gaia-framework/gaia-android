@@ -94,3 +94,17 @@ output directory, so its generated Hilt components don't affect normal builds:
 
 Its APKs are under `app/build-voice-service-acceptance/outputs/apk/`. Reinstall the
 normal development APKs afterward.
+
+`AdaptiveIdentityVoiceTest` runs on the normal development APKs. It needs the same
+loopback acceptance bridge used by the native voice tests, serving a disposable
+session at `/session` and synthetic 24 kHz mono PCM16LE caller audio at `/pcm`.
+Create regular and Fresh chats in a dedicated project with identity learning on.
+Run the test once for each chat with instrumentation arguments `nativeVoiceBridge`
+and `gaiaIdentityVoiceChat`. The test verifies the caller turn arrived, then checks
+the journal for evidence tied to that new turn. Give the worker time to process it.
+
+For the realtime gateway, use `gaiaIdentityGatewayChat` instead and supply an
+optional `gaiaIdentitySpeechMarker` from the end of the spoken fixture. After
+logcat reports `GaiaIdentityGateway: Fixture microphone ready`, stream the PCM
+into the emulator using its authenticated local `EmulatorController.injectAudio`
+RPC. This path exercises Android's microphone capture and playback runtime.

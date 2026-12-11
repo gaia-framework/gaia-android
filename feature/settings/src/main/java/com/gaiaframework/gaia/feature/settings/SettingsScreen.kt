@@ -34,9 +34,10 @@ import com.gaiaframework.gaia.core.model.AppSettings
 fun SettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
+    onOpenIdentity: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SettingsContent(state, viewModel::onAction, modifier)
+    SettingsContent(state, viewModel::onAction, modifier, onOpenIdentity)
 }
 
 @Composable
@@ -44,6 +45,7 @@ fun SettingsContent(
     state: SettingsUiState,
     onAction: (SettingsAction) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenIdentity: (() -> Unit)? = null,
 ) {
     SettingsLeaveGuard(state, onAction)
     Column(modifier.fillMaxSize().imePadding()) {
@@ -56,6 +58,7 @@ fun SettingsContent(
                 CircularProgressIndicator()
             } else {
                 SettingsSections(state, onAction)
+                onOpenIdentity?.let { OutlinedButton(onClick = it) { Text("GAIA identity") } }
             }
         }
         if (!state.isLoading) SettingsSaveBar(state, onAction)

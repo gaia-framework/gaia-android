@@ -25,7 +25,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,16 +32,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import com.gaiaframework.gaia.core.model.MaskStroke
 import com.gaiaframework.gaia.core.model.SavedImageReference
 import kotlinx.coroutines.CancellationException
@@ -99,7 +94,7 @@ fun ImagePaintEditor(
     val scope = rememberCoroutineScope()
     LoadPaintSource(source, pixelLimit, state)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        PaintSystemBars()
+        DialogSystemBars()
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
@@ -209,19 +204,6 @@ private fun LoadPaintSource(
             state.error = R.string.paint_static_image
         } catch (_: Exception) {
             state.error = R.string.paint_image_unavailable
-        }
-    }
-}
-
-@Composable
-private fun PaintSystemBars() {
-    val view = LocalView.current
-    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    SideEffect {
-        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = light
-            isAppearanceLightNavigationBars = light
         }
     }
 }

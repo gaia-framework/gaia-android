@@ -17,6 +17,7 @@ data class ConversationSummary(
     val llmSettings: JsonObject? = null,
     val delegationEnabled: Boolean = false,
     val fresh: Boolean? = null,
+    val projectId: String? = null,
 )
 
 data class NewConversation(

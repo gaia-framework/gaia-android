@@ -5,6 +5,10 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.8.0 - 2026-12-11
+
+- Review adaptive identity separately for GAIA and named Assistants, including reflection settings, journal entries, source evidence, linked experiences, action receipts and revision history.
+
 ## v1.7.0 - 2026-12-10
 
 - Memory settings group chat preferences, project organization, learned evidence, and saved items. Saved dates use local time, and forgetting a learned memory asks for confirmation.

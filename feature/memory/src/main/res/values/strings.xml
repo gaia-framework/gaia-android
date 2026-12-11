@@ -1,4 +1,5 @@
 <resources>
+    <string name="gaia_identity_navigate_up">Navigate up</string>
     <string name="gaia_memory_load_more">Load more</string>
     <string name="gaia_memory_memory">Memory</string>
     <string name="gaia_memory_description">Review or update the details GAIA uses to personalize your conversations.</string>

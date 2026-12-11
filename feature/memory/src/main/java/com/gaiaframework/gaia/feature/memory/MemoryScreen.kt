@@ -48,13 +48,17 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun MemoryScreen(viewModel: MemoryViewModel = hiltViewModel()) {
+fun MemoryScreen(
+    viewModel: MemoryViewModel = hiltViewModel(),
+    onOpenIdentity: (() -> Unit)? = null,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf<MemoryConfirmation?>(null) }
     MemoryContent(
         state = state,
         onAction = viewModel::onAction,
         onConfirm = { confirm = it },
+        onOpenIdentity = onOpenIdentity,
     )
     MemoryDialogs(
         state = state,
@@ -66,6 +70,7 @@ fun MemoryScreen(viewModel: MemoryViewModel = hiltViewModel()) {
 
 @Composable
 private fun MemoryContent(
+    onOpenIdentity: (() -> Unit)?,
     state: MemoryUiState,
     onAction: (MemoryAction) -> Unit,
     onConfirm: (MemoryConfirmation) -> Unit,
@@ -79,6 +84,7 @@ private fun MemoryContent(
         item {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
                 Text(stringResource(R.string.gaia_memory_memory), style = MaterialTheme.typography.headlineMedium)
+                if (onOpenIdentity != null) TextButton(onClick = onOpenIdentity) { Text("View GAIA’s identity") }
                 Text(
                     stringResource(R.string.gaia_memory_description),
                     style = MaterialTheme.typography.bodySmall,

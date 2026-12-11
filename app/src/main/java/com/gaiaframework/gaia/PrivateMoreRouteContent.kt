@@ -70,6 +70,7 @@ private fun PrivateSystemRoute(
     when (route) {
         GaiaRoute.Computers -> SessionContent { owner -> ComputersScreen(hiltViewModel(viewModelStoreOwner = owner), openRoute) }
         is GaiaRoute.ComputerDesktop -> key(route.workspaceId) { ComputerDesktopScreen(route.workspaceId) }
+        is GaiaRoute.Identity -> NativeIdentityScreen(route.assistantId, route.projectId, openRoute)
         else -> SettingsScreen()
     }
 }
