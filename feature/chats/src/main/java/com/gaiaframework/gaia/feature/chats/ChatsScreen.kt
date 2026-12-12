@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -163,6 +166,7 @@ private fun ConversationDeleteDialog(
     state.deleteCandidate?.let { conversation ->
         AlertDialog(
             onDismissRequest = { onAction(ChatsAction.DismissDelete) },
+            icon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
             title = { Text(stringResource(R.string.gaia_chats_delete_conversation)) },
             text = { Text(stringResource(R.string.gaia_chats_value_and_its_messages_will_be_permanently_deleted, conversation.title)) },
             confirmButton = {

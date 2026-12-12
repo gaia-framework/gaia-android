@@ -14,10 +14,12 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -31,12 +33,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.model.Prompt
+import com.gaiaframework.gaia.core.ui.GaiaCatalogCard
 import com.gaiaframework.gaia.core.ui.GaiaCatalogGrid
 import com.gaiaframework.gaia.core.ui.GaiaCatalogSearch
 import com.gaiaframework.gaia.core.ui.GaiaExpandableTextField
@@ -78,12 +83,12 @@ private fun PromptsHeader(
     onAction: (PromptsAction) -> Unit,
 ) {
     Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                stringResource(R.string.gaia_prompts_prompts),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.weight(1f),
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GaiaHeading(stringResource(R.string.gaia_prompts_prompts), Modifier.weight(1f))
             Button(onClick = { onAction(PromptsAction.New) }) { Text(stringResource(R.string.gaia_prompts_new)) }
         }
         if (state.loading || state.busy) CircularProgressIndicator(modifier = Modifier.padding(top = 12.dp))
@@ -144,7 +149,7 @@ private fun PromptsEmptyState() {
     GaiaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.gaia_prompts_no_prompts_yet), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.gaia_prompts_empty_description))
+            Text(stringResource(R.string.gaia_prompts_empty_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -154,18 +159,14 @@ private fun PromptRow(
     prompt: Prompt,
     onSelect: () -> Unit,
 ) {
-    GaiaCard(onClick = onSelect, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(prompt.name, style = MaterialTheme.typography.titleMedium)
-            Text(prompt.description ?: prompt.template.orEmpty(), maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (prompt.variables.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.gaia_prompts_variables_value, prompt.variables.size),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
-    }
+    val count = prompt.variables.size
+    GaiaCatalogCard(
+        name = prompt.name,
+        description = prompt.description ?: prompt.template.orEmpty(),
+        icon = Icons.Outlined.Description,
+        metadata = if (count > 0) stringResource(R.string.gaia_prompts_variables_value, count) else null,
+        onSelect = onSelect,
+    )
 }
 
 @Composable
@@ -179,10 +180,14 @@ private fun PromptDetail(
             GaiaIconButton(stringResource(R.string.gaia_prompts_back_to_prompts), Icons.AutoMirrored.Outlined.ArrowBack, {
                 onAction(PromptsAction.Close)
             })
-            Text(prompt.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            Text(
+                prompt.name,
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
         }
-        prompt.description?.let { Text(it) }
-        Text(prompt.template.orEmpty())
+        prompt.description?.takeIf { it.isNotBlank() }?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        prompt.template?.takeIf { it.isNotBlank() }?.let { Text(it) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Button(onClick = { onAction(PromptsAction.Fill(prompt)) }) { Text(stringResource(R.string.gaia_prompts_fill_and_run)) }
             GaiaIconButton(stringResource(R.string.gaia_prompts_edit_prompt), Icons.Outlined.Edit, { onAction(PromptsAction.Edit(prompt)) })
@@ -282,6 +287,7 @@ private fun DeletePromptDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
         title = { Text(stringResource(R.string.gaia_prompts_delete_value, prompt.name)) },
         text = { Text(stringResource(R.string.gaia_prompts_this_reusable_prompt_will_be_permanently_removed)) },
         confirmButton = {

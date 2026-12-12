@@ -1,5 +1,7 @@
 package com.gaiaframework.gaia.feature.settings
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -14,7 +16,7 @@ fun VoiceSettings(
     onAction: (SettingsAction) -> Unit,
 ) {
     val catalog = state.voiceCatalog
-    SettingsCard(stringResource(R.string.gaia_settings_voice_and_realtime)) {
+    SettingsCard(stringResource(R.string.gaia_settings_voice_and_realtime), Icons.Outlined.GraphicEq) {
         SpeechVoiceSetting(state, onAction)
         RealtimeVoiceSettings(state, onAction)
         if (catalog.speechLoading || catalog.realtimeLoading) {

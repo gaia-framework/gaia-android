@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.model.SpeechClip
 import com.gaiaframework.gaia.core.model.SpeechVoice
 import com.gaiaframework.gaia.core.ui.GaiaChoice
@@ -104,7 +105,7 @@ private fun SpeechClipsEmptyState() {
 @Composable
 private fun SpeechHeader() {
     Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
-        Text(stringResource(R.string.gaia_speech_speech), style = MaterialTheme.typography.headlineMedium)
+        GaiaHeading(stringResource(R.string.gaia_speech_speech))
         Text(stringResource(R.string.gaia_speech_turn_text_into_speech), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

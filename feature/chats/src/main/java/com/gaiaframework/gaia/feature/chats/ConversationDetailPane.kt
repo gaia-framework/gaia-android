@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
@@ -44,10 +45,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaMark
 import com.gaiaframework.gaia.core.model.Assistant
 import com.gaiaframework.gaia.core.model.ImageToolPolicy
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
@@ -355,10 +358,18 @@ private fun NewChatIntro(state: ChatsUiState) {
     val assistant = state.assistants.firstOrNull { it.id == state.selectedAssistantId }
     GaiaCard(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.gaia_chats_ask_gaia), style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GaiaMark(Modifier.size(40.dp))
+                Text(
+                    stringResource(R.string.gaia_chats_ask_gaia),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
             Text(
                 assistant?.let { "Chatting with ${it.name}" }
                     ?: if (state.acceptsVideo) "Start with a message, photo, or MP4." else "Start with text, a photo, or both.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

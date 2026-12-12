@@ -2,7 +2,11 @@
 
 package com.gaiaframework.gaia.feature.shell
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -128,9 +132,10 @@ private fun SignOutConfirmation(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
         title = { Text("Sign out of GAIA?") },
         text = { Text("You can sign in again to return to your Computers and chats.") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Sign out") } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Sign out", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

@@ -1,5 +1,18 @@
 # Mobile tools
 
+## Navigate the app
+
+**Home** shows the live connection status, notifications and recent conversations.
+Start a chat, open the camera, call GAIA or translate from its shortcuts.
+The grid adjusts to your screen and Android text size. Tap **Refresh home**
+to update the list.
+
+Open **Create** for assistants, prompts, speech and transcription. Open
+**More** for projects, devices, settings and account controls. Screen and
+section titles help TalkBack users move between groups. On **More → Settings**,
+tap the label or switch for a General or Notifications preference. Check the
+status beside **Save settings** and save to apply the change.
+
 ## Set chat defaults
 
 Open **More → Settings → Model and instructions**. Tap **Default model** to search

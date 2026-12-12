@@ -7,8 +7,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,6 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.ui.LocalNavigationGuard
 
@@ -30,9 +37,11 @@ internal fun SettingsSaveBar(
     state: SettingsUiState,
     onAction: (SettingsAction) -> Unit,
 ) {
-    Surface(tonalElevation = 3.dp) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            state.saveError?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
             state.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
@@ -40,7 +49,8 @@ internal fun SettingsSaveBar(
                         if (state.hasUnsavedChanges) R.string.gaia_settings_unsaved_changes else R.string.gaia_settings_up_to_date,
                     ),
                     Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (state.hasUnsavedChanges) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Button(onClick = {
                     onAction(SettingsAction.Save)
@@ -112,6 +122,7 @@ private fun SettingsLeaveDialog(
 ) {
     AlertDialog(
         onDismissRequest = onCancel,
+        icon = { Icon(Icons.Outlined.Save, contentDescription = null) },
         title = { Text(stringResource(R.string.gaia_settings_save_changes_question)) },
         text = { Text(state.saveError ?: stringResource(R.string.gaia_settings_leave_hint)) },
         confirmButton = {
@@ -122,7 +133,11 @@ private fun SettingsLeaveDialog(
         dismissButton = {
             FlowRow(horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onCancel) { Text(stringResource(R.string.gaia_settings_cancel)) }
-                TextButton(onClick = onDiscard, enabled = !state.isSaving) { Text(stringResource(R.string.gaia_settings_discard)) }
+                TextButton(
+                    onClick = onDiscard,
+                    enabled = !state.isSaving,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.gaia_settings_discard)) }
             }
         },
     )

@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.model.NotificationItem
@@ -83,7 +84,11 @@ fun NotificationRow(
 private fun NotificationTitle(notification: NotificationItem) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!notification.read) Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-        Text(notification.title, style = MaterialTheme.typography.titleMedium)
+        Text(
+            notification.title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = if (notification.read) FontWeight.Normal else FontWeight.SemiBold,
+        )
     }
 }
 
@@ -151,6 +156,10 @@ private fun NotificationPreview(
         MarkdownPreviewText(content, onOverflow)
     }
     if (notification.priority != "normal") {
-        Text(notification.priority.replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.labelSmall)
+        Text(
+            notification.priority.replaceFirstChar(Char::uppercase),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
 }

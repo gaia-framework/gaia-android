@@ -17,9 +17,11 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -38,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -45,9 +48,13 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
+import com.gaiaframework.gaia.core.designsystem.GaiaIconTile
+import com.gaiaframework.gaia.core.designsystem.GaiaMark
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
 
@@ -64,7 +71,7 @@ fun ConversationListPane(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            Text(stringResource(R.string.gaia_chats_chats), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            GaiaHeading(stringResource(R.string.gaia_chats_chats), modifier = Modifier.weight(1f))
             Button(onClick = {
                 focus.clearFocus()
                 onAction(ChatsAction.NewChat)
@@ -75,6 +82,8 @@ fun ConversationListPane(
             onValueChange = { query = it },
             label = { Text(stringResource(R.string.gaia_chats_search_conversations)) },
             singleLine = true,
+            shape = MaterialTheme.shapes.medium,
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     GaiaIconButton(
@@ -162,8 +171,9 @@ private fun ConversationRow(
         ListItem(
             colors =
                 ListItemDefaults.colors(
-                    containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else ListItemDefaults.containerColor,
+                    containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
                 ),
+            leadingContent = { GaiaIconTile(Icons.Outlined.ChatBubbleOutline) },
             headlineContent = {
                 ConversationTitle(conversation)
             },
@@ -237,8 +247,13 @@ private fun EmptyConversations(onAction: (ChatsAction) -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth().padding(32.dp),
     ) {
+        GaiaMark(Modifier.size(56.dp))
         Text(stringResource(R.string.gaia_chats_start_a_conversation), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.gaia_chats_empty_description))
+        Text(
+            stringResource(R.string.gaia_chats_empty_description),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
         Button(onClick = { onAction(ChatsAction.NewChat) }) { Text(stringResource(R.string.gaia_chats_new_chat)) }
     }
 }

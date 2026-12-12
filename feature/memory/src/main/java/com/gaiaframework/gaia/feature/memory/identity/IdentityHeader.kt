@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
 import com.gaiaframework.gaia.core.ui.LocalNavigationGuard
 import com.gaiaframework.gaia.feature.memory.R
@@ -21,7 +22,7 @@ internal fun IdentityHeader(name: String) {
         GaiaIconButton(stringResource(R.string.gaia_identity_navigate_up), Icons.AutoMirrored.Outlined.ArrowBack, {
             if (navigation != null) navigation.back() else dispatcher?.onBackPressed()
         })
-        Text("$name identity", style = MaterialTheme.typography.headlineMedium)
+        GaiaHeading("$name identity")
     }
     Text("Experiences and reflections that shape $name.", style = MaterialTheme.typography.bodyMedium)
 }
