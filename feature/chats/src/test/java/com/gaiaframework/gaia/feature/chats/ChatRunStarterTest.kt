@@ -358,6 +358,53 @@ class ChatRunStarterTest {
         assertTrue(state.copy(attachments = listOf(audio, video.copy(base64 = "AAAAAAAA"))).mediaIssue != null)
     }
 
+    @Test
+    fun `attachment-only chats use the selected media kinds without a private filename`() =
+        runTest {
+            val created = conversation()
+            val requests = mutableListOf<NewConversation>()
+            coEvery { conversations.create(capture(requests)) } returns created
+            coEvery { runs.create(any()) } returns Run("run", created.id, RunStatus.QUEUED)
+            val model = CatalogModel(created.model, "Media", "llm", inputModalities = listOf("image", "audio", "video"))
+            val state = ChatsUiState(selectedModel = model.id, imageCatalog = ImageCatalog(chatModels = listOf(model)))
+            val audio = ChatImageAttachment("a", "private.wav", "audio/wav", "", mediaId = "audio")
+            val video = ChatImageAttachment("v", "private.mp4", "video/mp4", "", mediaId = "video")
+            val image = ChatImageAttachment("i", "private.jpg", "image/jpeg", "AQID")
+
+            for (attachments in listOf(listOf(audio), listOf(video), listOf(image), listOf(audio, video))) {
+                starter.start(state.copy(attachments = attachments))
+            }
+
+            assertEquals(
+                listOf("Audio conversation", "Video conversation", "Image conversation", "Media conversation"),
+                requests.map { it.title },
+            )
+        }
+
+    @Test
+    fun `typing during a long upload keeps the next draft without resending the clip`() =
+        runTest {
+            val created = conversation()
+            coEvery { runs.create(any()) } returns Run("run", created.id, RunStatus.QUEUED)
+            val model = CatalogModel(created.model, "Media", "llm", inputModalities = listOf("audio"))
+            val snapshot =
+                ChatsUiState(
+                    conversations = listOf(created),
+                    selectedConversationId = created.id,
+                    selectedModel = model.id,
+                    imageCatalog = ImageCatalog(chatModels = listOf(model)),
+                    attachments = listOf(ChatImageAttachment("a", "sample.wav", "audio/wav", "", mediaId = "saved")),
+                    draft = "  Review this  ",
+                )
+            val started = starter.start(snapshot)
+            assertEquals("", optimisticRunState(snapshot, started, snapshot.draft).draft)
+            val next = optimisticRunState(snapshot.copy(draft = "A follow-up"), started, snapshot.draft)
+            assertEquals("A follow-up", next.draft)
+            assertTrue(next.attachments.isEmpty())
+            val sent = next.messages.single()
+            assertEquals("Review this", sent.content.first().text)
+        }
+
     private fun conversation() =
         ConversationSummary(
             id = "conversation-1",

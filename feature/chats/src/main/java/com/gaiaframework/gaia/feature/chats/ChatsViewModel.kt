@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
@@ -358,6 +359,8 @@ class ChatsViewModel
         private var restoredDraft = ChatDraft(null, "")
         private var draftWriteJob: Job? = null
         private val submission = ChatSubmission(mutableState, dependencies, runStarter)
+
+        @Volatile
         private var selectionGeneration = 0L
         private var recoveryGeneration = 0L
         private var conversationListGeneration = 0L
@@ -689,8 +692,8 @@ class ChatsViewModel
                 runCatching { submission.start(snapshot) { generation == selectionGeneration } }
                     .onSuccess { started ->
                         if (generation != selectionGeneration) return@onSuccess
-                        restoredDraft = ChatDraft(null, "")
-                        mutableState.update { state -> optimisticRunState(state, started) }
+                        val next = mutableState.updateAndGet { optimisticRunState(it, started, snapshot.draft) }
+                        restoredDraft = ChatDraft(next.selectedConversationId, next.draft)
                         runMetadata.refresh(started.runId)
                         publishActiveConversation()
                         submission.clearDraft(snapshot) { generation == selectionGeneration }
@@ -1083,6 +1086,7 @@ private fun selectedConversationState(
 internal fun optimisticRunState(
     state: ChatsUiState,
     started: ChatRunStart,
+    submittedDraft: String = state.draft,
 ): ChatsUiState {
     val retained = if (state.selectedConversationId == started.conversation.id) state.retainStreamedResult() else state
     val userMessage =
@@ -1116,7 +1120,8 @@ internal fun optimisticRunState(
         executionPause = null,
         presentationRunId = started.runId,
         resultMessageId = null,
-        draft = "",
+        // An upload can take minutes. Clear only the draft that was actually submitted.
+        draft = state.draft.takeUnless { it == submittedDraft }.orEmpty(),
         attachments = emptyList(),
         videoReview = MediaReviewDraft(),
         audioReview = MediaReviewDraft(),

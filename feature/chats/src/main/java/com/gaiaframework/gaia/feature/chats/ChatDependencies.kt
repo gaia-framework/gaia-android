@@ -111,7 +111,7 @@ class ChatRunStarter
                         snapshot.draft
                             .trim()
                             .take(TITLE_LENGTH)
-                            .ifBlank { "Image conversation" },
+                            .ifBlank { snapshot.attachmentTitle() },
                     model = snapshot.selectedModel,
                     instructions = snapshot.instructions.takeIf(String::isNotBlank),
                     assistantId = snapshot.selectedAssistantId,
@@ -120,6 +120,17 @@ class ChatRunStarter
                     settings = snapshot.newConversationSettings(),
                 ),
             )
+
+        private fun ChatsUiState.attachmentTitle(): String {
+            val kinds = attachments.mapTo(mutableSetOf()) { attachmentKind(it.mimeType) }
+            if (savedImages.isNotEmpty()) kinds.add("image")
+            return when (kinds.singleOrNull()) {
+                "audio" -> "Audio conversation"
+                "video" -> "Video conversation"
+                "image" -> "Image conversation"
+                else -> "Media conversation"
+            }
+        }
 
         private fun runContent(snapshot: ChatsUiState): List<RunContent> =
             buildList {

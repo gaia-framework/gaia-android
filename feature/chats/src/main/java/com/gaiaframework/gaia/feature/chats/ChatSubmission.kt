@@ -25,7 +25,8 @@ internal class ChatSubmission(
         val ready =
             try {
                 val progress: (ChatUploadProgress) -> Unit = { value ->
-                    if (isCurrent()) state.update { it.copy(uploadProgress = value) }
+                    // Part progress arrives from an I/O thread. Recheck the active chat on every update retry.
+                    state.update { if (isCurrent()) it.copy(uploadProgress = value) else it }
                 }
                 snapshot.uploadMedia(dependencies.runs, progress) { saved ->
                     if (isCurrent()) state.update { it.withSavedUpload(saved) }

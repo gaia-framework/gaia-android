@@ -41,10 +41,17 @@ timeout --signal=TERM --kill-after=30s 20m \
   '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' \
   connectedDevelopmentDebugAndroidTest :core:ui:connectedDebugAndroidTest
 
-# The chat library owns the grouped inspector, parent progress and adaptive pane fixtures.
-# App instrumentation does not discover this separate native test package.
+# App instrumentation does not discover the chat library's separate native test package.
+chat_tests=(
+  com.gaiaframework.gaia.feature.chats.SubagentsDialogAcceptanceTest
+  com.gaiaframework.gaia.feature.chats.ParentProgressPresentationTest
+  com.gaiaframework.gaia.feature.chats.ConversationPanesTest
+  com.gaiaframework.gaia.feature.chats.ChatAudioOptionsTest
+  com.gaiaframework.gaia.feature.chats.ChatVideoOptionsTest
+)
+chat_classes=$(IFS=,; echo "${chat_tests[*]}")
 timeout --signal=TERM --kill-after=30s 5m \
   ./gradlew --no-daemon --stacktrace --no-parallel --max-workers=2 \
   '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' \
-  '-Pandroid.testInstrumentationRunnerArguments.class=com.gaiaframework.gaia.feature.chats.SubagentsDialogAcceptanceTest,com.gaiaframework.gaia.feature.chats.ParentProgressPresentationTest,com.gaiaframework.gaia.feature.chats.ConversationPanesTest' \
+  "-Pandroid.testInstrumentationRunnerArguments.class=$chat_classes" \
   :feature:chats:connectedDebugAndroidTest
