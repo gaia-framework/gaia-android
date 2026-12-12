@@ -79,7 +79,7 @@ private fun resolveTrustedGaiaWebRoute(
         path.isBlank() -> GaiaRoute.Chats
         else -> {
             val route =
-                if (path.substringBefore('/') in setOf("watchers", "conversations", "chat")) {
+                if (path.substringBefore('/') in setOf("watchers", "conversations", "chat", "library")) {
                     path +
                         candidate.rawQuery
                             ?.takeIf(String::isNotBlank)
@@ -120,6 +120,7 @@ private fun detailGaiaRoute(route: String): GaiaRoute? =
         route.startsWith("conversations/") -> route.toConversationGaiaRoute()
         route.startsWith("connected-devices/") -> GaiaRoute.Devices
         route.startsWith("account-access/") -> GaiaRoute.Account()
+        route.startsWith("library?") -> route.libraryRoute()
         else -> itemGaiaRoute(route)
     }
 
@@ -140,6 +141,15 @@ internal fun identityPath(
     projectId: String?,
 ): String =
     if (projectId != null) "identity/${assistantId ?: "@me"}/project/$projectId" else assistantId?.let { "identity/$it" } ?: "identity"
+
+private fun String.libraryRoute(): GaiaRoute =
+    substringAfter('?')
+        .split('&')
+        .firstOrNull { it.startsWith("video=") }
+        ?.substringAfter('=')
+        ?.nativeItemId()
+        ?.let { GaiaRoute.MediaItem(it) }
+        ?: GaiaRoute.Media
 
 private fun String.identityRoute(): GaiaRoute.Identity? {
     val path = substringAfter("identity/")

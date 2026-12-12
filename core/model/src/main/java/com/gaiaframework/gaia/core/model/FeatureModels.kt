@@ -302,6 +302,7 @@ data class MemoryEntry(
     val content: String,
     val summary: String?,
     val updatedAt: String?,
+    val projectId: String? = null,
 )
 
 data class MemoryPage(
@@ -548,10 +549,23 @@ data class LearnedMemory(
     val basis: String,
     val supersededAt: Long?,
     val actionSummary: String,
-    val supportingEvidence: List<String> = emptyList(),
+    val supportingEvidence: List<MemoryEvidence> = emptyList(),
+)
+
+data class MemoryEvidence(
+    val role: String,
+    val quote: String,
+    val conversationId: String,
+    val messageId: String,
+    val observedAt: Long?,
 )
 
 data class MemoryLearningPreference(
+    val enabled: Boolean,
+    val available: Boolean,
+)
+
+data class ConversationRecallPreference(
     val enabled: Boolean,
     val available: Boolean,
 )

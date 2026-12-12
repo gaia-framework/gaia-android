@@ -17,6 +17,7 @@ import com.gaiaframework.gaia.core.network.ImageCatalogApi
 import com.gaiaframework.gaia.core.network.IntegrationApi
 import com.gaiaframework.gaia.core.network.McpApi
 import com.gaiaframework.gaia.core.network.MediaApi
+import com.gaiaframework.gaia.core.network.MediaCreationApi
 import com.gaiaframework.gaia.core.network.MemoryApi
 import com.gaiaframework.gaia.core.network.MicrosoftIntegrationApi
 import com.gaiaframework.gaia.core.network.NotificationApi
@@ -414,4 +415,18 @@ abstract class NetworkBindings {
     @Binds
     @Singleton
     abstract fun oauthGateway(implementation: NetworkOAuthGateway): OAuthGateway
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object MediaCreationApiProvider {
+    @Provides
+    fun mediaCreationApi(
+        retrofit: Retrofit,
+        @AuthenticatedHttpClient client: OkHttpClient,
+        sessions: SessionManager,
+    ): MediaCreationApi {
+        val transport = client.newBuilder().readTimeout(30, TimeUnit.MINUTES).build()
+        return sessionRetrofit(retrofit, transport, sessions).create(MediaCreationApi::class.java)
+    }
 }
