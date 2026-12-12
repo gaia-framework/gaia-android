@@ -157,3 +157,25 @@ You can tighten an existing default project in **Project settings → Memory →
 ### Fresh chats
 
 Open conversation settings to choose **Fresh chat** or **Use memory**. For a new chat you can also use the account default. In **Memory → Chat preferences**, the Fresh default and background-learning switches operate independently. Under **Learned memories**, select Personal or a project and tap **Organize now**. Open **Review learned memories** to inspect evidence and actions. Forgetting an item requires confirmation. Search and manage explicitly saved items below. Fresh keeps the transcript. Switching it off lets recall index that conversation again. With **Learn from future conversations** enabled, a new regular voice call can learn from caller speech. Fresh calls are excluded.
+
+## Media Library creation
+
+The Media Library discovers image and video generation models from the connected server.
+Choose a provider and model to see its supported source operations, frame roles, reference
+types and output settings. Upload PNG, JPEG or WebP images up to 20 MB each. You can name
+each image before saving it and reuse saved media as a reference. A video render continues
+when you navigate within the signed-in app and creates a notification when it finishes.
+
+On phones, use **Filters and sort** beside the search field to narrow the library or change its order.
+Videos show a play icon. For generated media with storage filenames, cards show the prompt or the media type and date.
+
+Choose **View details** on an item to see its filename, generation prompt and available
+media metadata. Tap an image to open the zoomable viewer. Videos have play, pause and
+scrubbing controls inside the preview.
+
+Generated images and videos stay accessible in chat when tool details are collapsed.
+Choose **Edit layers** on a supported generated image to prepare its editable document.
+Select an object on the canvas or in the layer list, drag it, edit its text or color, or link
+it with a separate object such as a light or glow. Use **Save edits** to keep a draft in a
+location you choose. Use **Open saved draft** on the same image to restore that document
+after signing out or closing the app. You can also export SVG and PNG files.

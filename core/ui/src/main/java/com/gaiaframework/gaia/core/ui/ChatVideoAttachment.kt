@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -57,10 +58,14 @@ val LocalVideoMediaRepository = staticCompositionLocalOf<MediaRepository?> { nul
 fun ChatVideoAttachment(
     mediaId: String?,
     url: String?,
+    onOpen: () -> Unit = {},
 ) {
     var open by rememberSaveable(mediaId, url) { mutableStateOf(false) }
     TextButton(
-        onClick = { open = true },
+        onClick = {
+            onOpen()
+            open = true
+        },
         enabled = mediaId != null || url != null,
         colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
     ) {
@@ -90,6 +95,24 @@ fun ChatVideoAttachment(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun GeneratedVideoCard(mediaId: String) {
+    var playing by remember(mediaId) { mutableStateOf(false) }
+    var attempt by remember(mediaId) { mutableIntStateOf(0) }
+    Column {
+        Text("Generated video", style = MaterialTheme.typography.titleSmall)
+        if (playing) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black), contentAlignment = Alignment.Center) {
+                key(mediaId, attempt) { VideoPlayer(mediaId, null) { attempt++ } }
+            }
+        } else {
+            TextButton(onClick = { playing = true }) { Text("Play inline") }
+        }
+        ChatVideoAttachment(mediaId, null) { playing = false }
+        LocalOpenSavedMedia.current?.let { open -> TextButton(onClick = { open(mediaId) }) { Text("Video details") } }
     }
 }
 

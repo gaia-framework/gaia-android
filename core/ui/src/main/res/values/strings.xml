@@ -75,6 +75,8 @@
     <string name="gaia_ui_cancel_export">Cancel export</string>
     <string name="gaia_ui_recording_export_description">Playlists contain recorded intervals only. Exports include WAVs and a manifest of gaps and session changes.</string>
     <string name="gaia_ui_preparing_task_file">Preparing task file…</string>
+    <string name="gaia_ui_no_options">No options available</string>
+    <string name="gaia_ui_select_option">Select an option</string>
     <string name="gaia_ui_choose_value">Choose %1$s</string>
     <string name="gaia_ui_search_value">Search %1$s</string>
     <string name="gaia_ui_session_status">%1$s · %2$s</string>

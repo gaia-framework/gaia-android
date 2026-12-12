@@ -25,6 +25,16 @@ import org.junit.Rule
 import org.junit.Test
 
 class ChoicePickerTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun unselectedReferencePickerShowsAvailableChoices() {
+        var selected = ""
+        compose.setContent { GaiaChoicePicker("Saved media", "", listOf(GaiaChoice("image", "Reference.png"))) { selected = it } }
+        compose.onNodeWithText("Select an option").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Reference.png").performClick()
+        assertEquals("image", selected)
+    }
+
     @Test fun currentSelectionScrollAndSearchSurviveRestoration() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
@@ -43,8 +53,6 @@ class ChoicePickerTest {
         compose.onNodeWithText("Search Model").assertTextContains("model-25")
         compose.onNodeWithTag("choice-model-25").assertIsDisplayed()
     }
-
-    @get:Rule val compose = createComposeRule()
 
     @Test fun lightCatalogSearchSelectionAndDismissal() = catalog(false)
 

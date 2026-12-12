@@ -44,6 +44,7 @@ object ImageResultProjection {
             mime,
             (value["fileSize"] as? JsonPrimitive)?.longOrNull,
             value.string("urlExpiresAt"),
+            generationModel = value.string("generationModel"),
         )
     }
 

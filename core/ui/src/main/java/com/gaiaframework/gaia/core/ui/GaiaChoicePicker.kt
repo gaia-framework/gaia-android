@@ -61,10 +61,9 @@ fun GaiaChoicePicker(
             enabled = enabled && choices.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().testTag("choice-picker-$label"),
         ) {
-            Text(
-                choices.firstOrNull { it.id == selected }?.title ?: selected.ifBlank { "No options available" },
-                Modifier.weight(1f),
-            )
+            val emptySelection = if (choices.isEmpty()) R.string.gaia_ui_no_options else R.string.gaia_ui_select_option
+            val display = choices.firstOrNull { it.id == selected }?.title ?: selected.ifBlank { stringResource(emptySelection) }
+            Text(display, Modifier.weight(1f))
             Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
         }
     }
