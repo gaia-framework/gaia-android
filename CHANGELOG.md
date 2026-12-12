@@ -9,6 +9,16 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 - Choose how supported models process videos and opt in to higher-cost Fast mode in Chat options.
 - Select multiple videos or audio files and see the attachment limit for the current chat model. Switching to a lower limit keeps the draft intact.
 - Attach audio files or record a microphone clip for models that accept audio. Play clips in the draft or conversation.
+
+- Expand the workflow designer into an optional immersive canvas with floating controls and a step inspector that opens from the bottom.
+- Separate the full-screen workflow title and step counts from the toolbar. Keep the inspector toggle within reach on narrow screens.
+- Keep steps under the pointer when their captions wrap during a drag, and reuse visible step cards across long pans.
+- Reuse workflow diagram layers during small pans, including at 70% zoom, and fit long graphs below 1% zoom.
+- Preview template files and enter replacement values in small batches. Identify successful imports even if the next read fails.
+- Clear run input when switching workflows.
+- Open large workflows at a readable scale, jump back to the entry step, and search for connection destinations by name or ID.
+- Browse workflow step counts and publication status, search from the keyboard, and filter Watchers by status.
+
 - Create images and videos from the Media Library, upload named reference images, and edit layers on supported images. Generated videos play in chat. Library cards show a prompt-based video title, and create dialogs put the prompt first.
 
 - Control conversation history alongside other memory preferences. Review cited and supporting messages, preview removals, and see the scope of each memory. Search saved memories from the keyboard and clear the search in one tap. The confirmation for clearing all memories explains that it removes both saved and learned entries.

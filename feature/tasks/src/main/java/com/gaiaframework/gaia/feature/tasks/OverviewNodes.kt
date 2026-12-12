@@ -44,14 +44,12 @@ internal fun visibleGraphNodes(
 internal fun OverviewNodes(
     diagram: WorkflowDiagram,
     selection: CanvasSelection,
-    dragging: Pair<String, GraphPoint>?,
     actions: CanvasNodeActions,
+    ink: OverviewPalette,
 ) {
     val viewport = selection.camera
-    val colors = MaterialTheme.colorScheme
-    val ink = remember(diagram, colors) { OverviewPalette(colors) }
+    val dragging = actions.dragPosition
     val onSelect by rememberUpdatedState(actions.select)
-    val fitCards = remember(diagram) { lazy(LazyThreadSafetyMode.NONE) { WorkflowFitCards(diagram) } }
     Canvas(
         Modifier.fillMaxSize().compactDragging(diagram, viewport, actions).pointerInput(diagram, viewport) {
             detectTapGestures { tap ->
@@ -61,23 +59,32 @@ internal fun OverviewNodes(
         },
     ) {
         if (viewport.scale < 0.16f && dragging == null) {
-            fitCards.value.paint(this, viewport, selection.selected, colors)
+            ink.fitCards.paint(this, viewport, selection.selected, ink.colors)
             return@Canvas
         }
         drawCompactCards(diagram, selection, dragging, ink)
     }
 }
 
-private class OverviewPalette(
+@Composable
+internal fun rememberOverviewPalette(diagram: WorkflowDiagram): OverviewPalette {
+    val colors = MaterialTheme.colorScheme
+    return remember(diagram, colors) { OverviewPalette(diagram, colors) }
+}
+
+internal class OverviewPalette(
+    diagram: WorkflowDiagram,
     val colors: ColorScheme,
 ) {
+    val fitCards by lazy(LazyThreadSafetyMode.NONE) { WorkflowFitCards(diagram) }
     val dark = colors.surface.luminance() < 0.5f
-    val paint =
+    val paint by lazy(LazyThreadSafetyMode.NONE) {
         android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = colors.onSurface.toArgb()
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         }
-    val titles = CompactTitles(paint)
+    }
+    val titles by lazy(LazyThreadSafetyMode.NONE) { CompactTitles(paint) }
 }
 
 private fun DrawScope.drawCompactCards(
@@ -92,8 +99,12 @@ private fun DrawScope.drawCompactCards(
     val card = Size(NODE_WIDTH * scale, NODE_HEIGHT * scale)
     val radius = CornerRadius(8f * scale)
     ink.paint.textSize = 9.dp.toPx()
-    for (node in visibleGraphNodes(diagram.nodes, viewport, size.width / density, size.height / density)) {
-        val at = viewport.project(node.positionDuring(dragging)) * density
+    val visible = Rect(-card.width, -card.height, size.width, size.height)
+    val origin = viewport.origin * density
+    for (node in diagram.nodes) {
+        val point = node.positionDuring(dragging)
+        val at = origin + Offset(point.x, point.y) * scale
+        if (at !in visible) continue
         val active = node.id == selection.selected
         val tint = nodeTint(node.kind, ink.dark)
         drawRoundRect(if (active) colors.secondaryContainer else colors.surface, at, card, radius)
@@ -166,7 +177,7 @@ private fun hitNode(
             point.y in it.position.y..(it.position.y + NODE_HEIGHT)
     }
 
-private class CompactTitles(
+internal class CompactTitles(
     private val paint: android.text.TextPaint,
 ) {
     private val cache = android.util.LruCache<Pair<String, Int>, List<String>>(1024)

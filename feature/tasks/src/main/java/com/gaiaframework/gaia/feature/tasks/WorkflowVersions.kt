@@ -62,7 +62,7 @@ internal fun WorkflowVersionPanel(
     model: WorkflowsViewModel,
 ) {
     var open by remember(state.selected?.id) { mutableStateOf(false) }
-    TextButton(onClick = { open = !open }) { Text("Published versions") }
+    LibraryDisclosure("Published versions", open) { open = !open }
     if (!open) return
     when (state.versionLoad) {
         WorkflowLoad.Loading -> Text("Loading published versions…")

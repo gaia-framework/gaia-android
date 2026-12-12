@@ -4,6 +4,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -100,7 +101,7 @@ internal fun ResourcePicker(
     var open by remember(source) { mutableStateOf(false) }
     TextButton(onClick = { open = !open }) { Text(if (open) "Close resource picker" else label) }
     if (!open) return
-    var retry by remember(source) { mutableStateOf(0) }
+    var retry by remember(source) { mutableIntStateOf(0) }
     val entries = workflowLookup(source, retry) { load() }
     when {
         entries.failed -> TextButton(onClick = { retry++ }) { Text("Retry resource list") }

@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.tasks
 
 import com.gaiaframework.gaia.core.model.WorkflowBinding
 import com.gaiaframework.gaia.core.model.WorkflowRecord
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -108,7 +109,21 @@ fun WorkflowsViewModel.importTemplate(
     bindings: String,
 ) = action {
     val item = repository.importTemplate(WorkflowGraphEditor.parse(template), WorkflowGraphEditor.parse(bindings))
-    open(item.id)
+    // The server has already created the draft. A failed read must not offer a second import.
+    update { it.copy(template = "", requestedExecution = null) }
+    try {
+        open(item)
+        update { it.copy(message = "Imported ${item.name} as a new draft.") }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        update {
+            it.copy(
+                message = "Imported ${item.name}. Reopen it from Saved workflows to load the remaining details.",
+                retryReads = it.selected?.id == item.id,
+            )
+        }
+    }
     refreshCatalog(current.catalog.query)
 }
 

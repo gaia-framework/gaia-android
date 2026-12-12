@@ -1,9 +1,12 @@
 package com.gaiaframework.gaia
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -11,6 +14,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.data.features.NetworkWorkflowRepository
 import com.gaiaframework.gaia.core.network.WorkflowApi
+import com.gaiaframework.gaia.feature.tasks.WorkflowLoad
 import com.gaiaframework.gaia.feature.tasks.WorkflowsScreen
 import com.gaiaframework.gaia.feature.tasks.WorkflowsViewModel
 import kotlinx.coroutines.runBlocking
@@ -53,7 +57,7 @@ class WorkflowsAcceptanceTest {
             click("Published versions")
             compose.onNodeWithText("No published versions yet.").assertExists()
             captureWorkflowEvidence("workflowLibraryScreenshot", "-empty")
-            click("Saved workflows")
+            openLibrary(model)
             field("Search workflows", title.takeLast(8))
             click("Search")
             waitUntil(model) {
@@ -71,8 +75,9 @@ class WorkflowsAcceptanceTest {
             click("Run published version")
             waitUntil(model) { it.run?.status == "waiting" }
             click("Review step")
-            compose.onNodeWithText("Approve the Android release?").assertExists()
-            compose.onNodeWithText("Approve").performClick()
+            val review = hasAnyAncestor(isDialog())
+            compose.onNode(hasText("Approve the Android release?") and review).assertExists()
+            compose.onNode(hasText("Approve") and review).performClick()
             waitUntil(model) { it.run?.status == "completed" }
             val state = model.state.value
             assertEquals(title, state.selected?.name)
@@ -81,7 +86,7 @@ class WorkflowsAcceptanceTest {
             assertNotNull(state.run?.id)
             val runId = requireNotNull(state.run).id
             val partialName = title.takeLast(8)
-            click("Saved workflows")
+            openLibrary(model)
             field("Search workflows", partialName)
             click("Search")
             waitUntil(model) {
@@ -116,7 +121,7 @@ class WorkflowsAcceptanceTest {
         click("Archive workflow")
         compose.onNodeWithText("Archive").performClick()
         waitUntil(model) { it.selected?.archived == true && it.catalog.records.isEmpty() }
-        click("Saved workflows")
+        openLibrary(model)
         click("Archived")
         waitUntil(model) {
             it.catalog.records
@@ -135,7 +140,7 @@ class WorkflowsAcceptanceTest {
         click("Workflow templates")
         click("Export published template")
         waitUntil(model) { it.template.isNotBlank() }
-        click("Saved workflows")
+        openLibrary(model)
         click("All")
         waitUntil(model) {
             it.catalog.filter.name == "All" &&
@@ -143,6 +148,15 @@ class WorkflowsAcceptanceTest {
                     .singleOrNull()
                     ?.name == title
         }
+        compose.onNodeWithContentDescription("Clear search").performScrollTo().performClick()
+        waitUntil(model) {
+            it.catalog.query.isEmpty() && it.catalog.filter.name == "All" && it.catalog.load == WorkflowLoad.Ready
+        }
+    }
+
+    private fun openLibrary(model: WorkflowsViewModel) {
+        click("Saved workflows")
+        waitUntil(model) { it.libraryVisible }
     }
 
     private fun click(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
