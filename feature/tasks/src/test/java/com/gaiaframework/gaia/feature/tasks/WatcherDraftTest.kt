@@ -9,6 +9,20 @@ import org.junit.Test
 
 class WatcherDraftTest {
     @Test
+    fun statusFiltersCombineWithSearchAndIncludeUnknownStatusesInAll() {
+        val source = Json.parseToJsonElement("""{"function":"get_inventory"}""").jsonObject
+        val active = Watcher("one", "Parts", "Check supply", "active", source, null, "ongoing", null, null)
+        val paused = active.copy(id = "two", status = "paused")
+        val future = active.copy(id = "three", status = "new_status")
+        val items = listOf(active, paused, future)
+
+        assertEquals(items, items.matchingWatchers("", ""))
+        assertEquals(listOf(paused), items.matchingWatchers("  INVENTORY ", "paused"))
+        assertEquals(listOf(active), items.matchingWatchers("supply", "active"))
+        assertEquals(emptyList<Watcher>(), items.matchingWatchers("absent", "active"))
+    }
+
+    @Test
     fun renamingACalendarWatcherPreservesItsBoundSourceAndSchedule() {
         val source =
             Json

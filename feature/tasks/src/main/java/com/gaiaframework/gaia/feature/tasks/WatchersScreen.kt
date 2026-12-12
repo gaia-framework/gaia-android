@@ -29,12 +29,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -82,7 +86,10 @@ private fun WatcherLibrary(
     BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
         val wide = maxWidth >= 720.dp
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            WatcherList(state, model, Modifier.weight(1f))
+            // A keyed lazy list otherwise anchors the old top row, hiding new watchers above it.
+            key(state.creations) {
+                WatcherList(state, model, Modifier.weight(1f))
+            }
             val item = state.selected
             if (wide && item != null) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -132,22 +139,29 @@ private fun WatcherList(
     model: WatchersViewModel,
     modifier: Modifier,
 ) {
-    var search by remember { mutableStateOf("") }
-    val visible =
-        state.items.filter {
-            listOf(it.name, it.instruction, it.source).any { field -> field.contains(search, true) }
-        }
+    var search by rememberSaveable { mutableStateOf("") }
+    var status by rememberSaveable { mutableStateOf("") }
+    val visible = remember(state.items, search, status) { state.items.matchingWatchers(search, status) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Watchers", style = MaterialTheme.typography.headlineMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Button(onClick = { model.edit(null) }) { Text("New watcher") }
+            WatcherStatusMenu(status) { status = it }
             TextButton(onClick = model::refresh) { Text("Refresh") }
         }
-        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text("Search watchers") }, singleLine = true)
+        LibrarySearch("Search watchers", search, { search = it })
         if (state.editor == null) state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (!state.loading && visible.isEmpty() && state.error == null) {
-            Text(if (search.isBlank()) "No watchers yet" else "No matching watchers")
+            if (search.isBlank() && status.isEmpty()) {
+                Text("No watchers yet")
+            } else {
+                Text("No matching watchers")
+                TextButton(onClick = {
+                    search = ""
+                    status = ""
+                }) { Text("Clear filters") }
+            }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(visible, key = { it.id }) { item ->
@@ -171,12 +185,15 @@ private fun WatcherCard(
         }
     OutlinedCard(onClick = open, modifier = Modifier.fillMaxWidth().semantics { selected = isSelected }, colors = colors) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(item.name.ifBlank { item.instruction }, style = MaterialTheme.typography.titleMedium)
-            Text(
-                item.status.replace('_', ' ').replaceFirstChar(Char::uppercase),
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(item.source, style = MaterialTheme.typography.bodyMedium)
+            val title = item.name.ifBlank { item.instruction }
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            LibraryStatus(watcherStatusLabel(item.status), error = item.status == "needs_attention")
+            if (item.instruction.isNotBlank() && !title.equals(item.instruction, ignoreCase = true)) {
+                Text(item.instruction, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (item.source.isNotBlank()) {
+                Text(item.source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             item.nextCheckAt?.let { Text("Next check " + localTime(it), style = MaterialTheme.typography.bodySmall) }
         }
     }
@@ -188,6 +205,7 @@ private fun WatcherEditorDialog(
     state: WatchersState,
     model: WatchersViewModel,
 ) {
+    val focus = LocalFocusManager.current
     AlertDialog(
         onDismissRequest = { if (!state.busy) model.draft(null) },
         title = {
@@ -212,7 +230,13 @@ private fun WatcherEditorDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = model::save, enabled = !state.busy) { Text(if (state.watchingAgain) "Create watcher" else "Save") }
+            Button(
+                onClick = {
+                    focus.clearFocus()
+                    model.save()
+                },
+                enabled = !state.busy,
+            ) { Text(if (state.watchingAgain) "Create watcher" else "Save") }
         },
         dismissButton = { TextButton(onClick = { model.draft(null) }, enabled = !state.busy) { Text("Cancel") } },
     )
@@ -248,20 +272,30 @@ private fun WatcherDetail(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(item.instruction, style = MaterialTheme.typography.titleMedium)
-        Text(item.status.replace('_', ' ').replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.labelLarge)
+        LibraryStatus(watcherStatusLabel(item.status), error = item.status == "needs_attention")
+        item.nextCheckAt?.let { Text("Next check " + localTime(it), style = MaterialTheme.typography.bodySmall) }
         Text(item.source, color = MaterialTheme.colorScheme.onSurfaceVariant)
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         item.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         WatcherActions(item, state, model, delete, openRoute)
-        Text("Check history", style = MaterialTheme.typography.titleMedium)
-        if (state.checking) LinearProgressIndicator()
-        state.historyError?.let {
-            Text(it, color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = { model.select(item) }) { Text("Retry history") }
-        }
-        if (!state.checking && state.historyError == null && state.checks.isEmpty()) Text("No checks recorded yet.")
-        state.checks.forEach { WatcherReceipt(it) }
+        WatcherHistory(item, state, model)
     }
+}
+
+@Composable
+private fun WatcherHistory(
+    item: Watcher,
+    state: WatchersState,
+    model: WatchersViewModel,
+) {
+    Text("Check history", style = MaterialTheme.typography.titleMedium)
+    if (state.checking) LinearProgressIndicator()
+    state.historyError?.let {
+        Text(it, color = MaterialTheme.colorScheme.error)
+        TextButton(onClick = { model.select(item) }) { Text("Retry history") }
+    }
+    if (!state.checking && state.historyError == null && state.checks.isEmpty()) Text("No checks recorded yet.")
+    state.checks.forEach { WatcherReceipt(it) }
 }
 
 private fun outcomeLabel(value: String): String =
@@ -331,9 +365,10 @@ private fun WatcherFields(
     state: WatchersState,
     change: (WatcherDraft) -> Unit,
 ) {
-    OutlinedTextField(draft.name, { change(draft.copy(name = it)) }, label = { Text("Name") })
+    OutlinedTextField(draft.name, { change(draft.copy(name = it)) }, label = { Text("Name") }, singleLine = true)
     OutlinedTextField(draft.instruction, { change(draft.copy(instruction = it)) }, label = { Text("What should GAIA watch for?") })
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text("Observation source", style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(!draft.event, {
             change(if (draft.event) draft.copy(event = false, source = "", arguments = "{}", seconds = "300") else draft)
         }, { Text("Tool") })

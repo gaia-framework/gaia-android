@@ -70,7 +70,7 @@ internal object WorkflowGraphLayout {
                 val id = node.string("id")
                 val base = positions.getValue(id)
                 val position = savedPoint(layout?.get(id) as? JsonObject) ?: GraphPoint(base.x + offset.x, base.y + offset.y)
-                GraphNode(id, node.string("kind"), node["label"]?.jsonPrimitive?.content?.ifBlank { id } ?: id, position)
+                GraphNode(id, node.string("kind"), node.displayLabel(id), position)
             }
         return WorkflowDiagram(rendered, links, entry)
     }
@@ -213,6 +213,16 @@ internal object WorkflowGraphLayout {
                     "entry" to JsonPrimitive(entry),
                 ),
         )
+    }
+
+    private fun JsonObject.displayLabel(id: String): String {
+        val label = (get("label") as? JsonPrimitive)?.content
+        if (!label.isNullOrBlank()) return label
+        if (string("kind") == "decision") {
+            val prompt = get("prompt") as? JsonPrimitive
+            if (prompt?.isString == true && prompt.content.isNotBlank()) return prompt.content
+        }
+        return if (id == "result" && string("kind") == "output") "Return result" else id
     }
 
     private fun JsonObject.string(field: String): String = getValue(field).jsonPrimitive.content

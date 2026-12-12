@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -24,6 +25,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeNotNull
 import org.junit.Rule
 import org.junit.Test
@@ -86,6 +88,7 @@ class WorkflowComplexDesignerAcceptanceTest {
             click("Focus")
             compose.onNode(hasText("100%") and hasAnyAncestor(isDialog())).assertExists()
             captureWorkflowEvidence("workflowLibraryScreenshot", "-focused")
+            verifyImmersiveInspector()
             click("Show inspector")
             click("Done")
             click("Save draft")
@@ -116,6 +119,31 @@ class WorkflowComplexDesignerAcceptanceTest {
         } finally {
             connection.close()
         }
+    }
+
+    private fun verifyImmersiveInspector() {
+        val dialog = hasAnyAncestor(isDialog())
+        val canvas = compose.onNode(dialog and hasContentDescription("Workflow canvas"))
+        val owner = compose.onNode(dialog and hasContentDescription("Select step owner"))
+
+        compose.onNode(dialog and hasContentDescription("Zoom out")).performClick()
+        val originalHeight = canvas.fetchSemanticsNode().boundsInRoot.height
+        val originalCenter = owner.fetchSemanticsNode().boundsInRoot.center
+        compose.onNode(dialog and hasContentDescription("Enter immersive mode")).performClick()
+
+        assertTrue(canvas.fetchSemanticsNode().boundsInRoot.height > originalHeight)
+        compose.onNode(dialog and hasText("80%")).assertExists()
+        compose.onNode(dialog and hasContentDescription("Focus")).assertExists()
+        owner.performClick()
+        compose.onNode(hasText("Step ID · owner")).assertExists()
+        compose.onNode(hasContentDescription("Close inspector")).performClick()
+        compose.onNode(dialog and hasContentDescription("Exit immersive mode")).performClick()
+
+        compose.onNode(dialog and hasText("80%")).assertExists()
+        compose.onNode(dialog and hasText("Show inspector")).assertExists()
+        val restoredCenter = owner.fetchSemanticsNode().boundsInRoot.center
+        assertEquals(originalCenter.x, restoredCenter.x, 2f)
+        assertEquals(originalCenter.y, restoredCenter.y, 2f)
     }
 
     private fun changeApproveRoute(

@@ -1,7 +1,12 @@
 package com.gaiaframework.gaia.feature.tasks
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -9,9 +14,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.WorkflowPage
 import com.gaiaframework.gaia.core.model.WorkflowRecord
 import com.gaiaframework.gaia.core.model.WorkflowStatusFilter
+import kotlinx.serialization.json.JsonArray
 
 enum class WorkflowLoad { Loading, Ready, Failed }
 
@@ -60,8 +68,15 @@ internal fun WorkflowCatalogPicker(
     model: WorkflowsViewModel,
 ) {
     var query by rememberSaveable { mutableStateOf(state.catalog.query) }
-    Field("Search workflows", query) { query = it.take(160) }
-    TextButton(onClick = { model.action { model.refreshCatalog(query.trim()) } }, enabled = !state.busy) { Text("Search") }
+    val changeQuery: (String) -> Unit = { value ->
+        query = value.take(160)
+        if (value.isEmpty() && state.catalog.query.isNotEmpty()) {
+            model.action { model.refreshCatalog("") }
+        }
+    }
+    LibrarySearch("Search workflows", query, changeQuery, enabled = !state.busy) {
+        model.action { model.refreshCatalog(query.trim()) }
+    }
     Choices(WorkflowStatusFilter.entries.map { it.name to it.name }, state.catalog.filter.name) { status ->
         model.action { model.refreshCatalog(query.trim(), filter = WorkflowStatusFilter.valueOf(status)) }
     }
@@ -92,19 +107,22 @@ private fun CatalogRows(
     model: WorkflowsViewModel,
 ) {
     state.catalog.records.forEach { row ->
-        androidx.compose.material3.ListItem(
-            headlineContent = { Text(row.name) },
-            supportingContent = {
-                Text(
-                    if (row.archived) "Archived" else row.publishedVersion?.let { "Published v" + it } ?: "Draft only",
-                )
-            },
-            modifier =
-                androidx.compose.ui.Modifier.fillMaxWidth().clickable(
-                    enabled = !state.busy,
-                    role = androidx.compose.ui.semantics.Role.Button,
-                ) { model.select(row.id) },
-        )
+        OutlinedCard(onClick = { model.select(row.id) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(row.name, style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LibraryStatus(if (row.archived) "Archived" else row.publishedVersion?.let { "Published v" + it } ?: "Draft only")
+                    (row.draft["nodes"] as? JsonArray)?.size?.let { count ->
+                        Text(
+                            if (count == 1) "1 step" else "$count steps",
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
     }
     if (state.catalog.nextCursor != null) {
         TextButton(onClick = { model.action { model.refreshCatalog(state.catalog.query, true) } }, enabled = !state.busy) {
