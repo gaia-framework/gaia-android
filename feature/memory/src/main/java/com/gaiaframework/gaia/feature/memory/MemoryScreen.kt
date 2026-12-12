@@ -1,17 +1,22 @@
 package com.gaiaframework.gaia.feature.memory
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Refresh
@@ -29,19 +34,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
-import com.gaiaframework.gaia.core.model.LearnedMemory
 import com.gaiaframework.gaia.core.model.MemoryEntry
 import com.gaiaframework.gaia.core.ui.GaiaDialogContent
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -51,6 +68,7 @@ import java.time.format.FormatStyle
 fun MemoryScreen(
     viewModel: MemoryViewModel = hiltViewModel(),
     onOpenIdentity: (() -> Unit)? = null,
+    onOpenSource: ((String, String) -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf<MemoryConfirmation?>(null) }
@@ -59,6 +77,7 @@ fun MemoryScreen(
         onAction = viewModel::onAction,
         onConfirm = { confirm = it },
         onOpenIdentity = onOpenIdentity,
+        onOpenSource = onOpenSource,
     )
     MemoryDialogs(
         state = state,
@@ -71,44 +90,69 @@ fun MemoryScreen(
 @Composable
 private fun MemoryContent(
     onOpenIdentity: (() -> Unit)?,
+    onOpenSource: ((String, String) -> Unit)?,
     state: MemoryUiState,
     onAction: (MemoryAction) -> Unit,
     onConfirm: (MemoryConfirmation) -> Unit,
 ) {
     var reviewing by rememberSaveable { mutableStateOf(false) }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
-                Text(stringResource(R.string.gaia_memory_memory), style = MaterialTheme.typography.headlineMedium)
-                if (onOpenIdentity != null) TextButton(onClick = onOpenIdentity) { Text("View GAIA’s identity") }
-                Text(
-                    stringResource(R.string.gaia_memory_description),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        item {
-            MemoryPreferences(state, onAction, reviewing) { expanded ->
-                reviewing = expanded
-                if (expanded) onAction(MemoryAction.ReviewLearning)
-            }
-        }
-        if (reviewing && state.learnedCursor != null) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            modifier = Modifier.widthIn(max = 760.dp).fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             item {
-                androidx.compose.material3.TextButton(onClick = {
-                    onAction(MemoryAction.OlderLearning)
-                }, enabled = !state.learningBusy) { Text("Load older learned memories") }
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
+                    Text(
+                        stringResource(R.string.gaia_memory_memory),
+                        modifier = Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
+                    Text(
+                        stringResource(R.string.gaia_memory_description),
+                        modifier = Modifier.padding(top = 4.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
+            item {
+                MemoryPreferences(state, onAction, reviewing) { expanded ->
+                    reviewing = expanded
+                    if (expanded) onAction(MemoryAction.ReviewLearning)
+                }
+            }
+            items(if (reviewing) state.learned else emptyList(), key = { "learned-" + it.id }) { item ->
+                LearnedMemoryCard(item, state, onAction, onOpenSource) { onConfirm(MemoryConfirmation.Forget(item.id, item.quote)) }
+            }
+            if (reviewing && state.learnedCursor != null) {
+                item {
+                    TextButton(
+                        onClick = { onAction(MemoryAction.OlderLearning) },
+                        enabled = !state.learningBusy,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    ) { Text("Load older learned memories") }
+                }
+            }
+            if (onOpenIdentity != null) {
+                item { IdentityShortcut(onOpenIdentity) }
+            }
+            savedMemoryItems(state, onAction, onConfirm)
         }
-        items(if (reviewing) state.learned else emptyList(), key = { "learned-" + it.id }) { item ->
-            LearnedMemoryCard(item, state.learningBusy, onAction) { onConfirm(MemoryConfirmation.Forget(item.id)) }
-        }
-        savedMemoryItems(state, onAction, onConfirm)
+    }
+}
+
+@Composable
+private fun IdentityShortcut(onOpenIdentity: () -> Unit) {
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+        Text("GAIA identity", modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        Text(
+            "GAIA’s own experiences, reflections and preferences.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = onOpenIdentity) { Text("View GAIA’s identity") }
     }
 }
 
@@ -117,7 +161,7 @@ private fun LazyListScope.savedMemoryItems(
     onAction: (MemoryAction) -> Unit,
     onConfirm: (MemoryConfirmation) -> Unit,
 ) {
-    item { SavedMemoryControls(state, onAction, onClear = { onConfirm(MemoryConfirmation.ClearAll) }) }
+    item { SavedMemoryControls(state, onAction) }
     if (state.loading || state.busy) {
         item {
             LinearProgressIndicator(
@@ -125,13 +169,15 @@ private fun LazyListScope.savedMemoryItems(
             )
         }
     }
-    state.error?.let { message -> item { MemoryErrorState(message, onAction) } }
+    if (state.editing == null) state.error?.let { message -> item { MemoryErrorState(message, onAction) } }
     if (!state.loading && state.items.isEmpty() && state.error == null) {
-        item { MemoryEmptyState(state.query.isNotBlank()) }
+        item { MemoryEmptyState(state.appliedQuery.isNotBlank()) }
     }
     items(state.items, key = MemoryEntry::id) { memory ->
         MemoryRow(
             memory,
+            scope = state.scopeLabel(memory.projectId),
+            enabled = state.canEditSaved,
             onEdit = { onAction(MemoryAction.Edit(memory)) },
             onDelete = { onConfirm(MemoryConfirmation.Delete(memory)) },
         )
@@ -145,83 +191,25 @@ private fun LazyListScope.savedMemoryItems(
             ) { Text(stringResource(R.string.gaia_memory_load_more)) }
         }
     }
+    item {
+        ClearMemoriesAction(state) { onConfirm(MemoryConfirmation.ClearAll) }
+    }
 }
 
 @Composable
-private fun LearnedActions(
-    item: LearnedMemory,
-    busy: Boolean,
-    onAction: (MemoryAction) -> Unit,
+private fun ClearMemoriesAction(
+    state: MemoryUiState,
+    onClear: () -> Unit,
 ) {
-    var edit by remember(item.id) { mutableStateOf(false) }
-    var value by remember(item.id) { mutableStateOf(item.quote) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextButton(onClick = {
-            onAction(MemoryAction.ChangeLearned(item.id, pinned = !item.pinned))
-        }, enabled = !busy) { Text(if (item.pinned) "Unpin" else "Pin") }
-        TextButton(onClick = { edit = !edit }) { Text(if (edit) "Cancel" else "Correct") }
-    }
-    if (edit) {
-        androidx.compose.material3.OutlinedTextField(value = value, onValueChange = {
-            if (it.length <=
-                1200
-            ) {
-                value = it
-            }
-        }, label = { Text("Correction") })
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        HorizontalDivider()
         TextButton(
-            onClick = {
-                onAction(MemoryAction.ChangeLearned(item.id, content = value))
-                edit = false
-            },
-            enabled =
-                value.isNotBlank() && !busy,
-        ) { Text("Save correction") }
-    }
-    if (item.kind == "prospective" && item.state == "open") {
-        TextButton(onClick = {
-            onAction(MemoryAction.ChangeLearned(item.id, state = "completed"))
-        }, enabled = !busy) { Text("Mark completed") }
-    }
-}
-
-@Composable
-private fun LearnedMemoryCard(
-    item: LearnedMemory,
-    busy: Boolean,
-    onAction: (MemoryAction) -> Unit,
-    onForget: () -> Unit,
-) {
-    GaiaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                item.kind.replace('_', ' ').replaceFirstChar {
-                    it.titlecase()
-                } + " · " + item.state,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (item.supersededAt != null) Text("Earlier version")
-            if (item.basis == "owner_correction") Text("Owner correction")
-            Text(item.quote)
-            if (item.actionSummary.isNotBlank()) Text(item.actionSummary)
-            var details by rememberSaveable(item.id) { mutableStateOf(false) }
-            TextButton(onClick = { details = !details }) { Text(if (details) "Hide details" else "Details and actions") }
-            if (details) {
-                if (item.supersededAt == null) {
-                    LearnedActions(item, busy, onAction)
-                }
-                item.supportingEvidence.forEach { Text(it) }
-                if (item.verification.isNotBlank()) Text(item.verification)
-                Text(
-                    "Source conversation · " + item.conversationId,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(onClick = {
-                    onForget()
-                }, enabled = !busy) { Text("Forget", color = MaterialTheme.colorScheme.error) }
-            }
+            enabled = state.canEditSaved && !state.learningBusy,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onClear,
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        ) {
+            Text(stringResource(R.string.gaia_memory_clear_action))
         }
     }
 }
@@ -251,41 +239,112 @@ private fun MemoryDialogs(
 }
 
 @Composable
+private fun memorySearchAction(
+    results: FocusRequester,
+    onAction: (MemoryAction) -> Unit,
+): () -> Unit {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
+    return {
+        scope.launch {
+            // Let pending text-field focus requests settle before dismissing the keyboard.
+            withFrameNanos { }
+            results.requestFocus()
+            keyboard?.hide()
+        }
+        onAction(MemoryAction.Search)
+    }
+}
+
+@Composable
 private fun SavedMemoryControls(
     state: MemoryUiState,
     onAction: (MemoryAction) -> Unit,
-    onClear: () -> Unit,
 ) {
+    val results = remember { FocusRequester() }
+    val search = memorySearchAction(results, onAction)
     Column(
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         HorizontalDivider(modifier = Modifier.padding(bottom = 4.dp))
-        Text(
-            pluralStringResource(R.plurals.gaia_memory_saved_count, state.total, state.total),
-            style = MaterialTheme.typography.titleMedium,
-        )
+        SavedMemoryHeader(state, results, onAction)
         OutlinedTextField(
             value = state.query,
             onValueChange = { onAction(MemoryAction.SetQuery(it)) },
             label = { Text(stringResource(R.string.gaia_memory_search_memories)) },
             modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { search() }),
+            leadingIcon = {
+                GaiaIconButton(
+                    stringResource(R.string.gaia_memory_search_memories),
+                    Icons.Outlined.Search,
+                    search,
+                    enabled = !state.busy,
+                )
+            },
+            trailingIcon =
+                if (state.query.isNotEmpty() || state.appliedQuery.isNotEmpty()) {
+                    {
+                        GaiaIconButton(
+                            stringResource(R.string.gaia_memory_clear_search),
+                            Icons.Outlined.Close,
+                            {
+                                onAction(MemoryAction.SetQuery(""))
+                                search()
+                            },
+                            enabled = !state.busy,
+                        )
+                    }
+                } else {
+                    null
+                },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GaiaIconButton(stringResource(R.string.gaia_memory_search_memories), Icons.Outlined.Search, { onAction(MemoryAction.Search) })
-            GaiaIconButton(
-                stringResource(R.string.gaia_memory_refresh_memories),
-                Icons.Outlined.Refresh,
-                { onAction(MemoryAction.Refresh) },
+        if (state.appliedQuery.isNotEmpty() && !state.loading) {
+            Text(
+                pluralStringResource(R.plurals.gaia_memory_match_count, state.total, state.total, state.appliedQuery),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(
-                enabled = state.items.isNotEmpty() && !state.busy,
-                onClick = onClear,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) {
-                Text(stringResource(R.string.gaia_memory_clear_all))
-            }
         }
+    }
+}
+
+@Composable
+private fun SavedMemoryHeader(
+    state: MemoryUiState,
+    results: FocusRequester,
+    onAction: (MemoryAction) -> Unit,
+) {
+    val title =
+        if (state.appliedQuery.isBlank() && !state.loading && state.error == null) {
+            pluralStringResource(R.plurals.gaia_memory_saved_count, state.total, state.total)
+        } else {
+            stringResource(R.string.gaia_memory_saved)
+        }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .focusRequester(results)
+                    .focusable()
+                    .semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        GaiaIconButton(
+            stringResource(R.string.gaia_memory_refresh_memories),
+            Icons.Outlined.Refresh,
+            { onAction(MemoryAction.Refresh) },
+            enabled = state.canEditSaved,
+        )
     }
 }
 
@@ -326,12 +385,15 @@ private fun MemoryEmptyState(filtered: Boolean) {
 @Composable
 private fun MemoryRow(
     memory: MemoryEntry,
+    scope: String,
+    enabled: Boolean,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
     GaiaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(memory.content)
+            Text(scope, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(memory.content, style = MaterialTheme.typography.bodyLarge)
             memory.summary?.takeIf { it.isNotBlank() && it != memory.content }?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -355,8 +417,13 @@ private fun MemoryRow(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GaiaIconButton(stringResource(R.string.gaia_memory_edit_memory), Icons.Outlined.Edit, onEdit)
-                GaiaIconButton(stringResource(R.string.gaia_memory_delete_memory), Icons.Outlined.DeleteOutline, onDelete)
+                GaiaIconButton(stringResource(R.string.gaia_memory_edit_memory), Icons.Outlined.Edit, onEdit, enabled = enabled)
+                GaiaIconButton(
+                    stringResource(R.string.gaia_memory_delete_memory),
+                    Icons.Outlined.DeleteOutline,
+                    onDelete,
+                    enabled = enabled,
+                )
             }
         }
     }
@@ -368,12 +435,15 @@ private fun MemoryEditDialog(
     onAction: (MemoryAction) -> Unit,
 ) {
     AlertDialog(
-        onDismissRequest = { onAction(MemoryAction.CloseEdit) },
+        onDismissRequest = { if (!state.busy) onAction(MemoryAction.CloseEdit) },
         title = { Text(stringResource(R.string.gaia_memory_edit_memory)) },
         text = {
             GaiaDialogContent {
                 OutlinedTextField(
                     value = state.editText,
+                    enabled = !state.busy,
+                    isError = state.error != null,
+                    supportingText = state.error?.let { message -> { Text(message) } },
                     onValueChange = { onAction(MemoryAction.SetEditText(it)) },
                     label = { Text(stringResource(R.string.gaia_memory_memory)) },
                     minLines = 3,
@@ -382,9 +452,15 @@ private fun MemoryEditDialog(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onAction(MemoryAction.SaveEdit) }) { Text(stringResource(R.string.gaia_memory_save)) } },
+        confirmButton = {
+            TextButton(
+                enabled = !state.busy && state.editText.isNotBlank(),
+                onClick = { onAction(MemoryAction.SaveEdit) },
+            ) { Text(stringResource(R.string.gaia_memory_save)) }
+        },
         dismissButton = {
             TextButton(
+                enabled = !state.busy,
                 onClick = { onAction(MemoryAction.CloseEdit) },
             ) { Text(stringResource(R.string.gaia_memory_cancel)) }
         },
@@ -414,15 +490,19 @@ private fun MemoryConfirmationDialog(
             )
         },
         text = {
-            Text(
-                if (confirmation is MemoryConfirmation.Forget) {
-                    "GAIA will stop using this learned memory. The original conversation stays in your history."
-                } else {
-                    stringResource(
-                        R.string.gaia_memory_this_action_cannot_be_undone,
-                    )
-                },
-            )
+            GaiaDialogContent {
+                when (confirmation) {
+                    is MemoryConfirmation.Forget -> {
+                        Text(confirmation.quote, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                        Text("GAIA will stop using this learned memory. The original conversation stays in your history.")
+                    }
+                    is MemoryConfirmation.Delete -> {
+                        Text(confirmation.memory.content, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.gaia_memory_this_action_cannot_be_undone))
+                    }
+                    MemoryConfirmation.ClearAll -> Text(stringResource(R.string.gaia_memory_clear_all_warning))
+                }
+            }
         },
         confirmButton = {
             TextButton(
@@ -447,6 +527,7 @@ private fun MemoryConfirmationDialog(
 private sealed interface MemoryConfirmation {
     data class Forget(
         val id: String,
+        val quote: String,
     ) : MemoryConfirmation
 
     data object ClearAll : MemoryConfirmation

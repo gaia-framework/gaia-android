@@ -7,6 +7,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 - Create images and videos from the Media Library, upload named reference images, and edit layers on supported images. Generated videos play in chat. Library cards show a prompt-based video title, and create dialogs put the prompt first.
 
+- Control conversation history alongside other memory preferences. Review cited and supporting messages, preview removals, and see the scope of each memory. Search saved memories from the keyboard and clear the search in one tap. The confirmation for clearing all memories explains that it removes both saved and learned entries.
+
 ## v1.8.0 - 2026-12-11
 
 - Review adaptive identity separately for GAIA and named Assistants, including reflection settings, journal entries, source evidence, linked experiences, action receipts and revision history.

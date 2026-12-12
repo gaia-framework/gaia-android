@@ -390,7 +390,13 @@ private fun MoreRouteContent(
         GaiaRoute.Notifications -> NotificationsScreen(openRoute)
         is GaiaRoute.Integrations -> IntegrationsScreen(route.externalReturn)
         GaiaRoute.Devices -> DevicesScreen(openRoute)
-        GaiaRoute.Memory -> MemoryScreen(onOpenIdentity = { openRoute("identity") })
+        GaiaRoute.Memory ->
+            MemoryScreen(
+                onOpenIdentity = { openRoute("identity") },
+                onOpenSource = { conversation, message ->
+                    openRoute("chat/${android.net.Uri.encode(conversation)}?messageId=${android.net.Uri.encode(message)}")
+                },
+            )
 
         is GaiaRoute.Account ->
             AccountScreen(

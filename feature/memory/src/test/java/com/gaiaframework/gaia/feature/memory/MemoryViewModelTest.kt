@@ -43,6 +43,46 @@ class MemoryViewModelTest {
         }
 
     @Test
+    fun `pagination stays with the submitted search until another search is submitted`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            coEvery { repository.memories(null, null) } returns MemoryPage(emptyList(), 0, null)
+            coEvery { repository.memories("checklist", null) } returns MemoryPage(listOf(memory("one")), 2, "page2")
+            coEvery { repository.memories("checklist", "page2") } returns MemoryPage(listOf(memory("two")), 2, null)
+            val model = MemoryViewModel(repository) { emptyList() }
+            advanceUntilIdle()
+            model.onAction(MemoryAction.SetQuery(" checklist "))
+            model.onAction(MemoryAction.Search)
+            advanceUntilIdle()
+            model.onAction(MemoryAction.SetQuery("new draft"))
+            model.onAction(MemoryAction.LoadMore)
+            advanceUntilIdle()
+            assertEquals("checklist", model.state.value.appliedQuery)
+            assertEquals("new draft", model.state.value.query)
+            assertEquals(2, model.state.value.items.size)
+        }
+
+    @Test
+    fun `late search result cannot replace the latest result`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            coEvery { repository.memories(null, null) } returns MemoryPage(emptyList(), 0, null)
+            coEvery { repository.memories("slow", null) } coAnswers {
+                kotlinx.coroutines.delay(1000)
+                MemoryPage(listOf(memory("old")), 1, null)
+            }
+            coEvery { repository.memories("fast", null) } returns MemoryPage(listOf(memory("new")), 1, null)
+            val model = MemoryViewModel(repository) { emptyList() }
+            advanceUntilIdle()
+            model.onAction(MemoryAction.SetQuery("slow"))
+            model.onAction(MemoryAction.Search)
+            testScheduler.runCurrent()
+            model.onAction(MemoryAction.SetQuery("fast"))
+            model.onAction(MemoryAction.Search)
+            advanceUntilIdle()
+            assertEquals("fast", model.state.value.appliedQuery)
+            assertEquals(listOf(memory("new")), model.state.value.items)
+        }
+
+    @Test
     fun `blank edit is rejected before repository mutation`() =
         runTest(mainDispatcherRule.dispatcher) {
             val item = memory("one")
@@ -56,6 +96,8 @@ class MemoryViewModelTest {
 
             assertEquals("Memory content cannot be blank.", viewModel.state.value.error)
             coVerify(exactly = 0) { repository.update(any(), any()) }
+            viewModel.onAction(MemoryAction.SetEditText("Valid replacement"))
+            assertNull(viewModel.state.value.error)
         }
 
     @Test

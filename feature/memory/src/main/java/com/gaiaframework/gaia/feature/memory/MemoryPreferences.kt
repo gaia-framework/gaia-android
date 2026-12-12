@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,10 +28,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.gaiaframework.gaia.core.designsystem.GaiaCard
 
 @Composable
 private fun ScopePicker(
@@ -46,8 +50,8 @@ private fun ScopePicker(
             onClick = { expanded = true },
             modifier =
                 Modifier.semantics {
-                    contentDescription =
-                        "Memory scope"
+                    contentDescription = "Memory scope"
+                    stateDescription = label
                 },
             enabled = !state.learningBusy,
         ) {
@@ -57,14 +61,12 @@ private fun ScopePicker(
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text("Personal") }, onClick = {
                 select(null)
-                expanded =
-                    false
+                expanded = false
             })
             state.organizeProjects.forEach { project ->
                 DropdownMenuItem(text = { Text(project.name) }, onClick = {
                     select(project.id)
-                    expanded =
-                        false
+                    expanded = false
                 })
             }
         }
@@ -77,15 +79,11 @@ private fun OrganizeMemories(
     onAction: (MemoryAction) -> Unit,
 ) {
     Text(
-        "Choose which conversations GAIA should process next.",
+        "Prioritize pending memories from personal chats or a project.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    var scope by rememberSaveable {
-        mutableStateOf<String?>(
-            null,
-        )
-    }
+    var scope by rememberSaveable { mutableStateOf<String?>(null) }
     var receiptScope by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = state.organizeProjects.firstOrNull { it.id == scope }
     FlowRow(
@@ -102,16 +100,31 @@ private fun OrganizeMemories(
         ) { Text("Organize now") }
     }
     if (receiptScope == scope && !state.learningBusy) {
-        state.organizeStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        state.organizeStatus?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
     }
 }
+
+private fun learningDescription(
+    available: Boolean,
+    paused: Boolean,
+): String =
+    when {
+        !available -> "Background learning is unavailable on this server."
+        paused -> "Learning is paused while conversation history is off."
+        else -> "Learn from regular text and voice chats. Fresh chats are excluded."
+    }
 
 @Composable
 private fun ChatPreferences(
     state: MemoryUiState,
     onAction: (MemoryAction) -> Unit,
 ) {
-    Text("Chat preferences", style = MaterialTheme.typography.titleMedium)
     state.freshDefault?.let { fresh ->
         PreferenceSwitch(
             "Start new chats Fresh by default",
@@ -122,10 +135,11 @@ private fun ChatPreferences(
             onAction(MemoryAction.SetChatDefault(it))
         }
     }
+    if (state.freshDefault != null && state.learning != null) HorizontalDivider()
     state.learning?.let { pref ->
         PreferenceSwitch(
             "Learn from future conversations",
-            "Learn from regular text and voice chats. Fresh chats are excluded.",
+            learningDescription(pref.available, state.historyOff && pref.enabled),
             pref.enabled,
             !state.learningBusy && (pref.available || pref.enabled),
         ) {
@@ -135,14 +149,37 @@ private fun ChatPreferences(
 }
 
 @Composable
+private fun RecallPreference(
+    state: MemoryUiState,
+    onAction: (MemoryAction) -> Unit,
+) {
+    state.recall?.let { recall ->
+        HorizontalDivider()
+        PreferenceSwitch(
+            "Reference conversation history",
+            if (recall.available) {
+                "Turn off to hide learned memories and pause learning. Saved memories stay available."
+            } else {
+                "Conversation history is unavailable on this server."
+            },
+            recall.enabled && recall.available,
+            recall.available && !state.learningBusy,
+        ) { onAction(MemoryAction.SetRecall(it)) }
+    }
+    state.recallError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+}
+
+@Composable
 private fun ReviewLearnedButton(
     reviewing: Boolean,
     enabled: Boolean,
     onReview: (Boolean) -> Unit,
 ) {
-    TextButton(onClick = {
-        onReview(!reviewing)
-    }, enabled = enabled) {
+    OutlinedButton(
+        onClick = { onReview(!reviewing) },
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Text(if (reviewing) "Hide learned memories" else "Review learned memories")
         Icon(if (reviewing) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, contentDescription = null)
     }
@@ -155,20 +192,44 @@ internal fun MemoryPreferences(
     reviewing: Boolean,
     onReview: (Boolean) -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = 20.dp)) {
-        ChatPreferences(state, onAction)
-        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-        Text("Learned memories", modifier = Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.titleMedium)
-        if (state.learning?.let { it.enabled && it.available } == true) {
+    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Chat preferences", modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        GaiaCard(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                ChatPreferences(state, onAction)
+                RecallPreference(state, onAction)
+            }
+        }
+        Text(
+            "Learned memories",
+            modifier = Modifier.padding(top = 12.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (state.canOrganize) {
             OrganizeMemories(state, onAction)
         }
-        ReviewLearnedButton(reviewing, !state.learningBusy, onReview)
-        val noLearned = state.learned.isEmpty() && !state.learningBusy && state.learningError == null
-        if (reviewing && noLearned) {
-            Text("No learned memories yet.", style = MaterialTheme.typography.bodySmall)
-        }
-        state.learningError?.let { Text(it) }
+        ReviewLearnedButton(reviewing, !state.learningBusy && !state.historyOff, onReview)
+        LearningStatus(state, reviewing)
     }
+}
+
+@Composable
+private fun LearningStatus(
+    state: MemoryUiState,
+    reviewing: Boolean,
+) {
+    val noLearned = state.learned.isEmpty() && !state.learningBusy && state.learningError == null
+    if (state.historyOff) {
+        Text(
+            "Turn on Reference conversation history to use learned memories.",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    } else if (reviewing && noLearned) {
+        Text("No learned memories yet.", style = MaterialTheme.typography.bodySmall)
+    }
+    if (state.learningBusy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+    state.learningError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }
 
 @Composable
