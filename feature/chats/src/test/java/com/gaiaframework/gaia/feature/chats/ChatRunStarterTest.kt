@@ -9,6 +9,7 @@ import com.gaiaframework.gaia.core.domain.features.SpeechRepository
 import com.gaiaframework.gaia.core.model.AppSettings
 import com.gaiaframework.gaia.core.model.CatalogModel
 import com.gaiaframework.gaia.core.model.ChatDraft
+import com.gaiaframework.gaia.core.model.ChatInputLimits
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.ImageCatalog
 import com.gaiaframework.gaia.core.model.NewConversation
@@ -246,18 +247,162 @@ class ChatRunStarterTest {
                     attachments = attachments,
                     imageCatalog = catalog,
                 )
-            assertTrue(draft.copy(imageCatalog = ImageCatalog()).videoIssue != null)
+            assertTrue(draft.copy(imageCatalog = ImageCatalog()).mediaIssue != null)
             val incompatible = draft.copy(selectedModel = "text-model")
-            assertTrue(incompatible.videoIssue != null)
-            assertTrue(runCatching { starter.start(incompatible) }.isFailure)
+            assertTrue(incompatible.mediaIssue != null)
+            val rejection = runCatching { starter.start(incompatible) }.exceptionOrNull()
+            assertTrue(rejection is IllegalArgumentException && rejection.message?.contains("video") == true)
             val restored = incompatible.copy(selectedModel = conv.model)
-            assertEquals(null, restored.videoIssue)
+            assertEquals(null, restored.mediaIssue)
             val request = slot<NewRun>()
             coEvery { drafts.clear() } returns Unit
             coEvery { runs.create(capture(request)) } returns Run("run", conv.id, RunStatus.QUEUED)
             starter.start(restored)
             assertEquals(listOf("video", "image"), request.captured.content.map { it.type })
             assertEquals(listOf("data:video/mp4;base64,AAAA", "data:image/jpeg;base64,/9j/2Q=="), request.captured.content.map { it.url })
+        }
+
+    @Test
+    fun `audio requires the selected model and preserves content order across a switch`() =
+        runTest {
+            val conv = conversation().copy(model = "both")
+            coEvery { conversations.conversation(conv.id) } returns conv
+            val draft =
+                ChatsUiState(
+                    selectedConversationId = conv.id,
+                    conversations = listOf(conv),
+                    selectedModel = conv.model,
+                    imageCatalog =
+                        ImageCatalog(
+                            chatModels =
+                                listOf(
+                                    CatalogModel("both", "Both", "llm", inputModalities = listOf("audio", "video")),
+                                    CatalogModel("video", "Video only", "llm", inputModalities = listOf("video")),
+                                ),
+                        ),
+                    attachments =
+                        listOf(
+                            ChatImageAttachment("1", "Recording.m4a", "audio/mp4", "AQID"),
+                            ChatImageAttachment("2", "Clip.mp4", "video/mp4", "BAUG"),
+                        ),
+                )
+            val incompatible = reduceModelSelection(draft, "video").state
+            assertEquals(draft.attachments, incompatible.attachments)
+            assertTrue(incompatible.mediaIssue?.contains("audio") == true)
+            val rejection = runCatching { starter.start(incompatible) }.exceptionOrNull()
+            assertTrue(rejection is IllegalArgumentException && rejection.message?.contains("audio") == true)
+            assertTrue(draft.copy(imageCatalog = ImageCatalog()).mediaIssue != null)
+            assertTrue(draft.copy(attachments = draft.attachments + draft.attachments + draft.attachments).mediaIssue != null)
+            val request = slot<NewRun>()
+            coEvery { drafts.clear() } returns Unit
+            coEvery { runs.create(capture(request)) } returns Run("run", conv.id, RunStatus.QUEUED)
+            starter.start(reduceModelSelection(incompatible, "both").state)
+            assertEquals(listOf("audio", "video"), request.captured.content.map { it.type })
+            assertEquals(listOf("data:audio/mp4;base64,AQID", "data:video/mp4;base64,BAUG"), request.captured.content.map { it.url })
+        }
+
+    @Test
+    fun `six clips reach the run in order after switching to a limited model and back`() =
+        runTest {
+            val conv = conversation().copy(model = "roomy")
+            coEvery { conversations.conversation(conv.id) } returns conv
+            val catalog =
+                listOf("roomy" to 6, "limited" to 3).map { (id, cap) ->
+                    CatalogModel(
+                        id,
+                        id,
+                        "llm",
+                        inputModalities = listOf("video"),
+                        inputLimits = ChatInputLimits(maxAttachments = 12, maxVideos = cap),
+                    )
+                }
+            val draft =
+                ChatsUiState(
+                    selectedConversationId = conv.id,
+                    conversations = listOf(conv),
+                    selectedModel = conv.model,
+                    imageCatalog = ImageCatalog(chatModels = catalog),
+                )
+            val clips = List(6) { ChatsAction.AddImage("$it.mp4", "video/mp4", byteArrayOf(it.toByte())) }
+            val full = ChatActionReducer.reduce(draft, ChatsAction.AddFiles(clips), ChatDraft(null, "")).state
+            assertEquals(6, full.attachments.size)
+            assertEquals(0, full.remainingAttachments("video"))
+            val limited = reduceModelSelection(full, "limited").state
+            assertEquals(full.attachments, limited.attachments)
+            assertTrue(limited.mediaIssue.orEmpty().contains("3 videos"))
+            assertTrue(runCatching { starter.start(limited) }.exceptionOrNull() is IllegalArgumentException)
+            coVerify(exactly = 0) { runs.create(any()) }
+            val request = slot<NewRun>()
+            coEvery { runs.create(capture(request)) } returns Run("run", conv.id, RunStatus.QUEUED)
+            starter.start(reduceModelSelection(limited, "roomy").state)
+            assertEquals("roomy", request.captured.model)
+            assertEquals(List(6) { "video" }, request.captured.content.map { it.type })
+            assertEquals(full.attachments.map { "data:video/mp4;base64,${it.base64}" }, request.captured.content.map { it.url })
+        }
+
+    @Test
+    fun `combined audio and video respect the encoded byte boundary`() {
+        val room = MAX_CHAT_MEDIA_ENCODED - mediaUrlSize("audio/mp4", 0) - mediaUrlSize("video/mp4", 4)
+        val audio = ChatImageAttachment("one", "voice.m4a", "audio/mp4", "A".repeat(room.toInt()))
+        val video = ChatImageAttachment("two", "clip.mp4", "video/mp4", "AAAA")
+        val state =
+            ChatsUiState(
+                selectedModel = "both",
+                imageCatalog =
+                    ImageCatalog(
+                        chatModels = listOf(CatalogModel("both", "Both", "llm", inputModalities = listOf("audio", "video"))),
+                    ),
+                attachments = listOf(audio, video),
+            )
+        assertEquals(null, state.mediaIssue)
+        assertTrue(state.copy(attachments = listOf(audio, video.copy(base64 = "AAAAAAAA"))).mediaIssue != null)
+    }
+
+    @Test
+    fun `attachment-only chats use the selected media kinds without a private filename`() =
+        runTest {
+            val created = conversation()
+            val requests = mutableListOf<NewConversation>()
+            coEvery { conversations.create(capture(requests)) } returns created
+            coEvery { runs.create(any()) } returns Run("run", created.id, RunStatus.QUEUED)
+            val model = CatalogModel(created.model, "Media", "llm", inputModalities = listOf("image", "audio", "video"))
+            val state = ChatsUiState(selectedModel = model.id, imageCatalog = ImageCatalog(chatModels = listOf(model)))
+            val audio = ChatImageAttachment("a", "private.wav", "audio/wav", "", mediaId = "audio")
+            val video = ChatImageAttachment("v", "private.mp4", "video/mp4", "", mediaId = "video")
+            val image = ChatImageAttachment("i", "private.jpg", "image/jpeg", "AQID")
+
+            for (attachments in listOf(listOf(audio), listOf(video), listOf(image), listOf(audio, video))) {
+                starter.start(state.copy(attachments = attachments))
+            }
+
+            assertEquals(
+                listOf("Audio conversation", "Video conversation", "Image conversation", "Media conversation"),
+                requests.map { it.title },
+            )
+        }
+
+    @Test
+    fun `typing during a long upload keeps the next draft without resending the clip`() =
+        runTest {
+            val created = conversation()
+            coEvery { runs.create(any()) } returns Run("run", created.id, RunStatus.QUEUED)
+            val model = CatalogModel(created.model, "Media", "llm", inputModalities = listOf("audio"))
+            val snapshot =
+                ChatsUiState(
+                    conversations = listOf(created),
+                    selectedConversationId = created.id,
+                    selectedModel = model.id,
+                    imageCatalog = ImageCatalog(chatModels = listOf(model)),
+                    attachments = listOf(ChatImageAttachment("a", "sample.wav", "audio/wav", "", mediaId = "saved")),
+                    draft = "  Review this  ",
+                )
+            val started = starter.start(snapshot)
+            assertEquals("", optimisticRunState(snapshot, started, snapshot.draft).draft)
+            val next = optimisticRunState(snapshot.copy(draft = "A follow-up"), started, snapshot.draft)
+            assertEquals("A follow-up", next.draft)
+            assertTrue(next.attachments.isEmpty())
+            val sent = next.messages.single()
+            assertEquals("Review this", sent.content.first().text)
         }
 
     private fun conversation() =

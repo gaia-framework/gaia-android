@@ -58,7 +58,7 @@ class ChatAssistantPolicyAcceptanceTest {
                             },
                             {},
                         ),
-                        ChatAttachmentLaunchers({}, {}, {}),
+                        ChatAttachmentLaunchers(ChatFilePicker({}, {}, {}, {}, false), {}, {}),
                         {},
                         onAction = { action ->
                             state.value = ChatActionReducer.reduce(state.value, action, ChatDraft(null, "")).state

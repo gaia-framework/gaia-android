@@ -301,6 +301,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(project(":core:testing"))
+    androidTestImplementation(libs.androidx.media3.ui)
     androidTestImplementation(libs.androidx.browser)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

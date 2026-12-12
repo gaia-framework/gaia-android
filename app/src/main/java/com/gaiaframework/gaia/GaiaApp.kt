@@ -31,6 +31,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.gaiaframework.gaia.core.auth.SessionManager
+import com.gaiaframework.gaia.core.designsystem.GaiaPageTheme
 import com.gaiaframework.gaia.core.domain.features.ImageMediaRepository
 import com.gaiaframework.gaia.core.domain.features.MediaRepository
 import com.gaiaframework.gaia.core.domain.features.SettingsRepository
@@ -40,9 +41,11 @@ import com.gaiaframework.gaia.core.model.GoogleDownloadLink
 import com.gaiaframework.gaia.core.model.MicrosoftDownloadLink
 import com.gaiaframework.gaia.core.model.SavedImageReference
 import com.gaiaframework.gaia.core.model.shouldClearPrivateMedia
+import com.gaiaframework.gaia.core.ui.LocalGeneratedImageTools
 import com.gaiaframework.gaia.core.ui.LocalImageEditDraft
 import com.gaiaframework.gaia.core.ui.LocalImageMediaRepository
 import com.gaiaframework.gaia.core.ui.LocalNavigationGuard
+import com.gaiaframework.gaia.core.ui.LocalOpenSavedMedia
 import com.gaiaframework.gaia.core.ui.LocalOpenToolSettings
 import com.gaiaframework.gaia.core.ui.LocalVideoMediaRepository
 import com.gaiaframework.gaia.core.ui.rememberHostedAuthTab
@@ -217,6 +220,10 @@ internal fun SignedInShell(
         val current = backStack.lastOrNull() as? GaiaRoute ?: GaiaRoute.Home
         var conversationDetail by remember(current) { mutableStateOf(current is GaiaRoute.Chat) }
         CompositionLocalProvider(
+            LocalOpenSavedMedia provides { id ->
+                navigation.navigate(GaiaNavigationRequest.Destination(GaiaRoute.MediaItem(id)))
+            },
+            LocalGeneratedImageTools provides { GeneratedImageTools(it) },
             LocalImageEditDraft provides { image -> navigation.navigate(GaiaNavigationRequest.ImageDraft(image)) },
             LocalOpenToolSettings provides { navigation.navigate(GaiaNavigationRequest.Destination(GaiaRoute.Settings)) },
         ) {
@@ -228,10 +235,7 @@ internal fun SignedInShell(
                 },
             ) {
                 Box(
-                    modifier =
-                        Modifier.fillMaxSize().windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                        ),
+                    modifier = Modifier.fillMaxSize().destinationInsets(),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     NavDisplay(
@@ -241,8 +245,10 @@ internal fun SignedInShell(
                         entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
                         entryProvider = { route ->
                             NavEntry(route) {
-                                content(route, backStack) { detail ->
-                                    if (backStack.lastOrNull() == route) conversationDetail = detail
+                                DestinationTheme(route) {
+                                    content(route, backStack) { detail ->
+                                        if (backStack.lastOrNull() == route) conversationDetail = detail
+                                    }
                                 }
                             }
                         },
@@ -253,6 +259,21 @@ internal fun SignedInShell(
                 NativeImageDraftChat(draft.first, draft.second, { imageDraft = null })
             }
         }
+    }
+}
+
+@Composable
+private fun Modifier.destinationInsets(): Modifier =
+    windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+
+@Composable
+internal fun DestinationTheme(
+    route: NavKey,
+    content: @Composable () -> Unit,
+) {
+    when (route) {
+        GaiaRoute.Media, is GaiaRoute.MediaItem, is GaiaRoute.Workflows, is GaiaRoute.Watchers -> content()
+        else -> GaiaPageTheme(content)
     }
 }
 
@@ -358,8 +379,14 @@ private fun CreateRouteContent(
         GaiaRoute.Prompts -> PromptsScreen(openRoute)
         GaiaRoute.Speech -> SpeechScreen()
         GaiaRoute.Transcription -> NativeTranscriptionScreen()
-        is GaiaRoute.MediaItem -> MediaScreen(initialMediaId = route.id)
-        else -> MediaScreen()
+        else ->
+            SessionContent { owner ->
+                MediaScreen(
+                    viewModel = hiltViewModel(viewModelStoreOwner = owner),
+                    initialMediaId = (route as? GaiaRoute.MediaItem)?.id,
+                    creation = hiltViewModel(viewModelStoreOwner = owner),
+                )
+            }
     }
 }
 
@@ -378,7 +405,13 @@ private fun MoreRouteContent(
         GaiaRoute.Notifications -> NotificationsScreen(openRoute)
         is GaiaRoute.Integrations -> IntegrationsScreen(route.externalReturn)
         GaiaRoute.Devices -> DevicesScreen(openRoute)
-        GaiaRoute.Memory -> MemoryScreen(onOpenIdentity = { openRoute("identity") })
+        GaiaRoute.Memory ->
+            MemoryScreen(
+                onOpenIdentity = { openRoute("identity") },
+                onOpenSource = { conversation, message ->
+                    openRoute("chat/${android.net.Uri.encode(conversation)}?messageId=${android.net.Uri.encode(message)}")
+                },
+            )
 
         is GaiaRoute.Account ->
             AccountScreen(

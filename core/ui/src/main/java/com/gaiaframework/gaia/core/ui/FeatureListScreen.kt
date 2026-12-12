@@ -12,10 +12,17 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PermMedia
@@ -23,6 +30,7 @@ import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -35,6 +43,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
+import com.gaiaframework.gaia.core.designsystem.GaiaIconTile
 
 @Composable
 fun FeatureListScreen(
@@ -52,7 +62,7 @@ fun FeatureListScreen(
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                Text(title, style = MaterialTheme.typography.headlineMedium)
+                GaiaHeading(title)
                 Text(
                     if (title == "Create") "Make something with GAIA." else "Your tools, connections and preferences.",
                     style = MaterialTheme.typography.bodyLarge,
@@ -66,11 +76,18 @@ fun FeatureListScreen(
                     headlineContent = { Text(action.title, style = MaterialTheme.typography.titleMedium) },
                     supportingContent = { Text(action.supporting, style = MaterialTheme.typography.bodyMedium) },
                     leadingContent = {
-                        Icon(featureIcon(action.route), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        GaiaIconTile(
+                            image = featureIcon(action.route),
+                            tint = if (action.route == "sign-out") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        )
                     },
-                    trailingContent = { Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null) },
+                    trailingContent = {
+                        if (action.route != "sign-out") {
+                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                        }
+                    },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.padding(vertical = 8.dp),
+                    modifier = Modifier.padding(vertical = 4.dp),
                 )
             }
         }
@@ -88,6 +105,14 @@ private val featureIcons =
         "devices" to Icons.Outlined.Devices,
         "memory" to Icons.Outlined.Psychology,
         "account" to Icons.Outlined.Security,
+        "projects" to Icons.Outlined.FolderOpen,
+        "computers" to Icons.Outlined.Computer,
+        "tasks" to Icons.Outlined.EventAvailable,
+        "watchers" to Icons.Outlined.Visibility,
+        "workflows" to Icons.Outlined.AccountTree,
+        "transcription" to Icons.Outlined.GraphicEq,
+        "api-keys" to Icons.Outlined.Key,
+        "sign-out" to Icons.AutoMirrored.Outlined.Logout,
     )
 
 private fun featureIcon(route: String): ImageVector = featureIcons[route] ?: Icons.Outlined.Settings

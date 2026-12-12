@@ -1,11 +1,16 @@
 package com.gaiaframework.gaia.feature.chats
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.gaiaframework.gaia.core.ui.GaiaDialogContent
 
@@ -42,11 +47,13 @@ internal fun ConversationRenameDialog(
     val dismiss = { if (!state.busy) onAction(ChatsAction.DismissRename) }
     AlertDialog(
         onDismissRequest = dismiss,
+        icon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
         title = { Text(stringResource(R.string.gaia_chats_rename_conversation)) },
         text = {
             GaiaDialogContent {
                 OutlinedTextField(
                     value = state.title,
+                    modifier = Modifier.fillMaxWidth(),
                     onValueChange = { onAction(ChatsAction.RenameTitleChanged(it)) },
                     label = { Text(stringResource(R.string.gaia_chats_conversation_title)) },
                     singleLine = true,

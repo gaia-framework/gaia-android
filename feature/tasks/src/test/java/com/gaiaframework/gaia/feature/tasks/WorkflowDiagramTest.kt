@@ -13,6 +13,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkflowDiagramTest {
+    @Test
+    fun outlineStartsAtEntryAndKeepsDisconnectedStepsAndCyclesSafe() {
+        val nodes = listOf("end", "unused", "start", "next").map { GraphNode(it, "transform", it, GraphPoint(0f, 0f)) }
+        val links =
+            listOf(
+                GraphLink("a", "start", "success", "next"),
+                GraphLink("b", "next", "success", "end"),
+                GraphLink("c", "end", "success", "start"),
+            )
+
+        val ordered = WorkflowDiagram(nodes, links, "start").inRouteOrder()
+        assertEquals(listOf("start", "next", "end", "unused"), ordered.map { it.id })
+    }
+
     private val graph =
         WorkflowGraphEditor.parse(
             """{"schemaVersion":1,"entry":"first","nodes":[{"id":"first","kind":"timer","delayMs":20},{"id":"last","kind":"output"}],
@@ -20,6 +34,24 @@ class WorkflowDiagramTest {
            "groups":[{"id":"stage","label":"Stage","nodeIds":["first"],"futureMetadata":"keep"}],
            "extension":{"keep":true}}""",
         )
+
+    @Test fun decisionCardUsesPromptUnlessExplicitlyLabeled() {
+        val step = WorkflowGraphEditor.node("decision")
+        val draft = WorkflowGraphEditor.insert(WorkflowGraphEditor.empty, step, "result")
+        val card = WorkflowGraphLayout.diagram(draft).nodes.single { it.kind == "decision" }
+        assertEquals("Continue this workflow?", card.label)
+        assertEquals(step["id"], JsonPrimitive(card.id))
+        val labeled = JsonObject(step + ("label" to JsonPrimitive("Review stock")))
+        val revised = WorkflowGraphEditor.insert(WorkflowGraphEditor.empty, labeled, "result")
+        assertEquals(
+            "Review stock",
+            WorkflowGraphLayout
+                .diagram(revised)
+                .nodes
+                .single { it.kind == "decision" }
+                .label,
+        )
+    }
 
     @Test fun movementAndConnectionsKeepOtherAuthorsMetadata() {
         val auto = WorkflowGraphLayout.diagram(graph)

@@ -192,6 +192,10 @@ interface ConnectedDeviceRepository {
 }
 
 interface MemoryRepository {
+    suspend fun recallPreference(): com.gaiaframework.gaia.core.model.ConversationRecallPreference
+
+    suspend fun setRecallPreference(enabled: Boolean): com.gaiaframework.gaia.core.model.ConversationRecallPreference
+
     suspend fun chatDefault(): Boolean
 
     suspend fun setChatDefault(fresh: Boolean): Boolean

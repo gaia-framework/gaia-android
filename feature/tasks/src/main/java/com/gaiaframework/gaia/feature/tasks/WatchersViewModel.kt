@@ -122,6 +122,7 @@ data class WatchersState(
     val editor: WatcherDraft? = null,
     val original: Watcher? = null,
     val watchingAgain: Boolean = false,
+    val creations: Int = 0,
 )
 
 @HiltViewModel
@@ -137,6 +138,7 @@ class WatchersViewModel
         private var read: Job? = null
         private var history: Job? = null
         private var pendingNotification: String? = null
+        private var revealCreation = false
 
         init {
             refresh()
@@ -165,11 +167,13 @@ class WatchersViewModel
                         mutable.update { current ->
                             current.copy(
                                 items = items,
+                                creations = if (revealCreation) current.creations + 1 else current.creations,
                                 selected = items.find { it.id == current.selected?.id },
                                 loading = false,
                                 error = null,
                             )
                         }
+                        revealCreation = false
                         val notificationTarget = pendingNotification
                         if (notificationTarget != null) {
                             val target = items.find { it.id == notificationTarget }
@@ -266,6 +270,7 @@ class WatchersViewModel
                     require(missing == null) { "Enter a value for ${missing?.jsonPrimitive?.content}." }
                 }
                 if (original == null || changes.isNotEmpty()) repository.save(original?.id, changes)
+                if (original == null) revealCreation = true
                 mutable.update { it.copy(editor = null) }
             }
         }

@@ -1,6 +1,5 @@
 package com.gaiaframework.gaia.feature.tasks
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -16,9 +15,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -44,6 +43,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.model.ScheduledTask
 import com.gaiaframework.gaia.core.model.scheduledTaskTime
 import kotlinx.coroutines.delay
@@ -81,10 +82,14 @@ fun TasksContent(
         item {
             Column(Modifier.widthIn(max = 900.dp).fillMaxWidth().padding(top = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Scheduled tasks", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                    GaiaHeading("Scheduled tasks", Modifier.weight(1f))
                     IconButton(onClick = { onAction(TasksAction.Refresh) }) { Icon(Icons.Outlined.Refresh, "Refresh tasks") }
                 }
-                Text("Reminders and AI work, scheduled by you or GAIA.", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "Reminders and AI work, scheduled by you or GAIA.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Button(onClick = { onAction(TasksAction.Edit()) }, modifier = Modifier.padding(vertical = 12.dp)) { Text("New task") }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TaskFilter.entries.forEach { filter ->
@@ -99,6 +104,8 @@ fun TasksContent(
                     value = state.search,
                     onValueChange = { onAction(TasksAction.Search(it)) },
                     label = { Text("Search tasks") },
+                    shape = MaterialTheme.shapes.medium,
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -169,12 +176,16 @@ private fun TaskCard(
     confirm: (TasksAction.Operate) -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    Card(modifier = Modifier.widthIn(max = 900.dp).fillMaxWidth().clickable { onAction(TasksAction.Details(task)) }) {
+    GaiaCard(
+        modifier = Modifier.widthIn(max = 900.dp).fillMaxWidth(),
+        onClick = { onAction(TasksAction.Details(task)) },
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "${if (task.executionMode == "run") "AI task" else "Reminder"} · ${task.status}",
                     style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = { menu = true }, enabled = !busy) { Icon(Icons.Outlined.MoreVert, "Task actions") }

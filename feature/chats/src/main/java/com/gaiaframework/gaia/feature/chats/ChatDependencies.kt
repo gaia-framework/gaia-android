@@ -49,9 +49,11 @@ class ChatRunStarter
                     "Choose a supported image editor and keep the painted image first, or clear the selection."
                 }
             }
+            if (snapshot.selectedConversationId == null) require(snapshot.mediaIssue == null) { snapshot.mediaIssue.orEmpty() }
             val conversation = snapshot.selectedConversationId?.let { existingConversation(snapshot, it) } ?: createConversation(snapshot)
             val configured = snapshot.withMissingConfiguration(conversation)
-            require(configured.videoIssue == null) { configured.videoIssue.orEmpty() }
+            require(configured.mediaIssue == null) { configured.mediaIssue.orEmpty() }
+            check(configured.pendingUploadCount == 0) { "Finish uploading attachments before sending." }
             val content = runContent(configured)
             val run =
                 dependencies.runs.create(
@@ -60,6 +62,9 @@ class ChatRunStarter
                         content = content,
                         model = configured.selectedModel,
                         paintedDraft = painted,
+                        videoUnderstanding = configured.videoRequest(),
+                        audioUnderstanding = configured.audioRequest(),
+                        fastMode = true.takeIf { configured.fastModeEnabled },
                         computerId = snapshot.computerTarget?.takeIf { it.conversationId == snapshot.selectedConversationId }?.computerId,
                         workspaceIds =
                             snapshot.computerTarget
@@ -106,7 +111,7 @@ class ChatRunStarter
                         snapshot.draft
                             .trim()
                             .take(TITLE_LENGTH)
-                            .ifBlank { "Image conversation" },
+                            .ifBlank { snapshot.attachmentTitle() },
                     model = snapshot.selectedModel,
                     instructions = snapshot.instructions.takeIf(String::isNotBlank),
                     assistantId = snapshot.selectedAssistantId,
@@ -116,14 +121,26 @@ class ChatRunStarter
                 ),
             )
 
+        private fun ChatsUiState.attachmentTitle(): String {
+            val kinds = attachments.mapTo(mutableSetOf()) { attachmentKind(it.mimeType) }
+            if (savedImages.isNotEmpty()) kinds.add("image")
+            return when (kinds.singleOrNull()) {
+                "audio" -> "Audio conversation"
+                "video" -> "Video conversation"
+                "image" -> "Image conversation"
+                else -> "Media conversation"
+            }
+        }
+
         private fun runContent(snapshot: ChatsUiState): List<RunContent> =
             buildList {
                 if (snapshot.draft.isNotBlank()) add(RunContent(type = "text", text = snapshot.draft.trim()))
                 snapshot.attachments.forEach { attachment ->
                     add(
                         RunContent(
-                            type = if (attachment.mimeType == "video/mp4") "video" else "image",
-                            url = "data:${attachment.mimeType};base64,${attachment.base64}",
+                            type = attachmentKind(attachment.mimeType),
+                            mediaId = attachment.mediaId,
+                            url = if (attachment.mediaId == null) "data:${attachment.mimeType};base64,${attachment.base64}" else null,
                         ),
                     )
                 }

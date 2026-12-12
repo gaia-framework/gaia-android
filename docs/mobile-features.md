@@ -1,5 +1,18 @@
 # Mobile tools
 
+## Navigate the app
+
+**Home** shows the live connection status, notifications and recent conversations.
+Start a chat, open the camera, call GAIA or translate from its shortcuts.
+The grid adjusts to your screen and Android text size. Tap **Refresh home**
+to update the list.
+
+Open **Create** for assistants, prompts, speech and transcription. Open
+**More** for projects, devices, settings and account controls. Screen and
+section titles help TalkBack users move between groups. On **More → Settings**,
+tap the label or switch for a General or Notifications preference. Check the
+status beside **Save settings** and save to apply the change.
+
 ## Set chat defaults
 
 Open **More → Settings → Model and instructions**. Tap **Default model** to search
@@ -112,7 +125,61 @@ Saving a rule does not run its effects; an enabled rule runs when its trigger oc
 
 ## Chats
 
-Choose **+ → Attach MP4** with a video-capable model. A video message can carry up to five attachments totaling 18 MiB. Switching to a model without video keeps the draft and explains how to send it. Once the clip is sent, you can continue with another model and return to a video-capable model to inspect the original. Tap **Play video** to watch the clip in GAIA. Back returns to the same conversation.
+Choose **+ → Attach MP4** with a video-capable model. Select one or more videos.
+Tap **Play video** to watch a sent clip in GAIA. Back returns to the conversation.
+You can continue with another model and return to a video-capable model to
+inspect the original.
+
+Swipe across the attachment cards to check the selected files. Use the close
+button on a card to remove that file. In shorter windows, scroll the attachment
+area to see all review controls while keeping the message field in reach.
+
+The attachment counter shows the selected model's limit per message when the
+server advertises one. Saved image references count alongside local photos,
+videos and audio. Models can also set limits for each file type, audio duration
+and total upload size. An oversized selection stays out of the draft as a group.
+Changing models keeps existing attachments and explains any limit you need to
+resolve before sending. Switch back to the original model or remove files.
+
+For models that advertise uploads, Android saves each selected MP4 or audio
+clip to your private Media Library when you tap **Send**. The conversation
+uses the saved GAIA media ID. Large uploads show progress as Android checks
+the file and transfers the missing parts. Tap **Stop upload** to pause before
+sending. Tap **Send** again to resume. Keep the original files available
+until sending finishes. After an app restart, reselect the same unchanged
+files. The server can reuse
+confirmed parts while the upload session is available. Unsent recordings
+are held only during the active draft.
+
+Some models offer **Chat options → Fast mode**. This costs more, starts off,
+and applies to turns with the selected model in this signed-in session.
+
+Inline files still share up to 24 MiB after encoding, including data URL headers
+(just under 18 MiB of files). A smaller server limit takes precedence. On older
+servers, messages with audio or video allow five attachments, while photo-only
+messages allow six local images totaling 15 MiB plus eligible saved references.
+
+### Review a video in chat
+
+When the model offers these choices, tap **Video options** under the selected
+clip or use **Chat options → Video processing** to control follow-up questions.
+
+- **GAIA managed** keeps the video in GAIA and sends the model frames and audio
+  excerpts. **Provider hosted** sends temporary copies of videos used in the
+  chat, including earlier videos. Android shows the hosted expiry when advertised.
+  The choice stays with the model for this signed-in session, even if earlier
+  clips are off screen. If a new clip exceeds the hosting limit, select
+  **GAIA managed** if offered or choose a smaller file. You can still ask
+  follow-up questions about prior answers. The provider receives a note
+  in place of any earlier video too large to host.
+- For one new MP4, **Automatic** lets the model decide what to inspect. **Full
+  video** supplies timestamped samples from start to finish. The model can ask
+  for additional frames and audio. Samples can miss brief events between frames.
+- **Time range** focuses on part of one new clip. Enter seconds, such as 3.25
+  to 5.75. The start must be at least zero and the end must be after the start.
+  When reviewing a time range, only that section of the new video is shared
+  for this turn. GAIA keeps the full original for later questions.
+  Review settings clear after sending or removing that clip.
 
 Use **+ → Choose computer** to select where tools run. Tap the selected computer above the input to change it or return to the default. **Expand message** appears when a draft reaches three lines.
 
@@ -156,4 +223,56 @@ You can tighten an existing default project in **Project settings → Memory →
 
 ### Fresh chats
 
-Open conversation settings to choose **Fresh chat** or **Use memory**. For a new chat you can also use the account default. In **Memory → Chat preferences**, the Fresh default and background-learning switches operate independently. Under **Learned memories**, select Personal or a project and tap **Organize now**. Open **Review learned memories** to inspect evidence and actions. Forgetting an item requires confirmation. Search and manage explicitly saved items below. Fresh keeps the transcript. Switching it off lets recall index that conversation again. With **Learn from future conversations** enabled, a new regular voice call can learn from caller speech. Fresh calls are excluded.
+Open conversation settings to choose **Fresh chat** or **Use memory**. For a new chat you can also use the account default. Fresh keeps the transcript. Switching it off lets recall index that conversation again.
+
+### Memory settings
+
+In **Memory → Chat preferences**, the Fresh default and background-learning switches operate independently. **Learn from future conversations** lets regular chats and calls contribute text and caller speech. Fresh chats and calls are excluded. Turning off **Reference conversation history** pauses learning and hides learned memories until you turn it back on. Saved items remain available.
+
+Under **Learned memories**, select Personal or a project and tap **Organize now**. Open **Review learned memories** to inspect facts, experiences, procedures, preferences, choices, and commitments. An observed choice is distinct from a stated preference. Expand **Details and actions** to view the source and any supporting messages. A correction can contain up to 1,200 characters. To see earlier entries, tap **Load older learned memories**.
+
+**Forget** previews the entry before removal. Confirming removes the current version and earlier versions, even if you selected an older one. It can also remove memories that rely on the same evidence. Your original conversation stays in your history.
+
+Under saved memories, enter a search and tap the magnifying glass or the keyboard’s search key. The result count shows the submitted search. Editing the search field alone keeps those results until you submit again. **Clear search** returns to the full list. **Clear all memories…** permanently removes both saved and learned memories from Personal and every project after confirmation, including items outside the search results. Conversations remain in your history.
+
+## Media Library creation
+
+The Media Library discovers image and video generation models from the connected server.
+Choose a provider and model to see its supported source operations, frame roles, reference
+types and output settings. Upload PNG, JPEG or WebP images up to 20 MB each. You can name
+each image before saving it and reuse saved media as a reference. A video render continues
+when you navigate within the signed-in app and creates a notification when it finishes.
+
+On phones, use **Filters and sort** beside the search field to narrow the library or change its order.
+Videos show a play icon. For generated media with storage filenames, cards show the prompt or the media type and date.
+
+Choose **View details** on an item to see its filename, generation prompt and available
+media metadata. Tap an image to open the zoomable viewer. Videos have play, pause and
+scrubbing controls inside the preview.
+
+Generated images and videos stay accessible in chat when tool details are collapsed.
+Choose **Edit layers** on a supported generated image to prepare its editable document.
+Select an object on the canvas or in the layer list, drag it, edit its text or color, or link
+it with a separate object such as a light or glow. Use **Save edits** to keep a draft in a
+location you choose. Use **Open saved draft** on the same image to restore that document
+after signing out or closing the app. You can also export SVG and PNG files.
+
+## Chat audio attachments
+
+When the selected model accepts audio, open **Add attachment** and choose
+**Attach audio file** or **Record audio**. Use WAV, MP3, M4A, Ogg, or audio-only
+WebM. Recording needs microphone permission and produces an AAC clip in an
+M4A container. Capture ends at the advertised recording or clip limit, or
+at the local safety limit of 20 minutes or 16 MiB, whichever comes first.
+**Attach recording** adds it to the draft for playback. **Discard** leaves
+the draft unchanged.
+
+When **Audio review** is available, choose **Whole clip** or select **Time
+range** on a single new clip. Enter a start and a later end in seconds.
+GAIA splits long reviews into sections according to the model’s limit.
+Longer reviews can cost more. A range applies to this turn. GAIA keeps
+the full upload for follow-up questions.
+
+Android checks clip length when the file includes duration metadata. The server
+checks the decoded audio size, which can differ from the file size. Tap **Play
+audio** on a past message to listen again.

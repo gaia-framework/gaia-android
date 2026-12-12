@@ -19,6 +19,7 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.browser)
+    implementation(libs.androidx.webkit)
     implementation(libs.androidx.core.ktx)
     api(project(":core:designsystem"))
     api(project(":core:model"))

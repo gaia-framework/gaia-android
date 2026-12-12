@@ -1,10 +1,13 @@
 package com.gaiaframework.gaia.core.data.features
 
 import com.gaiaframework.gaia.core.domain.features.MemoryRepository
+import com.gaiaframework.gaia.core.model.ConversationRecallPreference
 import com.gaiaframework.gaia.core.model.MemoryEntry
+import com.gaiaframework.gaia.core.model.MemoryEvidence
 import com.gaiaframework.gaia.core.model.MemoryPage
 import com.gaiaframework.gaia.core.network.MemoryApi
 import com.gaiaframework.gaia.core.network.dto.MemoryDto
+import com.gaiaframework.gaia.core.network.dto.SetConversationRecallDto
 import com.gaiaframework.gaia.core.network.dto.UpdateMemoryDto
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -18,6 +21,11 @@ class NetworkMemoryRepository
     constructor(
         private val api: MemoryApi,
     ) : MemoryRepository {
+        override suspend fun recallPreference() = api.recallPreference().let { ConversationRecallPreference(it.enabled, it.available) }
+
+        override suspend fun setRecallPreference(enabled: Boolean) =
+            api.setRecallPreference(SetConversationRecallDto(enabled)).let { ConversationRecallPreference(it.enabled, it.available) }
+
         override suspend fun organize(projectId: String?) =
             api
                 .organize(
@@ -82,12 +90,7 @@ class NetworkMemoryRepository
                             ).joinToString(" · ")
                         },
                         it.support.map { link ->
-                            listOfNotNull(
-                                link.role,
-                                link.quote,
-                                link.conversationId,
-                                link.observedAt?.let { java.util.Date(it).toString() },
-                            ).joinToString(" · ")
+                            MemoryEvidence(link.role, link.quote, link.conversationId, link.messageId, link.observedAt)
                         },
                     )
                 },
@@ -139,5 +142,6 @@ class NetworkMemoryRepository
                 content = value.content,
                 summary = null,
                 updatedAt = value.updatedAt ?: value.createdAt,
+                projectId = value.projectId,
             )
     }

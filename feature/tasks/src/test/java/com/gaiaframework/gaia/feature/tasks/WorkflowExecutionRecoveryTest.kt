@@ -5,6 +5,7 @@ import com.gaiaframework.gaia.core.model.WorkflowCapabilities
 import com.gaiaframework.gaia.core.model.WorkflowEvent
 import com.gaiaframework.gaia.core.model.WorkflowEventPage
 import com.gaiaframework.gaia.core.model.WorkflowExecution
+import com.gaiaframework.gaia.core.model.WorkflowPage
 import com.gaiaframework.gaia.core.model.WorkflowRecord
 import com.gaiaframework.gaia.core.model.WorkflowSnapshot
 import com.gaiaframework.gaia.core.testing.MainDispatcherRule
@@ -131,6 +132,54 @@ class WorkflowExecutionRecoveryTest {
 
             assertTrue(model.current.executions.isEmpty())
         }
+
+    @Test
+    fun inputStaysWithItsWorkflowEvenIfTheNextHistoryReadFails() =
+        runTest(main.dispatcher) {
+            val model = editingModel()
+            val first = requireNotNull(model.current.selected)
+            val second = first.copy(id = "other")
+            val input = """{"shipment":"private"}"""
+            coEvery { repository.capabilities() } returns WorkflowCapabilities(listOf("native"), "native", listOf("output"))
+            coEvery { repository.versions(any()) } returns emptyList()
+            coEvery { repository.executions(first.id) } returns emptyList()
+            coEvery { repository.bindings(first.id) } returns emptyList()
+            coEvery { repository.executions(second.id) } throws IOException("Disconnected")
+
+            model.editInput(input)
+            model.open(first)
+            assertEquals(input, model.current.input)
+
+            model.update { it.copy(prompts = mapOf("gate" to "Earlier question"), requestedExecution = prior.id) }
+            coEvery { repository.get(second.id) } returns second
+            model.select(second.id)
+            main.dispatcher.scheduler.runCurrent()
+
+            assertEquals(second, model.current.selected)
+            assertEquals("{}", model.current.input)
+            assertTrue(model.current.prompts.isEmpty())
+            assertNull(model.current.requestedExecution)
+            assertTrue(model.current.retryReads)
+        }
+
+    @Test
+    fun acceptedImportClearsTheTemplateEvenWhenReopeningTheDraftFails() {
+        val model = editingModel()
+        val created = requireNotNull(model.current.selected).copy(id = "created", name = "New draft")
+        coEvery { repository.importTemplate(any(), any()) } returns created
+        coEvery { repository.capabilities() } throws IOException("Disconnected")
+        coEvery { repository.list(any(), any(), any()) } returns WorkflowPage(listOf(created), null)
+        model.update { it.copy(template = "{}") }
+
+        model.importTemplate(model.current.template, "{}")
+        main.dispatcher.scheduler.runCurrent()
+
+        assertEquals("", model.current.template)
+        assertTrue(model.current.message.contains("Imported New draft"))
+        assertEquals(listOf(created), model.current.catalog.records)
+        coVerify(exactly = 1) { repository.importTemplate(any(), any()) }
+        coVerify(exactly = 0) { repository.get(any()) }
+    }
 
     private fun editingModel() =
         WorkflowsViewModel(repository, mockk()).also { model ->

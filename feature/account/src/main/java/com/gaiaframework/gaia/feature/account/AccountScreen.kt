@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.model.AccountAuthenticator
 import com.gaiaframework.gaia.core.model.AuthorizationSession
 import com.gaiaframework.gaia.core.model.NativeExternalReturn
@@ -137,8 +138,11 @@ private fun AccountHeader(
     onAction: (AccountAction) -> Unit,
 ) {
     Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
-        Text(stringResource(R.string.gaia_account_account_access), style = MaterialTheme.typography.headlineMedium)
-        Text(state.profile?.email ?: "Canonical identity and secure sign-in methods")
+        GaiaHeading(stringResource(R.string.gaia_account_account_access))
+        Text(
+            state.profile?.email ?: "Canonical identity and secure sign-in methods",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (state.loading || state.busy) CircularProgressIndicator(modifier = Modifier.padding(top = 12.dp))
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (state.requiresPasskeyVerification) {

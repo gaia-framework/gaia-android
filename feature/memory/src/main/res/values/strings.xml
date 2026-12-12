@@ -4,7 +4,10 @@
     <string name="gaia_memory_memory">Memory</string>
     <string name="gaia_memory_description">Review or update the details GAIA uses to personalize your conversations.</string>
     <string name="gaia_memory_search_memories">Search memories</string>
+    <string name="gaia_memory_clear_search">Clear search</string>
+    <string name="gaia_memory_saved">Saved memories</string>
     <string name="gaia_memory_refresh_memories">Refresh memories</string>
+    <string name="gaia_memory_clear_action">Clear all memories…</string>
     <string name="gaia_memory_clear_all">Clear all</string>
     <string name="gaia_memory_memory_could_not_be_loaded">Memory could not be loaded</string>
     <string name="gaia_memory_try_again">Try again</string>
@@ -13,12 +16,18 @@
     <string name="gaia_memory_save">Save</string>
     <string name="gaia_memory_cancel">Cancel</string>
     <string name="gaia_memory_this_action_cannot_be_undone">This action cannot be undone.</string>
-    <string name="gaia_memory_clear_every_memory">Clear every memory?</string>
+    <string name="gaia_memory_clear_all_warning">This permanently deletes saved and learned memories from Personal and every project, including memories outside your search results. Your conversations stay in your history.</string>
+    <string name="gaia_memory_forget_warning">This removes the current version and earlier versions. Other memories that rely on the same evidence may also be removed. Your conversation stays in your history.</string>
+    <string name="gaia_memory_clear_every_memory">Clear all memories?</string>
     <string name="gaia_memory_delete_this_memory">Delete this memory?</string>
     <string name="gaia_memory_delete">Delete</string>
     <plurals name="gaia_memory_saved_count">
         <item quantity="one">%1$d saved memory</item>
         <item quantity="other">%1$d saved memories</item>
+    </plurals>
+    <plurals name="gaia_memory_match_count">
+        <item quantity="one">%1$d result for “%2$s”</item>
+        <item quantity="other">%1$d results for “%2$s”</item>
     </plurals>
     <string name="gaia_memory_updated_value">Updated %1$s</string>
 </resources>

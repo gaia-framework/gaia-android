@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -98,6 +99,9 @@ class NativeImageLibraryAcceptanceTest {
         val model = compose.runOnIdle { MediaViewModel(repository) }
         compose.setContent { MaterialTheme { MediaScreen(model) } }
         val library = compose.onNode(hasScrollToIndexAction())
+        if (compose.onAllNodesWithContentDescription("Filters and sort").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithContentDescription("Filters and sort").performClick()
+        }
         library.performScrollToNode(hasText("Oldest first"))
         compose.onNodeWithText("Oldest first").performClick()
         library.performScrollToNode(hasText("All media"))

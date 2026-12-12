@@ -2,13 +2,16 @@ package com.gaiaframework.gaia.core.data.features
 
 import com.gaiaframework.gaia.core.domain.features.ImageCatalogRepository
 import com.gaiaframework.gaia.core.model.CatalogModel
+import com.gaiaframework.gaia.core.model.ChatInputLimits
 import com.gaiaframework.gaia.core.model.ImageCatalog
 import com.gaiaframework.gaia.core.model.ImageCustomSize
 import com.gaiaframework.gaia.core.model.ImageModelCapabilities
 import com.gaiaframework.gaia.core.model.ToolFunction
+import com.gaiaframework.gaia.core.model.VideoUnderstandingCapabilities
 import com.gaiaframework.gaia.core.network.ImageCatalogApi
 import com.gaiaframework.gaia.core.network.dto.CatalogModelDto
 import com.gaiaframework.gaia.core.network.dto.ToolCatalogDto
+import com.gaiaframework.gaia.core.network.dto.VideoUnderstandingCapabilitiesDto
 import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -74,6 +77,25 @@ class NetworkImageCatalogRepository
                 },
                 supportedReasoningEfforts = supportedReasoningEfforts,
                 supportsMask = supportsMask,
+                videoUnderstanding = videoUnderstanding?.toCapabilities(),
+                supportsFastMode = supportsFastMode,
+                inputLimits =
+                    inputLimits?.let { limits ->
+                        ChatInputLimits(
+                            maxAttachments = limits.maxAttachments?.takeIf { it > 0 },
+                            maxImages = limits.maxImages?.takeIf { it > 0 },
+                            maxVideos = limits.maxVideos?.takeIf { it > 0 },
+                            maxAudioFiles = limits.maxAudioFiles?.takeIf { it > 0 },
+                            maxInlineBytes = limits.maxInlineBytes?.takeIf { it > 0 },
+                            maxAudioDurationSeconds = limits.maxAudioDurationSeconds?.takeIf { it > 0 },
+                            maxDecodedAudioBytes = limits.maxDecodedAudioBytes?.takeIf { it > 0 },
+                            maxVideoUploadBytes = limits.maxVideoUploadBytes?.takeIf { it > 0 },
+                            uploadPartBytes = limits.uploadPartBytes?.takeIf { it > 0 },
+                            maxAudioUploadBytes = limits.maxAudioUploadBytes?.takeIf { it > 0 },
+                            maxAudioRecordingSeconds = limits.maxAudioRecordingSeconds?.takeIf { it > 0 },
+                            audioSegmentSeconds = limits.audioSegmentSeconds?.takeIf { it > 0 },
+                        )
+                    },
             )
 
         private suspend fun <T> safely(block: suspend () -> T): T? =
@@ -85,3 +107,15 @@ class NetworkImageCatalogRepository
                 null
             }
     }
+
+private fun VideoUnderstandingCapabilitiesDto.toCapabilities(): VideoUnderstandingCapabilities? {
+    val modes = allowedExecutionModes.filter { it in setOf("client", "server") }.distinct()
+    val default = defaultExecutionMode?.takeIf { it in modes } ?: return null
+    return VideoUnderstandingCapabilities(
+        allowedExecutionModes = modes,
+        defaultExecutionMode = default,
+        reviewModes = reviewModes.filter { it in setOf("auto", "full", "range") }.distinct(),
+        hostedFileExpirySeconds = hostedFileExpirySeconds?.takeIf { it > 0L },
+        maxHostedVideoBytes = maxHostedVideoBytes?.takeIf { it > 0L },
+    )
+}

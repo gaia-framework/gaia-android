@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -40,19 +41,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
+import com.gaiaframework.gaia.core.designsystem.GaiaMark
+import com.gaiaframework.gaia.core.designsystem.GaiaPageTheme
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
 import com.gaiaframework.gaia.core.network.auth.DiscoveredServer
 import com.gaiaframework.gaia.core.network.auth.ServerDiscovery
@@ -66,7 +70,7 @@ class ServerSetupActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { GaiaTheme { SetupContent() } }
+        setContent { GaiaTheme { GaiaPageTheme { SetupContent() } } }
     }
 
     @Composable
@@ -104,10 +108,15 @@ class ServerSetupActivity : ComponentActivity() {
         Surface(Modifier.fillMaxSize()) {
             Box(Modifier.systemBarsPadding().imePadding().fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Column(
-                    Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                    Modifier
+                        .widthIn(max = 520.dp)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Text("Connect to a server", modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+                    GaiaMark(Modifier.size(56.dp))
+                    GaiaHeading("Connect to a server")
                     OutlinedTextField(
                         value = address,
                         onValueChange = { value ->
@@ -134,7 +143,11 @@ class ServerSetupActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun submitSelection(address: String, reviewed: DiscoveredServer?, onReview: (DiscoveredServer) -> Unit) {
+    private suspend fun submitSelection(
+        address: String,
+        reviewed: DiscoveredServer?,
+        onReview: (DiscoveredServer) -> Unit,
+    ) {
         if (reviewed == null) {
             onReview(discovery.discover(address))
             return
@@ -145,7 +158,12 @@ class ServerSetupActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun SetupActions(busy: Boolean, hasAddress: Boolean, reviewed: Boolean, submit: () -> Unit) {
+    private fun SetupActions(
+        busy: Boolean,
+        hasAddress: Boolean,
+        reviewed: Boolean,
+        submit: () -> Unit,
+    ) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = submit, enabled = hasAddress && !busy) {
@@ -158,16 +176,21 @@ class ServerSetupActivity : ComponentActivity() {
     @Composable
     private fun ReviewedServerDetails(server: DiscoveredServer) {
         SelectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AddressDetail("Website", server.website)
-                if (server.website != server.issuer) AddressDetail("Account server", server.issuer)
-                AddressDetail("API", server.apiBase)
+            GaiaCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AddressDetail("Website", server.website)
+                    if (server.website != server.issuer) AddressDetail("Account server", server.issuer)
+                    AddressDetail("API", server.apiBase)
+                }
             }
         }
     }
 
     @Composable
-    private fun AddressDetail(label: String, value: String) {
+    private fun AddressDetail(
+        label: String,
+        value: String,
+    ) {
         Column {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.bodyMedium)
@@ -177,13 +200,14 @@ class ServerSetupActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     private fun restartSession() {
         val parent = intent.getParcelableExtra<Messenger>(PARENT)
-        val reopen = Runnable {
-            if (!isFinishing) {
-                val launch = Intent(this, MainActivity::class.java)
-                startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-                finish()
+        val reopen =
+            Runnable {
+                if (!isFinishing) {
+                    val launch = Intent(this, MainActivity::class.java)
+                    startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                    finish()
+                }
             }
-        }
         if (parent == null) {
             reopen.run()
             return
@@ -197,19 +221,23 @@ class ServerSetupActivity : ComponentActivity() {
     }
 
     companion object {
-        private val reviewedServerSaver = Saver<DiscoveredServer?, List<String>>(
-            save = { server -> server?.let { listOf(it.website, it.issuer, it.apiBase) } },
-            restore = { DiscoveredServer(it[0], it[1], it[2]) },
-        )
+        private val reviewedServerSaver =
+            Saver<DiscoveredServer?, List<String>>(
+                save = { server -> server?.let { listOf(it.website, it.issuer, it.apiBase) } },
+                restore = { DiscoveredServer(it[0], it[1], it[2]) },
+            )
 
         private const val PARENT = "sessionProcess"
         private const val RESTART = 1
 
         fun open(activity: Activity) {
-            val shutdown = Messenger(Handler(Looper.getMainLooper()) { message ->
-                if (message.what == RESTART) Process.killProcess(Process.myPid())
-                true
-            })
+            val shutdown =
+                Messenger(
+                    Handler(Looper.getMainLooper()) { message ->
+                        if (message.what == RESTART) Process.killProcess(Process.myPid())
+                        true
+                    },
+                )
             activity.startActivity(Intent(activity, ServerSetupActivity::class.java).putExtra(PARENT, shutdown))
         }
     }

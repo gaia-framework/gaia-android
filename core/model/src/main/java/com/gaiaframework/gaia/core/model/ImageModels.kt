@@ -13,6 +13,32 @@ data class CatalogModel(
     val imageCapabilities: ImageModelCapabilities? = null,
     val supportedReasoningEfforts: List<String> = emptyList(),
     val supportsMask: Boolean = false,
+    val inputLimits: ChatInputLimits? = null,
+    val videoUnderstanding: VideoUnderstandingCapabilities? = null,
+    val supportsFastMode: Boolean = false,
+)
+
+data class ChatInputLimits(
+    val maxAttachments: Int? = null,
+    val maxImages: Int? = null,
+    val maxVideos: Int? = null,
+    val maxAudioFiles: Int? = null,
+    val maxInlineBytes: Long? = null,
+    val maxAudioDurationSeconds: Int? = null,
+    val maxDecodedAudioBytes: Long? = null,
+    val maxVideoUploadBytes: Long? = null,
+    val uploadPartBytes: Int? = null,
+    val maxAudioUploadBytes: Long? = null,
+    val maxAudioRecordingSeconds: Int? = null,
+    val audioSegmentSeconds: Int? = null,
+)
+
+data class VideoUnderstandingCapabilities(
+    val allowedExecutionModes: List<String>,
+    val defaultExecutionMode: String,
+    val reviewModes: List<String>,
+    val hostedFileExpirySeconds: Long? = null,
+    val maxHostedVideoBytes: Long? = null,
 )
 
 data class ImageModelCapabilities(
@@ -81,6 +107,7 @@ data class SavedImageReference(
     val urlExpiresAt: String? = null,
     val editMaskMediaId: String? = null,
     val paintedDraft: PaintedImageDraft? = null,
+    val generationModel: String? = null,
 ) {
     fun runContent(): RunContent = RunContent(type = "image", mediaId = mediaId)
 

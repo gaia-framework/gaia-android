@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.core.data.chat
 
+import com.gaiaframework.gaia.core.domain.chat.ChatMediaUploads
 import com.gaiaframework.gaia.core.domain.chat.RunRecoveryScheduler
 import com.gaiaframework.gaia.core.domain.chat.RunRecoveryStore
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
@@ -17,6 +18,7 @@ import com.gaiaframework.gaia.core.model.RunStatus
 import com.gaiaframework.gaia.core.model.VoiceClarificationAnswerFailure
 import com.gaiaframework.gaia.core.model.VoiceClarificationContext
 import com.gaiaframework.gaia.core.network.GaiaApi
+import com.gaiaframework.gaia.core.network.dto.AudioUnderstandingRequestDto
 import com.gaiaframework.gaia.core.network.dto.CreateRunDto
 import com.gaiaframework.gaia.core.network.dto.EditMaskUploadDto
 import com.gaiaframework.gaia.core.network.dto.RunContentDto
@@ -24,6 +26,7 @@ import com.gaiaframework.gaia.core.network.dto.RunDto
 import com.gaiaframework.gaia.core.network.dto.RunImageEditSelectionDto
 import com.gaiaframework.gaia.core.network.dto.RunPolicyExtensionDto
 import com.gaiaframework.gaia.core.network.dto.ToolReferenceDto
+import com.gaiaframework.gaia.core.network.dto.VideoUnderstandingRequestDto
 import com.gaiaframework.gaia.core.network.dto.VoiceClarificationAnswerDto
 import com.gaiaframework.gaia.core.network.stream.RunEventStreamClient
 import kotlinx.coroutines.flow.Flow
@@ -42,7 +45,8 @@ class NetworkRunRepository
         private val streams: RunEventStreamClient,
         private val recoveryStore: RunRecoveryStore,
         recoveryScheduler: RunRecoveryScheduler,
-    ) : RunRepository {
+    ) : RunRepository,
+        ChatMediaUploads by NetworkChatMediaUploads(api) {
         private val pendingRecovery = PendingRunRecovery(recoveryStore, recoveryScheduler)
 
         override suspend fun create(request: NewRun): Run {
@@ -71,6 +75,13 @@ class NetworkRunRepository
                         workspaceIds = request.workspaceIds,
                         settings = request.settings,
                         imageEditSelection = selection,
+                        fastMode = request.fastMode?.takeIf { it },
+                        audioUnderstanding =
+                            request.audioUnderstanding?.let { AudioUnderstandingRequestDto(it.startSeconds, it.endSeconds, it.review) },
+                        videoUnderstanding =
+                            request.videoUnderstanding?.let {
+                                VideoUnderstandingRequestDto(it.execution, it.review, it.startSeconds, it.endSeconds)
+                            },
                     ),
                 )
             pendingRecovery.record(response.runId)

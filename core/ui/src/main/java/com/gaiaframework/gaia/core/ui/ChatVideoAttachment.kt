@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -57,10 +58,14 @@ val LocalVideoMediaRepository = staticCompositionLocalOf<MediaRepository?> { nul
 fun ChatVideoAttachment(
     mediaId: String?,
     url: String?,
+    onOpen: () -> Unit = {},
 ) {
     var open by rememberSaveable(mediaId, url) { mutableStateOf(false) }
     TextButton(
-        onClick = { open = true },
+        onClick = {
+            onOpen()
+            open = true
+        },
         enabled = mediaId != null || url != null,
         colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
     ) {
@@ -94,6 +99,24 @@ fun ChatVideoAttachment(
 }
 
 @Composable
+fun GeneratedVideoCard(mediaId: String) {
+    var playing by remember(mediaId) { mutableStateOf(false) }
+    var attempt by remember(mediaId) { mutableIntStateOf(0) }
+    Column {
+        Text("Generated video", style = MaterialTheme.typography.titleSmall)
+        if (playing) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black), contentAlignment = Alignment.Center) {
+                key(mediaId, attempt) { VideoPlayer(mediaId, null) { attempt++ } }
+            }
+        } else {
+            TextButton(onClick = { playing = true }) { Text("Play inline") }
+        }
+        ChatVideoAttachment(mediaId, null) { playing = false }
+        LocalOpenSavedMedia.current?.let { open -> TextButton(onClick = { open(mediaId) }) { Text("Video details") } }
+    }
+}
+
+@Composable
 private fun VideoPlayer(
     mediaId: String?,
     url: String?,
@@ -106,7 +129,7 @@ private fun VideoPlayer(
     var startPosition by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     LaunchedEffect(mediaId, url, repository) {
         try {
-            source = resolveVideoUri(repository, mediaId, url)
+            source = resolveChatMediaUri(repository, mediaId, url, "video")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (
@@ -138,10 +161,11 @@ private fun VideoPlayer(
 }
 
 // A delivery URL can be signed. Present a generic error to the viewer and keep the URL out of logs.
-private suspend fun resolveVideoUri(
+internal suspend fun resolveChatMediaUri(
     repository: MediaRepository?,
     mediaId: String?,
     fallback: String?,
+    kind: String,
 ): Uri {
     if (mediaId != null && repository != null) {
         // The repository enforces the installation delivery policy, including development loopback.
@@ -152,7 +176,7 @@ private suspend fun resolveVideoUri(
     val uri = Uri.parse(value)
     require(
         (uri.scheme.equals("https", ignoreCase = true) && uri.host != null && uri.userInfo == null) ||
-            value.startsWith("data:video/mp4;base64,", ignoreCase = true),
+            acceptedInlineMedia(value, kind),
     )
     return uri
 }

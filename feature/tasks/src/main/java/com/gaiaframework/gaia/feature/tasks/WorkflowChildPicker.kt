@@ -4,6 +4,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -97,7 +98,7 @@ private fun PublishedChildVersions(
     candidate: String,
     select: (Int) -> Unit,
 ) {
-    var retry by remember(candidate) { mutableStateOf(0) }
+    var retry by remember(candidate) { mutableIntStateOf(0) }
     val result =
         workflowLookup(repo, candidate, retry) {
             repo

@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,18 +41,19 @@ internal fun GraphCard(
     node: GraphNode,
     selected: Boolean,
     entry: Boolean,
-    offset: Modifier,
-    select: () -> Unit,
+    modifier: Modifier,
+    actions: CanvasNodeActions,
 ) {
     val scheme = MaterialTheme.colorScheme
     val tint = nodeTint(node.kind, scheme.surface.luminance() < 0.5f)
     val shape = RoundedCornerShape(10.dp)
     Column(
-        offset
+        modifier
+            .canvasNodeInput(node, LocalDensity.current.density, actions)
             .size(NODE_WIDTH.dp, NODE_HEIGHT.dp)
             .background(if (selected) scheme.secondaryContainer else scheme.surface, shape)
             .border(if (selected) 2.dp else 1.dp, if (selected) scheme.primary else scheme.outlineVariant, shape)
-            .clickable(role = Role.Button, onClick = select)
+            .clickable(role = Role.Button) { actions.select(node.id) }
             .semantics { contentDescription = "Select step " + node.id }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.Center,

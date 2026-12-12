@@ -20,6 +20,26 @@ class WatcherNotificationTest {
     @get:Rule val dispatcher = MainDispatcherRule()
 
     @Test
+    fun creationRevealsTheNewWatcherOnceAfterTheListRefreshes() =
+        runTest {
+            val repository = mockk<WatcherRepository>()
+            coEvery { repository.list() } returns emptyList()
+            coEvery { repository.save(null, any()) } returns Unit
+            val model = WatchersViewModel(repository, mockk(), mockk())
+            advanceUntilIdle()
+
+            model.edit(null)
+            model.draft(WatcherDraft(name = "Stock", instruction = "Watch stock", source = "get_inventory_level"))
+            model.save()
+            advanceUntilIdle()
+            assertEquals(1, model.state.value.creations)
+
+            model.refresh()
+            advanceUntilIdle()
+            assertEquals(1, model.state.value.creations)
+        }
+
+    @Test
     fun notificationClosesTheSameWatchersEditorAndRecoversItsReceiptAfterReconnect() =
         runTest {
             val item = Watcher("pi:bench", "Bench", "Check readings", "active", JsonObject(emptyMap()), null, "ongoing", null, null)

@@ -12,6 +12,8 @@ import com.gaiaframework.gaia.core.domain.voice.control
 import com.gaiaframework.gaia.core.model.AppSettings
 import com.gaiaframework.gaia.core.model.Assistant
 import com.gaiaframework.gaia.core.model.ChatDraft
+import com.gaiaframework.gaia.core.model.ChatUploadProgress
+import com.gaiaframework.gaia.core.model.ChatUploadSource
 import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.ImageCatalog
@@ -38,28 +40,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
-
-internal val ChatsUiState.acceptsVideo: Boolean
-    get() = imageCatalog.chatModels.any { it.id == selectedModel && "video" in it.inputModalities }
-
-internal val ChatsUiState.videoIssue: String?
-    get() =
-        when {
-            attachments.none { it.mimeType == "video/mp4" } -> null
-            attachments.size + savedImages.size > 5 -> "Select up to five attachments."
-            !acceptsVideo -> "Choose a video-capable model or remove the video to send."
-            savedImages.any { it.paintedDraft != null } -> "Clear the painted image selection or remove the video."
-            else -> null
-        }
 
 data class ChatImageAttachment(
     val id: String,
     val displayName: String,
     val mimeType: String,
     val base64: String,
+    val audioDurationUs: Long? = null,
+    val uploadSource: ChatUploadSource? = null,
+    val sizeBytes: Long? = uploadSource?.sizeBytes,
+    val mediaId: String? = null,
 )
 
 data class ChatsUiState(
@@ -84,6 +78,11 @@ data class ChatsUiState(
     val draft: String = "",
     val attachments: List<ChatImageAttachment> = emptyList(),
     val savedImages: List<SavedImageReference> = emptyList(),
+    val videoExecutionByModel: Map<String, String> = emptyMap(),
+    val videoReview: MediaReviewDraft = MediaReviewDraft(),
+    val audioReview: MediaReviewDraft = MediaReviewDraft(),
+    val uploadProgress: ChatUploadProgress? = null,
+    val fastModels: Set<String> = emptySet(),
     val imageCatalog: ImageCatalog = ImageCatalog(discoveryFailed = true),
     val selectedToolFunctions: List<String> = emptyList(),
     val imageSelectionVersion: Int = 0,
@@ -205,11 +204,35 @@ sealed interface ChatsAction {
         val message: String,
     ) : ImageComposer
 
+    sealed interface LocalMedia : ImageComposer
+
     data class AddImage(
         val name: String,
         val mimeType: String,
         val bytes: ByteArray,
-    ) : ImageComposer
+        val audioDurationUs: Long? = null,
+    ) : LocalMedia
+
+    data class AddFiles(
+        val files: List<AddImage>,
+    ) : LocalMedia
+
+    data class AddUploads(
+        val sources: List<ChatUploadSource>,
+    ) : LocalMedia
+
+    data class ConfigureAudio(
+        val review: MediaReviewDraft,
+    ) : LocalMedia
+
+    data class FastMode(
+        val enabled: Boolean,
+    ) : ModelSelection
+
+    data class ConfigureVideo(
+        val execution: String?,
+        val review: MediaReviewDraft? = null,
+    ) : LocalMedia
 
     data class RemoveImage(
         val id: String,
@@ -300,7 +323,7 @@ class ChatsViewModel
     @Inject
     constructor(
         private val dependencies: ChatDependencies,
-        private val runStarter: ChatRunStarter,
+        runStarter: ChatRunStarter,
         private val activeConversation: ActiveConversationTracker,
         private val userEvents: UserEventRepository,
         private val voice: ChatVoiceCoordinator,
@@ -335,6 +358,9 @@ class ChatsViewModel
         }
         private var restoredDraft = ChatDraft(null, "")
         private var draftWriteJob: Job? = null
+        private val submission = ChatSubmission(mutableState, dependencies, runStarter)
+
+        @Volatile
         private var selectionGeneration = 0L
         private var recoveryGeneration = 0L
         private var conversationListGeneration = 0L
@@ -623,8 +649,8 @@ class ChatsViewModel
         }
 
         private val sendVoice: (ChatsUiState) -> Unit = send@{ snapshot ->
-            if (snapshot.savedImages.any { it.paintedDraft != null }) {
-                mutableState.update { it.copy(errorMessage = "End the voice call to send this painted selection in chat.") }
+            snapshot.voiceMediaIssue?.let { issue ->
+                mutableState.update { it.copy(errorMessage = issue) }
                 return@send
             }
             val generation = selectionGeneration
@@ -663,20 +689,14 @@ class ChatsViewModel
             runStartGeneration += 1
             mutableState.update { it.copy(isSending = true, errorMessage = null) }
             viewModelScope.launch {
-                runCatching { runStarter.start(snapshot) }
+                runCatching { submission.start(snapshot) { generation == selectionGeneration } }
                     .onSuccess { started ->
                         if (generation != selectionGeneration) return@onSuccess
-                        restoredDraft = ChatDraft(null, "")
-                        mutableState.update { state -> optimisticRunState(state, started) }
+                        val next = mutableState.updateAndGet { optimisticRunState(it, started, snapshot.draft) }
+                        restoredDraft = ChatDraft(next.selectedConversationId, next.draft)
                         runMetadata.refresh(started.runId)
                         publishActiveConversation()
-                        dependencies.drafts.clearSentDraft(snapshot) {
-                            if (generation == selectionGeneration) {
-                                mutableState.update { state ->
-                                    state.copy(errorMessage = "Message sent, but the saved draft could not be cleared.")
-                                }
-                            }
-                        }
+                        submission.clearDraft(snapshot) { generation == selectionGeneration }
 
                         if (generation != selectionGeneration) return@onSuccess
                         consumeEvents(started.runId, null, generation)
@@ -780,6 +800,7 @@ class ChatsViewModel
         }
 
         private fun cancelRun() {
+            if (submission.cancelUpload()) return
             val runId = mutableState.value.activeRunId ?: return
             val paused = mutableState.value.executionPause != null
             mutableState.update { it.withRunEventMetadata("run.cancel_requested", null) }
@@ -1034,6 +1055,9 @@ private fun selectedConversationState(
         runs = emptyList(),
         draft = draft.takeIf { it.conversationId == id }?.text.orEmpty(),
         attachments = emptyList(),
+        videoReview = MediaReviewDraft(),
+        audioReview = MediaReviewDraft(),
+        uploadProgress = null,
         savedImages = emptyList(),
         presentationRunId = null,
         resultMessageId = null,
@@ -1062,6 +1086,7 @@ private fun selectedConversationState(
 internal fun optimisticRunState(
     state: ChatsUiState,
     started: ChatRunStart,
+    submittedDraft: String = state.draft,
 ): ChatsUiState {
     val retained = if (state.selectedConversationId == started.conversation.id) state.retainStreamedResult() else state
     val userMessage =
@@ -1095,8 +1120,12 @@ internal fun optimisticRunState(
         executionPause = null,
         presentationRunId = started.runId,
         resultMessageId = null,
-        draft = "",
+        // An upload can take minutes. Clear only the draft that was actually submitted.
+        draft = state.draft.takeUnless { it == submittedDraft }.orEmpty(),
         attachments = emptyList(),
+        videoReview = MediaReviewDraft(),
+        audioReview = MediaReviewDraft(),
+        uploadProgress = null,
         savedImages = emptyList(),
         streamedContent = emptyList(),
         streamedWebSources = null,

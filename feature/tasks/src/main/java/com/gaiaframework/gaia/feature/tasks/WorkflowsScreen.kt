@@ -31,9 +31,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.gaiaframework.gaia.core.model.WorkflowStep
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -73,13 +71,14 @@ fun WorkflowsScreen(
         ConnectionRecovery(state, model)
         if (state.libraryVisible) {
             WorkflowLibrary(state, model)
-            WorkflowTemplatesPanel(state.copy(selected = null), model, openTemplate, saveTemplate)
+            WorkflowTemplatesPanel(state, model, openTemplate, saveTemplate)
             return@Column
         }
         TextButton(onClick = model::browse, enabled = !state.busy) { Text("Saved workflows") }
         if (state.canEdit) WorkflowDraftActions(state, model)
         WorkflowVersionPanel(state, model)
         androidx.compose.runtime.key(state.selected?.id) { WorkflowDesignPanel(state, model) }
+        androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 8.dp))
         WorkflowExecutionPanel(state, model, openRoute)
         WorkflowBindingsPanel(state, model)
         WorkflowTemplatesPanel(state, model, openTemplate, saveTemplate)
@@ -324,7 +323,7 @@ private fun WorkflowBindingsPanel(
     var open by remember { mutableStateOf(false) }
     var source by remember { mutableStateOf("""{"kind":"watcher","id":"","mode":"per-match"}""") }
     var mapping by remember { mutableStateOf("{}") }
-    TextButton(onClick = { open = !open }) { Text("Trigger bindings") }
+    LibraryDisclosure("Trigger bindings", open) { open = !open }
     if (!open) return
     if (!state.canEdit) {
         state.bindings.forEach { Text(it.source.toString() + " · v" + it.version + " · " + it.status) }
@@ -363,47 +362,6 @@ private fun WorkflowBindingsPanel(
             )
         }
     }
-}
-
-@Composable
-private fun WorkflowTemplatesPanel(
-    state: WorkflowsState,
-    model: WorkflowsViewModel,
-    openTemplate: () -> Unit,
-    saveTemplate: (String) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    var template by remember(state.template) { mutableStateOf(state.template) }
-    var values by remember(template) { mutableStateOf(emptyMap<String, String>()) }
-    TextButton(onClick = { open = !open }) { Text("Workflow templates") }
-    if (!open) return
-    TextButton(onClick = model::exportTemplate, enabled = !state.busy && state.hasPublishedPin) {
-        Text("Export published template")
-    }
-    if (state.selected != null) TextButton(onClick = model::exportDraft, enabled = !state.busy) { Text("Export saved draft") }
-    Field("Template JSON", template, { template = it })
-    Row {
-        TextButton(onClick = openTemplate, enabled = !state.busy) { Text("Open JSON file") }
-        TextButton(onClick = { saveTemplate(template) }, enabled = !state.busy && template.isNotBlank()) { Text("Save JSON file") }
-    }
-    val slots =
-        remember(template) {
-            runCatching {
-                WorkflowGraphEditor
-                    .parse(template)
-                    .getValue("slots")
-                    .jsonArray
-                    .map { it.jsonObject }
-            }.getOrDefault(emptyList())
-        }
-    slots.forEach { slot ->
-        val id = slot.getValue("id").jsonPrimitive.content
-        Field(slot.getValue("label").jsonPrimitive.content, values[id].orEmpty()) { values = values + (id to it) }
-    }
-    val bindings = templateBindings(slots, values)
-    TextButton(onClick = {
-        if (bindings != null) model.importTemplate(template, bindings.toString())
-    }, enabled = !state.busy && template.isNotBlank() && bindings != null) { Text("Import as a new draft") }
 }
 
 @Composable
@@ -468,26 +426,6 @@ private fun ExecutionSummary(
     run.reason?.let { Text(it) }
     run.output?.let { SelectionContainer { Text(it.toString()) } }
 }
-
-private fun templateBindings(
-    slots: List<JsonObject>,
-    values: Map<String, String>,
-) = runCatching {
-    JsonObject(
-        slots.associate { slot ->
-            val id = slot.getValue("id").jsonPrimitive.content
-            val value = values.getValue(id)
-            id to
-                if (slot.getValue("type").jsonPrimitive.content ==
-                    "string"
-                ) {
-                    JsonPrimitive(value)
-                } else {
-                    Json.parseToJsonElement(value)
-                }
-        },
-    )
-}.getOrNull()
 
 @Composable
 private fun ConnectionRecovery(

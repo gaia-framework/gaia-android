@@ -36,6 +36,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
 import com.gaiaframework.gaia.core.domain.chat.SubagentRepository
+import com.gaiaframework.gaia.core.model.ChatUploadProgress
+import com.gaiaframework.gaia.core.model.ChatUploadReceipt
+import com.gaiaframework.gaia.core.model.ChatUploadSource
 import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.NewConversation
@@ -247,7 +250,7 @@ class SubagentsDialogAcceptanceTest {
                                         },
                                         {},
                                     ),
-                                    ChatAttachmentLaunchers({}, {}, {}),
+                                    ChatAttachmentLaunchers(ChatFilePicker({}, {}, {}, {}, false), {}, {}),
                                     {},
                                     {},
                                 )
@@ -909,6 +912,18 @@ internal class ChildTaskFixture :
             "Review this child action",
             Json.parseToJsonElement("""[{"toolName":"calculator","providerCallId":"child-call","summary":"Multiply numbers"}]"""),
         )
+
+    override suspend fun uploadParts(
+        source: ChatUploadSource,
+        maxBytes: Long,
+        partBytes: Int,
+        onProgress: (ChatUploadProgress) -> Unit,
+    ): ChatUploadReceipt = error("Unexpected media upload in the child task dialog.")
+
+    override suspend fun uploadVideo(
+        video: ChatUploadSource,
+        maxBytes: Long,
+    ): String = error("Unexpected video upload in the child task dialog.")
 
     override suspend fun list(
         parentRunId: String,

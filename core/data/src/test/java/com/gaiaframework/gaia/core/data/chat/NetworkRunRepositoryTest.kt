@@ -2,6 +2,12 @@ package com.gaiaframework.gaia.core.data.chat
 
 import com.gaiaframework.gaia.core.domain.chat.RunRecoveryScheduler
 import com.gaiaframework.gaia.core.domain.chat.RunRecoveryStore
+import com.gaiaframework.gaia.core.model.AudioUnderstandingRequest
+import com.gaiaframework.gaia.core.model.ChatUploadProgress
+import com.gaiaframework.gaia.core.model.ChatUploadSource
+import com.gaiaframework.gaia.core.model.NewRun
+import com.gaiaframework.gaia.core.model.RunContent
+import com.gaiaframework.gaia.core.model.VideoUnderstandingRequest
 import com.gaiaframework.gaia.core.network.GaiaApi
 import com.gaiaframework.gaia.core.network.stream.RunEventStreamClient
 import io.mockk.mockk
@@ -130,6 +136,127 @@ class NetworkRunRepositoryTest {
                 assertEquals(3, server.requestCount)
             }
         }
+
+    @Test fun videoStreamsAsOneMultipartPartAndOnlyTheMediaIdEntersTheRun() =
+        runBlocking {
+            MockWebServer().use { server ->
+                server.enqueue(
+                    MockResponse().setBody(
+                        """{"id":"video-id","type":"video","mimeType":"video/mp4","fileName":"clip.mp4",
+                            "fileSize":5,"signedUrl":"unused","signedUrlExpiresAt":"","createdAt":"",
+                            "updatedAt":"","status":"available","origin":"upload"}""",
+                    ),
+                )
+                server.enqueue(MockResponse().setBody("""{"runId":"r","conversationId":"chat","status":"queued"}"""))
+                val repository = repository(server)
+                val source = ChatUploadSource("clip.mp4", 5L) { "bytes".byteInputStream() }
+                val id = repository.uploadVideo(source, 5)
+                val review = VideoUnderstandingRequest("server", "range", 0.25, 3.5)
+                repository.create(NewRun("chat", listOf(RunContent("video", mediaId = id)), videoUnderstanding = review))
+
+                val upload = server.takeRequest()
+                assertEquals("/media/videos", upload.path)
+                val payload = upload.body.readUtf8()
+                assertEquals(1, Regex("Content-Disposition:").findAll(payload).count())
+                check("name=\"video\"; filename=\"clip.mp4\"" in payload)
+                check("video/mp4" in payload && "bytes" in payload)
+                val create = server.takeRequest()
+                assertEquals("/runs", create.path)
+                assertEquals(
+                    Json.parseToJsonElement(
+                        """{"conversationId":"chat","content":[{"type":"video","mediaId":"video-id"}],
+                            "videoUnderstanding":{"execution":"server","review":"range","startSeconds":0.25,"endSeconds":3.5}}""",
+                    ),
+                    Json.parseToJsonElement(create.body.readUtf8()),
+                )
+            }
+        }
+
+    @Test fun rejectedVideoDoesNotOpenTheSourceOrCreateARun() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val source = ChatUploadSource("clip.mp4", 6L) { error("Too large") }
+                val failed = runCatching { repository(server).uploadVideo(source, 5) }
+                check(failed.exceptionOrNull() is IllegalArgumentException)
+                assertEquals(0, server.requestCount)
+            }
+        }
+
+    @Test fun retryReusesAStableManifestAndSendsOnlyUnconfirmedParts() =
+        runBlocking {
+            MockWebServer().use { server ->
+                server.enqueue(MockResponse().setBody("""{"uploadId":"one","missingParts":[0,1,2]}"""))
+                server.enqueue(MockResponse().setResponseCode(204))
+                server.enqueue(MockResponse().setResponseCode(503).setBody("internal secret"))
+                server.enqueue(MockResponse().setBody("""{"uploadId":"one","missingParts":[2,1]}"""))
+                repeat(2) { server.enqueue(MockResponse().setResponseCode(204)) }
+                server.enqueue(
+                    MockResponse().setBody(
+                        """{"id":"saved","type":"audio","mimeType":"audio/wav","fileName":"clip.wav",
+                            "fileSize":10,"signedUrl":"unused","signedUrlExpiresAt":"","createdAt":"",
+                            "updatedAt":"","status":"available","origin":"upload"}""",
+                    ),
+                )
+                server.enqueue(MockResponse().setBody("""{"runId":"r","conversationId":"chat","status":"queued"}"""))
+
+                fun source() = ChatUploadSource("clip.wav", null, "audio/wav") { "abcdefghij".byteInputStream() }
+
+                val failed = runCatching { repository(server).uploadParts(source(), 10, 4) {} }
+                check(failed.isFailure && "secret" !in failed.exceptionOrNull()?.message.orEmpty())
+                val progress = mutableListOf<ChatUploadProgress>()
+                val runs = repository(server)
+                val receipt = runs.uploadParts(source(), 10, 4, progress::add)
+                assertEquals("saved", receipt.mediaId)
+                assertEquals(10L, receipt.sizeBytes)
+                assertEquals(listOf(4L, 8L, 10L), progress.filterNot { it.hashing }.map { it.processedBytes })
+                val range = AudioUnderstandingRequest(0.5, 2.5)
+                val content = listOf(RunContent("audio", mediaId = receipt.mediaId))
+                runs.create(NewRun("chat", content, audioUnderstanding = range, fastMode = true))
+
+                val manifest = server.takeRequest()
+                assertEquals("POST", manifest.method)
+                assertEquals("/media/uploads", manifest.path)
+                val initial = manifest.body.readUtf8()
+                assertEquals(
+                    Json.parseToJsonElement(
+                        """{"fileName":"clip.wav","mimeType":"audio/wav","size":10,
+                            "partHashes":[
+                                "88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589",
+                                "e5e088a0b66163a0a26a5e053d2a4496dc16ab6e0e3dd1adf2d16aa84a078c9d",
+                                "c9df9c3f2963b19b9b95f58c4d33b053fa9f8586dd6ee04126e52a868f882108"
+                            ]}""",
+                    ),
+                    Json.parseToJsonElement(initial),
+                )
+                assertPart(server, 0, "abcd")
+                assertPart(server, 1, "efgh")
+                assertEquals(initial, server.takeRequest().body.readUtf8())
+                assertPart(server, 1, "efgh")
+                assertPart(server, 2, "ij")
+                val complete = server.takeRequest()
+                assertEquals("/media/uploads/one/complete", complete.path)
+                assertEquals("{}", complete.body.readUtf8())
+                assertEquals(
+                    Json.parseToJsonElement(
+                        """{"conversationId":"chat","content":[{"type":"audio","mediaId":"saved"}],"fastMode":true,
+                            "audioUnderstanding":{"review":"range","startSeconds":0.5,"endSeconds":2.5}}""",
+                    ),
+                    Json.parseToJsonElement(server.takeRequest().body.readUtf8()),
+                )
+            }
+        }
+
+    private fun assertPart(
+        server: MockWebServer,
+        index: Int,
+        content: String,
+    ) {
+        val request = server.takeRequest()
+        assertEquals("PUT", request.method)
+        assertEquals("/media/uploads/one/parts/$index", request.path)
+        assertEquals("application/octet-stream", request.getHeader("Content-Type"))
+        assertEquals(content, request.body.readUtf8())
+    }
 
     private fun repository(server: MockWebServer): NetworkRunRepository {
         val api =
