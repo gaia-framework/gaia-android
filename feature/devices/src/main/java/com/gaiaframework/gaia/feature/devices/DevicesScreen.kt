@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
 
 @Composable
@@ -106,14 +107,15 @@ private fun DeviceFleetHeader(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(stringResource(R.string.gaia_devices_connected_devices), style = MaterialTheme.typography.headlineMedium)
+            GaiaHeading(stringResource(R.string.gaia_devices_connected_devices))
             Text(
                 stringResource(
                     R.string.gaia_devices_value_online_value_total,
                     state.devices.count { isDeviceOnline(it.status) },
                     state.devices.size,
                 ),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
         DeviceCamerasButton(onOpenCameras, state.actionKey == null)

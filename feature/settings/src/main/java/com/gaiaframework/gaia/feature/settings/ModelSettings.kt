@@ -1,5 +1,7 @@
 package com.gaiaframework.gaia.feature.settings
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,7 +21,7 @@ fun ModelSettings(
     val catalog = state.imageCatalog
     val models = catalog.chatModels.distinctBy { it.id }
     val enabled = !state.isSaving && !state.modelCatalogLoading && !catalog.discoveryFailed
-    SettingsCard(stringResource(R.string.gaia_settings_model_and_instructions)) {
+    SettingsCard(stringResource(R.string.gaia_settings_model_and_instructions), Icons.Outlined.AutoAwesome) {
         GaiaChoicePicker(
             label = stringResource(R.string.gaia_settings_default_model),
             selected = settings.model,

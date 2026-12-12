@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.model.NotificationItem
 import com.gaiaframework.gaia.core.model.NotificationPreferences
 import com.gaiaframework.gaia.core.ui.GaiaDialogContent
@@ -191,7 +192,7 @@ private fun NotificationsHeader(
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(stringResource(R.string.gaia_notifications_notifications), style = MaterialTheme.typography.headlineMedium)
+        GaiaHeading(stringResource(R.string.gaia_notifications_notifications))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FilterChip(
                 selected = !state.archived,

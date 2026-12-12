@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.domain.voice.VoiceReviewState
 import com.gaiaframework.gaia.core.model.MediaExport
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
@@ -90,8 +91,12 @@ private fun VoiceScreenContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (!activeLive) {
-            Text(stringResource(R.string.gaia_voice_voice), style = MaterialTheme.typography.headlineMedium)
-            Text(stringResource(R.string.gaia_voice_call_gaia_or_translate_a_conversation), style = MaterialTheme.typography.bodyLarge)
+            GaiaHeading(stringResource(R.string.gaia_voice_voice))
+            Text(
+                stringResource(R.string.gaia_voice_call_gaia_or_translate_a_conversation),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         state.error?.let {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

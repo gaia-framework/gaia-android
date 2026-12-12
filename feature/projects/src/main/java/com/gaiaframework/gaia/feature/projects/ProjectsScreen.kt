@@ -11,6 +11,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -38,6 +40,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
+import com.gaiaframework.gaia.core.designsystem.GaiaIconTile
 import com.gaiaframework.gaia.core.model.Project
 
 @Composable
@@ -123,10 +127,12 @@ private fun ProjectActions.Content() {
 private fun ProjectActions.Header(error: String?) {
     val project = state.current
 
-    Text(project?.name ?: "Projects", style = MaterialTheme.typography.headlineMedium)
+    GaiaHeading(project?.name ?: "Projects")
     if (project != null) {
         Text(
             if (project.memoryMode == "project-only") "Project-only context" else "Default context",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
         )
         if (project.instructions.isNotBlank()) {
             var expanded by remember(project.id) { mutableStateOf(false) }
@@ -208,6 +214,8 @@ private fun ProjectActions.folders(scope: androidx.compose.foundation.lazy.LazyL
                 { ui.search = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Search projects") },
+                shape = MaterialTheme.shapes.medium,
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                 singleLine = true,
             )
         }
@@ -215,7 +223,8 @@ private fun ProjectActions.folders(scope: androidx.compose.foundation.lazy.LazyL
         items(matches, key = { it.id }) { row ->
             GaiaCard(modifier = Modifier.fillMaxWidth()) {
                 ListItem(
-                    headlineContent = { Text(row.name) },
+                    headlineContent = { Text(row.name, style = MaterialTheme.typography.titleMedium) },
+                    leadingContent = { GaiaIconTile(Icons.Outlined.FolderOpen) },
                     supportingContent = if (row.pinned) ({ Text("Pinned") }) else null,
                     trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),

@@ -28,16 +28,17 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -47,6 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
+import com.gaiaframework.gaia.core.designsystem.GaiaIconTile
+import com.gaiaframework.gaia.core.designsystem.GaiaMark
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import java.time.Instant
 
@@ -79,30 +83,17 @@ fun HomeContent(
             HomeShortcut("status", "System status", Icons.Outlined.Info),
         )
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(156.dp),
-        contentPadding = PaddingValues(20.dp),
+        columns = GridCells.Adaptive(132.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxSize(),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { HomeWelcome(state.connected, state.unreadCount) }
-                IconButton(
-                    onClick = onRefresh,
-                    enabled = !state.loading,
-                ) { Icon(Icons.Outlined.Refresh, contentDescription = "Refresh home") }
-            }
+            HomeWelcome(state, onRefresh)
         }
         items(shortcuts, key = HomeShortcut::route) { shortcut ->
-            GaiaCard(onClick = { onShortcut(shortcut.route) }, modifier = Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(18.dp)) {
-                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = CircleShape) {
-                        Icon(shortcut.icon, contentDescription = null, modifier = Modifier.padding(10.dp).size(22.dp))
-                    }
-                    Text(shortcut.label, style = MaterialTheme.typography.titleSmall)
-                }
-            }
+            ShortcutCard(shortcut) { onShortcut(shortcut.route) }
         }
         if (state.recent.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) { RecentConversationsHeading(onShortcut) }
@@ -175,32 +166,70 @@ private fun ConversationTimestamp(timestamp: String?) {
 
 @Composable
 private fun HomeWelcome(
-    connected: Boolean,
-    unreadCount: Int,
+    state: HomeUiState,
+    onRefresh: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-        Text(
-            stringResource(R.string.gaia_home_gaia),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(stringResource(R.string.gaia_home_good_to_see_you), style = MaterialTheme.typography.headlineMedium)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GaiaMark(Modifier.size(46.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.gaia_home_gaia), style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val tint = if (state.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                    Box(Modifier.size(7.dp).background(tint, CircleShape))
+                    Text(
+                        if (state.connected) "Live updates connected" else "Live updates reconnecting",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            IconButton(onClick = onRefresh, enabled = !state.loading) {
+                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh home")
+            }
+        }
+        GaiaHeading(stringResource(R.string.gaia_home_good_to_see_you))
         Text(
             stringResource(R.string.gaia_home_what_would_you_like_to_do),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            if (connected) "Live updates connected" else "Live updates reconnecting",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (unreadCount > 0) {
+        if (state.unreadCount > 0) {
             Text(
-                stringResource(R.string.gaia_home_value_unread_notifications, unreadCount),
-                style = MaterialTheme.typography.labelMedium,
+                stringResource(R.string.gaia_home_value_unread_notifications, state.unreadCount),
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
+        }
+    }
+}
+
+@Composable
+private fun ShortcutCard(
+    shortcut: HomeShortcut,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val primaryAction = shortcut.route == "chat/new"
+    val background = if (primaryAction) scheme.primary else scheme.surfaceContainerLow
+    val tint =
+        when {
+            primaryAction -> scheme.onPrimary
+            shortcut.route.startsWith("voice/") -> scheme.secondary
+            else -> scheme.primary
+        }
+    GaiaCard(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = background),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            GaiaIconTile(shortcut.icon, tint = tint)
+            Text(shortcut.label, style = MaterialTheme.typography.titleSmall)
         }
     }
 }

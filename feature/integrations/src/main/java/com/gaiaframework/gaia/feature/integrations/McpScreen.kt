@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.model.McpConnections
 import com.gaiaframework.gaia.core.model.McpEndpoint
 
@@ -44,7 +45,7 @@ internal fun McpScreen(
     val data = state.connections
     LazyColumn(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { TextButton(onClick = onBack) { Text("← Integrations") } }
-        item { Text("MCP servers", style = MaterialTheme.typography.headlineMedium) }
+        item { GaiaHeading("MCP servers") }
         item { TextButton(enabled = !state.busy, onClick = viewModel::refresh) { Text("Refresh") } }
         if (state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if (state.authorizing) {

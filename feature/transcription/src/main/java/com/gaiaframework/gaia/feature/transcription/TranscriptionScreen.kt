@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.ui.GaiaChoice
 import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
 import com.gaiaframework.gaia.core.ui.GaiaCopyButton
@@ -45,8 +46,14 @@ fun TranscriptionContent(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item { Text(stringResource(R.string.transcription_title), style = MaterialTheme.typography.headlineMedium) }
-            item { Text(stringResource(R.string.transcription_privacy), style = MaterialTheme.typography.bodyMedium) }
+            item { GaiaHeading(stringResource(R.string.transcription_title)) }
+            item {
+                Text(
+                    stringResource(R.string.transcription_privacy),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             item { ModePicker(state, onAction) }
             if (state.loading) item { CircularProgressIndicator() }
             item {

@@ -11,8 +11,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -32,11 +34,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.model.ApiKeySecret
 import com.gaiaframework.gaia.core.model.PersonalApiKey
 import com.gaiaframework.gaia.core.ui.GaiaDialogContent
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
 import com.gaiaframework.gaia.core.ui.GaiaSensitiveCopyButton
+import com.gaiaframework.gaia.core.ui.displayTimestamp
 
 @Composable
 fun ApiKeysScreen(viewModel: ApiKeysViewModel = hiltViewModel()) {
@@ -73,7 +77,7 @@ private fun ApiKeysHeader(
 ) {
     val enabled = !state.busy && !state.loading
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.gaia_account_api_keys), style = MaterialTheme.typography.headlineMedium)
+        GaiaHeading(stringResource(R.string.gaia_account_api_keys))
         Text(stringResource(R.string.gaia_account_api_keys_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = enabled, onClick = { onAction(ApiKeysAction.New) }) { Text(stringResource(R.string.gaia_account_create_key)) }
@@ -100,13 +104,18 @@ private fun ApiKeyCard(
                 Text(key.name, style = MaterialTheme.typography.titleMedium)
                 key.createdAt?.let {
                     Text(
-                        stringResource(R.string.gaia_account_key_created, it),
+                        stringResource(R.string.gaia_account_key_created, displayTimestamp(it)),
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
-                    stringResource(R.string.gaia_account_key_last_used, key.lastUsedAt ?: stringResource(R.string.gaia_account_key_never)),
+                    stringResource(
+                        R.string.gaia_account_key_last_used,
+                        key.lastUsedAt?.let(::displayTimestamp) ?: stringResource(R.string.gaia_account_key_never),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             GaiaIconButton(stringResource(R.string.gaia_account_revoke_key), Icons.Outlined.DeleteOutline, {
@@ -124,6 +133,7 @@ private fun RevokeApiKeyDialog(
     val key = state.revokeCandidate ?: return
     AlertDialog(
         onDismissRequest = { if (!state.busy) onAction(ApiKeysAction.Dismiss) },
+        icon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
         title = { Text(stringResource(R.string.gaia_account_revoke_key)) },
         text = { Text(stringResource(R.string.gaia_account_revoke_key_description, key.name)) },
         confirmButton = {
@@ -146,6 +156,7 @@ private fun CreateApiKeyDialog(
 ) {
     AlertDialog(
         onDismissRequest = { if (!state.busy) onAction(ApiKeysAction.Dismiss) },
+        icon = { Icon(Icons.Outlined.Key, contentDescription = null) },
         title = { Text(stringResource(R.string.gaia_account_create_key)) },
         text = {
             GaiaDialogContent {
@@ -154,6 +165,7 @@ private fun CreateApiKeyDialog(
                     state.name,
                     { onAction(ApiKeysAction.Name(it)) },
                     label = { Text(stringResource(R.string.gaia_account_key_name)) },
+                    modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     enabled = !state.busy,
                 )
