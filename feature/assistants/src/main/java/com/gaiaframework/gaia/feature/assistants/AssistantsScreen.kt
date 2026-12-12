@@ -12,10 +12,12 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,13 +31,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.model.Assistant
+import com.gaiaframework.gaia.core.ui.GaiaCatalogCard
 import com.gaiaframework.gaia.core.ui.GaiaCatalogGrid
 import com.gaiaframework.gaia.core.ui.GaiaCatalogSearch
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
@@ -76,12 +80,12 @@ private fun AssistantsHeader(
     onAction: (AssistantsAction) -> Unit,
 ) {
     Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                stringResource(R.string.gaia_assistants_assistants),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.weight(1f),
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GaiaHeading(stringResource(R.string.gaia_assistants_assistants), Modifier.weight(1f))
             Button(onClick = { onAction(AssistantsAction.New) }) { Text(stringResource(R.string.gaia_assistants_new)) }
         }
         if (state.loading || state.busy) CircularProgressIndicator(modifier = Modifier.padding(top = 12.dp))
@@ -136,7 +140,7 @@ private fun AssistantsEmptyState() {
     GaiaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.gaia_assistants_no_assistants_yet), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.gaia_assistants_empty_description))
+            Text(stringResource(R.string.gaia_assistants_empty_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -146,18 +150,14 @@ private fun AssistantRow(
     assistant: Assistant,
     onSelect: () -> Unit,
 ) {
-    GaiaCard(onClick = onSelect, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(assistant.name, style = MaterialTheme.typography.titleMedium)
-            Text(assistant.description ?: assistant.model.orEmpty(), maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (!assistant.tools.isNullOrEmpty()) {
-                Text(
-                    stringResource(R.string.gaia_assistants_tools_value, assistant.tools.orEmpty().size),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
-    }
+    val count = assistant.tools.orEmpty().size
+    GaiaCatalogCard(
+        name = assistant.name,
+        description = assistant.description ?: assistant.model.orEmpty(),
+        icon = Icons.Outlined.AutoAwesome,
+        metadata = if (count > 0) stringResource(R.string.gaia_assistants_tools_value, count) else null,
+        onSelect = onSelect,
+    )
 }
 
 @Composable
@@ -173,14 +173,18 @@ private fun AssistantDetail(
                 GaiaIconButton(stringResource(R.string.gaia_assistants_back_to_assistants), Icons.AutoMirrored.Outlined.ArrowBack, {
                     onAction(AssistantsAction.CloseDetail)
                 })
-                Text(assistant.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                Text(
+                    assistant.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
             }
-            assistant.description?.let { Text(it) }
+            assistant.description?.takeIf { it.isNotBlank() }?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(
                 stringResource(R.string.gaia_assistants_model_value, assistant.model.orEmpty()),
                 style = MaterialTheme.typography.labelLarge,
             )
-            Text(assistant.instructions.orEmpty())
+            assistant.instructions?.takeIf { it.isNotBlank() }?.let { Text(it) }
             AssistantDelegationOption(assistant.delegationEnabled, true) { onAction(AssistantsAction.SetDelegation(it)) }
             if (!assistant.tools.isNullOrEmpty()) {
                 Text(stringResource(R.string.gaia_assistants_tools_value_2, assistant.tools.orEmpty().joinToString()))
@@ -204,6 +208,7 @@ private fun DeleteAssistantDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
         title = { Text(stringResource(R.string.gaia_assistants_delete_value, assistant.name)) },
         text = { Text(stringResource(R.string.gaia_assistants_this_assistant_will_be_permanently_removed)) },
         confirmButton = {

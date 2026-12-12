@@ -36,7 +36,10 @@ import com.gaiaframework.gaia.core.model.computers.Computer
 import com.gaiaframework.gaia.core.model.computers.ComputerWorkspace
 
 @Composable
-fun ComputersScreen(viewModel: ComputersViewModel, openRoute: (String) -> Unit) {
+fun ComputersScreen(
+    viewModel: ComputersViewModel,
+    openRoute: (String) -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selected = state.selected
     var setup by rememberSaveable { mutableStateOf<String?>(null) }
@@ -66,16 +69,22 @@ fun ComputersScreen(viewModel: ComputersViewModel, openRoute: (String) -> Unit) 
         }
     }
 
-    if (selected != null) confirmation?.let { action ->
-        ComputerActionDialog(selected, action, { confirmation = null }) {
-            viewModel.operate(selected.id, action)
-            confirmation = null
+    if (selected != null) {
+        confirmation?.let { action ->
+            ComputerActionDialog(selected, action, { confirmation = null }) {
+                viewModel.operate(selected.id, action)
+                confirmation = null
+            }
         }
     }
 }
 
 @Composable
-private fun PageHeading(selected: Computer?, busy: Boolean, viewModel: ComputersViewModel) {
+private fun PageHeading(
+    selected: Computer?,
+    busy: Boolean,
+    viewModel: ComputersViewModel,
+) {
     Column {
         if (selected != null) TextButton(onClick = viewModel::backToList) { Text("Computers") }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -93,7 +102,10 @@ private fun PageHeading(selected: Computer?, busy: Boolean, viewModel: Computers
     }
 }
 
-private fun LazyListScope.computerFeedback(state: ComputersState, viewModel: ComputersViewModel) {
+private fun LazyListScope.computerFeedback(
+    state: ComputersState,
+    viewModel: ComputersViewModel,
+) {
     if (state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
     state.message?.let { message ->
         item {
@@ -107,12 +119,18 @@ private fun LazyListScope.computerFeedback(state: ComputersState, viewModel: Com
     }
 }
 
-private fun LazyListScope.ownedComputers(state: ComputersState, viewModel: ComputersViewModel, onAdd: () -> Unit) {
+private fun LazyListScope.ownedComputers(
+    state: ComputersState,
+    viewModel: ComputersViewModel,
+    onAdd: () -> Unit,
+) {
     val inventory = state.inventory ?: return
     item { SectionHeading("Your Computers") }
-    item { TextButton(onClick = onAdd, enabled = !state.busy) { Text("Add Computer") } }
-    if (inventory.computers.isEmpty()) item {
-        SupportingText("No Computers yet. Set one up to run tools and reopen retained workspaces.")
+    item { Button(onClick = onAdd, enabled = !state.busy) { Text("Add Computer") } }
+    if (inventory.computers.isEmpty()) {
+        item {
+            SupportingText("No Computers yet. Set one up to run tools and reopen retained workspaces.")
+        }
     }
     items(inventory.computers, key = Computer::id) { computer ->
         ComputerCard {
@@ -122,15 +140,22 @@ private fun LazyListScope.ownedComputers(state: ComputersState, viewModel: Compu
             FilledTonalButton(onClick = { viewModel.open(computer) }, enabled = !state.busy) { Text("View details") }
         }
     }
-    if (inventory.nextCursor != null) item {
-        TextButton(enabled = !state.busy, onClick = viewModel::moreComputers) { Text("Load more Computers") }
+    if (inventory.nextCursor != null) {
+        item {
+            TextButton(enabled = !state.busy, onClick = viewModel::moreComputers) { Text("Load more Computers") }
+        }
     }
-    if (inventory.defaultComputerId != null) item {
-        TextButton(enabled = !state.busy, onClick = { viewModel.setDefault(null) }) { Text("Clear account default") }
+    if (inventory.defaultComputerId != null) {
+        item {
+            TextButton(enabled = !state.busy, onClick = { viewModel.setDefault(null) }) { Text("Clear account default") }
+        }
     }
 }
 
-private fun LazyListScope.computerOffers(state: ComputersState, onSetup: (String) -> Unit) {
+private fun LazyListScope.computerOffers(
+    state: ComputersState,
+    onSetup: (String) -> Unit,
+) {
     val inventory = state.inventory ?: return
     val offers = inventory.offers.filter { offer -> inventory.computers.none { it.offerId == offer.id } }
     if (offers.isNotEmpty()) item { SectionHeading("Available Computers") }
@@ -162,8 +187,10 @@ private fun ComputerSummary(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (computer.selectable) {
                 Button(onClick = { openRoute("chat/new?computerId=${encode(computer.id)}") }) { Text("Use in chat") }
-                if (!default) TextButton(onClick = { viewModel.setDefault(computer.id) }, enabled = !state.busy) {
-                    Text("Make account default")
+                if (!default) {
+                    TextButton(onClick = { viewModel.setDefault(computer.id) }, enabled = !state.busy) {
+                        Text("Make account default")
+                    }
                 }
             }
             actions(computer).forEach { action ->
@@ -186,8 +213,10 @@ private fun LazyListScope.computerWorkspaces(
     item { SectionHeading("Workspaces") }
     if (page.workspaces.isEmpty()) item { SupportingText("Workspaces from your chats will appear here.") }
     items(page.workspaces, key = { it.id }) { workspace -> WorkspaceCard(workspace, computerId, openRoute) }
-    if (page.nextCursor != null) item {
-        TextButton(enabled = !state.busy, onClick = viewModel::moreWorkspaces) { Text("Load more workspaces") }
+    if (page.nextCursor != null) {
+        item {
+            TextButton(enabled = !state.busy, onClick = viewModel::moreWorkspaces) { Text("Load more workspaces") }
+        }
     }
 }
 
@@ -205,24 +234,33 @@ private fun ComputerWorkspace.detailText(): String? {
 }
 
 @Composable
-private fun WorkspaceCard(workspace: ComputerWorkspace, computerId: String, openRoute: (String) -> Unit) {
-    val status = when {
-        workspace.recoveryReason != null -> "Recovery required"
-        workspace.waitingForCapacitySince != null -> "Waiting for capacity"
-        else -> displayName(workspace.status)
-    }
+private fun WorkspaceCard(
+    workspace: ComputerWorkspace,
+    computerId: String,
+    openRoute: (String) -> Unit,
+) {
+    val status =
+        when {
+            workspace.recoveryReason != null -> "Recovery required"
+            workspace.waitingForCapacitySince != null -> "Waiting for capacity"
+            else -> displayName(workspace.status)
+        }
     ComputerCard {
         Text(status, style = MaterialTheme.typography.titleMedium)
         workspace.detailText()?.let { SupportingText(it) }
         workspace.createdAt?.let { SupportingText("Created ${formatComputerTime(it)}") }
         workspace.finishedAt?.let { SupportingText("Finished ${formatComputerTime(it)}") }
         Detail("Workspace ID", workspace.id)
-        if (workspace.canOpenDesktop) FilledTonalButton(onClick = {
-            openRoute("computer-desktop/${encode(workspace.id)}")
-        }) { Text("Open desktop") }
-        if (workspace.canContinue) FilledTonalButton(onClick = {
-            val id = encode(requireNotNull(workspace.conversationId))
-            openRoute("chat/$id?computerId=${encode(computerId)}&workspaceId=${encode(workspace.id)}")
-        }) { Text("Continue in chat") }
+        if (workspace.canOpenDesktop) {
+            FilledTonalButton(onClick = {
+                openRoute("computer-desktop/${encode(workspace.id)}")
+            }) { Text("Open desktop") }
+        }
+        if (workspace.canContinue) {
+            FilledTonalButton(onClick = {
+                val id = encode(requireNotNull(workspace.conversationId))
+                openRoute("chat/$id?computerId=${encode(computerId)}&workspaceId=${encode(workspace.id)}")
+            }) { Text("Continue in chat") }
+        }
     }
 }

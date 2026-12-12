@@ -41,6 +41,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.model.AvailableIntegration
 import com.gaiaframework.gaia.core.model.GithubInstallation
 import com.gaiaframework.gaia.core.model.IntegrationAccount
@@ -264,8 +265,8 @@ private fun IntegrationExternalEffects(
 @Composable
 private fun IntegrationsHeader() {
     Column(modifier = Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.gaia_integrations_integrations), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.gaia_integrations_description))
+        GaiaHeading(stringResource(R.string.gaia_integrations_integrations))
+        Text(stringResource(R.string.gaia_integrations_description), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -278,7 +279,9 @@ private fun AvailableProviderCard(
     GaiaCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(provider.name, style = MaterialTheme.typography.titleMedium)
-            provider.description?.let { Text(it) }
+            provider.description?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Text(
                 if (provider.enabled) {
                     stringResource(

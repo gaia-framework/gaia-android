@@ -1,5 +1,7 @@
 package com.gaiaframework.gaia.feature.settings
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -16,7 +18,7 @@ fun NativeToolSettings(
     onAction: (SettingsAction) -> Unit,
 ) {
     var showingPicker by rememberSaveable { mutableStateOf(false) }
-    SettingsCard(stringResource(R.string.gaia_settings_tools)) {
+    SettingsCard(stringResource(R.string.gaia_settings_tools), Icons.Outlined.Extension) {
         Text(
             stringResource(R.string.gaia_settings_tool_functions_description),
             style = MaterialTheme.typography.bodySmall,

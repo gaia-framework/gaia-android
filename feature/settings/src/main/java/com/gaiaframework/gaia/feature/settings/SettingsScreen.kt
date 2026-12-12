@@ -6,11 +6,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -19,14 +26,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.designsystem.GaiaHeading
+import com.gaiaframework.gaia.core.designsystem.GaiaIconTile
 import com.gaiaframework.gaia.core.domain.notifications.PushRegistrationStatus
 import com.gaiaframework.gaia.core.model.AppSettings
 
@@ -53,7 +65,7 @@ fun SettingsContent(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Text(stringResource(R.string.gaia_settings_settings), style = MaterialTheme.typography.headlineMedium)
+            GaiaHeading(stringResource(R.string.gaia_settings_settings))
             if (state.isLoading) {
                 CircularProgressIndicator()
             } else {
@@ -110,7 +122,7 @@ private fun DisplaySettings(
     enabled: Boolean,
     onAction: (SettingsAction) -> Unit,
 ) {
-    SettingsCard("General") {
+    SettingsCard("General", Icons.Outlined.Tune) {
         SettingSwitch(stringResource(R.string.gaia_settings_provider_streaming), settings.providerStreamingEnabled, enabled) {
             onAction(SettingsAction.Edit(settings.copy(providerStreamingEnabled = it)))
         }
@@ -137,13 +149,14 @@ private fun NotificationSettings(
     enabled: Boolean,
     onAction: (SettingsAction) -> Unit,
 ) {
-    SettingsCard("Notifications") {
+    SettingsCard("Notifications", Icons.Outlined.Notifications) {
         SettingSwitch("Push notifications", settings.pushNotificationsEnabled, enabled) {
             onAction(SettingsAction.Edit(settings.copy(pushNotificationsEnabled = it)))
         }
         Text(
             stringResource(R.string.gaia_settings_notification_requirements),
             style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
             text =
@@ -171,7 +184,7 @@ private fun SystemStatus(
     state: SettingsUiState,
     check: () -> Unit,
 ) {
-    SettingsCard("System status") {
+    SettingsCard("System status", Icons.Outlined.MonitorHeart) {
         Text(stringResource(R.string.gaia_settings_environment_value, state.environment))
         Text(stringResource(R.string.gaia_settings_api_value, state.apiBaseUrl), style = MaterialTheme.typography.bodySmall)
         val status = state.systemStatus
@@ -193,11 +206,16 @@ private fun SystemStatus(
 @Composable
 internal fun SettingsCard(
     title: String,
+    image: ImageVector,
     content: @Composable () -> Unit,
 ) {
     GaiaCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GaiaIconTile(image)
+                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             content()
         }
     }
@@ -211,16 +229,16 @@ private fun SettingSwitch(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+                .semantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(label, modifier = Modifier.weight(1f).padding(end = 12.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
-            modifier = Modifier.semantics { contentDescription = label },
-        )
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
