@@ -263,6 +263,7 @@ data class MemoryDto(
     val content: String,
     val createdAt: String? = null,
     val updatedAt: String? = null,
+    val projectId: String? = null,
 )
 
 @Serializable
@@ -347,6 +348,17 @@ data class MemoryLearningPreferenceDto(
 
 @Serializable
 data class SetMemoryLearningDto(
+    val enabled: Boolean,
+)
+
+@Serializable
+data class ConversationRecallPreferenceDto(
+    val enabled: Boolean,
+    val available: Boolean,
+)
+
+@Serializable
+data class SetConversationRecallDto(
     val enabled: Boolean,
 )
 

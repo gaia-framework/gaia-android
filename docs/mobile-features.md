@@ -156,7 +156,17 @@ You can tighten an existing default project in **Project settings → Memory →
 
 ### Fresh chats
 
-Open conversation settings to choose **Fresh chat** or **Use memory**. For a new chat you can also use the account default. In **Memory → Chat preferences**, the Fresh default and background-learning switches operate independently. Under **Learned memories**, select Personal or a project and tap **Organize now**. Open **Review learned memories** to inspect evidence and actions. Forgetting an item requires confirmation. Search and manage explicitly saved items below. Fresh keeps the transcript. Switching it off lets recall index that conversation again. With **Learn from future conversations** enabled, a new regular voice call can learn from caller speech. Fresh calls are excluded.
+Open conversation settings to choose **Fresh chat** or **Use memory**. For a new chat you can also use the account default. Fresh keeps the transcript. Switching it off lets recall index that conversation again.
+
+### Memory settings
+
+In **Memory → Chat preferences**, the Fresh default and background-learning switches operate independently. **Learn from future conversations** lets regular chats and calls contribute text and caller speech. Fresh chats and calls are excluded. Turning off **Reference conversation history** pauses learning and hides learned memories until you turn it back on. Saved items remain available.
+
+Under **Learned memories**, select Personal or a project and tap **Organize now**. Open **Review learned memories** to inspect facts, experiences, procedures, preferences, choices, and commitments. An observed choice is distinct from a stated preference. Expand **Details and actions** to view the source and any supporting messages. A correction can contain up to 1,200 characters. To see earlier entries, tap **Load older learned memories**.
+
+**Forget** previews the entry before removal. Confirming removes the current version and earlier versions, even if you selected an older one. It can also remove memories that rely on the same evidence. Your original conversation stays in your history.
+
+Under saved memories, enter a search and tap the magnifying glass or the keyboard’s search key. The result count shows the submitted search. Editing the search field alone keeps those results until you submit again. **Clear search** returns to the full list. **Clear all memories…** permanently removes both saved and learned memories from Personal and every project after confirmation, including items outside the search results. Conversations remain in your history.
 
 ## Media Library creation
 
