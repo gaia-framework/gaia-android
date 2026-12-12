@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.9.0 - 2026-12-12
+
 - Resume interrupted audio and video uploads to the private Media Library. Review whole clips or time ranges on supported models.
 - Choose how supported models process videos and opt in to higher-cost Fast mode in Chat options.
 - Select multiple videos or audio files and see the attachment limit for the current chat model. Switching to a lower limit keeps the draft intact.
