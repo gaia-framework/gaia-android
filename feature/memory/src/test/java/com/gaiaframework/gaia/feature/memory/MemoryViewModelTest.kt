@@ -1,8 +1,11 @@
 package com.gaiaframework.gaia.feature.memory
 
 import com.gaiaframework.gaia.core.domain.features.MemoryRepository
+import com.gaiaframework.gaia.core.model.ConversationRecallPreference
 import com.gaiaframework.gaia.core.model.MemoryEntry
+import com.gaiaframework.gaia.core.model.MemoryLearningPreference
 import com.gaiaframework.gaia.core.model.MemoryPage
+import com.gaiaframework.gaia.core.model.Project
 import com.gaiaframework.gaia.core.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -13,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -22,6 +26,45 @@ class MemoryViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = mockk<MemoryRepository>()
+
+    @Test
+    fun `paused background learning retains project names on existing memories`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val project = Project("sky", "Night sky", "", "project-only", false, 1, null)
+            val saved = memory("one").copy(projectId = project.id)
+            coEvery { repository.memories(null, null) } returns MemoryPage(listOf(saved), 1, null)
+            coEvery { repository.chatDefault() } returns false
+            coEvery { repository.recallPreference() } returns ConversationRecallPreference(enabled = true, available = true)
+            coEvery { repository.learningPreference() } returns MemoryLearningPreference(enabled = false, available = true)
+            val model = MemoryViewModel(repository) { listOf(project) }
+            advanceUntilIdle()
+            val state = model.state.value
+            assertFalse(state.canOrganize)
+            assertEquals("Night sky", state.scopeLabel(state.items.single().projectId))
+            assertEquals("Project", state.scopeLabel("unknown"))
+            assertEquals("Personal", state.scopeLabel(null))
+        }
+
+    @Test
+    fun `saved deletion locks learning and additional loads until the write finishes`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            coEvery { repository.memories(null, null) } returns MemoryPage(listOf(memory("one")), 2, "next")
+            coEvery { repository.delete("one") } coAnswers { kotlinx.coroutines.delay(1000) }
+            val model = MemoryViewModel(repository) { emptyList() }
+            advanceUntilIdle()
+            model.onAction(MemoryAction.Delete("one"))
+            assertFalse(model.state.value.canEditSaved)
+            assertFalse(model.state.value.canManageLearning)
+            model.onAction(MemoryAction.LoadMore)
+            model.onAction(MemoryAction.SetRecall(false))
+            model.onAction(MemoryAction.Delete("one"))
+            advanceUntilIdle()
+            coVerify(exactly = 0) { repository.memories(null, "next") }
+            coVerify(exactly = 0) { repository.setRecallPreference(false) }
+            coVerify(exactly = 1) { repository.delete("one") }
+            assertTrue(model.state.value.canEditSaved)
+            assertTrue(model.state.value.canManageLearning)
+        }
 
     @Test
     fun `load more uses cursor and removes duplicate entries`() =
@@ -40,6 +83,33 @@ class MemoryViewModelTest {
             assertEquals(2, viewModel.state.value.total)
             assertNull(viewModel.state.value.nextCursor)
             assertFalse(viewModel.state.value.loading)
+        }
+
+    @Test
+    fun `query and saved edits respect server limits on trimmed content`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val item = memory("one")
+            val page = MemoryPage(listOf(item), 1, null)
+            coEvery { repository.memories(any(), null) } returns page
+            val model = MemoryViewModel(repository) { emptyList() }
+            advanceUntilIdle()
+            val maximum = "a".repeat(512)
+            model.onAction(MemoryAction.SetQuery(maximum + "x"))
+            model.onAction(MemoryAction.Search)
+            advanceUntilIdle()
+            assertTrue(model.state.value.queryTooLong)
+            coVerify(exactly = 0) { repository.memories(maximum + "x", null) }
+            model.onAction(MemoryAction.SetQuery(" $maximum "))
+            model.onAction(MemoryAction.Search)
+            advanceUntilIdle()
+            assertFalse(model.state.value.queryTooLong)
+            assertEquals(maximum, model.state.value.appliedQuery)
+            model.onAction(MemoryAction.Edit(item))
+            model.onAction(MemoryAction.SetEditText("b".repeat(4097)))
+            model.onAction(MemoryAction.SaveEdit)
+            advanceUntilIdle()
+            assertTrue(model.state.value.editTooLong)
+            coVerify(exactly = 0) { repository.update(any(), any()) }
         }
 
     @Test

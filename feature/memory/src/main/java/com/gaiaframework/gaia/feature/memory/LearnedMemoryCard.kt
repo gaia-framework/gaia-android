@@ -35,42 +35,51 @@ private fun LearnedActions(
     onAction: (MemoryAction) -> Unit,
 ) {
     var edit by rememberSaveable(item.id) { mutableStateOf(false) }
-    var value by remember(item.id, item.quote) { mutableStateOf(item.quote) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         TextButton(onClick = {
             onAction(MemoryAction.ChangeLearned(item.id, pinned = !item.pinned))
         }, enabled = !busy) { Text(if (item.pinned) "Unpin" else "Pin") }
-        TextButton(onClick = {
-            value = item.quote
-            edit = !edit
-        }, enabled = !busy) { Text(if (edit) "Cancel" else "Correct") }
+        TextButton(onClick = { edit = !edit }, enabled = !busy) { Text(if (edit) "Cancel" else "Correct") }
     }
     if (edit) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = { value = it },
-            isError = value.length > CORRECTION_LIMIT,
-            supportingText = { Text("${value.length} / $CORRECTION_LIMIT") },
-            label = { Text("Correction") },
-            minLines = 3,
-            maxLines = 6,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !busy,
-        )
-        FilledTonalButton(
-            onClick = {
-                onAction(MemoryAction.ChangeLearned(item.id, content = value.trim()))
-                edit = false
-            },
-            enabled =
-                value.isNotBlank() && value.length <= CORRECTION_LIMIT && !busy,
-        ) { Text("Save correction") }
+        CorrectionEditor(item, busy) { correction ->
+            onAction(MemoryAction.ChangeLearned(item.id, content = correction))
+            edit = false
+        }
     }
     if (item.kind == "prospective" && item.state == "open") {
         TextButton(onClick = {
             onAction(MemoryAction.ChangeLearned(item.id, state = "completed"))
         }, enabled = !busy) { Text("Mark completed") }
     }
+}
+
+@Composable
+private fun CorrectionEditor(
+    item: LearnedMemory,
+    busy: Boolean,
+    onSave: (String) -> Unit,
+) {
+    var value by remember(item.id, item.quote) { mutableStateOf(item.quote) }
+    val correction = value.trim()
+    if (item.kind == "procedural" && item.state == "verified") {
+        Text("You’ll need to verify this procedure again after correcting it.", style = MaterialTheme.typography.bodySmall)
+    }
+    OutlinedTextField(
+        value = value,
+        onValueChange = { value = it },
+        isError = correction.length > CORRECTION_LIMIT,
+        supportingText = { Text("${correction.length} / $CORRECTION_LIMIT") },
+        label = { Text("Correction") },
+        minLines = 3,
+        maxLines = 6,
+        modifier = Modifier.fillMaxWidth(),
+        enabled = !busy,
+    )
+    FilledTonalButton(
+        onClick = { onSave(correction) },
+        enabled = !busy && correction.length in 1..CORRECTION_LIMIT && correction != item.quote.trim(),
+    ) { Text("Save correction") }
 }
 
 private fun learnedDate(timestamp: Long): String =
@@ -119,7 +128,7 @@ internal fun LearnedMemoryCard(
     onOpenSource: ((String, String) -> Unit)?,
     onForget: () -> Unit,
 ) {
-    val busy = state.learningBusy
+    val busy = !state.canManageLearning
     GaiaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             LearnedMemorySummary(item, state.scopeLabel(item.projectId))

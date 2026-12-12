@@ -17,6 +17,7 @@
     <string name="gaia_memory_cancel">Cancel</string>
     <string name="gaia_memory_this_action_cannot_be_undone">This action cannot be undone.</string>
     <string name="gaia_memory_clear_all_warning">This permanently deletes saved and learned memories from Personal and every project, including memories outside your search results. Your conversations stay in your history.</string>
+    <string name="gaia_memory_forget_warning">This removes the current version and earlier versions. Other memories that rely on the same evidence may also be removed. Your conversation stays in your history.</string>
     <string name="gaia_memory_clear_every_memory">Clear all memories?</string>
     <string name="gaia_memory_delete_this_memory">Delete this memory?</string>
     <string name="gaia_memory_delete">Delete</string>

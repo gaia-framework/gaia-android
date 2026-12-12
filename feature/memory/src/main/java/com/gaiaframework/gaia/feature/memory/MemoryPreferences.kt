@@ -53,7 +53,7 @@ private fun ScopePicker(
                     contentDescription = "Memory scope"
                     stateDescription = label
                 },
-            enabled = !state.learningBusy,
+            enabled = state.canManageLearning,
         ) {
             Text(label, modifier = Modifier.weight(1f, fill = false))
             Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
@@ -96,7 +96,7 @@ private fun OrganizeMemories(
                 receiptScope = scope
                 onAction(MemoryAction.Organize(selected?.id))
             },
-            enabled = !state.learningBusy,
+            enabled = state.canManageLearning,
         ) { Text("Organize now") }
     }
     if (receiptScope == scope && !state.learningBusy) {
@@ -130,7 +130,7 @@ private fun ChatPreferences(
             "Start new chats Fresh by default",
             "Fresh chats don’t use or add memories. Existing chats keep their setting.",
             fresh,
-            !state.learningBusy,
+            state.canManageLearning,
         ) {
             onAction(MemoryAction.SetChatDefault(it))
         }
@@ -141,7 +141,7 @@ private fun ChatPreferences(
             "Learn from future conversations",
             learningDescription(pref.available, state.historyOff && pref.enabled),
             pref.enabled,
-            !state.learningBusy && (pref.available || pref.enabled),
+            state.canManageLearning && (pref.available || pref.enabled),
         ) {
             onAction(MemoryAction.SetLearning(it))
         }
@@ -163,7 +163,7 @@ private fun RecallPreference(
                 "Conversation history is unavailable on this server."
             },
             recall.enabled && recall.available,
-            recall.available && !state.learningBusy,
+            recall.available && state.canManageLearning,
         ) { onAction(MemoryAction.SetRecall(it)) }
     }
     state.recallError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -208,7 +208,7 @@ internal fun MemoryPreferences(
         if (state.canOrganize) {
             OrganizeMemories(state, onAction)
         }
-        ReviewLearnedButton(reviewing, !state.learningBusy && !state.historyOff, onReview)
+        ReviewLearnedButton(reviewing, state.canManageLearning && !state.historyOff, onReview)
         LearningStatus(state, reviewing)
     }
 }

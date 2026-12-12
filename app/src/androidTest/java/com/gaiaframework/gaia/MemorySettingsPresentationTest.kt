@@ -5,6 +5,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
@@ -100,10 +101,10 @@ class MemorySettingsPresentationTest {
         val entry =
             LearnedMemory(
                 id = "fact",
-                kind = "semantic",
-                state = "reported",
-                quote = "The telescope is on the roof.",
-                verification = "",
+                kind = "procedural",
+                state = "verified",
+                quote = "Align the telescope on the roof.",
+                verification = "Tracking held for ten minutes.",
                 conversationId = "original",
                 messageId = "message",
                 projectId = null,
@@ -121,15 +122,22 @@ class MemorySettingsPresentationTest {
         compose.waitUntil(10000) { model.state.value.freshDefault != null }
         compose.onNodeWithText("Review learned memories").performScrollTo().performClick()
         val list = compose.onAllNodes(hasScrollAction()).onFirst()
-        list.performScrollToNode(hasText("Fact · Reported"))
+        list.performScrollToNode(hasText("Procedure · Verified"))
         compose.onNodeWithText("Details and actions").performScrollTo().performClick()
         compose.onNodeWithText("Open supporting message").performScrollTo().performClick()
         org.junit.Assert.assertEquals("other" to "previous", source)
         compose.onNodeWithText("Correct").performScrollTo().performClick()
+        compose.onNodeWithText("verify this procedure again", substring = true).assertExists()
+        compose.onNodeWithText("Save correction").assertIsNotEnabled()
+        compose.onNodeWithText("Correction").performScrollTo().performTextReplacement("  ${entry.quote}  ")
+        compose.onNodeWithText("Save correction").assertIsNotEnabled()
+        compose.onNodeWithText("Correction").performTextReplacement("Align the telescope in the field.")
+        compose.onNodeWithText("Save correction").assertIsEnabled()
         compose.onNodeWithText("Correction").performScrollTo().performTextReplacement("x".repeat(1201))
         compose.onNodeWithText("1201 / 1200").assertExists()
         compose.onNodeWithText("Save correction").assertIsNotEnabled()
         compose.onNodeWithText("Cancel").performScrollTo().performClick()
+        verifyForgetWarning()
         list.performScrollToNode(hasText("Clear all memories…"))
         compose.onNodeWithText("Clear all memories…").performScrollTo().performClick()
         compose.onNodeWithText("Clear all").performClick()
@@ -138,6 +146,15 @@ class MemorySettingsPresentationTest {
             !current.busy && current.learned.isEmpty()
         }
         org.junit.Assert.assertEquals(1, repository.clearCount)
+    }
+
+    private fun verifyForgetWarning() {
+        compose.onNodeWithText("Forget").performScrollTo().performClick()
+        compose.onNodeWithText("Forget this learned memory?").assertExists()
+        compose.onNodeWithText("the current version and earlier versions", substring = true).assertExists()
+        compose.onNodeWithText("same evidence may also be removed", substring = true).assertExists()
+        compose.onNodeWithText("conversation stays in your history", substring = true).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
     }
 
     @Test fun captureMemoryOnLoopback() {

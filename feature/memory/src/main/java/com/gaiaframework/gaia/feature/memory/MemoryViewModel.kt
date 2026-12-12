@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+internal const val SEARCH_LIMIT = 512
+internal const val SAVED_MEMORY_LIMIT = 4096
+
 data class MemoryUiState(
     val organizeProjects: List<com.gaiaframework.gaia.core.model.Project> = emptyList(),
     val organizeStatus: String? = null,
@@ -38,6 +41,9 @@ data class MemoryUiState(
         if (projectId == null) "Personal" else organizeProjects.firstOrNull { it.id == projectId }?.name ?: "Project"
 
     val canEditSaved: Boolean get() = !loading && !busy
+    val canManageLearning: Boolean get() = !learningBusy && !busy
+    val queryTooLong: Boolean get() = query.trim().length > SEARCH_LIMIT
+    val editTooLong: Boolean get() = editText.trim().length > SAVED_MEMORY_LIMIT
     val historyOff: Boolean get() = recall?.let { it.available && !it.enabled } == true
     val canOrganize: Boolean get() = !historyOff && learning?.let { it.enabled && it.available } == true
 }
@@ -124,13 +130,14 @@ class MemoryViewModel(
     }
 
     fun onAction(action: MemoryAction) {
+        if (state.value.busy) return
         when (action) {
             is MemoryAction.Learning -> learningAction(action)
             is MemoryAction.SetQuery -> mutableState.update { it.copy(query = action.value) }
             MemoryAction.Search,
             MemoryAction.Refresh,
+            MemoryAction.LoadMore,
             -> reload(action)
-            MemoryAction.LoadMore -> load(reset = false)
             is MemoryAction.Edit,
             is MemoryAction.SetEditText,
             MemoryAction.CloseEdit,
@@ -145,7 +152,7 @@ class MemoryViewModel(
         action: MemoryAction,
         preferencesOnly: Boolean = false,
     ) {
-        if (mutableState.value.learningBusy || mutableState.value.busy) return
+        if (!state.value.canManageLearning) return
         mutableState.update { it.copy(learningBusy = true, learningError = null) }
         viewModelScope.launch {
             runCatching {
@@ -209,12 +216,22 @@ class MemoryViewModel(
         if (action is MemoryAction.ForgetLearned) repository.forgetLearned(action.id)
         val fresh = if (action is MemoryAction.SetChatDefault) repository.setChatDefault(action.fresh) else repository.chatDefault()
         val pref = if (action is MemoryAction.SetLearning) repository.setLearning(action.enabled) else repository.learningPreference()
-        if (pref.enabled && pref.available) {
-            runCatching { listProjects() }
-                .onSuccess { rows -> mutableState.update { it.copy(organizeProjects = rows) } }
-                .onFailure { mutableState.update { it.copy(organizeProjects = emptyList(), learningError = "Could not load projects.") } }
+        if (action is MemoryAction.ReviewLearning || action is MemoryAction.SetLearning) {
+            refreshProjectNames()
         }
         mutableState.update { it.copy(freshDefault = fresh, learning = pref) }
+    }
+
+    private suspend fun refreshProjectNames() {
+        // Existing memories keep their project scope when background learning is off.
+        try {
+            val rows = listProjects()
+            mutableState.update { it.copy(organizeProjects = rows) }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            mutableState.update { it.copy(learningError = "Could not load projects.") }
+        }
     }
 
     private suspend fun refreshLearnedPage(older: Boolean) {
@@ -235,8 +252,10 @@ class MemoryViewModel(
     }
 
     private fun reload(action: MemoryAction) {
+        if (action == MemoryAction.LoadMore) return load(reset = false)
         val current = state.value
         val submit = action == MemoryAction.Search || current.error != null
+        if (submit && current.queryTooLong) return
         load(reset = true, query = if (submit) current.query.trim() else current.appliedQuery)
     }
 
@@ -271,6 +290,7 @@ class MemoryViewModel(
     private fun saveEdit() {
         val state = mutableState.value
         val memory = state.editing ?: return
+        if (state.editTooLong) return
         if (state.editText.isBlank()) {
             mutableState.update { it.copy(error = "Memory content cannot be blank.") }
             return
@@ -300,8 +320,8 @@ class MemoryViewModel(
     }
 
     private fun mutate(block: suspend () -> Unit) {
+        mutableState.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            mutableState.update { it.copy(busy = true, error = null) }
             runCatching { block() }
                 .onSuccess {
                     mutableState.update { it.copy(editing = null, editText = "", busy = false) }

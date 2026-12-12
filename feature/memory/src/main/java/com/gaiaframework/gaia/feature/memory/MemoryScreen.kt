@@ -130,7 +130,7 @@ private fun MemoryContent(
                 item {
                     TextButton(
                         onClick = { onAction(MemoryAction.OlderLearning) },
-                        enabled = !state.learningBusy,
+                        enabled = state.canManageLearning,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                     ) { Text("Load older learned memories") }
                 }
@@ -185,7 +185,7 @@ private fun LazyListScope.savedMemoryItems(
     if (state.nextCursor != null) {
         item {
             Button(
-                enabled = !state.loading,
+                enabled = state.canEditSaved,
                 onClick = { onAction(MemoryAction.LoadMore) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             ) { Text(stringResource(R.string.gaia_memory_load_more)) }
@@ -271,18 +271,21 @@ private fun SavedMemoryControls(
         SavedMemoryHeader(state, results, onAction)
         OutlinedTextField(
             value = state.query,
+            enabled = !state.busy,
+            isError = state.queryTooLong,
+            supportingText = if (state.queryTooLong) ({ Text("Search can contain up to $SEARCH_LIMIT characters.") }) else null,
             onValueChange = { onAction(MemoryAction.SetQuery(it)) },
             label = { Text(stringResource(R.string.gaia_memory_search_memories)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { search() }),
+            keyboardActions = KeyboardActions(onSearch = { if (!state.queryTooLong) search() }),
             leadingIcon = {
                 GaiaIconButton(
                     stringResource(R.string.gaia_memory_search_memories),
                     Icons.Outlined.Search,
                     search,
-                    enabled = !state.busy,
+                    enabled = !state.busy && !state.queryTooLong,
                 )
             },
             trailingIcon =
@@ -434,6 +437,7 @@ private fun MemoryEditDialog(
     state: MemoryUiState,
     onAction: (MemoryAction) -> Unit,
 ) {
+    val error = if (state.editTooLong) "A saved memory can contain up to $SAVED_MEMORY_LIMIT characters." else state.error
     AlertDialog(
         onDismissRequest = { if (!state.busy) onAction(MemoryAction.CloseEdit) },
         title = { Text(stringResource(R.string.gaia_memory_edit_memory)) },
@@ -442,8 +446,8 @@ private fun MemoryEditDialog(
                 OutlinedTextField(
                     value = state.editText,
                     enabled = !state.busy,
-                    isError = state.error != null,
-                    supportingText = state.error?.let { message -> { Text(message) } },
+                    isError = error != null,
+                    supportingText = error?.let { message -> { Text(message) } },
                     onValueChange = { onAction(MemoryAction.SetEditText(it)) },
                     label = { Text(stringResource(R.string.gaia_memory_memory)) },
                     minLines = 3,
@@ -454,7 +458,7 @@ private fun MemoryEditDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = !state.busy && state.editText.isNotBlank(),
+                enabled = !state.busy && !state.editTooLong && state.editText.isNotBlank(),
                 onClick = { onAction(MemoryAction.SaveEdit) },
             ) { Text(stringResource(R.string.gaia_memory_save)) }
         },
@@ -494,7 +498,7 @@ private fun MemoryConfirmationDialog(
                 when (confirmation) {
                     is MemoryConfirmation.Forget -> {
                         Text(confirmation.quote, maxLines = 5, overflow = TextOverflow.Ellipsis)
-                        Text("GAIA will stop using this learned memory. The original conversation stays in your history.")
+                        Text(stringResource(R.string.gaia_memory_forget_warning))
                     }
                     is MemoryConfirmation.Delete -> {
                         Text(confirmation.memory.content, maxLines = 5, overflow = TextOverflow.Ellipsis)
