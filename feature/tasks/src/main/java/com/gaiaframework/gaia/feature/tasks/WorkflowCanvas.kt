@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,9 +34,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -63,6 +66,7 @@ internal class CanvasViewport(
         private set
     var retainedWindow by mutableStateOf<WorkflowRenderWindow?>(null)
         private set
+    private var panelHeight = 0f
     private var autoFit = true
     private var minimumZoom = DEFAULT_MIN_ZOOM
     private var focused: WorkflowFocus? = null
@@ -79,6 +83,7 @@ internal class CanvasViewport(
         width: Float,
         height: Float,
         initialStep: String,
+        availableHeight: Float = height,
     ) {
         if (width <= 0f || height <= 0f) return
         val newSize = Offset(width, height)
@@ -88,11 +93,23 @@ internal class CanvasViewport(
             if (size == Offset.Zero && scale < 0.35f) {
                 nodes.find { it.id == initialStep }?.let { center(it.position, width, height) }
             }
-        } else {
+        } else if (panelResized(width, availableHeight)) {
+            // Recenter when the panel itself resizes. A wrapping caption only
+            // changes the space below the graph, so keep the pointer anchored.
             origin += (newSize - size) / 2f
         }
+        panelHeight = availableHeight
         size = newSize
         retainedWindow = if (nodes.size > 64) WorkflowRenderWindow.forCamera(this, width, height) else null
+    }
+
+    private fun panelResized(
+        width: Float,
+        height: Float,
+    ): Boolean = width != size.x || height != panelHeight
+
+    fun beginStepMove() {
+        autoFit = false
     }
 
     fun reveal(
@@ -176,13 +193,18 @@ internal fun WorkflowCanvas(
     val (selected, focus, viewport) = selection
     val density = LocalDensity.current.density
     var dragging by remember { mutableStateOf<Pair<String, GraphPoint>?>(null) }
-    Column(modifier.workflowCanvasSurface(), horizontalAlignment = Alignment.End) {
+    var panelHeight by remember(viewport) { mutableFloatStateOf(0f) }
+    Column(
+        modifier.workflowCanvasSurface().onSizeChanged { panelHeight = it.height / density },
+        horizontalAlignment = Alignment.End,
+    ) {
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val width = maxWidth.value
             val height = maxHeight.value
             val onMove by rememberUpdatedState(move)
-            androidx.compose.runtime.LaunchedEffect(width, height, viewport.fitSerial, diagram.nodes.map { it.id }) {
-                viewport.resize(diagram.nodes, width, height, selected ?: diagram.entry)
+            val stepIds = remember(diagram.nodes) { diagram.nodes.map { it.id } }
+            androidx.compose.runtime.LaunchedEffect(width, height, viewport.fitSerial, stepIds) {
+                viewport.resize(diagram.nodes, width, height, selected ?: diagram.entry, panelHeight)
             }
             androidx.compose.runtime.LaunchedEffect(focus) { viewport.reveal(focus, diagram.nodes, width, height) }
             Box(
@@ -190,7 +212,11 @@ internal fun WorkflowCanvas(
                     detectTransformGestures { centroid, delta, scale, _ -> viewport.transform(centroid / density, delta / density, scale) }
                 },
             ) {
-                val actions = CanvasNodeActions(select, selection.selectForMove, onMove, dragging) { dragging = it }
+                val selectForMove: (String) -> Unit = {
+                    viewport.beginStepMove()
+                    selection.selectForMove(it)
+                }
+                val actions = CanvasNodeActions(select, selectForMove, onMove, dragging) { dragging = it }
                 val overview by remember(diagram, viewport) {
                     androidx.compose.runtime.derivedStateOf { viewport.scale < DETAILED_SCALE }
                 }
@@ -222,22 +248,23 @@ internal fun PositionedGraphCards(
     diagram: WorkflowDiagram,
     selection: CanvasSelection,
     actions: CanvasNodeActions,
-    cardScale: Modifier = Modifier,
+    modifier: Modifier = Modifier,
 ) {
-    val viewport = selection.camera
-    val selected = selection.selected
-    val entry = diagram.entry
-    val density = LocalDensity.current.density
+    // A pan can replace the padded window while most cards are still visible. Read
+    // its new coordinates at placement so those cards keep their composition.
+    val camera = rememberUpdatedState(selection.camera)
     nodes.forEach { node ->
-        androidx.compose.runtime.key(node.id) {
+        key(node.id) {
             val position = node.positionDuring(actions.dragPosition)
-            val offset =
-                Modifier.offset {
-                    val screen = viewport.project(position)
-                    IntOffset((screen.x * density).roundToInt(), (screen.y * density).roundToInt())
+            val placement =
+                remember(position, modifier) {
+                    Modifier
+                        .offset {
+                            val screen = camera.value.project(position)
+                            IntOffset((screen.x * density).roundToInt(), (screen.y * density).roundToInt())
+                        }.then(modifier)
                 }
-            val placement = offset.then(cardScale).canvasNodeInput(node, density, actions)
-            GraphCard(node, selected == node.id, entry == node.id, placement) { actions.select(node.id) }
+            GraphCard(node, node.id == selection.selected, node.id == diagram.entry, placement, actions)
         }
     }
 }
@@ -256,6 +283,8 @@ private fun CanvasNavigation(
             if (active != null && (active.label.length > 38 || compact)) {
                 Text(
                     active.label,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.widthIn(max = 360.dp).padding(start = 12.dp, top = 8.dp, end = 12.dp),
                 )

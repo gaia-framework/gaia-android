@@ -105,6 +105,45 @@ class WorkflowRenderWindowTest {
         assertTrue(checkNotNull(camera.retainedWindow).covers(camera))
     }
 
+    @Test fun grabbingAStepPinsTheFittedZoomUntilFitIsRequestedAgain() {
+        val nodes = List(3) { GraphNode("step-$it", "transform", "Step $it", GraphPoint(48f, 160f * it)) }
+        val step = nodes[1]
+        val camera = CanvasViewport()
+        camera.resize(nodes, 384f, 400f, step.id, availableHeight = 500f)
+        val before = camera.project(step.position)
+        val zoom = camera.scale
+
+        camera.beginStepMove()
+        camera.resize(nodes, 384f, 360f, step.id, availableHeight = 500f)
+        assertEquals(zoom, camera.scale)
+        assertEquals(before, camera.project(step.position))
+
+        camera.fit(nodes, 384f, 360f)
+        assertTrue(camera.scale < zoom)
+    }
+
+    @Test fun changingCaptionHeightKeepsCardsUnderThePointerAfterPanning() {
+        val nodes = List(256) { GraphNode("step-$it", "condition", "Step $it", GraphPoint(24f, 160f * it)) }
+        val camera = CanvasViewport()
+        val step = nodes[84]
+        camera.resize(nodes, 384f, 520f, step.id, availableHeight = 640f)
+        camera.transform(camera.size / 2f, Offset(12f, 640f), 0.8f)
+        val before = camera.project(step.position)
+
+        for (height in listOf(540f, 520f)) {
+            camera.resize(nodes, 384f, height, step.id, availableHeight = 640f)
+            assertEquals(before, camera.project(step.position))
+            assertEquals(0.8f, camera.scale)
+            assertTrue(checkNotNull(camera.retainedWindow).covers(camera))
+        }
+
+        // Opening the inspector and rotating the panel should preserve the center.
+        camera.resize(nodes, 384f, 320f, step.id, availableHeight = 440f)
+        assertEquals(before - Offset(0f, 100f), camera.project(step.position))
+        camera.resize(nodes, 640f, 280f, step.id, availableHeight = 400f)
+        assertEquals(before + Offset(128f, -120f), camera.project(step.position))
+    }
+
     @Test fun diagonalPanCoversTheEntireViewportAcrossTileBoundaries() {
         val width = 448f
         val height = 896f

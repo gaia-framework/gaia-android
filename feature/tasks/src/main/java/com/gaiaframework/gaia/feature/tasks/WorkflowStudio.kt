@@ -14,20 +14,26 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -62,9 +68,9 @@ private fun WorkflowBoard(
     diagram: WorkflowDiagram,
 ) {
     var selected by rememberSaveable(state.selected?.id) { mutableStateOf<String?>(null) }
-    var fullscreen by rememberSaveable { mutableStateOf(false) }
+    val fullscreen = rememberSaveable { mutableStateOf(false) }
     val editable = state.canEdit && !state.busy
-    val camera = remember(state.selected?.id, fullscreen) { CanvasViewport() }
+    val camera = remember(state.selected?.id, fullscreen.value) { CanvasViewport() }
     var localGroups by remember(state.selected?.id) { mutableStateOf(emptyMap<String, Boolean>()) }
     var focus by remember { mutableStateOf<WorkflowFocus?>(null) }
     var focusCounter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -98,7 +104,7 @@ private fun WorkflowBoard(
     }
     val inspector = StudioSelection(graph, diagram, selected, findStep, editable)
     val tools: @Composable () -> Unit = {
-        StudioTools(inspector, groups, visual, connection) { chosen ->
+        StudioTools(inspector, groups, connection) { chosen ->
             model.editGraph(WorkflowGraphEditor.show(WorkflowGraphLayout.arrange(graph, chosen)))
             camera.requestFit()
         }
@@ -108,15 +114,29 @@ private fun WorkflowBoard(
         WorkflowGroupControls(groups, toggle)
         GroupAuthoring(documentId, graph, diagram, editable) { model.editGraph(WorkflowGraphEditor.show(it)) }
     }
-    DiagramHeader { fullscreen = true }
-    if (!fullscreen) {
-        tools()
-        WorkflowCanvas(visual.diagram, canvasSelection, choose, moveCard, Modifier.fillMaxWidth().height(248.dp))
-        inspect()
+
+    val heading: @Composable () -> Unit = { StudioSummary(state.name, inspector, visual, connection, fullscreen.value) }
+    StudioLayout(fullscreen, heading, tools, inspect) {
+        WorkflowCanvas(visual.diagram, canvasSelection, choose, moveCard, it)
+    }
+}
+
+@Composable
+private fun StudioLayout(
+    fullscreen: MutableState<Boolean>,
+    heading: @Composable () -> Unit,
+    tools: @Composable () -> Unit,
+    inspect: @Composable () -> Unit,
+    canvas: @Composable (Modifier) -> Unit,
+) {
+    DiagramHeader { fullscreen.value = true }
+    if (fullscreen.value) {
+        FullscreenStudio(heading, { fullscreen.value = false }, canvas, tools, inspect)
     } else {
-        FullscreenStudio(state.name, { fullscreen = false }, { modifier ->
-            WorkflowCanvas(visual.diagram, canvasSelection, choose, moveCard, modifier)
-        }, tools, inspect)
+        heading()
+        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { tools() }
+        canvas(Modifier.fillMaxWidth().height(248.dp))
+        inspect()
     }
 }
 
@@ -172,8 +192,61 @@ private fun editableMove(
 }
 
 @Composable
-private fun FullscreenStudio(
+private fun StudioSummary(
     name: String,
+    selection: StudioSelection,
+    visual: GroupedDiagram,
+    connection: CanvasConnection,
+    fullscreen: Boolean,
+) {
+    if (fullscreen) {
+        Text(
+            name.ifBlank { "Workflow designer" },
+            modifier = Modifier.semantics { heading() },
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleMedium.copy(lineBreak = LineBreak.Heading),
+        )
+    }
+    GraphCount(selection.diagram, visual.diagram.nodes.count { it.id !in visual.groupByCard })
+    connection.port?.let {
+        Text("Choose a destination for " + it.second + ".", style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun StudioHeader(
+    heading: @Composable () -> Unit,
+    tools: @Composable () -> Unit,
+    inspectorVisible: Boolean,
+    toggleInspector: () -> Unit,
+    close: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { heading() }
+        FilledTonalButton(onClick = close) { Text("Done") }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            tools()
+        }
+        TextButton(onClick = toggleInspector) {
+            Text(if (inspectorVisible) "Hide inspector" else "Show inspector")
+        }
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+@Composable
+private fun FullscreenStudio(
+    heading: @Composable () -> Unit,
     close: () -> Unit,
     canvas: @Composable (Modifier) -> Unit,
     tools: @Composable () -> Unit,
@@ -183,27 +256,7 @@ private fun FullscreenStudio(
     Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                ) {
-                    Text(
-                        name.ifBlank { "Workflow designer" },
-                        Modifier.weight(1f),
-                        maxLines = 2,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    TextButton(
-                        onClick = { inspectorVisible = !inspectorVisible },
-                    ) { Text(if (inspectorVisible) "Hide inspector" else "Show inspector") }
-                    TextButton(onClick = { close() }) { Text("Done") }
-                }
-                androidx.compose.foundation.layout.FlowRow(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    itemVerticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                ) { tools() }
+                StudioHeader(heading, tools, inspectorVisible, { inspectorVisible = !inspectorVisible }, close)
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     if (!inspectorVisible) {
                         canvas(Modifier.fillMaxSize())
@@ -249,14 +302,31 @@ private fun StudioInspector(
     if (selected != null) {
         SelectedStepHeading(diagram, selected)
         SelectedStepControls(selection, model, editable)
-        androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
     }
     if (diagram.nodes.size <= 12) {
         Text("Step outline", style = MaterialTheme.typography.titleMedium)
         val choices = remember(diagram) { diagram.inRouteOrder().map { it.id to it.label } }
         Choices(choices, selected, select)
+    } else if (selected == null) {
+        InspectorHint(editable)
     }
     if (editable) CanvasInsert(selection, capabilities, model)
+}
+
+@Composable
+private fun InspectorHint(editable: Boolean) {
+    Text("Step inspector", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+    Text(
+        if (editable) {
+            "Tap a step to see its connections. Touch and hold a step, then drag to move it."
+        } else {
+            "Tap a step to see its connections. Drag the canvas to pan and pinch to zoom."
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+    )
 }
 
 @Composable

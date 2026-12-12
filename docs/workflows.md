@@ -6,7 +6,9 @@ Open **More → Workflows**. Each entry shows its draft step count and publicati
 
 ## Navigate and edit a workflow
 
-Open **Full screen** to work on the diagram. A mouse wheel zooms around the pointer. Drag with the secondary or middle mouse button to pan. Tap a step to inspect it, long-press and drag to place it, or pinch and pan to navigate. On a tablet the inspector can sit beside the canvas.
+Open **Full screen** to work on the diagram. The header shows the workflow name, step count and connection count. Use **Hide inspector** for more canvas space and **Show inspector** to edit the selected step. On a narrow screen, swipe along the toolbar to reach additional actions. **Done** returns to the editor with your changes. Choose **Save draft** there to save them.
+
+A mouse wheel zooms around the pointer. Drag with the secondary or middle mouse button to pan. Tap a step to inspect it, long-press and drag to place it, or pinch and pan to navigate. On a tablet the inspector can sit beside the canvas.
 
 Large workflows open at a readable size around the entry or selected step. Use **Fit** to see the whole graph, even when it needs less than 1% zoom, **Entry** to return to the starting step when nothing is selected, and **Focus** to return to a selected step. **Find step** searches names, IDs, kinds and groups. For large graphs, **Choose destination** lets you search for a connection target.
 
@@ -14,7 +16,7 @@ Choose an outcome and destination to connect steps. Choose **Add group** to labe
 
 In the group editor, search by step name or ID to find members in large workflows. The selected count includes steps outside the current search. Choose **Save group**, then **Save draft** to persist your changes.
 
-The designer displays the full step and connection counts. Search results show outgoing routes and selecting a step centers it at reading size. Opening a hidden member from the outline temporarily reveals it. **Arrange** offers left-to-right and top-to-bottom layouts. New graphs use available portrait space until positions are saved. **Hide inspector** gives the canvas the full screen. To wire a branch on the canvas, select its source, choose **Connect** and a named outcome, then tap the destination or find it in the outline. Keyboard arrow keys and TalkBack movement actions reposition editable steps.
+The designer displays the full step and connection counts. Search results show outgoing routes and selecting a step centers it at reading size. Opening a hidden member from the outline temporarily reveals it. **Arrange** offers left-to-right and top-to-bottom layouts. New graphs use available portrait space until positions are saved. To wire a branch on the canvas, select its source, choose **Connect** and a named outcome, then tap the destination or find it in the outline. Keyboard arrow keys and TalkBack movement actions reposition editable steps.
 
 The Android instrumentation fixture [Release readiness review](../app/src/androidTest/assets/workflows/release-readiness.json) has 16 steps, 18 connections, two groups and multiple terminal paths. `WorkflowComplexDesignerAcceptanceTest` creates a disposable instance, arranges it for the device, reveals a collapsed group member, edits and restores an outcome, publishes the graph and runs the native blocked-release path. With the optional `workflowLibraryScreenshot` prefix it captures both the full graph and the focused approval step.
 

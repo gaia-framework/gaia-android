@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Separate the full-screen workflow title and step counts from the toolbar. Keep the inspector toggle within reach on narrow screens.
+- Keep steps under the pointer when their captions wrap during a drag, and reuse visible step cards across long pans.
 - Reuse workflow diagram layers during small pans, including at 70% zoom, and fit long graphs below 1% zoom.
 - Preview template files and enter replacement values in small batches. Identify successful imports even if the next read fails.
 - Clear run input when switching workflows.

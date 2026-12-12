@@ -81,7 +81,11 @@ internal fun GraphCount(
             .pluralStringResource(R.plurals.workflow_connection_count, diagram.links.size, diagram.links.size)
     val hidden = total - visibleSteps
     val summary = if (hidden > 0) stepCountLabel(total) + " · " + hidden + " hidden" else stepCountLabel(total)
-    Text(summary + " · " + links, style = MaterialTheme.typography.labelMedium)
+    Text(
+        summary + " · " + links,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -130,18 +134,13 @@ internal fun WorkflowNavigator(
 internal fun StudioTools(
     selection: StudioSelection,
     groups: List<WorkflowGroup>,
-    visual: GroupedDiagram,
     connection: CanvasConnection,
     arrange: (WorkflowOrientation) -> Unit,
 ) {
-    GraphCount(selection.diagram, visual.diagram.nodes.count { it.id !in visual.groupByCard })
-    connection.port?.let { Text("Choose a destination for " + it.second + ".", style = MaterialTheme.typography.labelMedium) }
-    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        WorkflowNavigator(selection.diagram, groups, selection.select)
-        if (selection.editable) {
-            WorkflowPortMenu(selection, connection)
-            LayoutMenu(arrange)
-        }
+    WorkflowNavigator(selection.diagram, groups, selection.select)
+    if (selection.editable) {
+        WorkflowPortMenu(selection, connection)
+        LayoutMenu(arrange)
     }
 }
 
