@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -94,9 +97,10 @@ internal fun WorkflowNavigator(
     groups: List<WorkflowGroup>,
     choose: (String) -> Unit,
     exclude: String? = null,
+    compact: Boolean = false,
 ) {
     var open by remember(exclude) { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) { Text(if (exclude == null) "Find step" else "Choose destination") }
+    StudioAction(if (exclude == null) "Find step" else "Choose destination", Icons.Outlined.Search, compact) { open = true }
     if (!open) return
     var query by remember { mutableStateOf("") }
     val outline = remember(diagram, groups, exclude) { workflowOutline(diagram, groups).filterNot { it.node.id == exclude } }
@@ -135,20 +139,24 @@ internal fun StudioTools(
     selection: StudioSelection,
     groups: List<WorkflowGroup>,
     connection: CanvasConnection,
+    compact: Boolean,
     arrange: (WorkflowOrientation) -> Unit,
 ) {
-    WorkflowNavigator(selection.diagram, groups, selection.select)
+    WorkflowNavigator(selection.diagram, groups, selection.select, compact = compact)
     if (selection.editable) {
-        WorkflowPortMenu(selection, connection)
-        LayoutMenu(arrange)
+        WorkflowPortMenu(selection, connection, compact)
+        LayoutMenu(compact, arrange)
     }
 }
 
 @Composable
-private fun LayoutMenu(arrange: (WorkflowOrientation) -> Unit) {
+private fun LayoutMenu(
+    compact: Boolean,
+    arrange: (WorkflowOrientation) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box {
-        TextButton(onClick = { open = true }) { Text("Arrange") }
+        StudioAction("Arrange", Icons.Outlined.AccountTree, compact) { open = true }
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val directions = listOf(WorkflowOrientation.Across to "Left to right", WorkflowOrientation.Down to "Top to bottom")
             directions.forEach { (direction, label) ->

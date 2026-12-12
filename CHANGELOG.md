@@ -5,6 +5,7 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Expand the workflow designer into an optional immersive canvas with floating controls and a step inspector that opens from the bottom.
 - Separate the full-screen workflow title and step counts from the toolbar. Keep the inspector toggle within reach on narrow screens.
 - Keep steps under the pointer when their captions wrap during a drag, and reuse visible step cards across long pans.
 - Reuse workflow diagram layers during small pans, including at 70% zoom, and fit long graphs below 1% zoom.

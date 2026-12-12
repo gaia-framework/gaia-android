@@ -13,9 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,8 +43,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 @Composable
@@ -68,9 +70,10 @@ private fun WorkflowBoard(
     diagram: WorkflowDiagram,
 ) {
     var selected by rememberSaveable(state.selected?.id) { mutableStateOf<String?>(null) }
-    val fullscreen = rememberSaveable { mutableStateOf(false) }
+    val mode = rememberSaveable { mutableStateOf(StudioMode.Embedded) }
     val editable = state.canEdit && !state.busy
-    val camera = remember(state.selected?.id, fullscreen.value) { CanvasViewport() }
+    val fullscreen = mode.value != StudioMode.Embedded
+    val camera = remember(state.selected?.id, fullscreen) { CanvasViewport() }
     var localGroups by remember(state.selected?.id) { mutableStateOf(emptyMap<String, Boolean>()) }
     var focus by remember { mutableStateOf<WorkflowFocus?>(null) }
     var focusCounter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -91,20 +94,18 @@ private fun WorkflowBoard(
         connection.complete(documentId, graph, id, editable)?.let { model.editGraph(WorkflowGraphEditor.show(it)) }
         selected = id
     }
-    val choose: (String) -> Unit = { nodeId ->
-        val group = groups.firstOrNull { it.id == visual.groupByCard[nodeId] }
-        if (group == null) pick(nodeId) else toggle(group)
-    }
+    val session = remember(mode, connection) { StudioSession(mode, connection) }
+    val choose = session.stepChoice(groups, visual, pick, toggle)
     val moveCard = editableMove(graph, diagram, model, editable, visual)
-    val canvasSelection = CanvasSelection(selected, focus, camera) { selected = it }
+    val canvasSelection = CanvasSelection(selected, focus, camera, mode.value.immersive, connection.port != null) { selected = it }
     val findStep: (String) -> Unit = { id ->
         localGroups = localGroups + groups.filter { it.collapsed && id in it.nodeIds }.associate { it.id to false }
         pick(id)
         focus = WorkflowFocus(id, ++focusCounter)
     }
-    val inspector = StudioSelection(graph, diagram, selected, findStep, editable)
+    val inspector = StudioSelection(graph, diagram, selected, findStep, editable, rememberStepDraft(graph, selected))
     val tools: @Composable () -> Unit = {
-        StudioTools(inspector, groups, connection) { chosen ->
+        StudioTools(inspector, groups, connection, mode.value.immersive) { chosen ->
             model.editGraph(WorkflowGraphEditor.show(WorkflowGraphLayout.arrange(graph, chosen)))
             camera.requestFit()
         }
@@ -115,23 +116,24 @@ private fun WorkflowBoard(
         GroupAuthoring(documentId, graph, diagram, editable) { model.editGraph(WorkflowGraphEditor.show(it)) }
     }
 
-    val heading: @Composable () -> Unit = { StudioSummary(state.name, inspector, visual, connection, fullscreen.value) }
-    StudioLayout(fullscreen, heading, tools, inspect) {
+    val heading: @Composable () -> Unit = { StudioSummary(state.name, inspector, visual, connection, fullscreen) }
+    StudioLayout(session, heading, tools, inspect) {
         WorkflowCanvas(visual.diagram, canvasSelection, choose, moveCard, it)
     }
 }
 
 @Composable
 private fun StudioLayout(
-    fullscreen: MutableState<Boolean>,
+    session: StudioSession,
     heading: @Composable () -> Unit,
     tools: @Composable () -> Unit,
     inspect: @Composable () -> Unit,
     canvas: @Composable (Modifier) -> Unit,
 ) {
-    DiagramHeader { fullscreen.value = true }
-    if (fullscreen.value) {
-        FullscreenStudio(heading, { fullscreen.value = false }, canvas, tools, inspect)
+    val mode = session.mode
+    DiagramHeader { mode.value = StudioMode.Fullscreen }
+    if (mode.value != StudioMode.Embedded) {
+        FullscreenStudio(session, heading, canvas, tools, inspect)
     } else {
         heading()
         Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { tools() }
@@ -174,6 +176,7 @@ internal data class StudioSelection(
     val selected: String?,
     val select: (String) -> Unit,
     val editable: Boolean,
+    val draft: StepDraft?,
 )
 
 private fun editableMove(
@@ -220,7 +223,7 @@ private fun StudioHeader(
     tools: @Composable () -> Unit,
     inspectorVisible: Boolean,
     toggleInspector: () -> Unit,
-    close: () -> Unit,
+    mode: MutableState<StudioMode>,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 12.dp, bottom = 4.dp),
@@ -228,7 +231,10 @@ private fun StudioHeader(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { heading() }
-        FilledTonalButton(onClick = close) { Text("Done") }
+        IconButton(onClick = { mode.value = StudioMode.Immersive }) {
+            Icon(Icons.Outlined.Fullscreen, "Enter immersive mode")
+        }
+        FilledTonalButton(onClick = { mode.value = StudioMode.Embedded }) { Text("Done") }
     }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -246,44 +252,58 @@ private fun StudioHeader(
 
 @Composable
 private fun FullscreenStudio(
+    session: StudioSession,
     heading: @Composable () -> Unit,
-    close: () -> Unit,
     canvas: @Composable (Modifier) -> Unit,
     tools: @Composable () -> Unit,
     inspect: @Composable () -> Unit,
 ) {
+    val mode = session.mode
     var inspectorVisible by rememberSaveable { mutableStateOf(true) }
-    Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = { mode.value = mode.value.back() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Column {
-                StudioHeader(heading, tools, inspectorVisible, { inspectorVisible = !inspectorVisible }, close)
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    if (!inspectorVisible) {
-                        canvas(Modifier.fillMaxSize())
-                    } else if (maxWidth >= 660.dp) {
-                        Row(Modifier.fillMaxSize()) {
-                            canvas(Modifier.weight(1f).fillMaxHeight())
-                            Column(
-                                Modifier
-                                    .widthIn(max = 340.dp)
-                                    .fillMaxHeight()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(12.dp),
-                            ) { inspect() }
-                        }
-                    } else {
-                        Column(Modifier.fillMaxSize()) {
-                            canvas(Modifier.weight(1.3f).fillMaxWidth())
-                            Column(
-                                Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(12.dp),
-                            ) { inspect() }
-                        }
-                    }
+            if (mode.value.immersive) {
+                ImmersiveStudio(mode, canvas, tools, inspect, session.connection.port?.second)
+            } else {
+                Column {
+                    StudioHeader(heading, tools, inspectorVisible, { inspectorVisible = !inspectorVisible }, mode)
+                    StudioPanel(inspectorVisible, canvas, inspect)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioPanel(
+    inspectorVisible: Boolean,
+    canvas: @Composable (Modifier) -> Unit,
+    inspect: @Composable () -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (!inspectorVisible) {
+            canvas(Modifier.fillMaxSize())
+        } else if (maxWidth >= 660.dp) {
+            Row(Modifier.fillMaxSize()) {
+                canvas(Modifier.weight(1f).fillMaxHeight())
+                Column(
+                    Modifier
+                        .widthIn(max = 340.dp)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(12.dp),
+                ) { inspect() }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                canvas(Modifier.weight(1.3f).fillMaxWidth())
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(12.dp),
+                ) { inspect() }
             }
         }
     }
@@ -337,9 +357,8 @@ private fun SelectedStepControls(
 ) {
     val graph = selection.graph
     val diagram = selection.diagram
-    val nodes = graph.getValue("nodes").jsonArray
-    val selectedId = JsonPrimitive(selection.selected)
-    val node = nodes.firstOrNull { it.jsonObject["id"] == selectedId }?.jsonObject ?: return
+    val draft = selection.draft ?: return
+    val node = draft.node
     val id = node.getValue("id").jsonPrimitive.content
     val edges = diagram.links.filter { it.from == id }
     Text("Step ID · " + id, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -349,7 +368,7 @@ private fun SelectedStepControls(
     }
     if (!editable) return
     NodeInspector(
-        node,
+        draft,
         diagram.nodes.map { it.id }.filter { it != id },
         model,
     ) { replacement -> model.editGraph(WorkflowGraphEditor.show(WorkflowGraphLayout.replaceNode(graph, id, replacement))) }
@@ -406,30 +425,23 @@ private fun NodeLinks(
 
 @Composable
 private fun NodeInspector(
-    node: JsonObject,
+    draft: StepDraft,
     stepIds: List<String>,
     model: WorkflowsViewModel,
     apply: (JsonObject) -> Unit,
 ) {
-    var inspecting by remember(node["id"]) { mutableStateOf(false) }
-    TextButton(onClick = { inspecting = !inspecting }) { Text(if (inspecting) "Close step inspector" else "Edit step") }
-    if (!inspecting) return
-    var raw by remember(node) { mutableStateOf(WorkflowGraphEditor.show(node)) }
-    var error by remember(node) { mutableStateOf("") }
-    val editing = remember(raw) { runCatching { WorkflowGraphEditor.parse(raw) }.getOrNull() }
+    TextButton(onClick = { draft.toggle() }) { Text(if (draft.open) "Close step inspector" else "Edit step") }
+    if (!draft.open) return
+    val editing = remember(draft.raw) { runCatching { WorkflowGraphEditor.parse(draft.raw) }.getOrNull() }
     if (editing != null) {
-        WorkflowStepControls(editing, stepIds, model) { raw = WorkflowGraphEditor.show(it) }
+        WorkflowStepControls(editing, stepIds, model) { draft.raw = WorkflowGraphEditor.show(it) }
     }
-    var advanced by remember(node["id"]) { mutableStateOf(false) }
-    TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Hide step JSON" else "Advanced step JSON") }
-    if (advanced) Field("Step configuration JSON", raw) { raw = it }
-    if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-    TextButton(onClick = {
-        runCatching { apply(WorkflowGraphEditor.parse(raw)) }.onSuccess { inspecting = false }.onFailure {
-            error =
-                it.message ?: "Invalid step"
-        }
-    }) { Text("Apply step changes") }
+    TextButton(onClick = { draft.advanced = !draft.advanced }) {
+        Text(if (draft.advanced) "Hide step JSON" else "Advanced step JSON")
+    }
+    if (draft.advanced) Field("Step configuration JSON", draft.raw) { draft.raw = it }
+    if (draft.error.isNotEmpty()) Text(draft.error, color = MaterialTheme.colorScheme.error)
+    TextButton(onClick = { draft.applyChanges(apply) }) { Text("Apply step changes") }
 }
 
 private fun groupsForDisplay(

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,7 +52,14 @@ internal data class CanvasSelection(
     val selected: String?,
     val focus: WorkflowFocus?,
     val camera: CanvasViewport,
+    val immersive: Boolean,
+    val connecting: Boolean,
     val selectForMove: (String) -> Unit,
+)
+
+internal data class CanvasPanel(
+    val height: Float,
+    val immersive: Boolean = false,
 )
 
 internal class CanvasViewport(
@@ -66,7 +74,7 @@ internal class CanvasViewport(
         private set
     var retainedWindow by mutableStateOf<WorkflowRenderWindow?>(null)
         private set
-    private var panelHeight = 0f
+    private var panel = CanvasPanel(0f)
     private var autoFit = true
     private var minimumZoom = DEFAULT_MIN_ZOOM
     private var focused: WorkflowFocus? = null
@@ -83,30 +91,35 @@ internal class CanvasViewport(
         width: Float,
         height: Float,
         initialStep: String,
-        availableHeight: Float = height,
+        panel: CanvasPanel = CanvasPanel(height),
     ) {
         if (width <= 0f || height <= 0f) return
         val newSize = Offset(width, height)
+        val panelResized = this.panel != panel || width != size.x
+        if (this.panel.immersive != panel.immersive && size != Offset.Zero) autoFit = false
+        this.panel = panel
         if (autoFit) {
-            fit(nodes, width, height)
-            // A large tree can fit at 1%. Begin at a readable step and keep explicit Fit available.
-            if (size == Offset.Zero && scale < 0.35f) {
-                nodes.find { it.id == initialStep }?.let { center(it.position, width, height) }
-            }
-        } else if (panelResized(width, availableHeight)) {
+            fitOnResize(nodes, newSize, initialStep)
+        } else if (panelResized) {
             // Recenter when the panel itself resizes. A wrapping caption only
             // changes the space below the graph, so keep the pointer anchored.
             origin += (newSize - size) / 2f
         }
-        panelHeight = availableHeight
         size = newSize
         retainedWindow = if (nodes.size > 64) WorkflowRenderWindow.forCamera(this, width, height) else null
     }
 
-    private fun panelResized(
-        width: Float,
-        height: Float,
-    ): Boolean = width != size.x || height != panelHeight
+    private fun fitOnResize(
+        nodes: List<GraphNode>,
+        newSize: Offset,
+        initialStep: String,
+    ) {
+        fit(nodes, newSize.x, newSize.y)
+        // A large tree can fit at 1%. Begin at a readable step and keep explicit Fit available.
+        if (size == Offset.Zero && scale < 0.35f) {
+            nodes.find { it.id == initialStep }?.let { center(it.position, newSize.x, newSize.y) }
+        }
+    }
 
     fun beginStepMove() {
         autoFit = false
@@ -145,6 +158,7 @@ internal class CanvasViewport(
         nodes: List<GraphNode>,
         width: Float,
         height: Float,
+        connecting: Boolean = false,
     ) {
         if (nodes.isEmpty() || width <= 0f || height <= 0f) return
         autoFit = true
@@ -154,12 +168,22 @@ internal class CanvasViewport(
         val spanY = nodes.maxOf { it.position.y } - top + NODE_HEIGHT
         // Long chains and deep trees can need less than 1% in the embedded canvas.
         val horizontal = (width - minOf(32f, width / 2f)) / spanX
-        val vertical = (height - minOf(32f, height / 2f)) / spanY
+        // Fit between the two floating palettes, leaving the entire canvas pannable.
+        val clearance = fitClearance(connecting)
+        val maximumInset = if (panel.immersive) height * 0.85f else height / 2f
+        val vertical = (height - minOf(clearance, maximumInset)) / spanY
         scale = minOf(horizontal, vertical).coerceIn(0.0001f, 1.25f)
         minimumZoom = minOf(DEFAULT_MIN_ZOOM, scale)
         origin = Offset((width - spanX * scale) / 2 - left * scale, (height - spanY * scale) / 2 - top * scale)
         refreshWindow()
     }
+
+    private fun fitClearance(connecting: Boolean): Float =
+        when {
+            !panel.immersive -> 32f
+            connecting -> 248f
+            else -> 144f
+        }
 
     fun center(
         point: GraphPoint,
@@ -191,6 +215,7 @@ internal fun WorkflowCanvas(
     modifier: Modifier = Modifier,
 ) {
     val (selected, focus, viewport) = selection
+    val immersive = selection.immersive
     val density = LocalDensity.current.density
     var dragging by remember { mutableStateOf<Pair<String, GraphPoint>?>(null) }
     var panelHeight by remember(viewport) { mutableFloatStateOf(0f) }
@@ -203,42 +228,64 @@ internal fun WorkflowCanvas(
             val height = maxHeight.value
             val onMove by rememberUpdatedState(move)
             val stepIds = remember(diagram.nodes) { diagram.nodes.map { it.id } }
-            androidx.compose.runtime.LaunchedEffect(width, height, viewport.fitSerial, stepIds) {
-                viewport.resize(diagram.nodes, width, height, selected ?: diagram.entry, panelHeight)
+            androidx.compose.runtime.LaunchedEffect(width, height, viewport.fitSerial, stepIds, immersive) {
+                viewport.resize(diagram.nodes, width, height, selected ?: diagram.entry, CanvasPanel(panelHeight, immersive))
             }
             androidx.compose.runtime.LaunchedEffect(focus) { viewport.reveal(focus, diagram.nodes, width, height) }
             Box(
-                Modifier.fillMaxSize().clipToBounds().mouseNavigation(viewport, density).pointerInput(viewport, density) {
-                    detectTransformGestures { centroid, delta, scale, _ -> viewport.transform(centroid / density, delta / density, scale) }
-                },
+                Modifier
+                    .fillMaxSize()
+                    .testTag("workflow-graph-viewport")
+                    .clipToBounds()
+                    .mouseNavigation(viewport, density)
+                    .pointerInput(viewport, density) {
+                        detectTransformGestures { centroid, delta, scale, _ ->
+                            viewport.transform(centroid / density, delta / density, scale)
+                        }
+                    },
             ) {
-                val selectForMove: (String) -> Unit = {
+                val startMove: (String) -> Unit = {
                     viewport.beginStepMove()
                     selection.selectForMove(it)
                 }
-                val actions = CanvasNodeActions(select, selectForMove, onMove, dragging) { dragging = it }
-                val overview by remember(diagram, viewport) {
-                    androidx.compose.runtime.derivedStateOf { viewport.scale < DETAILED_SCALE }
-                }
-                val wires = rememberWireShapes(diagram, dragging, selected)
-                // Keep the overview geometry and line breaks across repeated Fit / Focus gestures.
-                val palette = rememberOverviewPalette(diagram)
-                if (diagram.nodes.size > 64 && !overview) {
-                    RetainedWorkflowCanvas(diagram, wires, selection, actions)
-                } else {
-                    WorkflowWires(wires, viewport, selected)
-                    if (diagram.nodes.size > 64) {
-                        OverviewNodes(diagram, selection, actions, palette)
-                    } else {
-                        val visible by remember(diagram, viewport, width, height) {
-                            androidx.compose.runtime.derivedStateOf { visibleGraphNodes(diagram.nodes, viewport, width, height) }
-                        }
-                        PositionedGraphCards(visible, diagram, selection, actions, Modifier.scaled(viewport))
-                    }
-                }
+                val actions = CanvasNodeActions(select, startMove, onMove, dragging) { dragging = it }
+                CanvasContents(diagram, selection, actions, width, height)
             }
+            if (immersive) ImmersiveNavigation(selection, diagram, Modifier.align(Alignment.BottomEnd))
         }
-        CanvasNavigation(selection, diagram)
+        if (!immersive) CanvasNavigation(selection, diagram)
+    }
+}
+
+@Composable
+private fun CanvasContents(
+    diagram: WorkflowDiagram,
+    selection: CanvasSelection,
+    actions: CanvasNodeActions,
+    width: Float,
+    height: Float,
+) {
+    val viewport = selection.camera
+    val selected = selection.selected
+    val dragging = actions.dragPosition
+    val overview by remember(diagram, viewport) {
+        androidx.compose.runtime.derivedStateOf { viewport.scale < DETAILED_SCALE }
+    }
+    val wires = rememberWireShapes(diagram, dragging, selected)
+    // Keep the overview geometry and line breaks across repeated Fit / Focus gestures.
+    val palette = rememberOverviewPalette(diagram)
+    if (diagram.nodes.size > 64 && !overview) {
+        RetainedWorkflowCanvas(diagram, wires, selection, actions)
+    } else {
+        WorkflowWires(wires, viewport, selected)
+        if (diagram.nodes.size > 64) {
+            OverviewNodes(diagram, selection, actions, palette)
+        } else {
+            val visible by remember(diagram, viewport, width, height) {
+                androidx.compose.runtime.derivedStateOf { visibleGraphNodes(diagram.nodes, viewport, width, height) }
+            }
+            PositionedGraphCards(visible, diagram, selection, actions, Modifier.scaled(viewport))
+        }
     }
 }
 
@@ -318,7 +365,7 @@ private fun CanvasNavigation(
 }
 
 @Composable
-private fun ZoomPercentage(viewport: CanvasViewport) {
+internal fun ZoomPercentage(viewport: CanvasViewport) {
     val percent by remember(viewport) { androidx.compose.runtime.derivedStateOf { (viewport.scale * 100f).roundToInt() } }
     Text(
         if (percent == 0) "<1%" else "$percent%",

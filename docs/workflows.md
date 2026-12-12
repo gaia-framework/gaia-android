@@ -8,6 +8,10 @@ Open **More → Workflows**. Each entry shows its draft step count and publicati
 
 Open **Full screen** to work on the diagram. The header shows the workflow name, step count and connection count. Use **Hide inspector** for more canvas space and **Show inspector** to edit the selected step. On a narrow screen, swipe along the toolbar to reach additional actions. **Done** returns to the editor with your changes. Choose **Save draft** there to save them.
 
+For a larger canvas, choose **Enter immersive mode** (the expand icon beside **Done**). The graph fills the workspace. Use the floating toolbar to find steps, connect outcomes, arrange the graph or open the inspector. The lower controls zoom, fit the graph between the toolbars and center the selected step or entry.
+
+Tap a step to open the inspector as a bottom sheet. Swipe down or choose **Close inspector** to return to the graph. While connecting an outcome, tapping a step sets the destination. The exit icon or Android Back returns to the regular designer with your current zoom, position, selection and previous inspector visibility.
+
 A mouse wheel zooms around the pointer. Drag with the secondary or middle mouse button to pan. Tap a step to inspect it, long-press and drag to place it, or pinch and pan to navigate. On a tablet the inspector can sit beside the canvas.
 
 Large workflows open at a readable size around the entry or selected step. Use **Fit** to see the whole graph, even when it needs less than 1% zoom, **Entry** to return to the starting step when nothing is selected, and **Focus** to return to a selected step. **Find step** searches names, IDs, kinds and groups. For large graphs, **Choose destination** lets you search for a connection target.

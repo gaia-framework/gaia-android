@@ -1,10 +1,12 @@
 package com.gaiaframework.gaia.feature.tasks
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,10 +74,11 @@ internal class CanvasConnection(
 internal fun WorkflowPortMenu(
     selection: StudioSelection,
     connection: CanvasConnection,
+    compact: Boolean,
 ) {
     val pending = connection.port
     if (pending != null) {
-        TextButton(onClick = connection::cancel) { Text("Cancel connection") }
+        StudioAction("Cancel connection", Icons.Outlined.LinkOff, compact, connection::cancel)
         return
     }
     val id = selection.selected ?: return
@@ -89,7 +92,7 @@ internal fun WorkflowPortMenu(
     val outcomes = WorkflowGraphEditor.outcomes(node)
     var open by remember(id) { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }) { Text("Connect") }
+        StudioAction("Connect", Icons.Outlined.Link, compact) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             outcomes.forEach { outcome ->
                 DropdownMenuItem(text = { Text("Connect " + outcome) }, onClick = {

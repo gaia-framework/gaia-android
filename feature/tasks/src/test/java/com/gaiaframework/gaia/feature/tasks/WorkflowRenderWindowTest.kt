@@ -6,6 +6,51 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkflowRenderWindowTest {
+    @Test fun immersiveRoundTripKeepsTheSameGraphPointAtTheCenter() {
+        val nodes = List(256) { GraphNode("step-$it", "condition", "Step $it", GraphPoint(120f, 120f * it)) }
+        val camera = CanvasViewport()
+        val selected = nodes[90]
+        camera.resize(nodes, 384f, 512f, selected.id, CanvasPanel(600f))
+        camera.transform(camera.size / 2f, Offset(19f, -76f), 0.8f)
+        val originalOffset = camera.project(selected.position) - camera.size / 2f
+
+        camera.resize(nodes, 384f, 750f, selected.id, CanvasPanel(750f, immersive = true))
+        assertEquals(0.8f, camera.scale)
+        assertEquals(originalOffset, camera.project(selected.position) - camera.size / 2f)
+        assertTrue(checkNotNull(camera.retainedWindow).covers(camera))
+
+        val pan = Offset(43f, 45f)
+        camera.transform(camera.size / 2f, pan, 1f)
+        camera.resize(nodes, 384f, 512f, selected.id, CanvasPanel(600f))
+        assertEquals(0.8f, camera.scale)
+        assertEquals(originalOffset + pan, camera.project(selected.position) - camera.size / 2f)
+    }
+
+    @Test fun immersiveFitLeavesRoomForFloatingToolsAndPreservesExplicitZoom() {
+        val nodes = List(8) { GraphNode("step-$it", "transform", "Step $it", GraphPoint(0f, 120f * it)) }
+        val camera = CanvasViewport()
+        camera.resize(nodes, 384f, 500f, "step-0")
+        val initialScale = camera.scale
+
+        camera.resize(nodes, 384f, 750f, "step-0", CanvasPanel(750f, immersive = true))
+        assertEquals(initialScale, camera.scale)
+        camera.fit(nodes, 384f, 750f)
+        assertTrue(camera.project(nodes.first().position).y >= 71f)
+        assertTrue(camera.project(nodes.last().position).y + NODE_HEIGHT * camera.scale <= 679f)
+        camera.fit(nodes, 384f, 750f, connecting = true)
+        assertTrue(camera.project(nodes.first().position).y >= 123f)
+        val fittedScale = camera.scale
+
+        camera.resize(nodes, 384f, 500f, "step-0")
+        assertEquals(fittedScale, camera.scale)
+    }
+
+    @Test fun backDismissesOnlyTheTopDesignerLayer() {
+        assertEquals(StudioMode.Immersive, StudioMode.Inspecting.back())
+        assertEquals(StudioMode.Fullscreen, StudioMode.Immersive.back())
+        assertEquals(StudioMode.Embedded, StudioMode.Fullscreen.back())
+    }
+
     @Test fun largeWorkflowStartsAtReadableEntryAndHonorsExplicitFitAfterResize() {
         val nodes = List(256) { GraphNode("step-$it", "transform", "Step $it", GraphPoint(120f, 120f * it)) }
         val camera = CanvasViewport()
@@ -109,12 +154,12 @@ class WorkflowRenderWindowTest {
         val nodes = List(3) { GraphNode("step-$it", "transform", "Step $it", GraphPoint(48f, 160f * it)) }
         val step = nodes[1]
         val camera = CanvasViewport()
-        camera.resize(nodes, 384f, 400f, step.id, availableHeight = 500f)
+        camera.resize(nodes, 384f, 400f, step.id, CanvasPanel(500f))
         val before = camera.project(step.position)
         val zoom = camera.scale
 
         camera.beginStepMove()
-        camera.resize(nodes, 384f, 360f, step.id, availableHeight = 500f)
+        camera.resize(nodes, 384f, 360f, step.id, CanvasPanel(500f))
         assertEquals(zoom, camera.scale)
         assertEquals(before, camera.project(step.position))
 
@@ -126,21 +171,21 @@ class WorkflowRenderWindowTest {
         val nodes = List(256) { GraphNode("step-$it", "condition", "Step $it", GraphPoint(24f, 160f * it)) }
         val camera = CanvasViewport()
         val step = nodes[84]
-        camera.resize(nodes, 384f, 520f, step.id, availableHeight = 640f)
+        camera.resize(nodes, 384f, 520f, step.id, CanvasPanel(640f))
         camera.transform(camera.size / 2f, Offset(12f, 640f), 0.8f)
         val before = camera.project(step.position)
 
         for (height in listOf(540f, 520f)) {
-            camera.resize(nodes, 384f, height, step.id, availableHeight = 640f)
+            camera.resize(nodes, 384f, height, step.id, CanvasPanel(640f))
             assertEquals(before, camera.project(step.position))
             assertEquals(0.8f, camera.scale)
             assertTrue(checkNotNull(camera.retainedWindow).covers(camera))
         }
 
         // Opening the inspector and rotating the panel should preserve the center.
-        camera.resize(nodes, 384f, 320f, step.id, availableHeight = 440f)
+        camera.resize(nodes, 384f, 320f, step.id, CanvasPanel(440f))
         assertEquals(before - Offset(0f, 100f), camera.project(step.position))
-        camera.resize(nodes, 640f, 280f, step.id, availableHeight = 400f)
+        camera.resize(nodes, 640f, 280f, step.id, CanvasPanel(400f))
         assertEquals(before + Offset(128f, -120f), camera.project(step.position))
     }
 
