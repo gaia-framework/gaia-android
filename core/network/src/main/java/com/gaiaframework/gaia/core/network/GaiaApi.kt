@@ -27,6 +27,7 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface GaiaApi :
+    ChatUploadApi,
     ComputerApi,
     RunExecutionApi {
     @GET("conversations")

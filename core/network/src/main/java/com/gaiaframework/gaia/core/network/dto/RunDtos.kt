@@ -65,6 +65,24 @@ data class CreateRunDto(
     val workspaceIds: List<String>? = null,
     val settings: JsonObject? = null,
     val imageEditSelection: RunImageEditSelectionDto? = null,
+    val videoUnderstanding: VideoUnderstandingRequestDto? = null,
+    val audioUnderstanding: AudioUnderstandingRequestDto? = null,
+    val fastMode: Boolean? = null,
+)
+
+@Serializable
+data class AudioUnderstandingRequestDto(
+    val startSeconds: Double,
+    val endSeconds: Double,
+    val review: String,
+)
+
+@Serializable
+data class VideoUnderstandingRequestDto(
+    val execution: String? = null,
+    val review: String? = null,
+    val startSeconds: Double? = null,
+    val endSeconds: Double? = null,
 )
 
 @Serializable

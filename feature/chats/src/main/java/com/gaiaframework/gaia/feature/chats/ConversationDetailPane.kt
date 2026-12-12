@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.feature.chats
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Call
@@ -21,7 +23,6 @@ import androidx.compose.material.icons.outlined.CallEnd
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -65,7 +66,6 @@ import com.gaiaframework.gaia.core.ui.GaiaIconButton
 import com.gaiaframework.gaia.core.ui.GaiaMessageInput
 import com.gaiaframework.gaia.core.ui.LocalOpenToolSettings
 import com.gaiaframework.gaia.core.ui.MessageInputActions
-import com.gaiaframework.gaia.core.ui.MessageInputState
 import com.gaiaframework.gaia.core.ui.ReasoningDetails
 import com.gaiaframework.gaia.core.ui.SavedImageCard
 import com.gaiaframework.gaia.core.ui.voice.LiveVoicePanel
@@ -113,7 +113,11 @@ internal fun ConversationDetailPane(
             onAction,
             Modifier.weight(1f),
         )
-        ChatComposer(state, attachments, onOpenDesktop) { action ->
+        val live =
+            voiceSession.live &&
+                voiceSession.conversationId == state.selectedConversationId &&
+                voiceSession.connection !in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
+        ChatComposer(state, attachments, onOpenDesktop, live) { action ->
             if (action == ChatsAction.Send) latestRequest++
             onAction(action)
         }
@@ -368,7 +372,7 @@ private fun NewChatIntro(state: ChatsUiState) {
             }
             Text(
                 assistant?.let { "Chatting with ${it.name}" }
-                    ?: if (state.acceptsVideo) "Start with a message, photo, or MP4." else "Start with text, a photo, or both.",
+                    ?: stringResource(state.attachmentHint()),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -388,26 +392,15 @@ private fun ChatComposer(
     state: ChatsUiState,
     attachments: ChatAttachmentLaunchers,
     onOpenDesktop: ((String) -> Unit)?,
+    live: Boolean,
     onAction: (ChatsAction) -> Unit,
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(state.imageSelectionVersion) { if (state.imageSelectionVersion > 0) focus.requestFocus() }
     Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SavedImageSelections(state, onAction)
-        if (state.attachments.isNotEmpty()) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            ) {
-                state.attachments.forEach { image ->
-                    AssistChip(
-                        onClick = { onAction(ChatsAction.RemoveImage(image.id)) },
-                        label = { Text(stringResource(R.string.gaia_chats_value, image.displayName)) },
-                    )
-                }
-            }
-        }
-        state.videoIssue?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        val issue = if (live) state.voiceMediaIssue else state.mediaIssue
+        ChatAttachmentTray(state, issue, attachments.files.importing, live, onAction)
+        val allowRecording = !live && state.acceptsInput("audio")
         key(state.selectedConversationId) {
             ComputerPicker(
                 state,
@@ -416,7 +409,7 @@ private fun ChatComposer(
             ) { chooseComputer, openDesktop ->
                 GaiaMessageInput(
                     state =
-                        state.messageInputState(),
+                        state.messageInputState(issue, attachments.files.importing),
                     actions =
                         MessageInputActions(
                             onTextChanged = { onAction(ChatsAction.DraftChanged(it)) },
@@ -430,8 +423,10 @@ private fun ChatComposer(
                                     },
                                 )
                             },
-                            onPhotos = attachments.openPicker,
-                            onVideo = attachments.openVideo.takeIf { state.acceptsVideo },
+                            onPhotos = attachments.files.photos,
+                            onVideo = attachments.files.videos.takeIf { !live && state.acceptsInput("video") },
+                            onAudio = attachments.files.audio.takeIf { allowRecording },
+                            onRecord = attachments.files.record.takeIf { allowRecording },
                             onCamera = attachments.openCamera,
                             onChooseComputer = chooseComputer,
                             onOpenDesktop = openDesktop,
@@ -443,16 +438,29 @@ private fun ChatComposer(
     }
 }
 
-private fun ChatsUiState.messageInputState() =
-    MessageInputState(
-        text = draft,
-        attachmentCount = attachments.size + savedImages.size,
-        sending = hasCancellableRun,
-        canSend =
-            (draft.isNotBlank() || attachments.isNotEmpty() || savedImages.isNotEmpty()) &&
-                !runWriteBlocked &&
-                videoIssue == null,
-    )
+@Composable
+private fun ColumnScope.ChatAttachmentTray(
+    state: ChatsUiState,
+    issue: String?,
+    importing: Boolean,
+    live: Boolean,
+    onAction: (ChatsAction) -> Unit,
+) {
+    val hasMedia = state.attachments.isNotEmpty() || state.savedImages.isNotEmpty()
+    if (!hasMedia && issue == null && !importing) return
+    val scroll = rememberScrollState()
+    LaunchedEffect(issue, state.uploadingMedia) { scroll.scrollTo(0) }
+
+    // Keep the input and send/stop button reachable when the keyboard shortens the viewport.
+    Column(
+        modifier = Modifier.weight(1f, fill = false).heightIn(max = 256.dp).verticalScroll(scroll),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        AttachmentStatus(state, issue, importing, live)
+        DraftMediaOptions(state, live, onAction)
+        SavedImageSelections(state, onAction)
+    }
+}
 
 @Composable
 private fun ChatError(
@@ -484,11 +492,7 @@ internal fun ChatConfigurationDialog(
         text = {
             GaiaDialogContent {
                 ConversationSubagentsOption(onDismiss)
-                GaiaChoicePicker(
-                    "Model",
-                    state.selectedModel,
-                    state.imageCatalog.chatModels.map { GaiaChoice(it.id, it.name, it.id) },
-                ) { onAction(ChatsAction.SelectModel(it)) }
+                ChatModelOptions(state, onAction)
                 val efforts = state.allowedReasoningEfforts()
                 if (efforts.isNotEmpty()) {
                     GaiaChoicePicker(
@@ -608,6 +612,7 @@ private fun SavedImageSelections(
                     Column(Modifier.width(112.dp)) {
                         SavedImageCard(image, Modifier.width(80.dp), showActions = false)
                         TextButton(
+                            enabled = !state.isSending,
                             onClick = { onAction(ChatsAction.RemoveSavedImage(image.mediaId)) },
                         ) { Text(stringResource(R.string.gaia_chats_remove_image_value, index + 1)) }
                     }

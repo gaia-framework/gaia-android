@@ -29,6 +29,7 @@
     <string name="gaia_ui_add_attachment">Add attachments or tools</string>
     <string name="gaia_ui_photos">Photos</string>
     <string name="gaia_ui_camera">Camera</string>
+    <string name="gaia_ui_stop_upload">Stop upload</string>
     <string name="gaia_ui_stop_response">Stop response</string>
     <string name="gaia_ui_send_message">Send message</string>
     <string name="gaia_ui_use_for_edit">Use for edit</string>
@@ -112,4 +113,13 @@
     <string name="gaia_ui_close_video">Close video</string>
     <string name="gaia_ui_video_unavailable">This video could not be played.</string>
     <string name="gaia_ui_retry_video">Retry playback</string>
+    <string name="gaia_ui_attach_audio">Attach audio file</string>
+    <string name="gaia_ui_record_audio">Record audio</string>
+    <string name="gaia_ui_play_audio">Play audio</string>
+    <string name="gaia_ui_close_audio">Close audio player</string>
+    <string name="gaia_ui_audio_error">This audio could not be played.</string>
+    <string name="gaia_ui_recording_title">Recording audio</string>
+    <string name="gaia_ui_recording_timer">Microphone active · %1$d:%2$02d · %3$d s limit</string>
+    <string name="gaia_ui_attach_recording">Attach recording</string>
+    <string name="gaia_ui_discard_recording">Discard</string>
 </resources>

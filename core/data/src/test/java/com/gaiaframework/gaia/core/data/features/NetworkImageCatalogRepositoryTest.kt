@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.core.data.features
 
+import com.gaiaframework.gaia.core.model.ChatInputLimits
 import com.gaiaframework.gaia.core.network.ImageCatalogApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -48,6 +49,44 @@ class NetworkImageCatalogRepositoryTest {
                 assertEquals(listOf("low", "xhigh", "max"), capabilities.qualities)
                 assertEquals(9437184L, capabilities.customSize?.maxPixels)
                 assertTrue(capabilities.outputCompression)
+            }
+        }
+
+    @Test fun `expanded model catalog supplies independent chat limits without changing legacy models`() =
+        runBlocking {
+            MockWebServer().use { server ->
+                server.enqueue(
+                    json(
+                        """{"models":[{"id":"multimedia","inputModalities":["audio","image","video"],
+                            "supportsFastMode":true,"videoUnderstanding":{"allowedExecutionModes":["client","server","new"],
+                            "maxHostedVideoBytes":500000000,
+                            "defaultExecutionMode":"client","reviewModes":["auto","full","range","new"],"hostedFileExpirySeconds":3600},
+                            "inputLimits":{"maxVideoUploadBytes":1073741824,"uploadPartBytes":8388608,
+                            "maxAudioUploadBytes":268435456,"maxAudioRecordingSeconds":120,"audioSegmentSeconds":900,
+                            "maxAttachments":20,"maxImages":8,"maxVideos":10,"maxAudioFiles":7,
+                            "maxInlineBytes":25165824,"maxAudioDurationSeconds":7200,"maxDecodedAudioBytes":67108864,"future":2}},
+                            {"id":"partial","inputLimits":{"maxVideos":2,"maxImages":-1,"maxAttachments":0}},
+                            {"id":"older"}]}""",
+                    ),
+                )
+                repeat(3) { server.enqueue(json("{}")) }
+                val catalog = repository(server).discover()
+                assertEquals("application/vnd.gaia.model-catalog+json, application/json;q=0.9", server.takeRequest().getHeader("Accept"))
+                assertEquals(
+                    ChatInputLimits(20, 8, 10, 7, 25165824, 7200, 67108864, 1073741824, 8388608, 268435456, 120, 900),
+                    catalog.chatModels[0].inputLimits,
+                )
+                assertEquals(ChatInputLimits(maxVideos = 2), catalog.chatModels[1].inputLimits)
+                assertEquals(null, catalog.chatModels[2].inputLimits)
+                val options = checkNotNull(catalog.chatModels[0].videoUnderstanding)
+                assertEquals(listOf("client", "server"), options.allowedExecutionModes)
+                assertEquals("client", options.defaultExecutionMode)
+                assertEquals(listOf("auto", "full", "range"), options.reviewModes)
+                assertEquals(3600L, options.hostedFileExpirySeconds)
+                assertEquals(500000000L, options.maxHostedVideoBytes)
+                assertTrue(catalog.chatModels[0].supportsFastMode)
+                assertFalse(catalog.chatModels[2].supportsFastMode)
+                assertEquals(null, catalog.chatModels[2].videoUnderstanding)
             }
         }
 

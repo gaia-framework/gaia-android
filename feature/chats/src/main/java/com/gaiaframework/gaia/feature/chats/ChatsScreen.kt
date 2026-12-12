@@ -5,10 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,9 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -45,12 +43,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.InputStream
 import java.util.UUID
 
 @Composable
@@ -74,7 +67,7 @@ fun ChatsScreen(
     val context = LocalContext.current
     val externalLinkHandler = remember(context) { { value: String -> context.openExternalLink(value) } }
     val linkHandler = navigation.onOpenLink ?: externalLinkHandler
-    val attachments = rememberAttachmentLaunchers(context, state.selectedConversationId, viewModel::onAction)
+    val attachments = rememberAttachmentLaunchers(context, state, viewModel::onAction)
     ObserveChatVisibility(viewModel)
     LaunchedEffect(initialRoute, initialRouteGeneration) {
         viewModel.onAction(ChatsAction.Initialize(initialRoute, initialRouteGeneration))
@@ -193,10 +186,9 @@ private fun Context.openExternalLink(value: String) {
 }
 
 internal class ChatAttachmentLaunchers(
-    val openPicker: () -> Unit,
+    val files: ChatFilePicker,
     val openCamera: () -> Unit,
     val openVoice: () -> Unit,
-    val openVideo: () -> Unit = {},
 )
 
 private data class PendingCapture(
@@ -207,29 +199,22 @@ private data class PendingCapture(
 @Composable
 private fun rememberAttachmentLaunchers(
     context: Context,
-    conversationId: String?,
+    state: ChatsUiState,
     onAction: (ChatsAction) -> Unit,
 ): ChatAttachmentLaunchers {
     var pendingCapture by remember { mutableStateOf<PendingCapture?>(null) }
-    val startVoice = rememberInlineVoiceStart(context, conversationId, onAction)
-    val picker =
-        rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_ATTACHMENTS)) { uris ->
-            uris.forEach { uri -> context.readImage(uri)?.let(onAction) }
-        }
-    val scope = rememberCoroutineScope()
-    val videoPicker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) {
-                scope.launch {
-                    onAction(withContext(Dispatchers.IO) { context.readVideo(uri) })
-                }
-            }
-        }
+    val startVoice = rememberInlineVoiceStart(context, state.selectedConversationId, onAction)
+    val files = key(state.selectedConversationId) { rememberChatFilePicker(state, onAction) }
     val camera =
         rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
             val pending = pendingCapture
 
-            if (captured && pending != null) context.readImage(pending.uri, pending.file.name)?.let(onAction)
+            if (captured && pending != null) {
+                onAction(
+                    context.contentResolver.readImage(pending.uri, pending.file.name)
+                        ?: ChatsAction.AttachmentError("Choose a smaller image."),
+                )
+            }
             pending?.file?.delete()
             pendingCapture = null
         }
@@ -246,9 +231,7 @@ private fun rememberAttachmentLaunchers(
             if (granted) beginCamera()
         }
     return ChatAttachmentLaunchers(
-        openPicker = {
-            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        },
+        files = files,
         openCamera = {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                 beginCamera()
@@ -257,68 +240,8 @@ private fun rememberAttachmentLaunchers(
             }
         },
         openVoice = startVoice,
-        openVideo = { videoPicker.launch(arrayOf("video/mp4")) },
     )
 }
-
-private fun Context.readVideo(uri: Uri): ChatsAction =
-    try {
-        if (contentResolver.getType(uri) == "video/mp4") {
-            readMp4Attachment(uri)
-        } else {
-            ChatsAction.AttachmentError("Choose an MP4 video.")
-        }
-    } catch (_: java.io.IOException) {
-        ChatsAction.AttachmentError("Could not read this video.")
-    } catch (_: SecurityException) {
-        ChatsAction.AttachmentError("Access to this video was denied.")
-    }
-
-private fun Context.readMp4Attachment(uri: Uri): ChatsAction {
-    val limit = 18 * 1024 * 1024
-    val bytes = contentResolver.openInputStream(uri)?.use { it.readUpTo(limit + 1) }
-    return when {
-        bytes == null || bytes.isEmpty() -> ChatsAction.AttachmentError("Could not read this video.")
-        bytes.size > limit -> ChatsAction.AttachmentError("Video messages allow up to 18 MiB of attachments.")
-        else -> ChatsAction.AddImage(displayName(uri) ?: "Video.mp4", "video/mp4", bytes)
-    }
-}
-
-private fun Context.readImage(
-    uri: Uri,
-    fallbackName: String? = null,
-): ChatsAction.AddImage? {
-    val bytes = contentResolver.openInputStream(uri)?.use { input -> input.readUpTo(MAX_ATTACHMENT_BYTES + 1) } ?: return null
-
-    if (bytes.size > MAX_ATTACHMENT_BYTES) return null
-
-    val mimeType = contentResolver.getType(uri) ?: "image/jpeg"
-
-    return ChatsAction.AddImage(displayName(uri) ?: fallbackName ?: "Photo", mimeType, bytes)
-}
-
-private fun InputStream.readUpTo(limit: Int): ByteArray {
-    val output = ByteArrayOutputStream()
-    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-
-    while (output.size() < limit) {
-        val read = read(buffer, 0, minOf(buffer.size, limit - output.size()))
-
-        if (read <= 0) break
-        output.write(buffer, 0, read)
-    }
-
-    return output.toByteArray()
-}
-
-private fun Context.displayName(uri: Uri): String? =
-    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-        if (!cursor.moveToFirst()) return@use null
-        cursor.getString(0)
-    }
-
-private const val MAX_ATTACHMENTS = 6
-private const val MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024
 
 @Composable
 private fun rememberInlineVoiceStart(

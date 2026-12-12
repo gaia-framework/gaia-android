@@ -34,6 +34,7 @@ import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.RunContentReconciliation
 import com.gaiaframework.gaia.core.model.SavedImageReference
 import com.gaiaframework.gaia.core.model.generatedVideoIds
+import com.gaiaframework.gaia.core.ui.ChatAudioAttachment
 import com.gaiaframework.gaia.core.ui.ChatVideoAttachment
 import com.gaiaframework.gaia.core.ui.GaiaCopyButton
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
@@ -268,7 +269,7 @@ private fun MediaContentItem(
                 item.url?.let { ChatImage(it, onOpenLink) }
             }
         }
-        "audio" -> MediaLink("Play audio", item.url, onOpenLink)
+        "audio" -> ChatAudioAttachment(item.mediaId, item.url)
         "video" -> ChatVideoAttachment(item.mediaId, item.url)
         else -> MediaLink(item.fileName ?: "Open file", item.url, onOpenLink)
     }

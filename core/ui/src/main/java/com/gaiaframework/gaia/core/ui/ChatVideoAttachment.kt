@@ -129,7 +129,7 @@ private fun VideoPlayer(
     var startPosition by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     LaunchedEffect(mediaId, url, repository) {
         try {
-            source = resolveVideoUri(repository, mediaId, url)
+            source = resolveChatMediaUri(repository, mediaId, url, "video")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (
@@ -161,10 +161,11 @@ private fun VideoPlayer(
 }
 
 // A delivery URL can be signed. Present a generic error to the viewer and keep the URL out of logs.
-private suspend fun resolveVideoUri(
+internal suspend fun resolveChatMediaUri(
     repository: MediaRepository?,
     mediaId: String?,
     fallback: String?,
+    kind: String,
 ): Uri {
     if (mediaId != null && repository != null) {
         // The repository enforces the installation delivery policy, including development loopback.
@@ -175,7 +176,7 @@ private suspend fun resolveVideoUri(
     val uri = Uri.parse(value)
     require(
         (uri.scheme.equals("https", ignoreCase = true) && uri.host != null && uri.userInfo == null) ||
-            value.startsWith("data:video/mp4;base64,", ignoreCase = true),
+            acceptedInlineMedia(value, kind),
     )
     return uri
 }

@@ -125,7 +125,61 @@ Saving a rule does not run its effects; an enabled rule runs when its trigger oc
 
 ## Chats
 
-Choose **+ → Attach MP4** with a video-capable model. A video message can carry up to five attachments totaling 18 MiB. Switching to a model without video keeps the draft and explains how to send it. Once the clip is sent, you can continue with another model and return to a video-capable model to inspect the original. Tap **Play video** to watch the clip in GAIA. Back returns to the same conversation.
+Choose **+ → Attach MP4** with a video-capable model. Select one or more videos.
+Tap **Play video** to watch a sent clip in GAIA. Back returns to the conversation.
+You can continue with another model and return to a video-capable model to
+inspect the original.
+
+Swipe across the attachment cards to check the selected files. Use the close
+button on a card to remove that file. In shorter windows, scroll the attachment
+area to see all review controls while keeping the message field in reach.
+
+The attachment counter shows the selected model's limit per message when the
+server advertises one. Saved image references count alongside local photos,
+videos and audio. Models can also set limits for each file type, audio duration
+and total upload size. An oversized selection stays out of the draft as a group.
+Changing models keeps existing attachments and explains any limit you need to
+resolve before sending. Switch back to the original model or remove files.
+
+For models that advertise uploads, Android saves each selected MP4 or audio
+clip to your private Media Library when you tap **Send**. The conversation
+uses the saved GAIA media ID. Large uploads show progress as Android checks
+the file and transfers the missing parts. Tap **Stop upload** to pause before
+sending. Tap **Send** again to resume. Keep the original files available
+until sending finishes. After an app restart, reselect the same unchanged
+files. The server can reuse
+confirmed parts while the upload session is available. Unsent recordings
+are held only during the active draft.
+
+Some models offer **Chat options → Fast mode**. This costs more, starts off,
+and applies to turns with the selected model in this signed-in session.
+
+Inline files still share up to 24 MiB after encoding, including data URL headers
+(just under 18 MiB of files). A smaller server limit takes precedence. On older
+servers, messages with audio or video allow five attachments, while photo-only
+messages allow six local images totaling 15 MiB plus eligible saved references.
+
+### Review a video in chat
+
+When the model offers these choices, tap **Video options** under the selected
+clip or use **Chat options → Video processing** to control follow-up questions.
+
+- **GAIA managed** keeps the video in GAIA and sends the model frames and audio
+  excerpts. **Provider hosted** sends temporary copies of videos used in the
+  chat, including earlier videos. Android shows the hosted expiry when advertised.
+  The choice stays with the model for this signed-in session, even if earlier
+  clips are off screen. If a new clip exceeds the hosting limit, select
+  **GAIA managed** if offered or choose a smaller file. You can still ask
+  follow-up questions about prior answers. The provider receives a note
+  in place of any earlier video too large to host.
+- For one new MP4, **Automatic** lets the model decide what to inspect. **Full
+  video** supplies timestamped samples from start to finish. The model can ask
+  for additional frames and audio. Samples can miss brief events between frames.
+- **Time range** focuses on part of one new clip. Enter seconds, such as 3.25
+  to 5.75. The start must be at least zero and the end must be after the start.
+  When reviewing a time range, only that section of the new video is shared
+  for this turn. GAIA keeps the full original for later questions.
+  Review settings clear after sending or removing that clip.
 
 Use **+ → Choose computer** to select where tools run. Tap the selected computer above the input to change it or return to the default. **Expand message** appears when a draft reaches three lines.
 
@@ -202,3 +256,23 @@ Select an object on the canvas or in the layer list, drag it, edit its text or c
 it with a separate object such as a light or glow. Use **Save edits** to keep a draft in a
 location you choose. Use **Open saved draft** on the same image to restore that document
 after signing out or closing the app. You can also export SVG and PNG files.
+
+## Chat audio attachments
+
+When the selected model accepts audio, open **Add attachment** and choose
+**Attach audio file** or **Record audio**. Use WAV, MP3, M4A, Ogg, or audio-only
+WebM. Recording needs microphone permission and produces an AAC clip in an
+M4A container. Capture ends at the advertised recording or clip limit, or
+at the local safety limit of 20 minutes or 16 MiB, whichever comes first.
+**Attach recording** adds it to the draft for playback. **Discard** leaves
+the draft unchanged.
+
+When **Audio review** is available, choose **Whole clip** or select **Time
+range** on a single new clip. Enter a start and a later end in seconds.
+GAIA splits long reviews into sections according to the model’s limit.
+Longer reviews can cost more. A range applies to this turn. GAIA keeps
+the full upload for follow-up questions.
+
+Android checks clip length when the file includes duration metadata. The server
+checks the decoded audio size, which can differ from the file size. Tap **Play
+audio** on a past message to listen again.

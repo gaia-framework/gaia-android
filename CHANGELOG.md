@@ -5,6 +5,11 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Resume interrupted audio and video uploads to the private Media Library. Review whole clips or time ranges on supported models.
+- Choose how supported models process videos and opt in to higher-cost Fast mode in Chat options.
+- Select multiple videos or audio files and see the attachment limit for the current chat model. Switching to a lower limit keeps the draft intact.
+- Attach audio files or record a microphone clip for models that accept audio. Play clips in the draft or conversation.
+
 - Expand the workflow designer into an optional immersive canvas with floating controls and a step inspector that opens from the bottom.
 - Separate the full-screen workflow title and step counts from the toolbar. Keep the inspector toggle within reach on narrow screens.
 - Keep steps under the pointer when their captions wrap during a drag, and reuse visible step cards across long pans.
