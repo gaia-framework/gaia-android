@@ -1,7 +1,7 @@
 package com.gaiaframework.gaia.feature.tasks
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -17,9 +18,11 @@ internal fun WorkflowLibrary(
     state: WorkflowsState,
     model: WorkflowsViewModel,
 ) {
-    Text("Saved workflows", style = MaterialTheme.typography.titleLarge)
-    Button(onClick = model::newDraft, enabled = !state.busy) { Text("New workflow") }
-    if (state.hasLocalEdits) TextButton(onClick = model::resumeDraft) { Text("Resume edited draft") }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = model::newDraft, enabled = !state.busy) { Text("New workflow") }
+        if (state.hasLocalEdits) TextButton(onClick = model::resumeDraft) { Text("Resume edited draft") }
+    }
+    Text("Saved workflows", style = MaterialTheme.typography.titleMedium)
     WorkflowCatalogPicker(state, model)
 }
 
@@ -42,10 +45,23 @@ internal fun WorkflowDraftActions(
     state: WorkflowsState,
     model: WorkflowsViewModel,
 ) {
+    val focus = LocalFocusManager.current
     Field("Workflow name", state.name, model::editName)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = model::save, enabled = !state.busy && state.name.isNotBlank()) { Text("Save draft") }
-        Button(onClick = model::publish, enabled = !state.busy && state.name.isNotBlank()) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(
+            onClick = {
+                focus.clearFocus()
+                model.save()
+            },
+            enabled = !state.busy && state.name.isNotBlank(),
+        ) { Text("Save draft") }
+        Button(
+            onClick = {
+                focus.clearFocus()
+                model.publish()
+            },
+            enabled = !state.busy && state.name.isNotBlank(),
+        ) {
             Text(if (state.selected?.publishedVersion == null) "Publish first version" else "Publish new version")
         }
     }

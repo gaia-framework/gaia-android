@@ -1,5 +1,7 @@
 # Watchers
 
+Use the status filter beside Refresh to narrow the list. Search matches the name, instruction or source within that status. Choose **All statuses** to see every status again.
+
 For a completed watcher, **Watch again** opens a prefilled draft. **Create watcher** saves a new watcher that quietly records its first observation. Cancelling the draft leaves the original watcher and its history intact.
 
 Open **More → Watchers** to create a standing observation, search existing watchers, pause or resume checks, and review delivery history. Select a watcher to see its condition, source and recent checks. On a tablet the list and selected watcher appear side by side.

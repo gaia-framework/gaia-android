@@ -6,6 +6,105 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkflowRenderWindowTest {
+    @Test fun largeWorkflowStartsAtReadableEntryAndHonorsExplicitFitAfterResize() {
+        val nodes = List(256) { GraphNode("step-$it", "transform", "Step $it", GraphPoint(120f, 120f * it)) }
+        val camera = CanvasViewport()
+        camera.resize(nodes, 400f, 240f, "step-90")
+        assertEquals(1f, camera.scale)
+        assertEquals(Offset(120f, 84f), camera.project(nodes[90].position))
+
+        camera.fit(nodes, 400f, 240f)
+        camera.resize(nodes, 400f, 720f, "step-90")
+        assertTrue(camera.scale < 0.1f)
+        assertTrue(camera.project(nodes.first().position).y >= 0f)
+        assertTrue(camera.project(nodes.last().position).y < 720f)
+    }
+
+    @Test fun fitAndPanKeepBothEndsOfALongChainAtSubOnePercentZoom() {
+        val nodes = List(256) { GraphNode("step-$it", "transform", "Step $it", GraphPoint(it * 300f, 0f)) }
+        val camera = CanvasViewport()
+        camera.resize(nodes, 358f, 240f, "step-0")
+        camera.fit(nodes, 358f, 240f)
+
+        val fitted = camera.scale
+        assertTrue(fitted > 0f && fitted < 0.01f)
+        assertEquals(16f, camera.project(nodes.first().position).x, 0.01f)
+        assertEquals(342f, camera.project(nodes.last().position).x + NODE_WIDTH * fitted, 0.01f)
+
+        val focus = Offset(179f, 120f)
+        camera.transform(focus, Offset(4f, 0f), 1f)
+        assertEquals(fitted, camera.scale)
+        assertEquals(20f, camera.project(nodes.first().position).x, 0.01f)
+        camera.transform(focus, Offset.Zero, 2f)
+        assertEquals(fitted * 2f, camera.scale)
+        camera.transform(focus, Offset.Zero, 0.25f)
+        assertEquals(fitted, camera.scale)
+
+        camera.center(nodes.last().position, 358f, 240f)
+        assertEquals(1f, camera.scale)
+        assertTrue(checkNotNull(camera.retainedWindow).covers(camera))
+    }
+
+    @Test fun smallWorkflowStillFitsOnOpening() {
+        val nodes = listOf(GraphNode("result", "output", "Result", GraphPoint(0f, 0f)))
+        val camera = CanvasViewport()
+        camera.resize(nodes, 400f, 240f, "result")
+        assertEquals(1.25f, camera.scale)
+    }
+
+    @Test fun repeatedPansAcrossASnapBoundaryKeepTheSameRenderLayer() {
+        val nodes = List(256) { GraphNode("step-$it", "transform", "Step $it", GraphPoint(48f, 92f + it * 140f)) }
+        val camera = CanvasViewport()
+        camera.resize(nodes, 400f, 720f, "step-0")
+        val initial = checkNotNull(camera.retainedWindow)
+        val focus = Offset(200f, 360f)
+
+        repeat(50) {
+            camera.transform(focus, Offset(3f, 3f), 1f)
+            assertTrue(initial === camera.retainedWindow)
+            camera.transform(focus, Offset(-3f, -3f), 1f)
+            assertTrue(initial === camera.retainedWindow)
+        }
+
+        camera.transform(focus, Offset(-1024f, 384f), 1f)
+        val next = checkNotNull(camera.retainedWindow)
+        assertTrue(next !== initial)
+        assertTrue(next.covers(camera))
+    }
+
+    @Test fun reversingDirectionAtMinimumDetailZoomDoesNotRebuildTheLayer() {
+        // 358 dp at 70% occupies almost exactly four tiles. The entry center lies
+        // halfway between adjacent snapped windows on both axes.
+        val nodes = List(256) { GraphNode("step-$it", "transform", "Step $it", GraphPoint(48f, 92f + it * 140f)) }
+        val camera = CanvasViewport()
+        camera.resize(nodes, 358f, 358f, "step-0")
+        val focus = camera.size / 2f
+        camera.transform(focus, Offset.Zero, DETAILED_SCALE)
+        val initial = checkNotNull(camera.retainedWindow)
+
+        repeat(50) {
+            for (offset in listOf(16f, -32f, 16f)) {
+                camera.transform(focus, Offset(offset, offset), 1f)
+                assertTrue(initial === camera.retainedWindow)
+                assertTrue(initial.covers(camera))
+            }
+        }
+    }
+
+    @Test fun zoomingBackFromOverviewRebuildsTheLayerForTheVisibleArea() {
+        val nodes = List(256) { GraphNode("step-$it", "transform", "Step $it", GraphPoint(0f, 120f * it)) }
+        val camera = CanvasViewport()
+        camera.resize(nodes, 384f, 700f, "step-0")
+        camera.fit(nodes, 384f, 700f)
+        camera.center(nodes.last().position, 384f, 700f)
+        assertTrue(checkNotNull(camera.retainedWindow).covers(camera))
+
+        camera.transform(Offset(30f, 30f), Offset(18f, 14f), 0.75f)
+        assertTrue(checkNotNull(camera.retainedWindow).covers(camera))
+        camera.resize(nodes, 720f, 384f, "step-0")
+        assertTrue(checkNotNull(camera.retainedWindow).covers(camera))
+    }
+
     @Test fun diagonalPanCoversTheEntireViewportAcrossTileBoundaries() {
         val width = 448f
         val height = 896f

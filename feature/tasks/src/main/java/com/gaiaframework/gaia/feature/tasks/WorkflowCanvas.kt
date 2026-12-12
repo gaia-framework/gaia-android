@@ -42,6 +42,7 @@ import kotlin.math.roundToInt
 
 internal const val NODE_WIDTH = 160f
 internal const val NODE_HEIGHT = 72f
+private const val DEFAULT_MIN_ZOOM = 0.01f
 
 internal data class CanvasSelection(
     val selected: String?,
@@ -60,7 +61,10 @@ internal class CanvasViewport(
 
     var size = Offset.Zero
         private set
+    var retainedWindow by mutableStateOf<WorkflowRenderWindow?>(null)
+        private set
     private var autoFit = true
+    private var minimumZoom = DEFAULT_MIN_ZOOM
     private var focused: WorkflowFocus? = null
     var fitSerial by androidx.compose.runtime.mutableIntStateOf(0)
         private set
@@ -74,10 +78,21 @@ internal class CanvasViewport(
         nodes: List<GraphNode>,
         width: Float,
         height: Float,
+        initialStep: String,
     ) {
+        if (width <= 0f || height <= 0f) return
         val newSize = Offset(width, height)
-        if (autoFit) fit(nodes, width, height) else origin += (newSize - size) / 2f
+        if (autoFit) {
+            fit(nodes, width, height)
+            // A large tree can fit at 1%. Begin at a readable step and keep explicit Fit available.
+            if (size == Offset.Zero && scale < 0.35f) {
+                nodes.find { it.id == initialStep }?.let { center(it.position, width, height) }
+            }
+        } else {
+            origin += (newSize - size) / 2f
+        }
         size = newSize
+        retainedWindow = if (nodes.size > 64) WorkflowRenderWindow.forCamera(this, width, height) else null
     }
 
     fun reveal(
@@ -97,9 +112,16 @@ internal class CanvasViewport(
         zoom: Float,
     ) {
         autoFit = false
-        val next = (scale * zoom).coerceIn(0.01f, 3f)
-        origin = focus - (focus - origin) * (next / scale) + pan
-        scale = next
+        val previous = scale
+        val next = (previous * zoom).coerceIn(minimumZoom, 3f)
+        if (previous == next) {
+            if (pan == Offset.Zero) return
+            origin += pan
+        } else {
+            origin = focus - (focus - origin) * (next / previous) + pan
+            scale = next
+        }
+        refreshWindow()
     }
 
     fun fit(
@@ -113,8 +135,13 @@ internal class CanvasViewport(
         val top = nodes.minOf { it.position.y }
         val spanX = nodes.maxOf { it.position.x } - left + NODE_WIDTH
         val spanY = nodes.maxOf { it.position.y } - top + NODE_HEIGHT
-        scale = minOf((width - 32f) / spanX, (height - 32f) / spanY).coerceIn(0.01f, 1.25f)
+        // Long chains and deep trees can need less than 1% in the embedded canvas.
+        val horizontal = (width - minOf(32f, width / 2f)) / spanX
+        val vertical = (height - minOf(32f, height / 2f)) / spanY
+        scale = minOf(horizontal, vertical).coerceIn(0.0001f, 1.25f)
+        minimumZoom = minOf(DEFAULT_MIN_ZOOM, scale)
         origin = Offset((width - spanX * scale) / 2 - left * scale, (height - spanY * scale) / 2 - top * scale)
+        refreshWindow()
     }
 
     fun center(
@@ -125,6 +152,14 @@ internal class CanvasViewport(
         autoFit = false
         scale = scale.coerceAtLeast(1f)
         origin = Offset(width / 2f, height / 2f) - Offset(point.x + NODE_WIDTH / 2f, point.y + NODE_HEIGHT / 2f) * scale
+        refreshWindow()
+    }
+
+    private fun refreshWindow() {
+        val current = retainedWindow ?: return
+        if (scale >= DETAILED_SCALE && !current.covers(this)) {
+            retainedWindow = WorkflowRenderWindow.forCamera(this, size.x, size.y)
+        }
     }
 
     fun project(point: GraphPoint): Offset = origin + Offset(point.x, point.y) * scale
@@ -147,7 +182,7 @@ internal fun WorkflowCanvas(
             val height = maxHeight.value
             val onMove by rememberUpdatedState(move)
             androidx.compose.runtime.LaunchedEffect(width, height, viewport.fitSerial, diagram.nodes.map { it.id }) {
-                viewport.resize(diagram.nodes, width, height)
+                viewport.resize(diagram.nodes, width, height, selected ?: diagram.entry)
             }
             androidx.compose.runtime.LaunchedEffect(focus) { viewport.reveal(focus, diagram.nodes, width, height) }
             Box(
@@ -160,19 +195,14 @@ internal fun WorkflowCanvas(
                     androidx.compose.runtime.derivedStateOf { viewport.scale < DETAILED_SCALE }
                 }
                 val wires = rememberWireShapes(diagram, dragging, selected)
+                // Keep the overview geometry and line breaks across repeated Fit / Focus gestures.
+                val palette = rememberOverviewPalette(diagram)
                 if (diagram.nodes.size > 64 && !overview) {
-                    RetainedWorkflowCanvas(
-                        diagram,
-                        wires,
-                        selection,
-                        actions,
-                        androidx.compose.ui.geometry
-                            .Size(width, height),
-                    )
+                    RetainedWorkflowCanvas(diagram, wires, selection, actions)
                 } else {
                     WorkflowWires(wires, viewport, selected)
                     if (diagram.nodes.size > 64) {
-                        OverviewNodes(diagram, selection, dragging, actions)
+                        OverviewNodes(diagram, selection, actions, palette)
                     } else {
                         val visible by remember(diagram, viewport, width, height) {
                             androidx.compose.runtime.derivedStateOf { visibleGraphNodes(diagram.nodes, viewport, width, height) }
@@ -182,7 +212,7 @@ internal fun WorkflowCanvas(
                 }
             }
         }
-        CanvasNavigation(Modifier, selection, diagram.nodes)
+        CanvasNavigation(selection, diagram)
     }
 }
 
@@ -214,15 +244,16 @@ internal fun PositionedGraphCards(
 
 @Composable
 private fun CanvasNavigation(
-    modifier: Modifier,
     selection: CanvasSelection,
-    nodes: List<GraphNode>,
+    diagram: WorkflowDiagram,
 ) {
     val viewport = selection.camera
-    val active = nodes.find { it.id == selection.selected }
-    Surface(modifier.padding(4.dp), shape = RoundedCornerShape(12.dp), tonalElevation = 2.dp) {
+    val active = diagram.nodes.find { it.id == selection.selected }
+    val target = active ?: diagram.nodes.find { it.id == diagram.entry }
+    val compact by remember(viewport) { androidx.compose.runtime.derivedStateOf { viewport.scale < DETAILED_SCALE } }
+    Surface(Modifier.padding(4.dp), shape = RoundedCornerShape(12.dp), tonalElevation = 2.dp) {
         Column(horizontalAlignment = Alignment.End) {
-            if (active != null && (active.label.length > 38 || viewport.scale < 0.7f)) {
+            if (active != null && (active.label.length > 38 || compact)) {
                 Text(
                     active.label,
                     style = MaterialTheme.typography.labelLarge,
@@ -230,11 +261,7 @@ private fun CanvasNavigation(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    ((viewport.scale * 100f).roundToInt()).toString() + "%",
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
+                ZoomPercentage(viewport)
                 TextButton(
                     onClick = { viewport.transform(viewport.size / 2f, Offset.Zero, 0.8f) },
                     modifier =
@@ -243,11 +270,11 @@ private fun CanvasNavigation(
                                 "Zoom out"
                         },
                 ) { Text("−") }
-                TextButton(onClick = { viewport.fit(nodes, viewport.size.x, viewport.size.y) }) { Text("Fit") }
+                TextButton(onClick = { viewport.fit(diagram.nodes, viewport.size.x, viewport.size.y) }) { Text("Fit") }
                 TextButton(
-                    onClick = { active?.let { viewport.center(it.position, viewport.size.x, viewport.size.y) } },
-                    enabled = active != null,
-                ) { Text("Focus") }
+                    onClick = { target?.let { viewport.center(it.position, viewport.size.x, viewport.size.y) } },
+                    enabled = target != null,
+                ) { Text(if (active == null) "Entry" else "Focus") }
                 TextButton(
                     onClick = { viewport.transform(viewport.size / 2f, Offset.Zero, 1.25f) },
                     modifier =
@@ -259,6 +286,16 @@ private fun CanvasNavigation(
             }
         }
     }
+}
+
+@Composable
+private fun ZoomPercentage(viewport: CanvasViewport) {
+    val percent by remember(viewport) { androidx.compose.runtime.derivedStateOf { (viewport.scale * 100f).roundToInt() } }
+    Text(
+        if (percent == 0) "<1%" else "$percent%",
+        style = MaterialTheme.typography.labelSmall,
+        modifier = Modifier.padding(start = 8.dp).widthIn(min = 34.dp),
+    )
 }
 
 private fun Modifier.scaled(viewport: CanvasViewport): Modifier =

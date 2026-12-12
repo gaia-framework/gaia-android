@@ -14,11 +14,13 @@ import com.gaiaframework.gaia.core.model.WorkflowSnapshot
 import com.gaiaframework.gaia.core.model.WorkflowStep
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -116,11 +118,15 @@ class WorkflowsViewModel
 
         fun editInput(value: String) = update { it.copy(input = value) }
 
-        fun readTemplateFile(read: suspend () -> String) =
-            action {
-                val template = WorkflowGraphEditor.show(WorkflowGraphEditor.parse(read()))
-                update { it.copy(template = template) }
-            }
+        fun readTemplateFile(
+            onLoaded: () -> Unit = {},
+            read: suspend () -> String,
+        ) = action {
+            val raw = read()
+            val template = withContext(Dispatchers.Default) { WorkflowGraphEditor.show(WorkflowGraphEditor.parse(raw)) }
+            update { it.copy(template = template) }
+            onLoaded()
+        }
 
         fun completeTemplateExport(write: (suspend (String) -> Unit)?) {
             val template = pendingTemplateExport
@@ -155,15 +161,15 @@ class WorkflowsViewModel
             if (id == current.selected?.id && current.hasLocalEdits) {
                 resumeDraft()
             } else {
-                action {
-                    open(id)
-                    update { it.copy(requestedExecution = null) }
-                }
+                action { open(repository.get(id)) }
             }
         }
 
-        internal suspend fun open(id: String) {
-            val record = repository.get(id)
+        internal suspend fun open(
+            record: WorkflowRecord,
+            requestedExecution: String? = null,
+        ) {
+            val id = record.id
             val capabilities = repository.capabilities(projectId = record.projectId)
             update {
                 it.copy(
@@ -177,7 +183,10 @@ class WorkflowsViewModel
                     capabilities = capabilities,
                     name = record.name,
                     draft = WorkflowGraphEditor.show(record.draft),
+                    input = if (it.selected?.id == id) it.input else "{}",
+                    requestedExecution = requestedExecution,
                     executions = emptyList(),
+                    prompts = emptyMap(),
                     run = null,
                     steps = emptyList(),
                     events = emptyList(),
@@ -200,7 +209,9 @@ class WorkflowsViewModel
             stillCurrent: () -> Boolean = { true },
         ) {
             val id = run.id
-            if (current.selected?.id != run.workflowId) open(run.workflowId)
+            if (current.selected?.id != run.workflowId) {
+                open(repository.get(run.workflowId), current.requestedExecution?.takeIf { it == run.id })
+            }
             val steps = repository.steps(id)
             val priorEvents = if (appendEvents && current.run?.id == id) current.events else emptyList()
             val events = repository.loadEvents(id, priorEvents)

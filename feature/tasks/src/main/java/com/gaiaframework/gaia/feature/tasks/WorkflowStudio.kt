@@ -104,9 +104,9 @@ private fun WorkflowBoard(
         }
     }
     val inspect: @Composable () -> Unit = {
+        StudioInspector(inspector, model, editable, state.capabilities)
         WorkflowGroupControls(groups, toggle)
         GroupAuthoring(documentId, graph, diagram, editable) { model.editGraph(WorkflowGraphEditor.show(it)) }
-        StudioInspector(inspector, model, editable, state.capabilities)
     }
     DiagramHeader { fullscreen = true }
     if (!fullscreen) {
@@ -132,9 +132,13 @@ private fun SelectedStepHeading(
 
 @Composable
 private fun DiagramHeader(expand: () -> Unit) {
-    Row {
-        Text("Workflow diagram", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        TextButton(onClick = { expand() }) { Text("Full screen") }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text("Workflow diagram", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        TextButton(onClick = {
+            focusManager.clearFocus()
+            expand()
+        }) { Text("Full screen") }
     }
 }
 
@@ -183,7 +187,13 @@ private fun FullscreenStudio(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
-                    Text(name.ifBlank { "Workflow designer" }, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        name.ifBlank { "Workflow designer" },
+                        Modifier.weight(1f),
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     TextButton(
                         onClick = { inspectorVisible = !inspectorVisible },
                     ) { Text(if (inspectorVisible) "Hide inspector" else "Show inspector") }
@@ -233,26 +243,40 @@ private fun StudioInspector(
     editable: Boolean,
     capabilities: com.gaiaframework.gaia.core.model.WorkflowCapabilities?,
 ) {
-    val graph = selection.graph
     val diagram = selection.diagram
     val selected = selection.selected
     val select = selection.select
-    SelectedStepHeading(diagram, selected)
+    if (selected != null) {
+        SelectedStepHeading(diagram, selected)
+        SelectedStepControls(selection, model, editable)
+        androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 8.dp))
+    }
     if (diagram.nodes.size <= 12) {
         Text("Step outline", style = MaterialTheme.typography.titleMedium)
-        Choices(diagram.nodes.map { it.id to it.label }, selected, select)
+        val choices = remember(diagram) { diagram.inRouteOrder().map { it.id to it.label } }
+        Choices(choices, selected, select)
     }
     if (editable) CanvasInsert(selection, capabilities, model)
-    val node =
-        graph
-            .getValue("nodes")
-            .jsonArray
-            .map { it.jsonObject }
-            .firstOrNull { it["id"] == JsonPrimitive(selected) } ?: return
+}
+
+@Composable
+private fun SelectedStepControls(
+    selection: StudioSelection,
+    model: WorkflowsViewModel,
+    editable: Boolean,
+) {
+    val graph = selection.graph
+    val diagram = selection.diagram
+    val nodes = graph.getValue("nodes").jsonArray
+    val selectedId = JsonPrimitive(selection.selected)
+    val node = nodes.firstOrNull { it.jsonObject["id"] == selectedId }?.jsonObject ?: return
     val id = node.getValue("id").jsonPrimitive.content
     val edges = diagram.links.filter { it.from == id }
-    Text(node.getValue("kind").jsonPrimitive.content + " · " + id)
-    edges.forEach { Text(it.outcome + " → " + it.to) }
+    Text("Step ID · " + id, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    edges.forEach { edge ->
+        val destination = diagram.nodes.firstOrNull { it.id == edge.to }?.label ?: edge.to
+        Text(edge.outcome.replaceFirstChar(Char::uppercase) + " → " + destination, style = MaterialTheme.typography.bodyMedium)
+    }
     if (!editable) return
     NodeInspector(
         node,
@@ -266,9 +290,7 @@ private fun StudioInspector(
     ) { outcome, target -> model.editGraph(WorkflowGraphEditor.show(WorkflowGraphLayout.link(graph, id, outcome, target))) }
     var remove by remember(id) { mutableStateOf(false) }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (diagram.entry !=
-            id
-        ) {
+        if (diagram.entry != id) {
             TextButton(onClick = {
                 model.editGraph(WorkflowGraphEditor.show(JsonObject(graph + ("entry" to JsonPrimitive(id)))))
             }) { Text("Set as entry") }
@@ -278,7 +300,7 @@ private fun StudioInspector(
     if (remove) {
         AlertDialog(
             onDismissRequest = { remove = false },
-            title = { Text("Remove " + id + "?") },
+            title = { Text("Remove " + (diagram.nodes.find { it.id == id }?.label ?: id) + "?") },
             text = { Text("This also removes the connections to this step.") },
             confirmButton = {
                 TextButton(onClick = {
@@ -304,7 +326,12 @@ private fun NodeLinks(
     var outcome by remember(id, outcomes) { mutableStateOf(outcomes.first()) }
     Text("Connect outcome", style = MaterialTheme.typography.labelLarge)
     Choices(outcomes.map { it to it }, outcome) { outcome = it }
-    Choices(diagram.nodes.filter { it.id != id }.map { it.id to it.label }, edges.find { it.outcome == outcome }?.to) { link(outcome, it) }
+    if (diagram.nodes.size > 12) {
+        WorkflowNavigator(diagram, emptyList(), { link(outcome, it) }, exclude = id)
+    } else {
+        val destinations = diagram.nodes.filter { it.id != id }.map { it.id to it.label }
+        Choices(destinations, edges.find { it.outcome == outcome }?.to) { link(outcome, it) }
+    }
 }
 
 @Composable

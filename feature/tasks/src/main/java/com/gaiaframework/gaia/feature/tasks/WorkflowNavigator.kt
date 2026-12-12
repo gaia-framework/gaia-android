@@ -32,6 +32,25 @@ internal data class OutlineRow(
     val routes: String,
 )
 
+// Newly inserted steps are appended to the document. Show the entry and its routes first.
+internal fun WorkflowDiagram.inRouteOrder(): List<GraphNode> {
+    val byId = nodes.associateBy { it.id }
+    val outgoing = links.groupBy { it.from }
+    val visited = mutableSetOf<String>()
+    val pending = ArrayDeque<String>()
+    pending.add(entry)
+
+    return buildList {
+        while (pending.isNotEmpty()) {
+            val id = pending.removeFirst()
+            if (!visited.add(id)) continue
+            byId[id]?.let { add(it) }
+            outgoing[id]?.forEach { pending.add(it.to) }
+        }
+        addAll(nodes.filterNot { it.id in visited })
+    }
+}
+
 internal fun workflowOutline(
     diagram: WorkflowDiagram,
     groups: List<WorkflowGroup>,
@@ -39,7 +58,7 @@ internal fun workflowOutline(
     val nodes = diagram.nodes.associateBy { it.id }
     val links = diagram.links.groupBy { it.from }
     val membership = groups.flatMap { group -> group.nodeIds.map { it to group.label } }.toMap()
-    return diagram.nodes.map { node ->
+    return diagram.inRouteOrder().map { node ->
         val detail = listOfNotNull(node.kind, "Entry".takeIf { node.id == diagram.entry }, membership[node.id]).joinToString(" · ")
         val routes = links[node.id].orEmpty().joinToString("  ·  ") { it.outcome + " → " + (nodes[it.to]?.label ?: it.to) }
         OutlineRow(node, detail, routes)
@@ -70,25 +89,29 @@ internal fun WorkflowNavigator(
     diagram: WorkflowDiagram,
     groups: List<WorkflowGroup>,
     choose: (String) -> Unit,
+    exclude: String? = null,
 ) {
-    var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) { Text("Find step") }
+    var open by remember(exclude) { mutableStateOf(false) }
+    TextButton(onClick = { open = true }) { Text(if (exclude == null) "Find step" else "Choose destination") }
     if (!open) return
     var query by remember { mutableStateOf("") }
-    val outline = remember(diagram, groups) { workflowOutline(diagram, groups) }
+    val outline = remember(diagram, groups, exclude) { workflowOutline(diagram, groups).filterNot { it.node.id == exclude } }
     val matches = remember(query, outline) { outline.matchingOutline(query) }
     AlertDialog(
         onDismissRequest = { open = false },
-        title = { Text("Step outline") },
+        title = { Text(if (exclude == null) "Step outline" else "Connect to step") },
         text = {
             Column {
-                Field("Find by name, kind or group", query) { query = it }
+                Field(if (exclude == null) "Find by name, kind or group" else "Find by name, kind or ID", query) { query = it }
                 if (matches.isEmpty()) Text("No matching steps.")
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 340.dp).testTag("workflow-outline-results")) {
                     items(matches, key = { it.node.id }) { row ->
                         ListItem(
                             headlineContent = { Text(row.node.label) },
-                            supportingContent = { Text(listOf(row.detail, row.routes).filter(String::isNotEmpty).joinToString("\n")) },
+                            supportingContent = {
+                                val detail = if (row.node.label == row.node.id) row.detail else row.detail + " · " + row.node.id
+                                Text(listOf(detail, row.routes).filter(String::isNotEmpty).joinToString("\n"))
+                            },
                             modifier =
                                 Modifier.clickable(role = Role.Button) {
                                     open = false
@@ -99,7 +122,7 @@ internal fun WorkflowNavigator(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { open = false }) { Text("Close outline") } },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(if (exclude == null) "Close outline" else "Cancel") } },
     )
 }
 

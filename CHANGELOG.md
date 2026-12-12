@@ -5,6 +5,12 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Reuse workflow diagram layers during small pans, including at 70% zoom, and fit long graphs below 1% zoom.
+- Preview template files and enter replacement values in small batches. Identify successful imports even if the next read fails.
+- Clear run input when switching workflows.
+- Open large workflows at a readable scale, jump back to the entry step, and search for connection destinations by name or ID.
+- Browse workflow step counts and publication status, search from the keyboard, and filter Watchers by status.
+
 ## v1.8.0 - 2026-12-11
 
 - Review adaptive identity separately for GAIA and named Assistants, including reflection settings, journal entries, source evidence, linked experiences, action receipts and revision history.

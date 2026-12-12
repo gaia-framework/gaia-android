@@ -71,8 +71,11 @@ internal fun WorkflowWires(
                 ).inflate(8f / scale)
         drawCameraPaths(shapes, WireCamera(scale, origin, bounds), selected, colors)
         if (viewport.scale >= 0.45f && shapes.outcomes.isNotEmpty()) {
+            val topPort = shapes.outcomes.minOf { it.points.first().y }
             shapes.outcomes.forEach { wire ->
-                outcomeLabel(wire.points.map { origin + it * scale }, wire.link.outcome, text, colors.onSurface, colors.surfaceContainerLow)
+                val below = wire.points.first().y > topPort
+                val points = wire.points.map { origin + it * scale }
+                outcomeLabel(points, wire.link.outcome, text, colors, below)
             }
         }
     }
@@ -182,18 +185,19 @@ private fun DrawScope.outcomeLabel(
     points: List<Offset>,
     outcome: String,
     measurer: TextMeasurer,
-    ink: Color,
-    surface: Color,
+    palette: androidx.compose.material3.ColorScheme,
+    below: Boolean,
 ) {
-    val label = measurer.measure(outcome, TextStyle(color = ink, fontSize = 11.sp))
+    val label = measurer.measure(outcome, TextStyle(color = palette.onSurface, fontSize = 11.sp))
     val segment =
         points.zipWithNext().firstOrNull { (a, b) ->
             a.y == b.y && kotlin.math.abs(a.x - b.x) > label.size.width + 8.dp.toPx()
         } ?: return
     val center = (segment.first + segment.second) / 2f
-    val position = center - Offset(label.size.width / 2f, label.size.height.toFloat() + 2.dp.toPx())
+    val y = if (below) center.y + 2.dp.toPx() else center.y - label.size.height - 2.dp.toPx()
+    val position = Offset(center.x - label.size.width / 2f, y)
     drawRect(
-        surface,
+        palette.surfaceContainerLow,
         position,
         androidx.compose.ui.geometry
             .Size(label.size.width.toFloat(), label.size.height.toFloat()),
