@@ -2,7 +2,7 @@
 
 An unfinished connection belongs to the current draft. Changing workflows, archiving the draft or removing the source step or outcome cancels the connection. Select a source again to start another connection.
 
-Open **More → Workflows**. Each entry shows its draft step count and publication status. Search saved workflows by name using **Search** or the keyboard search action and choose **Load more workflows** for the next page of matching results. Select a saved definition or choose **New workflow**. A new workflow returns its input.
+Open **More → Workflows**. Each entry shows its draft step count and publication status. Search saved workflows by name using **Search** or the keyboard search action and choose **Load more workflows** for the next page of matching results. Use **Clear search** to reload the list while keeping the selected status filter. Select a saved definition or choose **New workflow**. A new workflow returns its input.
 
 ## Navigate and edit a workflow
 

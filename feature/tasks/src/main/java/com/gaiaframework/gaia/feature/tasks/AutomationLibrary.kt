@@ -54,13 +54,16 @@ internal fun LibrarySearch(
         OutlinedTextField(
             value = query,
             onValueChange = change,
+            enabled = enabled,
             label = { Text(label) },
             singleLine = true,
             modifier = Modifier.weight(1f),
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { change("") }) { Icon(Icons.Default.Clear, contentDescription = "Clear search") }
+                    IconButton(onClick = { change("") }, enabled = enabled) {
+                        Icon(Icons.Default.Clear, contentDescription = "Clear search")
+                    }
                 }
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

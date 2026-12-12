@@ -68,7 +68,13 @@ internal fun WorkflowCatalogPicker(
     model: WorkflowsViewModel,
 ) {
     var query by rememberSaveable { mutableStateOf(state.catalog.query) }
-    LibrarySearch("Search workflows", query, { query = it.take(160) }, enabled = !state.busy) {
+    val changeQuery: (String) -> Unit = { value ->
+        query = value.take(160)
+        if (value.isEmpty() && state.catalog.query.isNotEmpty()) {
+            model.action { model.refreshCatalog("") }
+        }
+    }
+    LibrarySearch("Search workflows", query, changeQuery, enabled = !state.busy) {
         model.action { model.refreshCatalog(query.trim()) }
     }
     Choices(WorkflowStatusFilter.entries.map { it.name to it.name }, state.catalog.filter.name) { status ->
