@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -24,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
@@ -34,6 +38,10 @@ data class MessageInputState(
     val sending: Boolean,
     val canSend: Boolean,
     val attachmentCount: Int = 0,
+    val canAddPhotos: Boolean = true,
+    val canAddAudio: Boolean = true,
+    val canAddVideo: Boolean = true,
+    val uploading: Boolean = false,
 )
 
 data class MessageInputActions(
@@ -44,6 +52,8 @@ data class MessageInputActions(
     val onVideo: (() -> Unit)? = null,
     val onChooseComputer: (() -> Unit)? = null,
     val onOpenDesktop: (() -> Unit)? = null,
+    val onAudio: (() -> Unit)? = null,
+    val onRecord: (() -> Unit)? = null,
 )
 
 /** A multiline composer with compact attachment actions and an accessible send/stop control. */
@@ -67,7 +77,7 @@ fun GaiaMessageInput(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        AttachmentMenu(attachmentsEnabled = !state.sending, actions = actions)
+        AttachmentMenu(state, actions)
         CompactMessageField(value, { if (!expanded) onValueChange(it) }, {
             val selection = input.value.selection
             focus.clearFocus()
@@ -89,8 +99,14 @@ internal fun MessageSubmitButton(
     state: MessageInputState,
     onSubmit: () -> Unit,
 ) {
+    val label =
+        when {
+            state.uploading -> R.string.gaia_ui_stop_upload
+            state.sending -> R.string.gaia_ui_stop_response
+            else -> R.string.gaia_ui_send_message
+        }
     GaiaFilledIconButton(
-        label = if (state.sending) stringResource(R.string.gaia_ui_stop_response) else stringResource(R.string.gaia_ui_send_message),
+        label = stringResource(label),
         icon = if (state.sending) Icons.Outlined.Stop else Icons.Filled.ArrowUpward,
         onClick = onSubmit,
         enabled = state.sending || state.canSend,
@@ -99,43 +115,36 @@ internal fun MessageSubmitButton(
 
 @Composable
 private fun AttachmentMenu(
-    attachmentsEnabled: Boolean,
+    state: MessageInputState,
     actions: MessageInputActions,
 ) {
-    val enabled = attachmentsEnabled || actions.onOpenDesktop != null || actions.onChooseComputer != null
+    val photosEnabled = !state.sending && state.canAddPhotos
+    val hasDesktopActions = actions.onOpenDesktop != null || actions.onChooseComputer != null
+    val enabled = !state.sending || hasDesktopActions
     var expanded by remember { mutableStateOf(false) }
     Box {
         GaiaIconButton(stringResource(R.string.gaia_ui_add_attachment), Icons.Outlined.Add, { expanded = true }, enabled = enabled)
         DropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.gaia_ui_photos)) },
-                enabled = attachmentsEnabled,
+                enabled = photosEnabled,
                 leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, contentDescription = null) },
                 onClick = {
                     expanded = false
                     actions.onPhotos()
                 },
             )
-            if (actions.onVideo != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.gaia_ui_attach_video)) },
-                    enabled = attachmentsEnabled,
-                    onClick = {
-                        expanded = false
-                        actions.onVideo()
-                    },
-                )
-            }
+            MediaAttachmentMenuItems(actions, state) { expanded = false }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.gaia_ui_camera)) },
-                enabled = attachmentsEnabled,
+                enabled = photosEnabled,
                 leadingIcon = { Icon(Icons.Outlined.CameraAlt, contentDescription = null) },
                 onClick = {
                     expanded = false
                     actions.onCamera()
                 },
             )
-            if (actions.onChooseComputer != null || actions.onOpenDesktop != null) HorizontalDivider()
+            if (hasDesktopActions) HorizontalDivider()
             actions.onChooseComputer?.let { choose ->
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.gaia_ui_choose_computer)) },
@@ -156,4 +165,37 @@ private fun AttachmentMenu(
             }
         }
     }
+}
+
+@Composable
+private fun MediaAttachmentMenuItems(
+    actions: MessageInputActions,
+    state: MessageInputState,
+    dismiss: () -> Unit,
+) {
+    val audioEnabled = !state.sending && state.canAddAudio
+    val videoEnabled = !state.sending && state.canAddVideo
+    MediaMenuItem(actions.onAudio, R.string.gaia_ui_attach_audio, Icons.Outlined.AudioFile, audioEnabled, dismiss)
+    MediaMenuItem(actions.onRecord, R.string.gaia_ui_record_audio, Icons.Outlined.Mic, audioEnabled, dismiss)
+    MediaMenuItem(actions.onVideo, R.string.gaia_ui_attach_video, Icons.Outlined.Videocam, videoEnabled, dismiss)
+}
+
+@Composable
+private fun MediaMenuItem(
+    action: (() -> Unit)?,
+    label: Int,
+    icon: ImageVector,
+    enabled: Boolean,
+    dismiss: () -> Unit,
+) {
+    if (action == null) return
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        leadingIcon = { Icon(icon, contentDescription = null) },
+        enabled = enabled,
+        onClick = {
+            dismiss()
+            action()
+        },
+    )
 }

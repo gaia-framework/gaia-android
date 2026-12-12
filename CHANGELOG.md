@@ -5,6 +5,10 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Resume interrupted audio and video uploads to the private Media Library. Review whole clips or time ranges on supported models.
+- Choose how supported models process videos and opt in to higher-cost Fast mode in Chat options.
+- Select multiple videos or audio files and see the attachment limit for the current chat model. Switching to a lower limit keeps the draft intact.
+- Attach audio files or record a microphone clip for models that accept audio. Play clips in the draft or conversation.
 - Create images and videos from the Media Library, upload named reference images, and edit layers on supported images. Generated videos play in chat. Library cards show a prompt-based video title, and create dialogs put the prompt first.
 
 - Control conversation history alongside other memory preferences. Review cited and supporting messages, preview removals, and see the scope of each memory. Search saved memories from the keyboard and clear the search in one tap. The confirmation for clearing all memories explains that it removes both saved and learned entries.

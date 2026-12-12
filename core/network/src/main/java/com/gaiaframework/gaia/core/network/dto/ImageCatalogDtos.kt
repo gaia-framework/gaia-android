@@ -24,6 +24,34 @@ data class CatalogModelDto(
     val capabilities: ImageModelCapabilitiesDto? = null,
     val supportedReasoningEfforts: List<String> = emptyList(),
     val supportsMask: Boolean = false,
+    val inputLimits: ChatInputLimitsDto? = null,
+    val videoUnderstanding: VideoUnderstandingCapabilitiesDto? = null,
+    val supportsFastMode: Boolean = false,
+)
+
+@Serializable
+data class ChatInputLimitsDto(
+    val maxAttachments: Int? = null,
+    val maxImages: Int? = null,
+    val maxVideos: Int? = null,
+    val maxAudioFiles: Int? = null,
+    val maxInlineBytes: Long? = null,
+    val maxAudioDurationSeconds: Int? = null,
+    val maxDecodedAudioBytes: Long? = null,
+    val maxVideoUploadBytes: Long? = null,
+    val uploadPartBytes: Int? = null,
+    val maxAudioUploadBytes: Long? = null,
+    val maxAudioRecordingSeconds: Int? = null,
+    val audioSegmentSeconds: Int? = null,
+)
+
+@Serializable
+data class VideoUnderstandingCapabilitiesDto(
+    val allowedExecutionModes: List<String> = emptyList(),
+    val defaultExecutionMode: String? = null,
+    val reviewModes: List<String> = emptyList(),
+    val hostedFileExpirySeconds: Long? = null,
+    val maxHostedVideoBytes: Long? = null,
 )
 
 @Serializable

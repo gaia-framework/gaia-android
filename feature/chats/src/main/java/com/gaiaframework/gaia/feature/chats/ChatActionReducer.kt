@@ -2,8 +2,6 @@ package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.model.ChatDraft
 import com.gaiaframework.gaia.core.model.SavedImageReference
-import java.util.Base64
-import java.util.UUID
 
 internal data class ChatReduction(
     val state: ChatsUiState,
@@ -136,6 +134,9 @@ internal object ChatActionReducer {
             runs = emptyList(),
             draft = draft,
             attachments = emptyList(),
+            videoReview = MediaReviewDraft(),
+            audioReview = MediaReviewDraft(),
+            uploadProgress = null,
             savedImages = emptyList(),
             presentationRunId = null,
             resultMessageId = null,
@@ -226,6 +227,7 @@ internal object ChatActionReducer {
         action: ChatsAction.ModelSelection,
     ): ChatReduction =
         when (action) {
+            is ChatsAction.FastMode -> ChatReduction(state.setFastMode(action.enabled))
             is ChatsAction.SelectModel -> reduceModelSelection(state, action.model)
             is ChatsAction.SelectReasoningEffort -> reduceReasoningSelection(state, action.value)
         }
@@ -275,10 +277,9 @@ internal object ChatActionReducer {
         state: ChatsUiState,
         action: ChatsAction.ImageComposer,
     ): ChatReduction =
-
         when (action) {
             is ChatsAction.AttachmentError -> ChatReduction(state.copy(errorMessage = action.message))
-            is ChatsAction.AddImage -> persistSelection(addImage(state, action))
+            is ChatsAction.LocalMedia -> reduceLocalMedia(state, action)
             is ChatsAction.UseImageForEdit -> persistSelection(selectSavedImage(state, action.image))
             is ChatsAction.RemoveSavedImage ->
                 persistSelection(
@@ -287,11 +288,20 @@ internal object ChatActionReducer {
             is ChatsAction.PaintImage -> changePaintedSelection(state, action)
             ChatsAction.RetryImageDiscovery -> ChatReduction(state, ChatCommand.Remote.LoadImageCatalog)
             is ChatsAction.RemoveImage ->
-                persistSelection(state.copy(attachments = state.attachments.filterNot { it.id == action.id }))
+                persistSelection(state.removeAttachment(action.id))
         }
 
-    private fun persistSelection(state: ChatsUiState): ChatReduction =
-        ChatReduction(state, ChatCommand.Local.PersistDraft(persistableDraft(state, state.draft)))
+    private fun reduceLocalMedia(
+        state: ChatsUiState,
+        action: ChatsAction.LocalMedia,
+    ): ChatReduction =
+        when (action) {
+            is ChatsAction.AddImage -> persistSelection(addImages(state, listOf(action)))
+            is ChatsAction.AddFiles -> persistSelection(addImages(state, action.files))
+            is ChatsAction.AddUploads -> persistSelection(state.addUploads(action.sources))
+            is ChatsAction.ConfigureAudio -> ChatReduction(state.copy(audioReview = action.review))
+            is ChatsAction.ConfigureVideo -> ChatReduction(state.configureVideo(action))
+        }
 
     private fun reduceRun(
         state: ChatsUiState,
@@ -322,11 +332,6 @@ internal object ChatActionReducer {
             },
         )
 
-    private fun persistableDraft(
-        state: ChatsUiState,
-        text: String,
-    ): ChatDraft = ChatDraft(state.selectedConversationId, if (state.savedImages.isEmpty() && state.attachments.isEmpty()) text else "")
-
     private fun reduceConversation(
         state: ChatsUiState,
         action: ChatsAction.Conversation,
@@ -339,49 +344,23 @@ internal object ChatActionReducer {
             ChatsAction.ClearError -> ChatReduction(state.copy(errorMessage = null))
         }
 
-    private fun addImage(
+    private fun addImages(
         state: ChatsUiState,
-        action: ChatsAction.AddImage,
+        files: List<ChatsAction.AddImage>,
     ): ChatsUiState {
-        val withVideo = action.mimeType == "video/mp4" || state.attachments.any { it.mimeType == "video/mp4" }
-        if (withVideo && state.attachments.size + state.savedImages.size >= 5) {
-            return state.copy(errorMessage = "A video message can include up to five attachments.")
-        }
-        if (action.bytes.isEmpty() || state.attachments.size >= MAX_ATTACHMENTS) return state
-
-        val encodedSize = ((action.bytes.size.toLong() + 2) / 3) * 4
-
-        if (state.attachments.sumOf { it.base64.length.toLong() } + encodedSize >
-            (if (withVideo) 24L * 1024 * 1024 else MAX_ENCODED_ATTACHMENT_CHARS)
-        ) {
-            return state.copy(
-                errorMessage =
-                    if (withVideo) {
-                        "Video messages allow up to 18 MiB of attachments."
-                    } else {
-                        "Selected photos exceed the 15 MiB total upload limit. Remove a photo or choose smaller images."
-                    },
-            )
-        }
-
-        val attachment =
-            ChatImageAttachment(
-                id = UUID.randomUUID().toString(),
-                displayName = action.name,
-                mimeType = action.mimeType,
-                base64 = Base64.getEncoder().encodeToString(action.bytes),
-            )
-        return state.copy(attachments = state.attachments + attachment)
+        if (files.any { it.bytes.isEmpty() }) return state.copy(errorMessage = "Choose nonempty files.")
+        state.attachmentLimitIssue(adding = files)?.let { return state.copy(errorMessage = it) }
+        val attachments = files.map { state.attachment(it) }
+        val next = state.copy(attachments = state.attachments + attachments)
+        return next.attachmentLimitIssue()?.let { state.copy(errorMessage = it) } ?: next
     }
-
-    private const val MAX_ATTACHMENTS = 6
-    private const val MAX_ENCODED_ATTACHMENT_CHARS = 20L * 1024 * 1024
 
     private fun selectSavedImage(
         state: ChatsUiState,
         image: SavedImageReference,
     ): ChatsUiState {
         if (image.mediaId.isBlank() || state.savedImages.any { it.mediaId == image.mediaId }) return state
+        state.attachmentLimitIssue(addingSaved = true)?.let { return state.copy(errorMessage = it) }
         if (state.savedImages.size >=
             state.imageCatalog.maximumReferences
         ) {
@@ -411,11 +390,19 @@ private fun startVoice(
     state: ChatsUiState,
     action: ChatsAction.StartInlineVoice,
 ): ChatReduction =
-    if (state.attachments.any { it.mimeType == "video/mp4" }) {
-        ChatReduction(state.copy(errorMessage = "Remove the video before starting voice."))
+    if (state.hasAudioOrVideo) {
+        ChatReduction(state.copy(errorMessage = "Remove the audio and video attachments before starting voice."))
     } else {
         ChatReduction(state, ChatCommand.Remote.StartInlineVoice(action.supportsSubagents))
     }
 
 private fun sendMessage(state: ChatsUiState): ChatReduction =
-    state.videoIssue?.let { ChatReduction(state.copy(errorMessage = it)) } ?: ChatReduction(state, ChatCommand.Remote.Send)
+    state.mediaIssue?.let { ChatReduction(state.copy(errorMessage = it)) } ?: ChatReduction(state, ChatCommand.Remote.Send)
+
+private fun persistableDraft(
+    state: ChatsUiState,
+    text: String,
+): ChatDraft = ChatDraft(state.selectedConversationId, if (state.savedImages.isEmpty() && state.attachments.isEmpty()) text else "")
+
+private fun persistSelection(state: ChatsUiState): ChatReduction =
+    ChatReduction(state, ChatCommand.Local.PersistDraft(persistableDraft(state, state.draft)))

@@ -55,6 +55,22 @@ data class NewRun(
     val workspaceIds: List<String>? = null,
     val settings: JsonObject? = null,
     val paintedDraft: PaintedImageDraft? = null,
+    val videoUnderstanding: VideoUnderstandingRequest? = null,
+    val audioUnderstanding: AudioUnderstandingRequest? = null,
+    val fastMode: Boolean? = null,
+)
+
+data class AudioUnderstandingRequest(
+    val startSeconds: Double,
+    val endSeconds: Double,
+    val review: String = "range",
+)
+
+data class VideoUnderstandingRequest(
+    val execution: String? = null,
+    val review: String? = null,
+    val startSeconds: Double? = null,
+    val endSeconds: Double? = null,
 )
 
 data class PendingRunApproval(
