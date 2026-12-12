@@ -59,17 +59,24 @@ internal fun ChatsUiState.configureVideo(action: ChatsAction.ConfigureVideo): Ch
     return copy(videoExecutionByModel = choices, videoReview = action.review ?: videoReview)
 }
 
-internal val ChatsUiState.chosenVideoExecution: String?
+private val ChatsUiState.preferredVideoExecution: String?
     get() {
-        val options = videoCapabilities ?: return null
-        val modes = options.allowedExecutionModes
-        return videoExecutionByModel[selectedModel]?.takeIf { modes.size > 1 && it in modes } ?: options.defaultExecutionMode
+        val modes = videoCapabilities?.allowedExecutionModes ?: return null
+        return videoExecutionByModel[selectedModel]?.takeIf { modes.size > 1 && it in modes }
     }
+
+internal val ChatsUiState.chosenVideoExecution: String?
+    get() = preferredVideoExecution ?: videoCapabilities?.defaultExecutionMode
 
 internal fun ChatsUiState.videoRequest(): VideoUnderstandingRequest? {
     val execution = chosenVideoExecution ?: return null
+    if (draftVideoCount == 0) {
+        // The server can recall videos outside the loaded page. Keep an explicit choice on follow-ups.
+        val hasVideo = messages.any { it.role == "user" && it.content.any { item -> item.type == "video" } }
+        if (!hasVideo && preferredVideoExecution == null) return null
+        return VideoUnderstandingRequest(execution, "auto")
+    }
     val mode = videoReview.mode
-    if (draftVideoCount == 0 && messages.none { it.role == "user" && it.content.any { item -> item.type == "video" } }) return null
     require(reviewIssue == null) { reviewIssue.orEmpty() }
     return VideoUnderstandingRequest(
         execution = execution,

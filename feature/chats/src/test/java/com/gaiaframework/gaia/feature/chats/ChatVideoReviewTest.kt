@@ -73,7 +73,7 @@ class ChatVideoReviewTest {
         assertEquals(6, draft.copy(selectedModel = "legacy").pendingUploadCount)
     }
 
-    @Test fun pinsTheDisplayedExecutionOnlyForVideoTurnsOnSupportedModels() {
+    @Test fun pinsTheDisplayedExecutionForSupportedModelsOnly() {
         val draft = initial.addUploads(listOf(source()))
         val automatic = VideoUnderstandingRequest("client", "auto")
         assertEquals(automatic, draft.videoRequest())
@@ -87,7 +87,8 @@ class ChatVideoReviewTest {
         assertEquals("server", back.videoRequest()?.execution)
         assertEquals(automatic, back.dispatch(ChatsAction.ConfigureVideo("client")).videoRequest())
         val removed = back.removeAttachment(back.attachments.single().id)
-        assertNull(removed.videoRequest())
+        assertNull(initial.videoRequest())
+        assertEquals(VideoUnderstandingRequest("server", "auto"), removed.videoRequest())
         val video = RunContent("video", mediaId = "gaia")
         val history = ConversationMessage("id", null, "user", null, listOf(video), null, "chat")
         val followUp = removed.copy(messages = listOf(history))
@@ -95,6 +96,31 @@ class ChatVideoReviewTest {
         assertEquals(automatic, followUp.copy(selectedModel = clientOnly.id).videoRequest())
         assertNull(followUp.copy(selectedModel = legacy.id).videoRequest())
     }
+
+    @Test fun clientPreferenceOverridesHostedDefaultWhenTheVideoHasScrolledOutOfHistory() =
+        runTest {
+            val hosted = capable.copy(videoUnderstanding = options.copy(defaultExecutionMode = "server"))
+            val chat = ConversationSummary("chat", "Test", hosted.id, null, null, false, null, null, null, null)
+            val state =
+                initial.copy(
+                    imageCatalog = ImageCatalog(chatModels = listOf(hosted, legacy)),
+                    selectedConversationId = chat.id,
+                    conversations = listOf(chat),
+                )
+            assertNull(state.videoRequest())
+            val local = state.dispatch(ChatsAction.ConfigureVideo("client"))
+            val runs = mockk<RunRepository>()
+            val request = slot<NewRun>()
+            coEvery { runs.create(capture(request)) } returns Run("run", chat.id, RunStatus.QUEUED)
+            ChatRunStarter(ChatDependencies(mockk(), runs, mockk(), mockk(), mockk(), mockk())).start(local)
+            assertEquals(VideoUnderstandingRequest("client", "auto"), request.captured.videoUnderstanding)
+            assertEquals(listOf(RunContent("text", text = "Inspect this")), request.captured.content)
+
+            val serverOnly = options.copy(allowedExecutionModes = listOf("server"), defaultExecutionMode = "server")
+            val removed = hosted.copy(videoUnderstanding = serverOnly)
+            assertNull(local.copy(imageCatalog = ImageCatalog(chatModels = listOf(removed))).videoRequest())
+            assertNull(local.copy(selectedModel = legacy.id).videoRequest())
+        }
 
     @Test fun validatesDecimalRangesAndNeverAppliesFullReviewToSeveralVideos() {
         val draft = initial.addUploads(listOf(source()))

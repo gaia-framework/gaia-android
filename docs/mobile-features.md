@@ -167,9 +167,11 @@ clip or use **Chat options → Video processing** to control follow-up questions
 - **GAIA managed** keeps the video in GAIA and sends the model frames and audio
   excerpts. **Provider hosted** sends temporary copies of videos used in the
   chat, including earlier videos. Android shows the hosted expiry when advertised.
-  This choice applies per model during this signed-in session. Some videos
-  fit in GAIA but exceed the provider hosting limit. Select **GAIA managed**
-  if offered or choose a smaller file. Android never changes that choice for you.
+  The choice stays with the model for this signed-in session, even if earlier
+  clips are off screen. If a new clip exceeds the hosting limit, select
+  **GAIA managed** if offered or choose a smaller file. You can still ask
+  follow-up questions about prior answers. The provider receives a note
+  in place of any earlier video too large to host.
 - For one new MP4, **Automatic** lets the model decide what to inspect. **Full
   video** supplies timestamped samples from start to finish. The model can ask
   for additional frames and audio. Samples can miss brief events between frames.

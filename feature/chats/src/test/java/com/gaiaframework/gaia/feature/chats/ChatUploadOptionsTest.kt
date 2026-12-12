@@ -7,6 +7,7 @@ import com.gaiaframework.gaia.core.model.ChatDraft
 import com.gaiaframework.gaia.core.model.ChatInputLimits
 import com.gaiaframework.gaia.core.model.ChatUploadReceipt
 import com.gaiaframework.gaia.core.model.ChatUploadSource
+import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.ImageCatalog
 import com.gaiaframework.gaia.core.model.NewRun
@@ -14,6 +15,7 @@ import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.RunStatus
 import com.gaiaframework.gaia.core.model.VideoUnderstandingCapabilities
+import com.gaiaframework.gaia.core.model.VideoUnderstandingRequest
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -69,6 +71,17 @@ class ChatUploadOptionsTest {
         val boundary = initial.dispatch(ChatsAction.ConfigureVideo("server")).addUploads(listOf(clip(500000000)))
         assertEquals(1, boundary.pendingUploadCount)
         assertNull(boundary.mediaIssue)
+    }
+
+    @Test fun hostedLimitAppliesOnlyToNewVideosEvenWhenHistoryIncludesALargerClip() {
+        val saved = RunContent("video", mediaId = "saved", fileSize = 1073741824L)
+        val history = ConversationMessage("id", null, "user", null, listOf(saved), null, "chat")
+        val followUp = initial.copy(messages = listOf(history)).dispatch(ChatsAction.ConfigureVideo("server"))
+        assertNull(followUp.mediaIssue)
+        assertEquals(VideoUnderstandingRequest("server", "auto"), followUp.videoRequest())
+        val clip = ChatUploadSource("new.mp4", 500000001L) { error("No eager reads") }
+        assertNotNull(followUp.addUploads(listOf(clip)).errorMessage)
+        assertEquals(0, followUp.pendingUploadCount)
     }
 
     @Test fun longAudioAllowsOneFractionalRangeThatCanSpanSeveralSegments() {
