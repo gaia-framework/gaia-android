@@ -22,7 +22,7 @@ internal fun WorkflowStepControls(
     val kind = (node["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return
     val source =
         when (kind) {
-            "tool" -> ToolFunctionField(node, model, change)
+            "tool" -> toolFunctionField(node, model, change)
             "agent" -> {
                 AgentToolsField(node, model, change)
                 null
@@ -34,7 +34,7 @@ internal fun WorkflowStepControls(
 }
 
 @Composable
-private fun ToolFunctionField(
+private fun toolFunctionField(
     node: JsonObject,
     model: WorkflowsViewModel,
     change: (JsonObject) -> Unit,

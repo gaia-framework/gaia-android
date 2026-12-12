@@ -5,6 +5,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -53,7 +54,7 @@ internal fun <T> PagedWorkflowOptions(
 ) {
     var cursor by remember(query, scope) { mutableStateOf<String?>(null) }
     var prior by remember(query, scope) { mutableStateOf(emptyList<T>()) }
-    var retry by remember(query, scope, cursor) { mutableStateOf(0) }
+    var retry by remember(query, scope, cursor) { mutableIntStateOf(0) }
     val result =
         workflowLookup(scope, query, cursor, retry) {
             if (query.isNotBlank() && cursor == null) delay(200)
