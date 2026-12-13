@@ -19,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -151,14 +150,15 @@ class CompanionTest {
 
     @Test
     fun backgroundWorkOnlyAppearsWhenExpected() {
-        val work = Work(Run("run", "chat", RunStatus.RUNNING), false, started = 0L)
+        val work = Work(Run("run", "chat", RunStatus.RUNNING), started = 0L)
         assertFalse(work.background(BackgroundCompanion.All, 2900))
         assertTrue(work.background(BackgroundCompanion.All, 3100))
         assertFalse(work.background(BackgroundCompanion.Important, 5000))
         val approval = work.copy(run = work.run.copy(status = RunStatus.WAITING_FOR_APPROVAL))
         assertTrue(approval.background(BackgroundCompanion.Important, 5000))
         assertFalse(approval.background(BackgroundCompanion.Off, 5000))
-        assertFalse(work.copy(ended = 1000).background(BackgroundCompanion.All, 7600))
+        assertTrue(work.copy(ended = 1000).background(BackgroundCompanion.All, 7600))
+        assertFalse(work.copy(ended = 1000, shownAt = 1000).background(BackgroundCompanion.All, 7600))
     }
 
     @Test
@@ -181,7 +181,7 @@ class CompanionTest {
         every { voice.navigation } returns null
         val scope = CoroutineScope(Dispatchers.Unconfined)
         try {
-            val controller = CompanionController(service, voice, emptyFlow(), { error("Unexpected task lookup") }, scope)
+            val controller = CompanionController(service, voice, { error("Unexpected task lookup") }, scope)
             controller.showCall(true)
             state.value = state.value.copy(captions = listOf(existing, current))
             controller.showCall(true)
@@ -270,7 +270,7 @@ class CompanionTest {
     }
 }
 
-private class TestService : CompanionService {
+internal class TestService : CompanionService {
     val requests = mutableListOf<JsonObject>()
     var failure: Exception? = null
     val response =

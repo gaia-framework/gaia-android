@@ -34,7 +34,6 @@ import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
 import com.gaiaframework.gaia.core.model.BackgroundCompanion
 import com.gaiaframework.gaia.core.model.ChatCompanion
 import com.gaiaframework.gaia.core.model.CompanionPreferences
-import com.gaiaframework.gaia.core.model.CompanionRun
 import com.gaiaframework.gaia.core.model.MediaExport
 import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunStatus
@@ -43,10 +42,11 @@ import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
 import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.ui.SourceSheetFixtureActivity
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicBoolean
@@ -84,7 +84,7 @@ class CompanionPreviewTest {
             val scope = rememberCoroutineScope()
             val controller =
                 remember {
-                    CompanionController(fixture, fixture, emptyFlow(), { error("No network") }, scope)
+                    CompanionController(fixture, fixture, { error("No network") }, scope)
                 }
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
@@ -100,7 +100,7 @@ class CompanionPreviewTest {
                         CompactCall(controller, session, fixture.prefs, Modifier) {}
                         Text("Background task", Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium)
                         val run = Run("task", "chat", RunStatus.WAITING_FOR_APPROVAL)
-                        BackgroundTask(Work(run, false), fixture.prefs, Modifier, {}, {})
+                        BackgroundTask(Work(run), fixture.prefs, Modifier, {}, {})
                     }
                 }
             }
@@ -138,7 +138,7 @@ class CompanionPreviewTest {
             val scope = rememberCoroutineScope()
             val controller =
                 remember {
-                    CompanionController(fixture, fixture, emptyFlow(), { error("No network") }, scope)
+                    CompanionController(fixture, fixture, { error("No network") }, scope)
                 }
             CompositionLocalProvider(LocalCompanion provides controller) {
                 Box(Modifier.fillMaxSize()) {
@@ -166,6 +166,36 @@ class CompanionPreviewTest {
     }
 
     @Test
+    fun minimizedCallAndApprovalsDeferTheUnseenCompletionTimer() {
+        val fixture = CompanionCallFixture()
+        lateinit var controller: CompanionController
+        compose.setContent {
+            val scope = rememberCoroutineScope()
+            controller = remember { CompanionController(fixture, fixture, { error("No network") }, scope) }
+            CompositionLocalProvider(LocalCompanion provides controller) {
+                CompanionOverlay({}, {})
+            }
+        }
+        compose.onNodeWithContentDescription("End call").assertExists()
+        compose.runOnIdle {
+            controller.change(fixture.prefs.copy(still = true, background = BackgroundCompanion.All))
+            val previous = controller.now - 20_000
+            controller.tasks.add(Work(Run("one", "a", RunStatus.WAITING_FOR_APPROVAL)))
+            controller.tasks.add(Work(Run("two", "b", RunStatus.COMPLETED), ended = previous))
+            controller.tasks.add(Work(Run("three", "c", RunStatus.RUNNING), started = previous))
+            assertNull(controller.tasks[1].shownAt)
+        }
+        compose.onNodeWithContentDescription("End call").performClick()
+        compose.onNodeWithText("Waiting for approval").assertExists()
+        compose.runOnIdle { assertNull(controller.tasks[1].shownAt) }
+        compose.onNodeWithContentDescription("Dismiss task update").performClick()
+        compose.onNodeWithText("Response ready").assertExists()
+        compose.runOnIdle { assertNotNull(controller.tasks.first().shownAt) }
+        compose.onNodeWithContentDescription("Dismiss task update").performClick()
+        compose.onNodeWithText("Working on your request").assertExists()
+    }
+
+    @Test
     fun restoringAChatDoesNotAdvertiseItOverItselfOrRepeatAViewedCompletion() {
         val fixture = CompanionCallFixture()
         fixture.state.value = VoiceSessionState()
@@ -175,7 +205,7 @@ class CompanionPreviewTest {
         var run by mutableStateOf(Run("run", "chat", RunStatus.WAITING_FOR_APPROVAL))
         compose.setContent {
             val scope = rememberCoroutineScope()
-            controller = remember { CompanionController(fixture, fixture, emptyFlow(), { error("No network") }, scope) }
+            controller = remember { CompanionController(fixture, fixture, { error("No network") }, scope) }
             CompositionLocalProvider(LocalCompanion provides controller) {
                 if (departing) CompanionConversation("chat", listOf(run), "run", false, false)
                 if (arriving) CompanionConversation("chat", listOf(run), "run", false, false)
@@ -184,7 +214,7 @@ class CompanionPreviewTest {
         }
         compose.runOnIdle {
             controller.change(CompanionPreferences(still = true, text = ChatCompanion.Activity, background = BackgroundCompanion.All))
-            controller.start(CompanionRun(run, true))
+            checkNotNull(controller.capture()).admit(run, true)
         }
         compose.onNodeWithText("Open chat").assertDoesNotExist()
         compose.runOnIdle { arriving = true }

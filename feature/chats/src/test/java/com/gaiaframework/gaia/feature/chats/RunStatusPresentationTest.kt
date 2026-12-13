@@ -6,6 +6,7 @@ import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.RunStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +16,33 @@ class RunStatusPresentationTest {
     private val started = "2026-10-21T10:00:00Z"
     private val ended = "2026-10-21T10:02:00Z"
     private val run = Run("run", "chat", RunStatus.RUNNING, createdAt = started)
+
+    @Test fun finishedToolHistoryDoesNotOverrideTheActiveStatus() {
+        val tool = RunContent("tool_invocation", status = "executing")
+        val streaming = ChatsUiState(activeRunId = "run", runs = listOf(run), streamedContent = listOf(tool))
+        assertTrue(streaming.usingTool())
+        assertFalse(streaming.copy(runReconnecting = true).usingTool())
+        val text = RunContent("text", text = "The result")
+        for (status in listOf("completed", "failed", "rejected", "cancelled", "requires_approval")) {
+            assertFalse(streaming.copy(streamedContent = listOf(tool.copy(status = status), text)).usingTool())
+        }
+        assertEquals(
+            "Waiting for budget",
+            streaming
+                .withRunEventMetadata("run.waiting_for_budget", null)
+                .runs
+                .single()
+                .statusLabel(),
+        )
+        assertEquals(
+            "Waiting to resume",
+            streaming
+                .withRunEventMetadata("run.recovery_required", null)
+                .runs
+                .single()
+                .statusLabel(),
+        )
+    }
 
     @Test fun `elapsed time includes queued and approval wait and freezes at authoritative completion`() {
         val now = Instant.parse(ended).toEpochMilli()

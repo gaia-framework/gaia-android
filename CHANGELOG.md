@@ -5,6 +5,12 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- End minimized Live calls when their chat is deleted here or on another device and reflect actual LiveKit assistant playback.
+- Restore live conversation updates when a device has no saved event cursor.
+- Keep Expressive permission scoped to new messages and recheck it after uploads and before requesting a reaction.
+- Prioritize pending approvals and paused runs, preserve unseen results briefly and retire completed tool activity.
+- Discard expired microphone retries when a delayed writer has already recovered.
+
 - Keep in-flight Live reactions through caption revisions within a turn and cancel them on interruption.
 - Prepare the laptop shader during companion startup to reduce pauses on the first typing gesture.
 - Align the chat companion with the reply and restore the normal run status above the answer after completion.

@@ -15,6 +15,13 @@ internal val Run.isTerminal: Boolean
 internal val Run.isActive: Boolean
     get() = status in setOf(RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING_FOR_APPROVAL, RunStatus.WAITING_FOR_SUBAGENTS)
 
+internal fun ChatsUiState.usingTool(): Boolean =
+    executionPause == null &&
+        !runReconnecting &&
+        streamedContent.any { it.type == "tool_invocation" && it.status in activeToolStates }
+
+private val activeToolStates = setOf("started", "executing", "running")
+
 internal fun Run.statusLabel(
     approval: Boolean = false,
     reconnecting: Boolean = false,

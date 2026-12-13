@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -76,6 +78,31 @@ class ConversationListStateTest {
                     .isEmpty(),
             )
             coVerify(exactly = 1) { conversations.delete("one") }
+        }
+
+    @Test
+    fun `remote deletion removes a minimized owner and preserves other delete prompts despite a stale read`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val owner = conversation("owner")
+            val other = conversation("other")
+            val events = MutableSharedFlow<UserEvent>()
+            stubFoundation(listOf(owner, other))
+            every { userEvents.events } returns events
+            val vm = viewModel()
+            advanceUntilIdle()
+            val stale = CompletableDeferred<List<ConversationSummary>>()
+            coEvery { conversations.conversations() } coAnswers { stale.await() }
+            vm.onAction(ChatsAction.Refresh)
+            vm.onAction(ChatsAction.RequestDelete(other))
+            runCurrent()
+            val payload = JsonObject(mapOf("conversationId" to JsonPrimitive(owner.id)))
+            events.emit(UserEvent("conversation", "conversation.deleted", 7, payload, replayed = true))
+            runCurrent()
+            stale.complete(listOf(owner, other))
+            advanceUntilIdle()
+            assertEquals(listOf(other), vm.state.value.conversations)
+            assertEquals(other, vm.state.value.deleteCandidate)
+            coVerify(exactly = 0) { conversations.delete(any()) }
         }
 
     @Test

@@ -105,7 +105,10 @@ class GaiaLiveVoiceEngine
             LiveVoiceRoomController(mediaFactory.rooms, scope, writeGate) { ready ->
                 if (wanted) {
                     mutableState.update {
-                        it.copy(connection = if (ready) VoiceConnectionState.ACTIVE else VoiceConnectionState.INTERRUPTED)
+                        it.copy(
+                            connection = if (ready) VoiceConnectionState.ACTIVE else VoiceConnectionState.INTERRUPTED,
+                            outputLevel = if (ready) it.outputLevel else 0f,
+                        )
                     }
                 }
             }
@@ -166,7 +169,12 @@ class GaiaLiveVoiceEngine
                     requested = configuration
                     readModels?.cancel()
                     mutableState.value =
-                        VoiceSessionState(connection = VoiceConnectionState.CONNECTING, mode = configuration.mode, live = true)
+                        VoiceSessionState(
+                            connection = VoiceConnectionState.CONNECTING,
+                            mode = configuration.mode,
+                            live = true,
+                            conversationId = configuration.conversationId,
+                        )
                     ++call
                 }
             runCatching {
@@ -417,7 +425,9 @@ class GaiaLiveVoiceEngine
                     val expectedCall = call
                     val expectedConnection = connection
                     val mediaGeneration = protocol.mediaGeneration
-                    mutableState.update { it.copy(sessionId = event.sessionId, connection = VoiceConnectionState.CONNECTING) }
+                    mutableState.update {
+                        it.copy(sessionId = event.sessionId, connection = VoiceConnectionState.CONNECTING, outputLevel = 0f)
+                    }
                     room.controls(state.value.muted, state.value.outputMuted)
                     room.prepare(
                         event.payload,
@@ -553,7 +563,7 @@ class GaiaLiveVoiceEngine
 
         fun setOutputMuted(muted: Boolean): Unit =
             synchronized(writeGate) {
-                mutableState.update { it.copy(outputMuted = muted) }
+                mutableState.update { it.copy(outputMuted = muted, outputLevel = if (muted) 0f else it.outputLevel) }
                 if (muted) clearPlayback()
                 room.controls(state.value.muted, muted)
                 send(
@@ -707,9 +717,13 @@ class GaiaLiveVoiceEngine
                     while (isActive && current(expectedCall, expectedConnection)) {
                         delay(250)
                         if (room.connected) {
+                            val before = state.value
                             val report = room.report()
                             synchronized(writeGate) {
-                                if (report != null && current(expectedCall, expectedConnection)) send("voice.media.report", report)
+                                if (current(expectedCall, expectedConnection) && room.connected) {
+                                    mutableState.update { it.withRoomPlayback(before, report) }
+                                    if (report != null) send("voice.media.report", report.payload)
+                                }
                             }
                         } else {
                             reportPlayback()

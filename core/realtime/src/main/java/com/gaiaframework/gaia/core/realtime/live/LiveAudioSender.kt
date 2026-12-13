@@ -25,6 +25,20 @@ internal class LiveAudioSender(
         current: WebSocket?,
     ) = !active() || (expected != null && expected !== current)
 
+    private fun sendReady(
+        current: WebSocket,
+        bytes: ByteArray,
+        retry: Boolean,
+        deadline: Long,
+        generation: Long,
+    ): Boolean {
+        // A drained socket is healthy. Drop an expired retry before encoding it,
+        // without spending a sequence number or tearing down the live call.
+        if (retry && nowMs() >= deadline) return true
+        if (retry && generation != muteGeneration) bytes.fill(0)
+        return current.send(encode(bytes))
+    }
+
     suspend fun send(bytes: ByteArray): Boolean {
         val context = currentCoroutineContext()
         var waitingOn: WebSocket? = null
@@ -38,8 +52,7 @@ internal class LiveAudioSender(
                     if (stale(waitingOn, current)) return true
                     if (current == null) return false
                     if (current.queueSize() <= MAXIMUM_SEND_QUEUE) {
-                        if (waitingOn != null && generation != muteGeneration) bytes.fill(0)
-                        return current.send(encode(bytes))
+                        return sendReady(current, bytes, waitingOn != null, deadline, generation)
                     }
 
                     // Let a transient writer stall clear before failing the connection.

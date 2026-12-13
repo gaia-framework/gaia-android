@@ -69,6 +69,7 @@ import com.gaiaframework.gaia.core.ui.ReasoningDetails
 import com.gaiaframework.gaia.core.ui.SavedImageCard
 import com.gaiaframework.gaia.core.ui.companion.CompanionConversation
 import com.gaiaframework.gaia.core.ui.companion.activeCompanionRun
+import com.gaiaframework.gaia.core.ui.companion.rememberCompanionSubmission
 
 @Composable
 @Suppress("LongParameterList") // Link and desktop navigation stay separate from chat actions owned by the ViewModel.
@@ -107,7 +108,7 @@ internal fun ConversationDetailPane(
                 voiceSession.conversationId == state.selectedConversationId &&
                 voiceSession.connection !in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
         ChatComposer(state, attachments, onOpenDesktop, live) { action ->
-            if (action == ChatsAction.Send) latestRequest++
+            if (action is ChatsAction.Send) latestRequest++
             onAction(action)
         }
     }
@@ -179,7 +180,7 @@ fun ConversationTimeline(
         state.runs,
         state.activeRunId,
         state.pendingApproval != null,
-        state.streamedContent.any { it.type == "tool_invocation" },
+        state.usingTool(),
     )
     val companionRun = activeCompanionRun(state.selectedConversationId)
     val rows = state.timeline()
@@ -377,6 +378,7 @@ private fun ChatComposer(
     onAction: (ChatsAction) -> Unit,
 ) {
     val focus = remember { FocusRequester() }
+    val capture = rememberCompanionSubmission()
     LaunchedEffect(state.imageSelectionVersion) { if (state.imageSelectionVersion > 0) focus.requestFocus() }
     Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val issue = if (live) state.voiceMediaIssue else state.mediaIssue
@@ -400,7 +402,7 @@ private fun ChatComposer(
                                     ) {
                                         ChatsAction.CancelRun
                                     } else {
-                                        ChatsAction.Send
+                                        ChatsAction.Send(capture())
                                     },
                                 )
                             },

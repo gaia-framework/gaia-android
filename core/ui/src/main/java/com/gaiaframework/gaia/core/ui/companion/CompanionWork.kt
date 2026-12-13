@@ -17,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.gaiaframework.gaia.core.model.ChatCompanion
 import com.gaiaframework.gaia.core.model.CompanionPreferences
 import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunStatus
@@ -64,21 +63,32 @@ fun CompanionRunStatus(
     }
 }
 
-private fun Work.statusLabel(
+internal fun Work.statusLabel(
     run: Run,
     label: String,
 ): String =
     when {
         run.approval -> "Waiting for approval"
-        tool && run.status == RunStatus.RUNNING -> "Using a tool"
+        tool && run.status == RunStatus.RUNNING && label == "Running" -> "Using a tool"
         run.status == RunStatus.RUNNING && run.statusDetail == null && label == "Running" -> "Working on your request"
         else -> label
     }
 
-private fun Work.activity() =
+internal val Work.stopped: Boolean
+    get() = run.finished || run.statusDetail == "cancelling" || (run.needsInput && !run.approval)
+
+internal fun Work.matches(candidate: Work): Boolean =
+    run.id == candidate.run.id &&
+        run.conversationId == candidate.run.conversationId &&
+        consent == candidate.consent &&
+        !stopped &&
+        activity() == candidate.activity()
+
+internal fun Work.activity() =
     when {
+        stopped -> null
         run.approval -> "approval"
-        tool -> "tool"
+        tool && run.status == RunStatus.RUNNING && run.statusDetail == null -> "tool"
         else -> null
     }
 
@@ -92,9 +102,9 @@ private fun WorkAvatar(
     var ready by remember { mutableStateOf(false) }
     var cue by remember(run.id, prefs) { mutableStateOf(Performance()) }
     val activity = work.activity()
-    val stop = run.finished || run.statusDetail == "cancelling"
+    val stop = work.stopped
     LaunchedEffect(ready, run.id, stop, activity, prefs) {
-        if (ready && !stop && work.expressive) {
+        if (ready && !stop && work.consent != null) {
             controller.schedule(work, prefs, activity) {
                 cue = Performance(direction = it, cueId = cue.cueId + 1)
             }
@@ -102,20 +112,21 @@ private fun WorkAvatar(
     }
     val phase =
         when {
+            run.needsInput -> "attend"
             stop -> "idle"
-            run.approval -> "attend"
             else -> "busy"
         }
-    CompanionAvatar(prefs, cue.copy(phase = phase, completed = run.status == RunStatus.COMPLETED), Modifier.size(60.dp)) { ready = it }
+    val pose = if (stop && !run.finished) Performance() else cue
+    CompanionAvatar(prefs, pose.copy(phase = phase, completed = run.status == RunStatus.COMPLETED), Modifier.size(60.dp)) { ready = it }
 }
 
-private suspend fun CompanionController.schedule(
+internal suspend fun CompanionController.schedule(
     work: Work,
     prefs: CompanionPreferences,
     activity: String?,
     show: (kotlinx.serialization.json.JsonObject) -> Unit,
 ) {
-    if (prefs.text != ChatCompanion.Expressive || prefs.still) return
+    if (!canDirect(work, prefs)) return
     val run = work.run
     val steps = work.steps(activity)
     for (step in steps) {
@@ -128,9 +139,10 @@ private suspend fun CompanionController.schedule(
                 else -> System.currentTimeMillis() + 1400
             }
         delay(maxOf(after, lastDecision + 2400) - System.currentTimeMillis())
+        if (!canDirect(work, prefs)) return
         lastDecision = System.currentTimeMillis()
         val event = MotionEvent(key, run.id, run.conversationId, activity = step.takeUnless { it == "dialogue" })
-        chatDirector.direct(event, prefs)?.let(show)
+        chatDirector.direct(event, prefs)?.takeIf { canDirect(work, prefs) }?.let(show)
     }
 }
 

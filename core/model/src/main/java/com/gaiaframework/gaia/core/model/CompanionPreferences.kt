@@ -21,8 +21,3 @@ data class CompanionPreferences(
     val text: ChatCompanion = ChatCompanion.Off,
     val background: BackgroundCompanion = BackgroundCompanion.Off,
 )
-
-data class CompanionRun(
-    val run: Run,
-    val hasText: Boolean,
-)

@@ -153,7 +153,7 @@ class ChatsPendingRunDiscoveryTest {
             vm.onAction(ChatsAction.SelectConversation("two"))
             advanceUntilIdle()
             vm.onAction(ChatsAction.DraftChanged("preserve this message"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             advanceUntilIdle()
             assertEquals("two", vm.state.value.selectedConversationId)
             assertTrue(vm.state.value.runDiscoveryFailed)
@@ -181,10 +181,10 @@ class ChatsPendingRunDiscoveryTest {
 
             vm.onAction(ChatsAction.SelectConversation("one"))
             vm.onAction(ChatsAction.DraftChanged("preserve this message"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             assertTrue(vm.state.value.runWriteBlocked)
             runCurrent()
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             coVerify(exactly = 0) { runStarter.start(any()) }
 
             discovery.complete(null)
@@ -207,7 +207,7 @@ class ChatsPendingRunDiscoveryTest {
             vm.onAction(ChatsAction.SelectConversation("one"))
             runCurrent()
             vm.onAction(ChatsAction.DraftChanged("preserve this message"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             runCurrent()
             coVerify(exactly = 0) { runStarter.start(any()) }
 

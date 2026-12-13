@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.model.ChatDraft
 import com.gaiaframework.gaia.core.model.SavedImageReference
+import com.gaiaframework.gaia.core.ui.companion.CompanionSubmission
 
 internal data class ChatReduction(
     val state: ChatsUiState,
@@ -52,7 +53,9 @@ internal sealed interface ChatCommand {
             val id: String?,
         ) : Remote
 
-        data object Send : Remote
+        data class Send(
+            val companion: CompanionSubmission?,
+        ) : Remote
 
         data class SetFresh(
             val id: String,
@@ -309,8 +312,8 @@ internal object ChatActionReducer {
     ): ChatReduction =
 
         when (action) {
-            ChatsAction.Send ->
-                sendMessage(state)
+            is ChatsAction.Send ->
+                sendMessage(state, action.companion)
             ChatsAction.CancelRun -> ChatReduction(state, ChatCommand.Remote.CancelRun)
             is ChatsAction.Approval -> reduceApproval(state, action)
             is ChatsAction.StartInlineVoice -> startVoice(state, action)
@@ -396,8 +399,11 @@ private fun startVoice(
         ChatReduction(state, ChatCommand.Remote.StartInlineVoice(action.supportsSubagents))
     }
 
-private fun sendMessage(state: ChatsUiState): ChatReduction =
-    state.mediaIssue?.let { ChatReduction(state.copy(errorMessage = it)) } ?: ChatReduction(state, ChatCommand.Remote.Send)
+private fun sendMessage(
+    state: ChatsUiState,
+    companion: CompanionSubmission?,
+): ChatReduction =
+    state.mediaIssue?.let { ChatReduction(state.copy(errorMessage = it)) } ?: ChatReduction(state, ChatCommand.Remote.Send(companion))
 
 private fun persistableDraft(
     state: ChatsUiState,

@@ -92,6 +92,23 @@ class LiveAudioSenderTest {
         }
 
     @Test
+    fun lateWakeCannotSendExpiredFrameEvenWhenWriterDrained() =
+        runTest {
+            current.queued = 6118
+            var now = 0L
+            val sender = sender { now }
+            val pending = async { sender.send(byteArrayOf(7, 11)) }
+            delay(5)
+            current.queued = 0
+            now = 200
+            assertTrue(pending.await())
+            assertEquals(0, encoded)
+            assertTrue(current.frames.isEmpty())
+            assertTrue(sender.send(byteArrayOf(12, 13)))
+            assertEquals(byteArrayOf(12, 13).toByteString(), current.frames.single())
+        }
+
+    @Test
     fun muteDuringWaitSilencesCapturedFrameEvenIfImmediatelyUnmuted() =
         runTest {
             current.queued = 6118

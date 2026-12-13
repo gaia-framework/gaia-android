@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.core.ui.companion
 
+import android.animation.ValueAnimator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -8,6 +9,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -17,15 +19,14 @@ import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
 import com.gaiaframework.gaia.core.model.BackgroundCompanion
 import com.gaiaframework.gaia.core.model.ChatCompanion
 import com.gaiaframework.gaia.core.model.CompanionPreferences
-import com.gaiaframework.gaia.core.model.CompanionRun
 import com.gaiaframework.gaia.core.model.Run
+import com.gaiaframework.gaia.core.model.RunExecutionPause
 import com.gaiaframework.gaia.core.model.RunStatus
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
 import com.gaiaframework.gaia.core.model.VoiceSessionState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -36,7 +37,16 @@ internal val Run.finished: Boolean
     get() = status in setOf(RunStatus.CANCELLED, RunStatus.FAILED, RunStatus.COMPLETED)
 
 internal val Run.approval: Boolean
-    get() = status == RunStatus.WAITING_FOR_APPROVAL || statusDetail == "waiting_for_approval"
+    get() =
+        !finished &&
+            statusDetail != "cancelling" &&
+            (status == RunStatus.WAITING_FOR_APPROVAL || statusDetail == "waiting_for_approval")
+
+internal val Run.needsInput: Boolean
+    get() = !finished && (approval || RunExecutionPause.from(status, statusDetail) != null || statusDetail == "waiting_for_voice_context")
+
+private fun Run.withPendingApproval(pending: Boolean): Run =
+    if (pending && !finished && statusDetail != "cancelling") copy(status = RunStatus.WAITING_FOR_APPROVAL) else this
 
 internal val VoiceSessionState.call: Boolean
     get() = mode != VoiceSessionMode.Translation && connection != VoiceConnectionState.IDLE && connection != VoiceConnectionState.FAILED
@@ -45,22 +55,57 @@ private fun CompanionPreferences.tracksWork() = enabled && (background != Backgr
 
 private val CompanionPreferences.animated get() = enabled && !still
 
+/** One local admission callback, bound to the signed-in controller that handled Send. */
+fun interface CompanionSubmission {
+    fun admit(
+        run: Run,
+        hasText: Boolean,
+    )
+}
+
+@Composable
+fun rememberCompanionSubmission(): () -> CompanionSubmission? {
+    val controller = LocalCompanion.current
+    return remember(controller) { { controller?.capture() } }
+}
+
 internal data class Work(
     val run: Run,
-    val expressive: Boolean,
+    val consent: Long? = null,
     val started: Long = System.currentTimeMillis(),
     val ended: Long? = null,
     val tool: Boolean = false,
     val completionSeen: Boolean = false,
+    val shownAt: Long? = null,
+    val activeSince: Long = started,
 ) {
+    val priority: Int
+        get() =
+            when {
+                run.approval -> 4
+                run.needsInput -> 3
+                ended != null -> 2
+                else -> 1
+            }
+
+    fun expired(now: Long): Boolean =
+        when {
+            run.needsInput -> false
+            ended == null -> now - activeSince >= 3_600_000
+            completionSeen -> now - ended >= 6500
+            shownAt != null -> now - shownAt >= 6500
+            // Give results queued behind a long call a chance to appear, within this signed-in session.
+            else -> now - ended >= 7_200_000
+        }
+
     fun background(
         mode: BackgroundCompanion,
         now: Long,
     ): Boolean =
         when {
-            mode == BackgroundCompanion.Off -> false
-            ended != null -> !completionSeen && now - ended < 6500
-            run.approval || run.statusDetail == "waiting_for_voice_context" -> true
+            mode == BackgroundCompanion.Off || expired(now) -> false
+            ended != null -> !completionSeen
+            run.needsInput -> true
             else -> mode == BackgroundCompanion.All && now - started >= 3000
         }
 }
@@ -87,10 +132,12 @@ internal class VisibleConversations {
 class CompanionController(
     private val service: CompanionService,
     internal val voice: VoiceSessions,
-    starts: Flow<CompanionRun>,
     private val read: suspend (String) -> Run,
     private val scope: CoroutineScope,
+    private val motionAllowed: () -> Boolean = ValueAnimator::areAnimatorsEnabled,
 ) {
+    private var released = false
+    private var consent = 0L
     internal var preferences by mutableStateOf<CompanionPreferences?>(null)
         private set
     internal var unavailable by mutableStateOf(false)
@@ -113,6 +160,8 @@ class CompanionController(
     }
 
     fun release() {
+        released = true
+        tasks.clear()
         val retained = visibleCall && voice.state.value.call
         showCall(false)
         if (retained) voice.stop()
@@ -131,9 +180,6 @@ class CompanionController(
 
     init {
         load()
-        scope.launch {
-            starts.collect { start(it) }
-        }
         scope.launch {
             voice.state.map { it.call }.distinctUntilChanged().collect { active ->
                 val session = voice.state.value
@@ -157,7 +203,7 @@ class CompanionController(
         if (!value.enabled && callPanels > 0) showCall(false)
         if (!value.tracksWork()) tasks.clear()
         val reset = value.personalize != preferences?.personalize || value.style != preferences?.style
-        if (!value.animated || reset) chatDirector.reset()
+        updateTextConsent(value)
         // Minimized controls can outlive the animation. Re-enabling it starts a
         // new caption window even when the floating controls never disappeared.
         if (value.animated != preferences?.animated) {
@@ -169,14 +215,59 @@ class CompanionController(
         service.save(value)
     }
 
-    internal fun start(item: CompanionRun) {
+    private fun updateTextConsent(value: CompanionPreferences) {
+        val previous = preferences ?: return
+        val revoked = value.animated != previous.animated || value.personalize != previous.personalize || value.text != previous.text
+        if (revoked) consent++
+        if (revoked || value.style != previous.style) chatDirector.reset()
+    }
+
+    private fun allowedConsent(): Long? {
+        val prefs = preferences ?: return null
+        return consent.takeIf { !released && prefs.animated && prefs.text == ChatCompanion.Expressive && motionAllowed() }
+    }
+
+    internal fun capture(): CompanionSubmission? {
+        if (released || preferences?.tracksWork() != true) return null
+        val captured = allowedConsent()
+        return CompanionSubmission { run, hasText ->
+            val authorized = captured?.takeIf { hasText && it == allowedConsent() }
+            start(Work(run, authorized))
+        }
+    }
+
+    internal fun canDirect(
+        work: Work,
+        prefs: CompanionPreferences,
+    ): Boolean =
+        work.consent != null &&
+            work.consent == allowedConsent() &&
+            prefs == preferences &&
+            !visibleCall &&
+            conversations.current == work.run.conversationId &&
+            tasks.any { it.matches(work) }
+
+    private fun start(work: Work) {
         val prefs = preferences ?: return
-        if (!prefs.tracksWork()) return
-        val run = item.run
+        if (released || !prefs.tracksWork()) return
+        val run = work.run
         if (run.finished || run.parentRunId != null) return
         tasks.removeAll { it.run.conversationId == run.conversationId }
-        if (tasks.size >= 12) tasks.removeAt(0)
-        tasks.add(Work(run, item.hasText && prefs.text == ChatCompanion.Expressive))
+        if (tasks.size >= 12) {
+            val lowest = tasks.minBy { it.priority }
+            if (lowest.priority > work.priority) return
+            tasks.remove(lowest)
+        }
+        tasks.add(work)
+    }
+
+    internal fun displayed(
+        work: Work,
+        at: Long = System.currentTimeMillis(),
+    ) {
+        val index = tasks.indexOf(work)
+        if (work.ended == null || work.shownAt != null || work.expired(at)) return
+        if (index >= 0) tasks[index] = work.copy(shownAt = at)
     }
 
     internal fun observe(
@@ -191,12 +282,23 @@ class CompanionController(
             if (visible && !before.completionSeen) tasks[index] = before.copy(completionSeen = true)
             return
         }
-        val ended = System.currentTimeMillis().takeIf { run.finished }
-        tasks[index] = before.copy(run = run, ended = ended, tool = tool, completionSeen = visible && run.finished)
+        val observedAt = System.currentTimeMillis()
+        tasks[index] =
+            before.copy(
+                run = run,
+                ended = observedAt.takeIf { run.finished },
+                tool = tool,
+                completionSeen = visible && run.finished,
+                activeSince = if (before.run.needsInput) observedAt else before.activeSince,
+            )
     }
 
     internal fun dismiss(work: Work) {
         tasks.removeAll { it.run.id == work.run.id }
+    }
+
+    fun forgetConversation(id: String) {
+        tasks.removeAll { it.run.conversationId == id }
     }
 
     private suspend fun refresh(work: Work) {
@@ -209,7 +311,7 @@ class CompanionController(
         var lastPoll = 0L
         while (tasks.isNotEmpty()) {
             now = System.currentTimeMillis()
-            tasks.removeAll { now - (it.ended ?: it.started) > if (it.ended != null) 6500 else 3600000 }
+            tasks.removeAll { it.expired(now) }
             val pending = tasks.filter { it.ended == null && it.run.conversationId !in conversations }
             if (now - lastPoll >= 4000 && preferences?.background != BackgroundCompanion.Off) {
                 lastPoll = now
@@ -266,15 +368,7 @@ fun CompanionConversation(
     val work = controller.tasks.firstOrNull { it.run.conversationId == id } ?: return
     val current = runs.firstOrNull { it.id == work.run.id } ?: return
     LaunchedEffect(controller, current, active, approval, tool) {
-        val run =
-            if (approval &&
-                active == current.id &&
-                !current.finished
-            ) {
-                current.copy(status = RunStatus.WAITING_FOR_APPROVAL)
-            } else {
-                current
-            }
+        val run = current.withPendingApproval(approval && active == current.id)
         controller.observe(run, tool && active == current.id)
     }
 }

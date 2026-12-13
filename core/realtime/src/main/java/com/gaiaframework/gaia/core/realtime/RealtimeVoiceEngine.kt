@@ -107,7 +107,12 @@ class RealtimeVoiceEngine
             requested = sessionConfiguration
             translationAudio.clear()
             releaseTransport(closeSocket = true)
-            mutableState.value = VoiceSessionState(connection = VoiceConnectionState.CONNECTING, mode = requested.mode)
+            mutableState.value =
+                VoiceSessionState(
+                    connection = VoiceConnectionState.CONNECTING,
+                    mode = requested.mode,
+                    conversationId = requested.conversationId,
+                )
             connect(generation)
         }
 

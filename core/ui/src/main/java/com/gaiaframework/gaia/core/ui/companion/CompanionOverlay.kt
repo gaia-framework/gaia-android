@@ -26,14 +26,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.gaiaframework.gaia.core.model.BackgroundCompanion
 import com.gaiaframework.gaia.core.model.CompanionPreferences
+import com.gaiaframework.gaia.core.model.RunExecutionPause
 import com.gaiaframework.gaia.core.model.RunStatus
 import com.gaiaframework.gaia.core.model.VoiceSessionState
 
@@ -64,11 +69,15 @@ private fun TaskOverlay(
     if (!prefs.enabled || prefs.background == BackgroundCompanion.Off) return
     if (WindowInsets.ime.getBottom(LocalDensity.current) > 0) return
     val work = controller.backgroundWork(prefs) ?: return
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner, work.run.id, work.ended) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { controller.displayed(work) }
+    }
     BackgroundTask(work, prefs, placement, { openChat(work.run.conversationId) }, { controller.dismiss(work) })
 }
 
-private fun CompanionController.backgroundWork(prefs: CompanionPreferences) =
-    tasks.lastOrNull { it.run.conversationId !in conversations && it.background(prefs.background, now) }
+internal fun CompanionController.backgroundWork(prefs: CompanionPreferences) =
+    tasks.filter { it.run.conversationId !in conversations && it.background(prefs.background, now) }.maxByOrNull { it.priority }
 
 @Composable
 private fun CallOverlay(
@@ -136,6 +145,20 @@ internal fun CompactCall(
     }
 }
 
+private fun taskTitle(work: Work): String {
+    val pause = RunExecutionPause.from(work.run.status, work.run.statusDetail)
+    return when {
+        work.run.status == RunStatus.COMPLETED -> "Response ready"
+        work.run.status == RunStatus.CANCELLED -> "Task cancelled"
+        work.run.status == RunStatus.FAILED -> "Task failed"
+        work.run.approval -> "Waiting for approval"
+        pause != null -> pause.label
+        work.run.statusDetail == "waiting_for_voice_context" -> "Your reply is needed"
+        work.run.statusDetail == "cancelling" -> "Cancelling"
+        else -> "Working on your request"
+    }
+}
+
 @Composable
 internal fun BackgroundTask(
     work: Work,
@@ -144,15 +167,6 @@ internal fun BackgroundTask(
     open: () -> Unit,
     dismiss: () -> Unit,
 ) {
-    val title =
-        when {
-            work.run.approval -> "Waiting for approval"
-            work.run.statusDetail == "waiting_for_voice_context" -> "Your reply is needed"
-            work.run.status == RunStatus.COMPLETED -> "Response ready"
-            work.run.status == RunStatus.CANCELLED -> "Task cancelled"
-            work.run.status == RunStatus.FAILED -> "Task failed"
-            else -> "Working on your request"
-        }
     Surface(
         onClick = open,
         modifier = modifier,
@@ -166,7 +180,7 @@ internal fun BackgroundTask(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val phase =
-                if (work.run.approval) {
+                if (work.run.needsInput) {
                     "attend"
                 } else if (work.run.finished) {
                     "idle"
@@ -176,7 +190,7 @@ internal fun BackgroundTask(
             val pose = Performance(phase, completed = work.run.status == RunStatus.COMPLETED)
             CompanionAvatar(prefs, pose, Modifier.size(62.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.labelLarge)
+                Text(taskTitle(work), style = MaterialTheme.typography.labelLarge)
                 Text("Open chat", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
             IconButton(onClick = dismiss) { Icon(Icons.Rounded.Close, "Dismiss task update") }

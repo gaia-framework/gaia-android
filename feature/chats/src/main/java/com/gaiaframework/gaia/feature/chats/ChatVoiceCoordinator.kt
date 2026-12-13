@@ -114,9 +114,6 @@ class ChatVoiceCoordinator
             action: ChatsAction,
             state: ChatsUiState,
         ) {
-            val voice = sessions.state.value
-            val belongs = voice.conversationId != null && voice.conversationId == state.selectedConversationId
-            val running = voice.connection !in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
             val leaving = action.leavesVoice(state)
 
             if (leaving || action is ChatsAction.StartInlineVoice) {
@@ -125,11 +122,22 @@ class ChatVoiceCoordinator
             }
 
             if (leaving) calls.clear()
-            if (leaving && belongs && running) leaveConversation(action)
+            if (leaving || action == ChatsAction.ConfirmDelete) leaveConversation(action, state)
         }
 
-        private fun leaveConversation(action: ChatsAction) {
-            if (action == ChatsAction.ConfirmDelete || sessions.navigation?.retain(sessions.state.value) != true) sessions.stop()
+        private fun leaveConversation(
+            action: ChatsAction,
+            state: ChatsUiState,
+        ) {
+            val voice = sessions.state.value
+            if (voice.connection in ENDED) return
+            if (voice.conversationId == null) return
+            if (action == ChatsAction.ConfirmDelete) {
+                // A minimized call can belong to a different conversation than the selected pane.
+                if (voice.conversationId == state.deleteCandidate?.id) sessions.stop()
+            } else if (voice.conversationId == state.selectedConversationId && sessions.navigation?.retain(voice) != true) {
+                sessions.stop()
+            }
         }
 
         private companion object {

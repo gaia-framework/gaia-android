@@ -152,7 +152,10 @@ and personalization start off. The settings preview plays locally.
 - Tap **AI Companion** during a call. Leave the voice page to use the compact
   in-app controls. The call continues through the existing microphone service.
   Open the call again to return to full controls. The overlay yields to the
-  keyboard. Translation is a separate experience.
+  keyboard. Deleting the conversation that owns a minimized Live call ends
+  capture, even when another chat is selected. If you delete that conversation
+  on another device, Android stops capture when the deletion event arrives.
+  Deleting a different chat leaves the call connected. Translation is a separate experience.
 - Live calls can request AI reactions through the authenticated GAIA voice
   session. A new user turn can include up to four recent lines of up to 480
   UTF-16 code units each. Turning on the animated companion excludes earlier
@@ -160,13 +163,20 @@ and personalization start off. The settings preview plays locally.
   same window of eligible input. A playback interruption stops the current
   gesture even before the next caption arrives. Other voice transports use
   audio levels and call state only. The companion never starts a microphone
-  session.
+  session. LiveKit and LiveKit Cloud use the assistant track's existing
+  playback statistics for the speaking pose. This adds no audio stream.
 - Text **Activity** shows progress. **Expressive** can also ask the server for
   reactions to new text runs. Task requests identify the existing run without
-  uploading chat text again. Personalization is optional. Animated Live and
+  uploading chat text again. Expressive must be enabled with motion at Send,
+  when the run starts and when the request goes out. Changing the text,
+  motion or personalization preference does not authorize earlier messages.
+  Personalization is optional. Animated Live and
   Expressive interactions can incur additional model usage.
 - **Important** shows approval requests and results while using other pages.
-  **All** also shows ongoing work. Dismissing a card never cancels its task.
+  **All** also shows ongoing work. Approval requests and pauses take priority
+  over ordinary work. Results hidden by the keyboard or a call can wait up
+  to two hours for a free slot. The brief display timer starts when the
+  result appears. Dismissing a card never cancels its task.
   Opening the conversation removes its floating card. Completions already
   shown in the conversation stay there when you leave the page.
   These updates follow work started in the current signed-in session.

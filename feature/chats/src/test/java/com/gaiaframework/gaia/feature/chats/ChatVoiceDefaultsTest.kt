@@ -4,6 +4,7 @@ import com.gaiaframework.gaia.core.domain.features.RealtimeRepository
 import com.gaiaframework.gaia.core.domain.voice.VoiceNavigation
 import com.gaiaframework.gaia.core.domain.voice.VoiceRepository
 import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
+import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.RealtimeProvider
 import com.gaiaframework.gaia.core.model.RealtimeVoice
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
@@ -51,6 +52,27 @@ class ChatVoiceDefaultsTest {
         verify(exactly = 2) { sessions.start(match { !it.supportsSubagents }) }
         sessions.startInlineVoice(state, true)
         verify(exactly = 1) { sessions.start(match { it.supportsSubagents }) }
+    }
+
+    @Test fun deletingOnlyTheMinimizedCallOwnerStopsCapture() {
+        val sessions = mockk<VoiceSessions>(relaxed = true)
+        val voice = MutableStateFlow(VoiceSessionState(connection = VoiceConnectionState.ACTIVE, conversationId = "owner"))
+        every { sessions.state } returns voice
+        every { sessions.navigation } returns VoiceNavigation().apply { minimizedControlsAvailable = true }
+        val coordinator = ChatVoiceCoordinator(sessions)
+
+        fun delete(candidate: String) {
+            val chat = mockk<ConversationSummary>()
+            every { chat.id } returns candidate
+            coordinator.beforeNavigation(ChatsAction.ConfirmDelete, ChatsUiState(selectedConversationId = "other", deleteCandidate = chat))
+        }
+        delete("other")
+        verify(exactly = 0) { sessions.stop() }
+        delete("owner")
+        verify(exactly = 1) { sessions.stop() }
+        voice.value = voice.value.copy(connection = VoiceConnectionState.IDLE)
+        delete("owner")
+        verify(exactly = 1) { sessions.stop() }
     }
 
     @Test fun inheritedSettingsReachTheAdvertisedModelAndItsVoiceWhenStartingInline() =
