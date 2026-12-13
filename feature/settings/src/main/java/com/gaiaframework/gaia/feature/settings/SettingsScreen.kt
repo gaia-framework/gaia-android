@@ -41,6 +41,8 @@ import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.designsystem.GaiaIconTile
 import com.gaiaframework.gaia.core.domain.notifications.PushRegistrationStatus
 import com.gaiaframework.gaia.core.model.AppSettings
+import com.gaiaframework.gaia.core.model.SystemAvailability
+import com.gaiaframework.gaia.core.ui.companion.CompanionSettings
 
 @Composable
 fun SettingsScreen(
@@ -69,6 +71,7 @@ fun SettingsContent(
             if (state.isLoading) {
                 CircularProgressIndicator()
             } else {
+                CompanionSettings()
                 SettingsSections(state, onAction)
                 onOpenIdentity?.let { OutlinedButton(onClick = it) { Text("GAIA identity") } }
             }
@@ -179,6 +182,14 @@ private fun NotificationSettings(
     }
 }
 
+private fun SystemAvailability.summaryResource(): Int =
+    when (this) {
+        SystemAvailability.READY -> R.string.gaia_settings_status_ready
+        SystemAvailability.NOT_READY -> R.string.gaia_settings_status_not_ready
+        SystemAvailability.REACHABLE -> R.string.gaia_settings_status_reachable
+        SystemAvailability.UNVERIFIED -> R.string.gaia_settings_status_unverified
+    }
+
 @Composable
 private fun SystemStatus(
     state: SettingsUiState,
@@ -192,9 +203,11 @@ private fun SystemStatus(
             state.isCheckingStatus -> Text(stringResource(R.string.gaia_settings_checking_gaia))
             state.statusError != null -> Text(state.statusError, color = MaterialTheme.colorScheme.error)
             status != null -> {
-                Text(if (status.reachable) "GAIA is available" else "GAIA returned HTTP ${status.httpStatus}")
+                Text(stringResource(status.availability.summaryResource()), style = MaterialTheme.typography.titleSmall)
+                if (status.httpStatus !in 200..299) {
+                    Text(stringResource(R.string.gaia_settings_status_http, status.httpStatus), style = MaterialTheme.typography.bodySmall)
+                }
                 status.version?.let { Text(stringResource(R.string.gaia_settings_version_value, it)) }
-                status.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Text(stringResource(R.string.gaia_settings_latency_ms, status.latencyMillis), style = MaterialTheme.typography.bodySmall)
             }
         }

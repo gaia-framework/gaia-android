@@ -27,6 +27,21 @@ class RunStatusPresentationTest {
         assertEquals(0L, run.elapsedSeconds(Instant.parse(started).toEpochMilli() - 1000))
     }
 
+    @Test fun `companion replaces the status on the same row even before run history arrives`() {
+        val state = ChatsUiState(selectedConversationId = "chat", messages = listOf(message("answer", RunContent("text", text = "Hi"))))
+        val rows = state.timeline()
+        val completed = run.copy(status = RunStatus.COMPLETED)
+        assertEquals(mapOf("answer" to run), state.statusAnchors(rows, run).rows)
+        val saved = state.copy(showRunStatusAndDuration = true, runs = listOf(completed))
+        assertEquals(mapOf("answer" to completed), saved.statusAnchors(rows, run).rows)
+        assertEquals(saved.statusAnchors(rows, run), saved.statusAnchors(rows, null))
+        val hidden = saved.copy(showRunStatusAndDuration = false)
+        assertEquals(mapOf("answer" to run), hidden.statusAnchors(rows, run).rows)
+        assertTrue(hidden.statusAnchors(rows, null).rows.isEmpty())
+        assertTrue(hidden.statusAnchors(rows, run.copy(conversationId = "other")).rows.isEmpty())
+        assertEquals(listOf(run), hidden.statusAnchors(emptyList(), run).unanchored)
+    }
+
     @Test fun `missing or invalid server timestamps never invent local duration`() {
         assertNull(run.copy(createdAt = null).elapsedSeconds(123))
         assertNull(run.copy(createdAt = "bad").elapsedSeconds(123))

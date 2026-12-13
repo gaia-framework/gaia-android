@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.core.domain.chat
 import com.gaiaframework.gaia.core.model.ChatUploadProgress
 import com.gaiaframework.gaia.core.model.ChatUploadReceipt
 import com.gaiaframework.gaia.core.model.ChatUploadSource
+import com.gaiaframework.gaia.core.model.CompanionRun
 import com.gaiaframework.gaia.core.model.NewRun
 import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunEvent
@@ -29,6 +30,10 @@ interface ChatMediaUploads {
 }
 
 interface RunRepository : ChatMediaUploads {
+    /** Ephemeral, non-replayed starts. No message or attachment data crosses this boundary. */
+    val started: Flow<CompanionRun>
+        get() = kotlinx.coroutines.flow.emptyFlow()
+
     suspend fun create(request: NewRun): Run
 
     suspend fun run(id: String): Run

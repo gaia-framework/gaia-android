@@ -56,6 +56,11 @@
     <string name="gaia_settings_default_instructions">Default instructions</string>
     <string name="gaia_settings_notification_requirements">Android notification permission and server delivery are also required.</string>
     <string name="gaia_settings_checking_gaia">Checking GAIA…</string>
+    <string name="gaia_settings_status_ready">GAIA is available</string>
+    <string name="gaia_settings_status_not_ready">GAIA is temporarily unavailable</string>
+    <string name="gaia_settings_status_reachable">Server reachable. Readiness unknown.</string>
+    <string name="gaia_settings_status_unverified">Could not verify GAIA availability</string>
+    <string name="gaia_settings_status_http">HTTP %1$d</string>
     <string name="gaia_settings_check_again">Check again</string>
     <string name="gaia_settings_theme_follows_android_system_settings">Theme: follows Android system settings</string>
     <string name="gaia_settings_saving">Saving…</string>

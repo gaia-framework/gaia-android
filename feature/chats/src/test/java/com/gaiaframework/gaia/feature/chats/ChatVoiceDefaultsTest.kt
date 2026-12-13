@@ -1,10 +1,12 @@
 package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.domain.features.RealtimeRepository
+import com.gaiaframework.gaia.core.domain.voice.VoiceNavigation
 import com.gaiaframework.gaia.core.domain.voice.VoiceRepository
 import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
 import com.gaiaframework.gaia.core.model.RealtimeProvider
 import com.gaiaframework.gaia.core.model.RealtimeVoice
+import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.testing.MainDispatcherRule
@@ -24,6 +26,20 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatVoiceDefaultsTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
+
+    @Test fun navigationRequiresRetainedCallControls() {
+        val sessions = mockk<VoiceSessions>(relaxed = true)
+        val navigation = VoiceNavigation()
+        val state = ChatsUiState(selectedConversationId = "chat")
+        val session = VoiceSessionState(connection = VoiceConnectionState.ACTIVE, conversationId = "chat")
+        every { sessions.state } returns MutableStateFlow(session)
+        every { sessions.navigation } returns navigation
+        val coordinator = ChatVoiceCoordinator(sessions)
+        coordinator.beforeNavigation(ChatsAction.BackToList, state)
+        navigation.minimizedControlsAvailable = true
+        coordinator.beforeNavigation(ChatsAction.BackToList, state)
+        verify(exactly = 1) { sessions.stop() }
+    }
 
     @Test fun inlineSubagentCapabilityDefaultsOffAndUsesTheReviewedStartConfiguration() {
         val sessions = mockk<VoiceSessions>(relaxed = true)

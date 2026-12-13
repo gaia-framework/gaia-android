@@ -55,7 +55,6 @@ import com.gaiaframework.gaia.core.designsystem.GaiaMark
 import com.gaiaframework.gaia.core.model.Assistant
 import com.gaiaframework.gaia.core.model.ImageToolPolicy
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
-import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.ui.ChatTimelinePosition
 import com.gaiaframework.gaia.core.ui.ChatTimelineViewport
 import com.gaiaframework.gaia.core.ui.GaiaChoice
@@ -68,7 +67,8 @@ import com.gaiaframework.gaia.core.ui.LocalOpenToolSettings
 import com.gaiaframework.gaia.core.ui.MessageInputActions
 import com.gaiaframework.gaia.core.ui.ReasoningDetails
 import com.gaiaframework.gaia.core.ui.SavedImageCard
-import com.gaiaframework.gaia.core.ui.voice.LiveVoicePanel
+import com.gaiaframework.gaia.core.ui.companion.CompanionConversation
+import com.gaiaframework.gaia.core.ui.companion.activeCompanionRun
 
 @Composable
 @Suppress("LongParameterList") // Link and desktop navigation stay separate from chat actions owned by the ViewModel.
@@ -87,18 +87,7 @@ internal fun ConversationDetailPane(
     var showVoiceConfiguration by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
         ChatDetailHeader(state, voice, { showVoiceConfiguration = true }, { showConfiguration = true }, onAction)
-        if (voiceSession.live && voiceSession.conversationId == state.selectedConversationId) {
-            LiveVoicePanel(
-                voiceSession,
-                voice.review,
-                voice.onControl,
-                voice.onReview,
-                Modifier.fillMaxWidth().heightIn(max = 320.dp).padding(10.dp),
-                scrollContent = true,
-            )
-        } else if (voiceSession.connection != VoiceConnectionState.IDLE) {
-            InlineVoicePanel(voiceSession)
-        }
+        ConversationVoice(voice, state)
         HorizontalDivider()
         val acceptedVoiceParents =
             voice.review.subagents
@@ -178,19 +167,6 @@ fun InlineVoiceConfiguration(
 }
 
 @Composable
-private fun InlineVoicePanel(session: VoiceSessionState) {
-    GaiaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
-        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                stringResource(R.string.gaia_chats_inline_voice_value, session.connection.name.lowercase()),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            if (session.transcript.isNotBlank()) Text(session.transcript, style = MaterialTheme.typography.bodySmall, maxLines = 3)
-        }
-    }
-}
-
-@Composable
 fun ConversationTimeline(
     state: ChatsUiState,
     latestRequest: Int,
@@ -198,6 +174,14 @@ fun ConversationTimeline(
     onAction: (ChatsAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    CompanionConversation(
+        state.selectedConversationId,
+        state.runs,
+        state.activeRunId,
+        state.pendingApproval != null,
+        state.streamedContent.any { it.type == "tool_invocation" },
+    )
+    val companionRun = activeCompanionRun(state.selectedConversationId)
     val rows = state.timeline()
     val citedIndex = rows.citedIndex(state.sourceMessageId)
     ChatTimelineViewport(
@@ -211,7 +195,7 @@ fun ConversationTimeline(
             item { NewChatIntro(state) }
         }
 
-        messageItems(state, rows, onOpenLink, onAction)
+        messageItems(state, rows, state.statusAnchors(rows, companionRun), onOpenLink, onAction)
         missingCitation(state, citedIndex)
 
         val unanchored = state.unanchoredSubagentParents()
@@ -233,11 +217,10 @@ fun ConversationTimeline(
 private fun LazyListScope.messageItems(
     state: ChatsUiState,
     rows: List<ChatTimelineRow>,
+    anchors: RunStatusAnchors,
     onOpenLink: (String) -> Unit,
     onAction: (ChatsAction) -> Unit,
 ) {
-    val anchors =
-        if (state.showRunStatusAndDuration) runStatusAnchors(rows, state.runs, state) else RunStatusAnchors(emptyMap(), emptyList())
     items(rows.size, key = { rows[it].key }) { index ->
         val run = anchors.rows[rows[index].key]
         Column(Modifier.padding(top = if (run == null) 4.dp else 0.dp)) {
@@ -245,7 +228,6 @@ private fun LazyListScope.messageItems(
             run?.let {
                 RunStatusRow(
                     it,
-                    Modifier.padding(start = 14.dp),
                     approval = state.pendingApproval != null && it.id == state.activeRunId,
                     reconnecting = state.runReconnecting && it.id == state.activeRunId,
                 )
@@ -257,7 +239,6 @@ private fun LazyListScope.messageItems(
         item(key = "run-status:${run.id}") {
             RunStatusRow(
                 run,
-                Modifier.padding(start = 14.dp),
                 approval = state.pendingApproval != null && run.id == state.activeRunId,
                 reconnecting = state.runReconnecting && run.id == state.activeRunId,
             )

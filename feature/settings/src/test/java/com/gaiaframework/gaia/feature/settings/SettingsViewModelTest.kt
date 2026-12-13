@@ -14,6 +14,7 @@ import com.gaiaframework.gaia.core.model.CatalogModel
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
 import com.gaiaframework.gaia.core.model.ImageCatalog
 import com.gaiaframework.gaia.core.model.SpeechVoice
+import com.gaiaframework.gaia.core.model.SystemAvailability
 import com.gaiaframework.gaia.core.model.SystemStatus
 import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.testing.MainDispatcherRule
@@ -322,7 +323,7 @@ class SettingsViewModelTest {
     fun `failed status check clears stale status and exposes safe error`() =
         runTest(mainDispatcherRule.dispatcher) {
             io.mockk.every { repository.settings } returns MutableStateFlow(AppSettings())
-            coEvery { statusRepository.check() } throws IllegalStateException("offline")
+            coEvery { statusRepository.check() } throws IllegalStateException("<html>Gateway error</html>")
             val viewModel =
                 SettingsViewModel(
                     repository,
@@ -334,7 +335,7 @@ class SettingsViewModelTest {
             advanceUntilIdle()
 
             assertNull(viewModel.state.value.systemStatus)
-            assertEquals("offline", viewModel.state.value.statusError)
+            assertEquals("Unable to reach GAIA. Check your connection and try again.", viewModel.state.value.statusError)
             assertFalse(viewModel.state.value.isCheckingStatus)
         }
 
@@ -357,10 +358,8 @@ class SettingsViewModelTest {
                 )
             advanceUntilIdle()
             assertTrue(viewModel.state.value.imageCatalog.discoveryFailed)
-            assertTrue(
-                viewModel.state.value.systemStatus
-                    ?.reachable == true,
-            )
+            val status = viewModel.state.value.systemStatus
+            assertEquals(SystemAvailability.READY, status?.availability)
             assertNull(viewModel.state.value.message)
             val edited = settings.value.copy(model = "model-two")
             settings.value = edited
@@ -470,10 +469,9 @@ class SettingsViewModelTest {
 
     private fun systemStatus() =
         SystemStatus(
-            reachable = true,
+            availability = SystemAvailability.READY,
             httpStatus = 200,
             version = "1",
-            detail = null,
             latencyMillis = 5,
             checkedAtEpochMillis = 1,
         )

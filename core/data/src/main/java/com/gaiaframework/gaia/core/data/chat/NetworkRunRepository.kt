@@ -4,6 +4,7 @@ import com.gaiaframework.gaia.core.domain.chat.ChatMediaUploads
 import com.gaiaframework.gaia.core.domain.chat.RunRecoveryScheduler
 import com.gaiaframework.gaia.core.domain.chat.RunRecoveryStore
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
+import com.gaiaframework.gaia.core.model.CompanionRun
 import com.gaiaframework.gaia.core.model.MessageWebSources
 import com.gaiaframework.gaia.core.model.NewRun
 import com.gaiaframework.gaia.core.model.PendingRunApproval
@@ -47,6 +48,7 @@ class NetworkRunRepository
         recoveryScheduler: RunRecoveryScheduler,
     ) : RunRepository,
         ChatMediaUploads by NetworkChatMediaUploads(api) {
+        override val started = kotlinx.coroutines.flow.MutableSharedFlow<CompanionRun>(extraBufferCapacity = 8)
         private val pendingRecovery = PendingRunRecovery(recoveryStore, recoveryScheduler)
 
         override suspend fun create(request: NewRun): Run {
@@ -92,7 +94,7 @@ class NetworkRunRepository
                 response.status.toRunStatus(),
                 triggerMessageId = response.triggerMessageId,
                 triggerEditMaskMediaId = selection?.maskMediaId,
-            )
+            ).also { started.tryEmit(CompanionRun(it, request.content.any { part -> !part.text.isNullOrBlank() })) }
         }
 
         override suspend fun run(id: String): Run = api.run(id).toModel()

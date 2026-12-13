@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 internal class LiveCommunicationsCapture(
     private val scope: CoroutineScope,
-    private val onCapture: (ByteArray) -> Boolean,
+    private val onCapture: suspend (ByteArray) -> Boolean,
     private val onFailure: (String) -> Unit,
     private val onLevel: (Float) -> Unit,
 ) {
@@ -62,7 +62,7 @@ internal class LiveCommunicationsCapture(
                         while (isActive && expected == generation.get()) read(input, buffer, expected)
                     }.onFailure {
                         if (it is CancellationException) throw it
-                        if (expected == generation.get()) onFailure("Microphone capture failed.")
+                        if (expected == generation.get()) onFailure(captureFailure(it))
                     }
                 } finally {
                     buffer.fill(0)
@@ -70,7 +70,7 @@ internal class LiveCommunicationsCapture(
             }
     }
 
-    private fun read(
+    private suspend fun read(
         input: AudioRecord,
         buffer: ByteArray,
         expected: Long,
@@ -86,7 +86,7 @@ internal class LiveCommunicationsCapture(
         val pcm = if (suppress) ByteArray(count) else buffer.copyOf(count)
         onLevel(if (suppress) 0f else pcm16Level(pcm, count))
 
-        check(onCapture(pcm)) { "Voice connection could not keep up with the microphone." }
+        if (!onCapture(pcm)) throw MicrophoneSendFailure()
     }
 
     fun setMuted(value: Boolean) {
@@ -108,6 +108,15 @@ internal class LiveCommunicationsCapture(
         noise?.release()
         noise = null
     }
+
+    private fun captureFailure(error: Throwable): String =
+        if (error is MicrophoneSendFailure) {
+            "Voice connection could not keep up with the microphone."
+        } else {
+            "Microphone capture failed."
+        }
+
+    private class MicrophoneSendFailure : Exception()
 
     private companion object {
         const val RATE = 24_000

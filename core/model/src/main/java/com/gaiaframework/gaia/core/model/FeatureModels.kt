@@ -508,11 +508,17 @@ data class AppSettings(
     val providerStreamingEnabled: Boolean = true,
 )
 
+enum class SystemAvailability {
+    READY,
+    NOT_READY,
+    REACHABLE,
+    UNVERIFIED,
+}
+
 data class SystemStatus(
-    val reachable: Boolean,
+    val availability: SystemAvailability,
     val httpStatus: Int,
     val version: String?,
-    val detail: String?,
     val latencyMillis: Long,
     val checkedAtEpochMillis: Long,
 )

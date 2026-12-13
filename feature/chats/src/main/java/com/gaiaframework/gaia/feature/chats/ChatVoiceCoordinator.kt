@@ -125,7 +125,11 @@ class ChatVoiceCoordinator
             }
 
             if (leaving) calls.clear()
-            if (leaving && belongs && running) sessions.stop()
+            if (leaving && belongs && running) leaveConversation(action)
+        }
+
+        private fun leaveConversation(action: ChatsAction) {
+            if (action == ChatsAction.ConfirmDelete || sessions.navigation?.retain(sessions.state.value) != true) sessions.stop()
         }
 
         private companion object {

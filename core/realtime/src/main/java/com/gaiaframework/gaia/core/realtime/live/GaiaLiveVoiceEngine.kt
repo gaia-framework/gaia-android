@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -113,11 +114,19 @@ class GaiaLiveVoiceEngine
         private val startup = LiveVoiceStartupDeadline(scope)
         private var reporting: Job? = null
         private var readModels: Job? = null
-        private var receivedAudio = -1L
-        private var discardedAudio = 0L
         private var callStarted = 0L
+        private val audioSender =
+            LiveAudioSender(
+                writeGate = writeGate,
+                active = { wanted && protocol.mediaGeneration == 0 && state.value.connection == VoiceConnectionState.ACTIVE },
+                socket = { socket },
+                encode = { bytes ->
+                    if (state.value.muted) bytes.fill(0)
+                    protocol.audio(bytes).toByteString()
+                },
+            )
         private val audio =
-            mediaFactory.pcm.create(scope, ::sendAudio, ::fail) { input, output ->
+            mediaFactory.pcm.create(scope, audioSender::send, ::fail) { input, output ->
                 mutableState.update {
                     it.copy(
                         inputLevel = input.takeUnless { level -> level < 0 } ?: it.inputLevel,
@@ -125,6 +134,8 @@ class GaiaLiveVoiceEngine
                     )
                 }
             }
+
+        private val playback = LivePlaybackAdmission(writeGate, audio::tryPlay, ::fail, { audio.position().queuedSamples })
 
         init {
             scope.launch {
@@ -201,8 +212,7 @@ class GaiaLiveVoiceEngine
                 val expectedConnection = ++connection
                 protocol = LiveVoiceProtocol(json)
                 room.stop()
-                receivedAudio = -1
-                discardedAudio = 0
+                playback.reset()
                 mutableState.update {
                     it.copy(
                         connection = VoiceConnectionState.CONNECTING,
@@ -286,15 +296,26 @@ class GaiaLiveVoiceEngine
                 if (!current(expectedCall, expectedConnection, allowClosing = true)) return
 
                 val envelope = LiveVoiceEnvelope.decode(json, text)
-                synchronized(writeGate) {
-                    if (!current(expectedCall, expectedConnection, allowClosing = true)) return
-                    if (authorization?.consume(envelope.root) == true) return
-                    runCatching {
-                        protocol.accept(envelope)?.let { handle(it) }
-                    }.onFailure { error ->
-                        fail(error.message ?: "Invalid Live event.")
+                val pending =
+                    synchronized(writeGate) {
+                        if (!current(expectedCall, expectedConnection, allowClosing = true)) return
+                        if (authorization?.consume(envelope.root) == true) return
+                        runCatching {
+                            val event = protocol.accept(envelope) ?: return
+                            if (event.type == "voice.audio.delta" && wanted) {
+                                playback.receiveAudio(event.payload, state.value.outputMuted)
+                            } else {
+                                handle(event)
+                                null
+                            }
+                        }.onFailure { error ->
+                            fail(error.message ?: "Invalid Live event.")
+                        }.getOrNull()
                     }
-                }
+
+                // OkHttp serializes this callback on its reader thread. Backpressure only that
+                // reader, outside both locks, so no unbounded packet queue or reordering is possible.
+                if (pending != null) runBlocking { playback.await(pending) }
             }
 
             override fun onMessage(
@@ -312,7 +333,7 @@ class GaiaLiveVoiceEngine
                 try {
                     synchronized(writeGate) {
                         if (current(expectedCall, expectedConnection)) {
-                            audio.stop()
+                            clearPlayback(stop = true)
                             room.stop()
                             reporting?.cancel()
                             startup.cancel()
@@ -392,7 +413,7 @@ class GaiaLiveVoiceEngine
             mapOf(
                 "voice.command.accepted" to { pendingCommands.remove(it.commandId)?.complete(Unit) },
                 "voice.session.media" to { event ->
-                    audio.stop()
+                    clearPlayback(stop = true)
                     val expectedCall = call
                     val expectedConnection = connection
                     val mediaGeneration = protocol.mediaGeneration
@@ -465,20 +486,10 @@ class GaiaLiveVoiceEngine
                         startReporting(call, connection)
                         startReadModels(call)
                     },
-                "voice.audio.delta" to
-
-                    fun(event: LiveVoiceEvent) {
-                        val payload = event.payload
-                        val sequence = (payload["audioSequence"] as? JsonPrimitive)?.longOrNull ?: error("Missing audio sequence.")
-
-                        if (sequence <= receivedAudio) return
-                        receivedAudio = sequence
-
-                        val pcm = Base64.getDecoder().decode(payload.string("audio") ?: error("Missing PCM."))
-
-                        if (state.value.outputMuted || !wanted) discardedAudio += pcm.size / 2 else audio.play(pcm)
-                    },
-                "voice.playback.clear" to { audio.clearPlayback() },
+                "voice.playback.clear" to { event ->
+                    clearPlayback()
+                    mutableState.update { projection.apply(event, it) }
+                },
                 "voice.error" to
 
                     fun(event: LiveVoiceEvent) {
@@ -502,6 +513,11 @@ class GaiaLiveVoiceEngine
                     }
                 },
             )
+        }
+
+        private fun clearPlayback(stop: Boolean = false) {
+            playback.clear()
+            if (stop) audio.stop() else audio.clearPlayback()
         }
 
         private fun handle(event: LiveVoiceEvent) {
@@ -528,6 +544,7 @@ class GaiaLiveVoiceEngine
 
         fun setMuted(muted: Boolean): Unit =
             synchronized(writeGate) {
+                if (muted) audioSender.markMuted()
                 audio.setMuted(muted)
                 room.controls(muted, state.value.outputMuted)
                 mutableState.update { it.copy(muted = muted) }
@@ -537,7 +554,7 @@ class GaiaLiveVoiceEngine
         fun setOutputMuted(muted: Boolean): Unit =
             synchronized(writeGate) {
                 mutableState.update { it.copy(outputMuted = muted) }
-                if (muted) audio.clearPlayback()
+                if (muted) clearPlayback()
                 room.controls(state.value.muted, muted)
                 send(
                     "voice.output.control",
@@ -625,7 +642,7 @@ class GaiaLiveVoiceEngine
                 startup.cancel()
                 reporting?.cancel()
                 audio.setMuted(true)
-                audio.stop()
+                clearPlayback(stop = true)
                 room.stop()
                 pendingCommands.values.forEach { it.completeExceptionally(IllegalStateException("Call ended before input confirmation.")) }
                 pendingCommands.clear()
@@ -654,22 +671,6 @@ class GaiaLiveVoiceEngine
                 }
             }
 
-        private fun sendAudio(bytes: ByteArray): Boolean =
-            synchronized(writeGate) {
-                if (!wanted ||
-                    protocol.mediaGeneration > 0 ||
-                    state.value.connection != VoiceConnectionState.ACTIVE
-                ) {
-                    return@synchronized true
-                }
-
-                val current = socket ?: return@synchronized false
-
-                if (current.queueSize() > MAXIMUM_SEND_QUEUE) return@synchronized false
-                if (state.value.muted) bytes.fill(0)
-                current.send(protocol.audio(bytes).toByteString())
-            }
-
         private fun send(
             type: String,
             payload: JsonObject,
@@ -680,18 +681,20 @@ class GaiaLiveVoiceEngine
             }
 
         private fun reportPlayback() {
-            if (receivedAudio < 0) return
+            synchronized(writeGate) {
+                if (playback.receivedSequence < 0) return
 
-            val position = audio.position()
-            send(
-                "voice.playback.report",
-                buildJsonObject {
-                    put("receivedSequence", receivedAudio)
-                    put("playedSamples", position.playedSamples)
-                    put("queuedSamples", position.queuedSamples)
-                    put("discardedSamples", position.discardedSamples + discardedAudio)
-                },
-            )
+                val position = audio.position()
+                send(
+                    "voice.playback.report",
+                    buildJsonObject {
+                        put("receivedSequence", playback.receivedSequence)
+                        put("playedSamples", position.playedSamples)
+                        put("queuedSamples", position.queuedSamples)
+                        put("discardedSamples", position.discardedSamples + playback.discardedSamples)
+                    },
+                )
+            }
         }
 
         private fun startReporting(
@@ -720,28 +723,27 @@ class GaiaLiveVoiceEngine
             if (readModels?.isActive == true) return
             readModels =
                 scope.launch {
-                    while (isActive) {
-                        val id = state.value.sessionId
+                    SavedVoiceRefresh().poll(current = { call == expectedCall }, active = { wanted }) {
+                        val id = state.value.sessionId ?: return@poll Result.success(null)
                         val expectedProtocol = protocol
                         runCatching {
-                            if (id != null) {
-                                val saved = contextLoader.saved(id)
-
-                                require(saved.snapshot.conversationId == state.value.conversationId) {
-                                    "Saved voice state belongs to a different conversation."
-                                }
-                                mutableState.update {
-                                    if (matchesReadModel(call, expectedCall, protocol, expectedProtocol, saved.snapshot) &&
-                                        it.sessionId == id
-                                    ) {
-                                        projection.restore(saved, it)
-                                    } else {
-                                        it
-                                    }
+                            val saved = contextLoader.saved(id)
+                            require(saved.snapshot.conversationId == state.value.conversationId) {
+                                "Saved voice state belongs to a different conversation."
+                            }
+                            mutableState.update {
+                                if (matchesReadModel(call, expectedCall, protocol, expectedProtocol, saved.snapshot) &&
+                                    it.sessionId == id
+                                ) {
+                                    projection.restore(saved, it)
+                                } else {
+                                    it
                                 }
                             }
+                            saved.takeIf {
+                                matchesReadModel(call, expectedCall, protocol, expectedProtocol, it.snapshot) && state.value.sessionId == id
+                            }
                         }.onFailure { error ->
-
                             if (error is CancellationException) throw error
                             mutableState.update {
                                 if (matchesReadModelSource(call, expectedCall, protocol, expectedProtocol) && it.sessionId == id) {
@@ -751,7 +753,6 @@ class GaiaLiveVoiceEngine
                                 }
                             }
                         }
-                        delay(2_000)
                     }
                 }
         }
@@ -766,7 +767,7 @@ class GaiaLiveVoiceEngine
                 if (allowsWebsocketRecovery(selected, diagnostic)) websocketFallback = true
                 authorization?.dispose()
                 authorization = null
-                audio.stop()
+                clearPlayback(stop = true)
                 room.stop()
                 reporting?.cancel()
                 startup.cancel()
@@ -820,11 +821,17 @@ class GaiaLiveVoiceEngine
             expectedConnection: Long,
             allowClosing: Boolean = false,
         ): Boolean = expectedCall == call && expectedConnection == connection && (wanted || allowClosing)
-
-        private companion object {
-            const val MAXIMUM_SEND_QUEUE = 4_832L
-        }
     }
+
+private fun LivePlaybackAdmission.receiveAudio(
+    payload: JsonObject,
+    muted: Boolean,
+): LivePlaybackAdmission.Pending? {
+    val sequence = (payload["audioSequence"] as? JsonPrimitive)?.longOrNull ?: error("Missing audio sequence.")
+    if (sequence <= receivedSequence) return null
+    val pcm = Base64.getDecoder().decode(payload.string("audio") ?: error("Missing PCM."))
+    return receive(sequence, pcm, muted)
+}
 
 internal fun matchesReadModelSource(
     currentCall: Long,

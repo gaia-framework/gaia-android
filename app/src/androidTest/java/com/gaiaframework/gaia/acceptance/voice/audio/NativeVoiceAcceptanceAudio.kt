@@ -94,7 +94,7 @@ internal class NativeVoiceAcceptanceAudio(
 
     override fun create(
         scope: CoroutineScope,
-        onCapture: (ByteArray) -> Boolean,
+        onCapture: suspend (ByteArray) -> Boolean,
         onFailure: (String) -> Unit,
         onLevels: (Float, Float) -> Unit,
     ): LiveVoiceAudio {
@@ -149,18 +149,22 @@ internal class NativeVoiceAcceptanceAudio(
                 this.muted = muted
             }
 
-            override fun play(bytes: ByteArray) {
-                resultActivity.observe(bytes, 24_000, 1, android.os.SystemClock.elapsedRealtime())
-                outputBytes.addAndGet(bytes.size.toLong())
-                observeArrival(bytes.size)
-                spokenInterruption?.observeOutput(bytes)
+            override fun tryPlay(bytes: ByteArray): Boolean {
+                // The device owns and zeroes accepted buffers. Measure each frame exactly once.
+                val probe = bytes.copyOf()
                 val started = System.nanoTime()
                 val cpu = Debug.threadCpuTimeNanos()
                 Trace.beginSection("GAIA native play")
 
                 try {
-                    native.play(bytes)
+                    if (!native.tryPlay(bytes)) return false
+                    resultActivity.observe(probe, 24_000, 1, android.os.SystemClock.elapsedRealtime())
+                    outputBytes.addAndGet(probe.size.toLong())
+                    observeArrival(probe.size)
+                    spokenInterruption?.observeOutput(probe)
+                    return true
                 } finally {
+                    probe.fill(0)
                     Trace.endSection()
                     playTiming.record(System.nanoTime() - started, Debug.threadCpuTimeNanos() - cpu)
                     position()
