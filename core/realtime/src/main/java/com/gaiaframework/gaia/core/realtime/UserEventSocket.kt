@@ -30,6 +30,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.min
@@ -59,6 +60,7 @@ class UserEventSocket
         private var reconnectJob: Job? = null
         private var started = false
         private var ownerGeneration = 0L
+        private var insightCursor = AtomicLong()
         private var reconnectAttempt = 0
         private var activeConversationId: String? = null
         private var appState = "foreground"
@@ -76,6 +78,7 @@ class UserEventSocket
                         if (ownerSessionId != state.authorizationSessionId || authorization?.negotiated != true) {
                             ownerSessionId = state.authorizationSessionId
                             ownerGeneration++
+                            insightCursor = AtomicLong()
                             connect(ownerGeneration)
                         }
                     } else {
@@ -132,7 +135,7 @@ class UserEventSocket
             if (authorization?.consume(text) == true) return
             when (val message = protocol.decode(text)) {
                 UserEventProtocolMessage.Connected -> handleConnected(generation, webSocket)
-                is UserEventProtocolMessage.Event -> handleUserEvent(message.value)
+                is UserEventProtocolMessage.Event -> handleUserEvent(message.value, generation, webSocket)
                 is UserEventProtocolMessage.Replay -> handleReplay(message.cursor)
                 null -> Unit
             }
@@ -148,16 +151,26 @@ class UserEventSocket
                 val cursor = cursorStore.read()
 
                 if (!owns(generation, webSocket)) return@launch
-                webSocket.send(protocol.subscribe(cursor))
+                webSocket.send(protocol.subscribe(cursor, insightCursor.get()))
                 sendPresence("presence.hello")
                 startHeartbeat(generation, webSocket)
             }
         }
 
-        private fun handleUserEvent(event: UserEvent) {
+        private fun handleUserEvent(
+            event: UserEvent,
+            generation: Long,
+            webSocket: WebSocket,
+        ) {
+            val cursor = insightCursor
             scope.launch {
-                advanceCursor(event.family, event.sequence)
-                mutableEvents.emit(event)
+                if (!owns(generation, webSocket)) return@launch
+                if (event.family == "insight") {
+                    cursor.accumulateAndGet(event.sequence, ::maxOf)
+                } else {
+                    advanceCursor(event.family, event.sequence)
+                }
+                if (owns(generation, webSocket)) mutableEvents.emit(event)
             }
         }
 

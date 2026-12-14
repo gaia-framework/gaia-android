@@ -47,9 +47,10 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
     onOpenIdentity: (() -> Unit)? = null,
+    onOpenInsights: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SettingsContent(state, viewModel::onAction, modifier, onOpenIdentity)
+    SettingsContent(state, viewModel::onAction, modifier, onOpenIdentity, onOpenInsights)
 }
 
 @Composable
@@ -58,6 +59,7 @@ fun SettingsContent(
     onAction: (SettingsAction) -> Unit,
     modifier: Modifier = Modifier,
     onOpenIdentity: (() -> Unit)? = null,
+    onOpenInsights: (() -> Unit)? = null,
 ) {
     SettingsLeaveGuard(state, onAction)
     Column(modifier.fillMaxSize().imePadding()) {
@@ -70,6 +72,7 @@ fun SettingsContent(
                 CircularProgressIndicator()
             } else {
                 SettingsSections(state, onAction)
+                onOpenInsights?.let { OutlinedButton(onClick = it) { Text("Insights settings") } }
                 onOpenIdentity?.let { OutlinedButton(onClick = it) { Text("GAIA identity") } }
             }
         }

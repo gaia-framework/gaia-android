@@ -61,6 +61,50 @@ The chat must reopen the composer and keep the partial response without sending 
 
 ## Presentation fixtures
 
+### Insights
+
+Run `InsightPresentationTest` and `InsightPushDeliveryTest` on a selected
+emulator to check evidence, preview confirmation and cancellation, snoozing,
+source controls and private notification taps. Repeat with Android notification
+permission denied. These tests use controlled local services.
+
+Run `InsightVisitPresentationTest` at phone and tablet widths. It checks
+the three review groups, evidence, change history, explicit acknowledgement,
+and quiet previews including paused accounts. With the optional instrumentation
+argument `-e gaiaInsightScreenshots true`, these synthetic test screens are
+captured in the debug app cache as `insights-*.png`.
+
+Run `InsightDiscussionPresentationTest` on the same devices to check
+preview cancellation, consent, explicit sending of edited text and the
+daily model limit with both older and newer server fixtures. Run the
+repository tests in `NetworkInsightDiscussionTest` for revision, grant,
+destination, session and Fresh checks.
+
+Run `InsightDateQuestionsTest` to verify the learned-memory and
+Commitments prerequisites, explicit opt-in, permission withdrawal, and
+that the preference stays separate from alerts. The loopback test
+`updatesInlineDateQuestionsWithoutChangingDelivery` uses a disposable
+fixture with both prerequisites granted and restores its initial choice.
+
+For the live repository check, use a dedicated framework `Insights.local.mts`
+fixture with its original observatory commitment. Set
+`GAIA_ANDROID_INSIGHTS_FIXTURE` to the path of its local fixture file, then run
+`./gradlew :core:data:testDebugUnitTest --tests "*InsightApiAcceptanceTest" --rerun`.
+The host JVM test signs in a second owner session on the loopback fixture.
+It checks the model budget and the private discussion preview. Only on
+a disposable test owner, set `GAIA_ANDROID_INSIGHTS_DISCUSSION_SEND=1`
+to additionally create one regular chat and send a synthetic text-only
+message. This can consume provider tokens.
+It uses Android's user-event socket, waits for replay to finish and checks
+that marking updates reviewed sends a live, reason-only change to that session.
+It then confirms the inbox stays unchanged, checks a private draft and
+quiet preview, verifies snooze across sessions and restores the item to
+active. Use a fresh fixture for each run since review acknowledgement persists.
+The check skips without the fixture path. Keep disposable credentials out
+of arguments, screenshots and logs.
+
+### Other fixtures
+
 Most Compose tests render real screens with controlled state and fake repositories.
 They need no backend, credentials, microphone or audio. Examples:
 

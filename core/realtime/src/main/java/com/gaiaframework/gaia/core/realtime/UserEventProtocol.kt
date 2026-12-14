@@ -16,9 +16,13 @@ import kotlinx.serialization.json.longOrNull
 internal sealed interface UserEventProtocolMessage {
     data object Connected : UserEventProtocolMessage
 
-    data class Event(val value: UserEvent) : UserEventProtocolMessage
+    data class Event(
+        val value: UserEvent,
+    ) : UserEventProtocolMessage
 
-    data class Replay(val cursor: UserEventCursor) : UserEventProtocolMessage
+    data class Replay(
+        val cursor: UserEventCursor,
+    ) : UserEventProtocolMessage
 }
 
 internal data class PresenceSnapshot(
@@ -30,7 +34,9 @@ internal data class PresenceSnapshot(
     val sequence: Long,
 )
 
-internal class UserEventProtocol(private val json: Json) {
+internal class UserEventProtocol(
+    private val json: Json,
+) {
     fun decode(text: String): UserEventProtocolMessage? {
         val envelope = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         return when (envelope.string("type")) {
@@ -41,7 +47,10 @@ internal class UserEventProtocol(private val json: Json) {
         }
     }
 
-    fun subscribe(cursor: UserEventCursor): String =
+    fun subscribe(
+        cursor: UserEventCursor,
+        insight: Long = 0L,
+    ): String =
         JsonObject(
             mapOf(
                 "type" to JsonPrimitive("user_events.subscribe"),
@@ -52,8 +61,9 @@ internal class UserEventProtocol(private val json: Json) {
                             "cursors" to
                                 JsonObject(
                                     mapOf(
-                                        "conversation" to cursor.conversation?.let(::JsonPrimitive).orNull(),
-                                        "notification" to cursor.notification?.let(::JsonPrimitive).orNull(),
+                                        "conversation" to JsonPrimitive(cursor.conversation ?: 0L),
+                                        "notification" to JsonPrimitive(cursor.notification ?: 0L),
+                                        "insight" to JsonPrimitive(insight),
                                     ),
                                 ),
                         ),
@@ -61,7 +71,10 @@ internal class UserEventProtocol(private val json: Json) {
             ),
         ).toString()
 
-    fun presence(type: String, snapshot: PresenceSnapshot): String =
+    fun presence(
+        type: String,
+        snapshot: PresenceSnapshot,
+    ): String =
         JsonObject(
             mapOf(
                 "type" to JsonPrimitive(type),

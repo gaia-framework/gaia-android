@@ -14,6 +14,7 @@ import com.gaiaframework.gaia.core.network.GoogleIdentityApi
 import com.gaiaframework.gaia.core.network.GoogleIntegrationApi
 import com.gaiaframework.gaia.core.network.IdentityApi
 import com.gaiaframework.gaia.core.network.ImageCatalogApi
+import com.gaiaframework.gaia.core.network.InsightApi
 import com.gaiaframework.gaia.core.network.IntegrationApi
 import com.gaiaframework.gaia.core.network.McpApi
 import com.gaiaframework.gaia.core.network.MediaApi
@@ -62,6 +63,10 @@ annotation class OAuthHttpClient
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class AuthenticatedHttpClient
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class SessionChatApi
 
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
@@ -268,6 +273,25 @@ object ProjectsApiProviders {
         @AuthenticatedHttpClient client: OkHttpClient,
         sessions: SessionManager,
     ): ProjectsApi = sessionRetrofit(retrofit, client, sessions).create(ProjectsApi::class.java)
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object InsightApiProvider {
+    @Provides
+    @SessionChatApi
+    fun sessionChatApi(
+        retrofit: Retrofit,
+        @AuthenticatedHttpClient client: OkHttpClient,
+        sessions: SessionManager,
+    ): GaiaApi = sessionRetrofit(retrofit, client, sessions).create(GaiaApi::class.java)
+
+    @Provides
+    fun insightApi(
+        retrofit: Retrofit,
+        @AuthenticatedHttpClient client: OkHttpClient,
+        sessions: SessionManager,
+    ): InsightApi = sessionRetrofit(retrofit, client, sessions).create(InsightApi::class.java)
 }
 
 @Module

@@ -13,6 +13,110 @@ section titles help TalkBack users move between groups. On **More → Settings**
 tap the label or switch for a General or Notifications preference. Check the
 status beside **Save settings** and save to apply the change.
 
+## Review insights
+
+Updates appear in your private **Insights** inbox without starting a chat.
+Open **Controls** in the inbox to choose **Delivery**, **Sources**,
+**Schedule** or **Topics**. **Pause checks** stops checks and alerts
+across your account while keeping your choices and history. Even when a
+server pauses Insights, you can remove individual permissions.
+
+On supported servers, **Sources → Ask about missing dates** lets GAIA ask
+which day you meant when a commitment has a time but no day. The question
+appears in the same chat or call, with no notification or new chat. Fresh
+chats and calls are excluded. Turning off learned memory or the
+**Commitments** topic also turns off these questions.
+
+Only **Personal** updates can trigger alerts. In-app alerts or push can
+also put eligible updates under the notification bell. Project and named
+assistant updates stay inside their own inboxes. Scheduled briefings
+group eligible updates. Voice offers ask whether you want to review an
+update during a quiet moment in a supported call.
+
+Open **More → Insights** or the Insights action inside a project or named
+assistant. Pick **Inbox**, **Briefing** or **History**. The scope menu
+switches between Personal and allowed project or assistant destinations.
+After choosing a project or assistant, reopen the menu to choose a
+combination if both have permission.
+Android can open verified links to `/insights` and individual insights
+on your configured website. A notification tap requires the matching
+notification in your active account.
+**Review evidence** shows what GAIA checked, the time, the source and the
+certainty of the suggestion. An available source message opens in its
+conversation. **More options** lets you snooze, dismiss, flag a mistake,
+report poor timing or reduce suggestions. Resolve completed work and use
+History to undo an eligible change.
+
+Choose **Discuss with GAIA** on an active insight to edit a private
+preview. It starts with a question and the quoted summary. Evidence and
+source links stay out of the draft. **Cancel** creates nothing. To send,
+opt into a regular chat that can use memory even when Fresh is your
+default. **Send in new chat** creates a chat in the same destination
+and sends the text you reviewed. Other drafts stay unchanged. If sending
+is interrupted, check Chats before trying again.
+
+On a server with review support, open **Since my last visit** to see
+urgent items, other updates and suggestions in your selected scope.
+Opening evidence here preserves unread status. **Change history** shows
+when an insight changed and why. Choose **Mark updates reviewed** to
+acknowledge the displayed batch across your devices. This leaves items
+in the inbox. Review each remaining batch separately.
+
+**Why was GAIA quiet?** explains what currently limits interruptions,
+even while checks are paused or turned off. Try a different level,
+quiet hours, daily limit or delivery channel and select **Preview changes**
+to compare results. Previews never update permissions or send alerts.
+
+Actions open a server preview. Read the consequences, then choose **Confirm**
+or **Cancel**. A changed or expired preview requires another review. The app
+does not queue changes while offline. The next refresh reads server state.
+When a reminder, watcher or workflow draft requires a separate approval, use
+**Open chat** on the receipt to review it. Automatic checklist and report
+updates apply only to the reviewed item and can be stopped from its actions.
+**Check now** requests a scan. While open, Insights checks for changes
+on user events, reconnect and once per minute.
+
+Open **More → Settings → Insights settings** to enable or pause checks,
+choose categories, allow individual sources and set the delivery schedule.
+Changes to switches save immediately. Use **Save schedule** for times in the
+selected time zone. Empty the briefing time to turn off scheduled briefings.
+When supported, **Insights model budget** under **Additional permissions**
+lets you choose a daily model request limit up to the server maximum.
+Choose **Save model limit** to apply it. Zero stops Insights model
+requests, including semantic searches. Regular chats are unaffected.
+The worker status and oldest pending check come from the server. Clearing
+history applies across your account. Fresh conversations are excluded.
+Use **Check activity** to see the last successful check, pending checks,
+model requests, interruptions and the last status of each checked source.
+
+To include older commitments, select the destination in Insights and open
+its settings. Choose **Review past commitments**, check the individual
+items to keep and tap **Add to inbox**. The review covers the previous
+30 days of allowed memories. No items start selected. Cancel to discard the
+preview. Imported items do not trigger push notifications or voice offers.
+If the preview expires or the selection changes, start another review.
+
+**Allow model analysis** permits the configured model to rank alerts
+using allowed evidence. Model-assisted Runs require separate review.
+Investigations require separate conversation recall access. With **Semantic
+search in investigations** enabled, confirming a search may send the first
+180 characters of the summary to the configured embedding provider. With
+the switch off, investigations use keyword search.
+
+No push setup is required for the inbox. Optional push requires a configured
+Firebase build, registration and Android notification permission. Alerts and
+voice offers stay off when the server pauses their channel. You can
+still turn off your prior consent in **Delivery**. If Insights is disabled
+on the server, settings still offer **Clear insight history** and the option
+to turn off Insights for your account. A background
+push is only a signal to recheck server state. Without access, a matching
+unread notification and a current target, Android stays quiet. During
+a foreground managed live call, a supported device may speak a generic
+invitation using local text-to-speech after an idle assistant turn. No
+evidence or conversation content is sent to text-to-speech. Muting,
+recording, switching apps or speaking suppresses the offer. Unsupported
+calls and older servers leave delivery to the inbox.
+
 ## Set chat defaults
 
 Open **More → Settings → Model and instructions**. Tap **Default model** to search

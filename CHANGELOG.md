@@ -5,6 +5,16 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- The private Insights inbox now explains where updates appear. Jump directly to delivery, sources, schedule or topics, and withdraw existing permissions even when the server disables Insights.
+- Discuss an active insight in a new regular chat after editing the preview and confirming. Set a daily Insights model limit on supported servers.
+- Opt into inline questions for commitments missing a day in regular chats and calls on supported servers.
+
+- Added a private Insights inbox with briefings, evidence, feedback, action previews and optional voice offers during eligible live calls.
+- Owners can choose individual past commitments for the inbox, inspect background activity, and control sources, investigation permissions, schedules and notification channels.
+- Android now shows when the server pauses alerts or voice offers and lets owners withdraw those permissions while paused.
+- Review scoped updates since your last visit across devices without changing unread status. Open an insight to see its change history.
+- See why GAIA was quiet, then preview different delivery settings without saving them or sending alerts.
+
 ## v1.9.0 - 2026-12-12
 
 - Resume interrupted audio and video uploads to the private Media Library. Review whole clips or time ranges on supported models.
