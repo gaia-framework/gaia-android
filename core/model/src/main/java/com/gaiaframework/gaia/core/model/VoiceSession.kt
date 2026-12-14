@@ -72,4 +72,5 @@ data class VoiceSessionState(
     val pendingText: Boolean = false,
     val acceptedText: String? = null,
     val acceptedTextRevision: Long = 0,
+    val playbackInterruptions: Int = 0,
 )

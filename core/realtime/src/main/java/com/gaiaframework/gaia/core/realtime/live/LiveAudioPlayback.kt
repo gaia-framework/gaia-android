@@ -29,6 +29,7 @@ internal class LiveAudioPlayback(
     private var written = 0L
     private var playedBeforeClear = 0L
     private var discarded = 0L
+    private var recovery = LiveUnderrunRecovery()
 
     fun start(): Unit =
         synchronized(gate) {
@@ -40,15 +41,24 @@ internal class LiveAudioPlayback(
             createPlayer()
         }
 
-    fun play(bytes: ByteArray): Unit =
+    fun tryPlay(bytes: ByteArray): Boolean =
         synchronized(gate) {
             require(bytes.isNotEmpty() && bytes.size % 2 == 0)
-            check(position().queuedSamples + bytes.size / 2 <= RATE) { "Voice playback exceeded its one-second queue limit." }
-
-            if (player == null) createPlayer()
-
-            check(queue.trySend(bytes).isSuccess) { "Voice playback queue is full." }
-            received += bytes.size / 2
+            val samples = bytes.size / 2
+            val before = position()
+            val fits = fitsPlaybackQueue(before.queuedSamples, samples)
+            val next = recovery.copy()
+            if (next.canSkipDither(before, bytes, System.nanoTime() / 1_000_000)) {
+                bytes.fill(0)
+                discarded += samples
+            } else {
+                if (!fits) return@synchronized false
+                if (player == null) createPlayer()
+                if (!queue.trySend(bytes).isSuccess) return@synchronized false
+            }
+            recovery = next
+            received += samples
+            true
         }
 
     fun position(): LivePlaybackPosition =
@@ -63,6 +73,7 @@ internal class LiveAudioPlayback(
             val before = position()
             playedBeforeClear = before.playedSamples
             discarded += before.queuedSamples
+            recovery = LiveUnderrunRecovery()
             generation++
             outputJob?.cancel()
             outputJob = null
@@ -126,7 +137,7 @@ internal class LiveAudioPlayback(
                         try {
                             startTimer(track, expected)
                             writeChunk(track, chunk, expected)
-                            onLevel(pcm16Level(chunk, chunk.size))
+                            if (expected == generation) onLevel(pcm16Level(chunk, chunk.size))
                         } finally {
                             chunk.fill(0)
                         }
@@ -186,7 +197,7 @@ internal class LiveAudioPlayback(
             val count = track.write(bytes, offset, bytes.size - offset, AudioTrack.WRITE_NON_BLOCKING)
 
             if (count > 0) written += count / 2
-            if (written >= 3_600 && track.playState != AudioTrack.PLAYSTATE_PLAYING) track.play()
+            if (written >= STARTUP_SAMPLES && track.playState != AudioTrack.PLAYSTATE_PLAYING) track.play()
             count
         }
 
@@ -197,8 +208,15 @@ internal class LiveAudioPlayback(
         if (error is CancellationException) throw error
         if (expected == generation) onFailure("Voice playback failed.")
     }
+}
 
-    private companion object {
-        const val RATE = 24_000
-    }
+internal const val RATE = 24_000
+internal const val STARTUP_SAMPLES = 3_600
+
+internal fun fitsPlaybackQueue(
+    queuedSamples: Long,
+    samples: Int,
+): Boolean {
+    require(samples in 1..RATE) { LIVE_PLAYBACK_RETRY }
+    return queuedSamples <= RATE - samples
 }

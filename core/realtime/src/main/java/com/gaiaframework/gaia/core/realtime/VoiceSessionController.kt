@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.core.realtime
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import com.gaiaframework.gaia.core.domain.voice.VoiceNavigation
 import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
 import com.gaiaframework.gaia.core.model.MediaExport
 import com.gaiaframework.gaia.core.model.VoiceInputImage
@@ -20,6 +21,7 @@ class VoiceSessionController
         @ApplicationContext private val context: Context,
         private val engine: VoiceRuntime,
     ) : VoiceSessions {
+        override val navigation = VoiceNavigation()
         override val state = engine.state
         override val clipUpdates get() = engine.clipUpdates
 

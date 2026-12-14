@@ -65,6 +65,7 @@ import com.gaiaframework.gaia.core.ui.R
 import com.gaiaframework.gaia.core.ui.ReasoningDetails
 import com.gaiaframework.gaia.core.ui.SavedImageCard
 import com.gaiaframework.gaia.core.ui.ToolInvocationDetails
+import com.gaiaframework.gaia.core.ui.companion.VoiceCompanion
 
 /** Shared presentation only; authenticated control and media resolution stay in domain services. */
 @Suppress("LongParameterList") // Call state, actions and bounded layout remain explicit.
@@ -90,7 +91,10 @@ fun LiveVoicePanel(
                     Text(voiceDuration(session.durationSeconds), style = MaterialTheme.typography.labelLarge)
                 }
 
-                if (!ended) VoiceControls(session, onControl)
+                if (!ended) {
+                    VoiceCompanion(session, review, compact = scrollContent)
+                    VoiceControls(session, onControl)
+                }
                 VoiceActivity(session.sessionId, review, onReview)
             }
         }

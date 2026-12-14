@@ -101,6 +101,7 @@ data class VoiceSessionDto(
     val usageSeconds: Double? = null,
     val startedAt: Long? = null,
     val updatedAt: Long? = null,
+    val recordingStatus: String? = null,
 )
 
 @Serializable

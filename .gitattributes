@@ -2,3 +2,6 @@
 *.sh text eol=lf
 gradlew text eol=lf
 *.bat text eol=crlf
+
+# Keep the generated, script-hashed offline renderer byte-identical on every host.
+core/ui/src/main/assets/companion/index.html binary linguist-generated=true

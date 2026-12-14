@@ -61,6 +61,7 @@ internal class UserEventProtocol(
                             "cursors" to
                                 JsonObject(
                                     mapOf(
+                                        // An explicit null rejects the whole subscription on a fresh install.
                                         "conversation" to JsonPrimitive(cursor.conversation ?: 0L),
                                         "notification" to JsonPrimitive(cursor.notification ?: 0L),
                                         "insight" to JsonPrimitive(insight),

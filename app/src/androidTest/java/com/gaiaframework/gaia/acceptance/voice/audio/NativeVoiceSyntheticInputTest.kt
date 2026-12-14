@@ -142,7 +142,7 @@ class NativeVoiceSyntheticInputTest {
                     object : LiveVoiceAudioFactory {
                         override fun create(
                             scope: CoroutineScope,
-                            onCapture: (ByteArray) -> Boolean,
+                            onCapture: suspend (ByteArray) -> Boolean,
                             onFailure: (String) -> Unit,
                             onLevels: (Float, Float) -> Unit,
                         ): LiveVoiceAudio =
@@ -153,7 +153,7 @@ class NativeVoiceSyntheticInputTest {
 
                                 override fun setMuted(muted: Boolean) = Unit
 
-                                override fun play(bytes: ByteArray) = Unit
+                                override fun tryPlay(bytes: ByteArray) = true
 
                                 override fun position() = LivePlaybackPosition(0, 0, 0)
 

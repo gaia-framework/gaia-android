@@ -29,7 +29,7 @@ private fun String.runStatus(previous: RunStatus): RunStatus =
         "run.completed" -> RunStatus.COMPLETED
         "run.failed", "error" -> RunStatus.FAILED
         "run.cancelled" -> RunStatus.CANCELLED
-        "run.started", "run.resumed" -> RunStatus.RUNNING
+        "run.started", "run.resumed", "run.waiting_for_budget", "run.recovery_required" -> RunStatus.RUNNING
         else -> previous
     }
 
@@ -39,6 +39,8 @@ private fun String.statusDetail(
 ): String? =
     when (this) {
         "run.cancel_requested" -> "cancelling"
+        "run.waiting_for_budget" -> "waiting_for_budget"
+        "run.recovery_required" -> "waiting_for_recovery"
         "approval.required" -> "waiting_for_approval"
         "approval.approved", "run.started", "run.resumed" -> null
         else -> payload.metadataString("statusDetail") ?: previous

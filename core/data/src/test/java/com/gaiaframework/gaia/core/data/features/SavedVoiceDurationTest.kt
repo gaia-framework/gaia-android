@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.core.data.features
 
 import android.content.Context
 import com.gaiaframework.gaia.core.domain.features.RealtimeRepository
+import com.gaiaframework.gaia.core.model.VoiceSessionSnapshot
 import com.gaiaframework.gaia.core.network.VoiceApi
 import com.gaiaframework.gaia.core.network.dto.VoiceSessionSnapshotDto
 import io.mockk.coEvery
@@ -25,6 +26,13 @@ class SavedVoiceDurationTest {
         }
 
     @Test
+    fun recordingStateSurvivesReadbackAndRemainsOptionalOnOlderServers() =
+        runBlocking {
+            assertEquals("finalizing", readSession(""""recordingStatus":"finalizing"""").recordingStatus)
+            assertEquals(null, readSession(""""legacy":true""").recordingStatus)
+        }
+
+    @Test
     fun olderSessionsUseSavedTimingWithoutRequiringNewFields() =
         runBlocking {
             assertEquals(18L, readDuration(""""startedAt":1000,"updatedAt":19000"""))
@@ -35,13 +43,15 @@ class SavedVoiceDurationTest {
             assertEquals(0L, readDuration(""""legacy":true"""))
         }
 
-    private suspend fun readDuration(fields: String): Long {
+    private suspend fun readDuration(fields: String) = readSession(fields).durationSeconds
+
+    private suspend fun readSession(fields: String): VoiceSessionSnapshot {
         val response =
             json.decodeFromString<VoiceSessionSnapshotDto>(
                 """{"session":{"sessionId":"saved","conversationId":"conversation","status":"closed","epoch":1,"generation":1,$fields}}""",
             )
         coEvery { api.session("saved") } returns response
 
-        return repository.session("saved").durationSeconds
+        return repository.session("saved")
     }
 }

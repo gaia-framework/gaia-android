@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -48,6 +49,8 @@ import com.gaiaframework.gaia.core.ui.LocalNavigationGuard
 import com.gaiaframework.gaia.core.ui.LocalOpenSavedMedia
 import com.gaiaframework.gaia.core.ui.LocalOpenToolSettings
 import com.gaiaframework.gaia.core.ui.LocalVideoMediaRepository
+import com.gaiaframework.gaia.core.ui.companion.CompanionHost
+import com.gaiaframework.gaia.core.ui.companion.CompanionOverlay
 import com.gaiaframework.gaia.core.ui.rememberHostedAuthTab
 import com.gaiaframework.gaia.core.ui.voice.LocalVoiceSubagentInspector
 import com.gaiaframework.gaia.feature.account.AccountScreen
@@ -193,14 +196,19 @@ private fun SignedInGaia(
     server: AppServer,
     onSignOut: () -> Unit,
 ) {
-    SignedInShell(deepLink, onDeepLinkConsumed) { route, stack, onDetail ->
-        Box(Modifier.fillMaxSize()) {
-            GaiaRouteContent(route, stack, server, onSignOut, onDetail)
-            if (route.canShowInsightAlerts()) {
-                val guard = LocalNavigationGuard.current
-                com.gaiaframework.gaia.insights.InsightAlerts { target ->
-                    val destination = nativeActionRoute(target)
-                    guard?.navigate(GaiaNavigationRequest.Destination(destination)) ?: stack.navigateTo(destination)
+    SessionContent { owner ->
+        val companion = hiltViewModel<CompanionViewModel>(viewModelStoreOwner = owner)
+        CompanionHost(companion.controller) {
+            SignedInShell(deepLink, onDeepLinkConsumed) { route, stack, onDetail ->
+                Box(Modifier.fillMaxSize()) {
+                    GaiaRouteContent(route, stack, server, onSignOut, onDetail)
+                    if (route.canShowInsightAlerts()) {
+                        val guard = LocalNavigationGuard.current
+                        com.gaiaframework.gaia.insights.InsightAlerts { target ->
+                            val destination = nativeActionRoute(target)
+                            guard?.navigate(GaiaNavigationRequest.Destination(destination)) ?: stack.navigateTo(destination)
+                        }
+                    }
                 }
             }
         }
@@ -262,6 +270,7 @@ internal fun SignedInShell(
                             }
                         },
                     )
+                    ShellCompanion(navigation, Modifier.align(Alignment.BottomEnd), conversationDetail)
                 }
             }
             imageDraft?.let { draft ->
@@ -278,6 +287,21 @@ private fun NavKey.canShowInsightAlerts() =
         -> false
         else -> true
     }
+
+@Composable
+private fun ShellCompanion(
+    navigation: com.gaiaframework.gaia.core.ui.NavigationGuard,
+    modifier: Modifier,
+    conversationDetail: Boolean,
+) {
+    CompanionOverlay(
+        openChat = { id ->
+            navigation.navigate(GaiaNavigationRequest.RestoreChat("chat/${Uri.encode(id)}"))
+        },
+        openVoice = { navigation.navigate(GaiaNavigationRequest.Destination(GaiaRoute.Voice)) },
+        modifier = if (conversationDetail) modifier.padding(bottom = 128.dp) else modifier,
+    )
+}
 
 @Composable
 private fun Modifier.destinationInsets(): Modifier =

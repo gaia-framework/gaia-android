@@ -15,7 +15,7 @@ class AndroidLiveVoiceAudioFactory
     ) : LiveVoiceAudioFactory {
         override fun create(
             scope: CoroutineScope,
-            onCapture: (ByteArray) -> Boolean,
+            onCapture: suspend (ByteArray) -> Boolean,
             onFailure: (String) -> Unit,
             onLevels: (Float, Float) -> Unit,
         ): LiveVoiceAudio = LiveAudioController(context, scope, onCapture, onFailure, onLevels)
@@ -25,7 +25,7 @@ class AndroidLiveVoiceAudioFactory
 internal class LiveAudioController(
     context: Context,
     scope: CoroutineScope,
-    onCapture: (ByteArray) -> Boolean,
+    onCapture: suspend (ByteArray) -> Boolean,
     onFailure: (String) -> Unit,
     private val onLevels: (Float, Float) -> Unit,
 ) : LiveVoiceAudio {
@@ -57,7 +57,7 @@ internal class LiveAudioController(
 
     override fun setMuted(muted: Boolean) = capture.setMuted(muted)
 
-    override fun play(bytes: ByteArray) = playback.play(bytes)
+    override fun tryPlay(bytes: ByteArray) = playback.tryPlay(bytes)
 
     override fun position(): LivePlaybackPosition = playback.position()
 
