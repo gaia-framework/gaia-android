@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.NotificationsPaused
 import androidx.compose.material3.Button
@@ -34,9 +35,10 @@ internal fun VisitShortcuts(
     state: InsightsUiState,
     dispatch: (InsightsAction) -> Unit,
 ) {
-    val pages = InsightReviewPage.entries.filter { it == InsightReviewPage.Quiet || state.collecting }
+    val pages = InsightReviewPage.entries.filter(state::canShow)
+    if (pages.isEmpty()) return
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 540.dp) {
+        if (maxWidth >= 226.dp * pages.size) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pages.forEach { VisitShortcut(it, !state.busy, dispatch, Modifier.weight(1f)) }
             }
@@ -55,7 +57,12 @@ private fun VisitShortcut(
     dispatch: (InsightsAction) -> Unit,
     modifier: Modifier,
 ) {
-    val icon = if (page == InsightReviewPage.Quiet) Icons.Outlined.NotificationsPaused else Icons.Outlined.History
+    val icon =
+        when (page) {
+            InsightReviewPage.Quiet -> Icons.Outlined.NotificationsPaused
+            InsightReviewPage.Goals -> Icons.Outlined.Flag
+            InsightReviewPage.Updates -> Icons.Outlined.History
+        }
     Surface(
         onClick = { dispatch(InsightsAction.ShowReview(page)) },
         enabled = enabled,

@@ -153,7 +153,8 @@ private fun EnableInsights(
             title = { Text("Turn off Insights?") },
             text = {
                 Text(
-                    "This clears insights, history and permissions. Memories, tasks and watchers stay. Pause checks to keep your settings.",
+                    "This deletes insights, goals, history and permissions. Memories, tasks and watchers stay. " +
+                        "Pause checks instead to keep goals and settings.",
                 )
             },
             confirmButton = {
@@ -279,6 +280,15 @@ private fun FeaturePanel(
     settings.status.modelRequestCeiling?.let { ModelBudget(prefs, it, enabled, available, save) }
 }
 
+private val InsightSettings.investigationDescription
+    get() =
+        if (status.continuityEnabled) {
+            "Manual searches require confirmation and conversation recall. " +
+                "Background checks are a separate choice in Goals & learning."
+        } else {
+            "Search related evidence after confirmation. Requires conversation recall."
+        }
+
 @Composable
 private fun InvestigationControls(
     settings: InsightSettings,
@@ -291,7 +301,7 @@ private fun InvestigationControls(
         "Allow investigations",
         prefs.investigate,
         enabled && (available || prefs.investigate),
-        "Search related evidence after confirmation. Requires conversation recall.",
+        settings.investigationDescription,
     ) {
         save(prefs.copy(investigate = it))
     }

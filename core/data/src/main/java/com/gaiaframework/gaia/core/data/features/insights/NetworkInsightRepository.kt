@@ -4,6 +4,7 @@ import com.gaiaframework.gaia.core.domain.features.InsightFailure
 import com.gaiaframework.gaia.core.domain.features.InsightIssue
 import com.gaiaframework.gaia.core.domain.features.InsightRepository
 import com.gaiaframework.gaia.core.domain.features.InsightReviews
+import com.gaiaframework.gaia.core.model.insights.ContinuityChange
 import com.gaiaframework.gaia.core.model.insights.Insight
 import com.gaiaframework.gaia.core.model.insights.InsightFeed
 import com.gaiaframework.gaia.core.model.insights.InsightFeedback
@@ -149,6 +150,19 @@ class NetworkInsightRepository
 private class NetworkInsightReviews(
     private val api: InsightApi,
 ) : InsightReviews {
+    override suspend fun continuity(scope: InsightScope) =
+        request {
+            api.continuity(scope.projectId, scope.assistantId).toDomain()
+        }
+
+    override suspend fun changeContinuity(
+        scope: InsightScope,
+        revision: Long,
+        change: ContinuityChange,
+    ) = request {
+        api.changeContinuity(change.command(scope, revision)).toDomain()
+    }
+
     override suspend fun catchUp(scope: InsightScope) =
         request(discovery = true) {
             api.catchUp(scope.projectId, scope.assistantId).toDomain(scope)

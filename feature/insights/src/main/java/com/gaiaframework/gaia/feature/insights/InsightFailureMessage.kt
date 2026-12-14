@@ -2,6 +2,14 @@ package com.gaiaframework.gaia.feature.insights
 
 import com.gaiaframework.gaia.core.domain.features.InsightIssue
 
+internal fun InsightsUiState.recoveryMessage(issue: InsightIssue): String =
+    when {
+        settingsOpen || issue != InsightIssue.Conflict -> issue.description()
+        updates != null -> "Updates changed. Review the refreshed list and try again."
+        continuity != null -> "Goals or preferences changed. Review the refreshed view before making another edit."
+        else -> issue.description()
+    }
+
 internal fun InsightIssue.description() =
     when (this) {
         InsightIssue.Unsupported -> "Insights is unavailable on this server."

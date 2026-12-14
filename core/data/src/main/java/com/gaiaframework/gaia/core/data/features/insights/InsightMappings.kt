@@ -41,6 +41,7 @@ internal fun InsightStatusDto.toDomain() =
         serverShadow = serverShadow,
         notificationCeiling = notificationCeiling?.takeIf { it in 0..100 },
         timedReminders = timedReminders,
+        continuityEnabled = continuityEnabled,
     )
 
 internal fun InsightPreferencesDto.toDomain() =
@@ -125,6 +126,7 @@ internal fun InsightDto.toDomain() =
         activity = activity.map { InsightActivity(it.action, it.status, it.at, it.conversationId, it.runId) },
         revisions = revisions.map { InsightRevision(it.revision, it.at, it.reason) },
         confirmedDueAt = confirmedDueAt,
+        investigation = investigation?.takeIf(String::isNotBlank),
     )
 
 internal fun InsightEvidenceDto.toDomain() =

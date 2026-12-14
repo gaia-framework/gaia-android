@@ -18,6 +18,7 @@ data class InsightStatusDto(
     val serverShadow: Boolean? = null,
     val notificationCeiling: Int? = null,
     val timedReminders: Boolean = false,
+    val continuityEnabled: Boolean = false,
 )
 
 @Serializable
@@ -85,6 +86,7 @@ data class InsightDto(
     val activity: List<InsightActivityDto> = emptyList(),
     val revisions: List<InsightRevisionDto> = emptyList(),
     val confirmedDueAt: String? = null,
+    val investigation: String? = null,
 )
 
 @Serializable

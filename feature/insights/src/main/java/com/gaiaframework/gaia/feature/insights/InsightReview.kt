@@ -106,7 +106,7 @@ internal fun HistoryDialog(
 }
 
 @Composable
-private fun ReviewDialog(
+internal fun ReviewDialog(
     title: String,
     close: () -> Unit,
     actions: @Composable () -> Unit,

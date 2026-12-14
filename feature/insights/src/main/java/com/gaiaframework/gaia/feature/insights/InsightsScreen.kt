@@ -153,10 +153,10 @@ private fun InsightBody(
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (split || state.detail == null) {
                 Box(Modifier.weight(1f)) {
-                    if (state.reviewPage == InsightReviewPage.Updates) {
-                        UpdatesList(state, listState, dispatch)
-                    } else {
-                        InsightList(state, listState, dispatch)
+                    when (state.reviewPage) {
+                        InsightReviewPage.Updates -> UpdatesList(state, listState, dispatch)
+                        InsightReviewPage.Goals -> GoalsPage(state, listState, dispatch)
+                        else -> InsightList(state, listState, dispatch)
                     }
                 }
             }

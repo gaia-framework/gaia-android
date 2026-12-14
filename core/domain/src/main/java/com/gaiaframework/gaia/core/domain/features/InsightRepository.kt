@@ -1,7 +1,9 @@
 package com.gaiaframework.gaia.core.domain.features
 
+import com.gaiaframework.gaia.core.model.insights.ContinuityChange
 import com.gaiaframework.gaia.core.model.insights.Insight
 import com.gaiaframework.gaia.core.model.insights.InsightCatchUp
+import com.gaiaframework.gaia.core.model.insights.InsightContinuity
 import com.gaiaframework.gaia.core.model.insights.InsightDiagnostics
 import com.gaiaframework.gaia.core.model.insights.InsightFeed
 import com.gaiaframework.gaia.core.model.insights.InsightFeedback
@@ -18,6 +20,14 @@ import com.gaiaframework.gaia.core.model.insights.InsightSettings
 import com.gaiaframework.gaia.core.model.insights.InsightStatus
 
 interface InsightReviews {
+    suspend fun continuity(scope: InsightScope): InsightContinuity
+
+    suspend fun changeContinuity(
+        scope: InsightScope,
+        revision: Long,
+        change: ContinuityChange,
+    ): InsightContinuity
+
     suspend fun catchUp(scope: InsightScope): InsightCatchUp
 
     suspend fun acknowledge(

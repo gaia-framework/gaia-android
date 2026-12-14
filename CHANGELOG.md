@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Track goals and release milestones in each Insights destination. Opt into grouped updates, feedback memory, background investigations and periodic behavior reviews in **Goals & learning**.
+
 - Preview Insights silently, pause alerts with Focus, and choose whether GAIA waits for availability or prepares feedback reflections.
 - Set daily limits within server caps and choose reminder times before reviewing a separate approval in chat.
 - Old Insights notifications no longer reopen after activity recreation or a change of server or sign-in session.

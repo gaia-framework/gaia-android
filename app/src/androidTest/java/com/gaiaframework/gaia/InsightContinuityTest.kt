@@ -1,0 +1,236 @@
+package com.gaiaframework.gaia
+
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.platform.app.InstrumentationRegistry
+import com.gaiaframework.gaia.core.designsystem.GaiaTheme
+import com.gaiaframework.gaia.feature.insights.InsightDestination
+import com.gaiaframework.gaia.feature.insights.InsightsScreen
+import com.gaiaframework.gaia.feature.insights.InsightsUiState
+import com.gaiaframework.gaia.feature.insights.InsightsViewModel
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import java.net.InetAddress
+
+class InsightContinuityTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val fixture = InsightContinuityFixture()
+    private lateinit var model: InsightsViewModel
+
+    @Test fun groupsAndVerifiedStepsOpenTheOriginalWithoutMarkingRead() =
+        screen {
+            open()
+            capture("goals")
+            scroll("pr river/app#42")
+            compose.onNodeWithText("pr river/app#42").assertIsNotEnabled()
+            compose.onNodeWithText("choose Dependency under Topics", substring = true).assertExists()
+            capture("tracking")
+            scroll("Release ready for review")
+            compose.onNodeWithContentDescription("Review insight for Release ready for review").performScrollTo().performClick()
+            ready { it.detail?.investigation == "The final check passed." }
+            compose.onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("Background investigation"))
+            compose.onNodeWithText("The final check passed.").assertExists()
+            capture("investigation")
+            back()
+            ready { it.detail == null && it.continuity != null }
+            back()
+            ready { it.reviewPage == null }
+            click("Briefing")
+            ready { it.briefingGroups.isNotEmpty() }
+            scroll("Catch up at a glance")
+            assertTrue(fixture.writes.isEmpty())
+        }
+
+    @Test fun editMilestonesPauseResumeCompleteAndDelete() =
+        screen {
+            open()
+            click("Check release notes")
+            revision(3)
+            val steps = fixture.writes.last().getJSONArray("steps")
+            assertTrue(steps.getJSONObject(0).getBoolean("done"))
+            assertFalse(steps.getJSONObject(1).getBoolean("done"))
+            click("Pause")
+            revision(4)
+            assertEquals("paused", fixture.writes.last().getString("state"))
+            assertChecksStopped("Paused")
+            click("Resume")
+            revision(5)
+            scroll("Active · 1 of 2 milestones done")
+            click("Edit goal")
+            compose.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Ready for review")
+            compose.onNodeWithText("Save goal").performClick()
+            revision(6)
+            assertEquals("g1", fixture.writes.last().getString("id"))
+            click("Complete")
+            revision(7)
+            assertChecksStopped("Completed")
+            click("Delete")
+            compose.onNodeWithText("Cancel").performClick()
+            assertEquals(5, fixture.writes.size)
+            click("Delete")
+            compose.onNodeWithText("Delete goal").performClick()
+            revision(8)
+            assertTrue(requireNotNull(model.state.value.continuity).goals.isEmpty())
+        }
+
+    @Test fun createsOnlyAfterReviewAndShowsPublicRegistryDisclosure() =
+        screen {
+            open()
+            click("Add goal")
+            compose.onNodeWithText("Save goal").assertIsNotEnabled()
+            compose.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Ship version two")
+            compose.onAllNodes(hasSetTextAction()).onLast().performTextReplacement("npm @scope/pkg@2.0.0")
+            compose.onNodeWithText("This sends the package", substring = true).performScrollTo().assertExists()
+            capture("new-goal", dialog = true)
+            compose.onNodeWithText("Save goal").assertIsEnabled().performClick()
+            revision(3)
+            assertFalse(fixture.writes.single().has("id"))
+            assertFalse(fixture.writes.single().has("projectId"))
+            assertFalse(fixture.writes.single().has("assistantId"))
+        }
+
+    @Test fun accountSwitchesSaveIndependentlyAndResetsAreConfirmed() =
+        screen {
+            open()
+            click("Learning & feedback")
+            capture("learning")
+            listOf("Remember feedback", "Background investigations", "Review behavior", "Smart catch-up").forEachIndexed { i, name ->
+                click(name)
+                revision(3L + i)
+                assertEquals(3, fixture.writes.last().length())
+            }
+            scroll("Reset this feedback")
+            compose
+                .onAllNodesWithText("Reset this feedback")
+                .onFirst()
+                .performScrollTo()
+                .performClick()
+            confirm("Reset this feedback")
+            revision(7)
+            assertEquals("s1", fixture.writes.last().getString("id"))
+            scroll("Recent reflections")
+            capture("reflections")
+            click("Reset all feedback")
+            confirm("Reset all feedback")
+            revision(8)
+            assertFalse(fixture.writes.last().has("id"))
+            assertTrue(requireNotNull(model.state.value.continuity).signals.isEmpty())
+        }
+
+    @Test fun missingPrerequisitesNeverEnableAdditionalGrants() {
+        fixture.allowed = false
+        screen {
+            open()
+            click("Learning & feedback")
+            listOf("Remember feedback", "Background investigations", "Review behavior").forEach { label ->
+                scroll(label)
+                compose.onNodeWithText(label).assertIsNotEnabled()
+            }
+            assertTrue(fixture.writes.isEmpty())
+        }
+    }
+
+    @Test fun olderServerHasNoShortcut() {
+        fixture.legacy = true
+        screen {
+            compose.onNodeWithText("Goals & learning").assertDoesNotExist()
+            assertTrue(fixture.writes.isEmpty())
+        }
+    }
+
+    private fun open() {
+        click("Goals & learning")
+        revision(2)
+    }
+
+    private fun back() {
+        compose.onNodeWithContentDescription("Back to insights").performClick()
+    }
+
+    private fun confirm(label: String) {
+        compose.onNode(hasText(label) and hasAnyAncestor(isDialog())).performClick()
+    }
+
+    private fun assertChecksStopped(status: String) {
+        scroll("$status · Automatic checks stopped")
+        compose.onNodeWithText("milestones done", substring = true).assertDoesNotExist()
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertCountEquals(0)
+        compose.mainClock.advanceTimeBy(500L)
+        capture(status.lowercase())
+    }
+
+    private fun click(label: String) {
+        scroll(label)
+        compose.onNodeWithText(label).performScrollTo().performClick()
+    }
+
+    private fun scroll(label: String) {
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText(label))
+    }
+
+    private fun revision(value: Long) = ready { it.continuity?.revision == value }
+
+    private fun ready(check: (InsightsUiState) -> Boolean) {
+        compose.waitUntil(15_000) { model.state.value.let { !it.busy && check(it) } }
+        compose.waitForIdle()
+    }
+
+    private fun screen(test: () -> Unit) {
+        MockWebServer().use { server ->
+            server.dispatcher = fixture
+            server.start(InetAddress.getByName("127.0.0.1"), 0)
+            model = insightModel("http://127.0.0.1:${server.port}/api/v1/")
+            compose.setContent {
+                GaiaTheme {
+                    Surface(Modifier.fillMaxSize()) { InsightsScreen(model, InsightDestination()) { _, _ -> error("Unexpected chat") } }
+                }
+            }
+            ready { it.settings != null }
+            test()
+        }
+    }
+
+    private fun capture(
+        name: String,
+        dialog: Boolean = false,
+    ) {
+        if (InstrumentationRegistry.getArguments().getString("gaiaInsightScreenshots") != "true") return
+        if (dialog && android.os.Build.VERSION.SDK_INT < 28) return
+        compose.waitForIdle()
+        val node = if (dialog) compose.onNode(isDialog()) else compose.onRoot()
+        File(compose.activity.cacheDir, "insights-$name.png").outputStream().use {
+            assertTrue(node.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
+    }
+}

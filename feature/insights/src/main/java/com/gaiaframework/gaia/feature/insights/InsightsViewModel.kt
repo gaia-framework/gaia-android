@@ -84,7 +84,7 @@ class InsightsViewModel
                 InsightsAction.Back -> {
                     when {
                         current.settings == null -> {
-                            current = InsightsUiState()
+                            current = InsightsUiState(scope = current.scope, feed = current.feed)
                             perform { load() }
                         }
                         current.leavingReview -> select(current.scope, current.feed)
@@ -92,7 +92,7 @@ class InsightsViewModel
                     }
                 }
                 is InsightsAction.ShowReview -> {
-                    if (current.settings?.status?.reviewEnabled == true) {
+                    if (current.canShow(action.page)) {
                         current = current.copy(reviewPage = action.page, detail = null, items = emptyList(), next = null)
                         perform { load() }
                     }
@@ -191,14 +191,15 @@ class InsightsViewModel
 
         private suspend fun page(after: String? = null) {
             if (!current.collecting) return
-            if (current.reviewPage == InsightReviewPage.Updates) {
-                current = repository.refreshVisit(current)
+            if (current.reviewPage != null) {
+                current = repository.refreshReview(current)
                 return
             }
             val page = repository.list(current.scope, current.feed, after)
             val kept = if (after == null) emptyList() else current.items
             val valid = page.items.filter { it.inScope(current.scope) }
-            current = current.copy(items = (kept + valid).distinctBy { it.id }, next = page.nextCursor)
+            val groups = if (after == null) repository.briefingGroups(current) else current.briefingGroups
+            current = current.copy(items = (kept + valid).distinctBy { it.id }, next = page.nextCursor, briefingGroups = groups)
         }
 
         private suspend fun readDetail(
@@ -296,8 +297,7 @@ class InsightsViewModel
                     return
                 }
             }
-            val stale = issue == InsightIssue.Conflict && current.updates != null && !current.settingsOpen
-            current = current.copy(error = if (stale) "Updates changed. Review the refreshed list and try again." else issue.description())
+            current = current.copy(error = current.recoveryMessage(issue))
         }
     }
 
@@ -305,8 +305,8 @@ private val InsightsUiState.leavingReview get() = !settingsOpen && detail == nul
 
 private fun InsightsUiState.reconcile(next: InsightSettings): InsightsUiState {
     val changed = settings?.preferences?.revision != next.preferences.revision
-    val page = reviewPage.takeIf { next.status.reviewEnabled }
     val updated = copy(settings = next, simulation = simulation.takeUnless { changed })
+    val page = reviewPage?.takeIf(updated::canShow)
     if (!updated.collecting || page != reviewPage) {
         return InsightsUiState(
             scope = scope,
@@ -321,6 +321,8 @@ private fun InsightsUiState.reconcile(next: InsightSettings): InsightsUiState {
     }
     val discard = changed || !next.status.actionsEnabled
     return updated.copy(
+        continuity = continuity.takeUnless { changed },
+        briefingGroups = if (changed) emptyList() else briefingGroups,
         history = history.takeUnless { changed },
         diagnostics = diagnostics.takeUnless { changed },
         preview = preview.takeUnless { discard },

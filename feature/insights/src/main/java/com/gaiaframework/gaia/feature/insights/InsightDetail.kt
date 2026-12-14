@@ -63,11 +63,12 @@ internal fun InsightDetail(
             SectionTitle("Why now?")
             Text(entry.why)
         }
-        item {
-            Text("Checked ${entry.verifiedAt.readableTime()} · Revision ${entry.revision}", style = MaterialTheme.typography.bodySmall)
-            Text("Expires ${entry.expiresAt.readableTime()}", style = MaterialTheme.typography.bodySmall)
-            entry.confirmedDueAt?.let { Text("Confirmed deadline ${it.readableTime()} · device time") }
-            entry.snoozedUntil?.let { Text("Snoozed until ${it.readableTime()}") }
+        item { InsightTimes(entry) }
+        entry.investigation?.let { note ->
+            item {
+                SectionTitle("Background investigation")
+                Text(note)
+            }
         }
         item { SectionTitle("Evidence") }
         if (entry.evidence.isEmpty()) item { Text("No source is available to open.") }
@@ -98,6 +99,14 @@ internal fun InsightDetail(
             }
         }
     }
+}
+
+@Composable
+private fun InsightTimes(entry: Insight) {
+    Text("Checked ${entry.verifiedAt.readableTime()} · Revision ${entry.revision}", style = MaterialTheme.typography.bodySmall)
+    Text("Expires ${entry.expiresAt.readableTime()}", style = MaterialTheme.typography.bodySmall)
+    entry.confirmedDueAt?.let { Text("Confirmed deadline ${it.readableTime()} · device time") }
+    entry.snoozedUntil?.let { Text("Snoozed until ${it.readableTime()}") }
 }
 
 @Composable

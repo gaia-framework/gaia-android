@@ -1,11 +1,14 @@
 package com.gaiaframework.gaia.feature.insights
 
 import com.gaiaframework.gaia.core.domain.notifications.PushRegistrationStatus
+import com.gaiaframework.gaia.core.model.insights.ContinuityChange
 import com.gaiaframework.gaia.core.model.insights.Insight
 import com.gaiaframework.gaia.core.model.insights.InsightCatchUp
+import com.gaiaframework.gaia.core.model.insights.InsightContinuity
 import com.gaiaframework.gaia.core.model.insights.InsightDiagnostics
 import com.gaiaframework.gaia.core.model.insights.InsightFeed
 import com.gaiaframework.gaia.core.model.insights.InsightFeedback
+import com.gaiaframework.gaia.core.model.insights.InsightGroup
 import com.gaiaframework.gaia.core.model.insights.InsightHistoryPreview
 import com.gaiaframework.gaia.core.model.insights.InsightPreferences
 import com.gaiaframework.gaia.core.model.insights.InsightPreview
@@ -30,6 +33,7 @@ enum class InsightReviewPage(
     val label: String,
 ) {
     Updates("Since my last visit"),
+    Goals("Goals & learning"),
     Quiet("Why was GAIA quiet?"),
 }
 
@@ -39,6 +43,8 @@ data class InsightsUiState(
     val settingsOpen: Boolean = false,
     val reviewPage: InsightReviewPage? = null,
     val updates: InsightCatchUp? = null,
+    val continuity: InsightContinuity? = null,
+    val briefingGroups: List<InsightGroup> = emptyList(),
     val report: InsightQuietReport? = null,
     val simulation: InsightQuietOptions? = null,
     val settings: InsightSettings? = null,
@@ -88,6 +94,12 @@ sealed interface InsightsAction {
 
     data class ShowReview(
         val page: InsightReviewPage,
+    ) : InsightsAction
+
+    data class ChangeContinuity(
+        val scope: InsightScope,
+        val revision: Long,
+        val change: ContinuityChange,
     ) : InsightsAction
 
     data class MarkReviewed(

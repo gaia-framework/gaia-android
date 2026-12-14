@@ -1,0 +1,85 @@
+package com.gaiaframework.gaia.core.data.features.insights
+
+import com.gaiaframework.gaia.core.domain.features.InsightFailure
+import com.gaiaframework.gaia.core.domain.features.InsightIssue
+import com.gaiaframework.gaia.core.model.insights.ContinuityChange
+import com.gaiaframework.gaia.core.model.insights.FeedbackSignal
+import com.gaiaframework.gaia.core.model.insights.GoalStep
+import com.gaiaframework.gaia.core.model.insights.InsightContinuity
+import com.gaiaframework.gaia.core.model.insights.InsightGoal
+import com.gaiaframework.gaia.core.model.insights.InsightGroup
+import com.gaiaframework.gaia.core.model.insights.InsightScope
+import com.gaiaframework.gaia.core.network.dto.insights.InsightContinuityDto
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+
+internal fun InsightContinuityDto.toDomain() =
+    InsightContinuity(
+        revision,
+        rememberFeedback,
+        smartCatchUp,
+        backgroundInvestigations,
+        reviewBehavior,
+        goals.map { goal ->
+            InsightGoal(
+                goal.id,
+                goal.title,
+                goal.state,
+                goal.steps.map { GoalStep(it.label, it.done, it.detail) },
+                goal.matches.safeLinks(),
+            )
+        },
+        signals.map { FeedbackSignal(it.id, it.kind, it.reason, it.expiresAt) },
+        groups.map { InsightGroup(it.title, it.summary, it.itemIds.safeLinks(), it.urgent) },
+        reflections,
+    )
+
+private fun List<String>.safeLinks() = distinct().filter { it.matches(Regex("[A-Za-z0-9_-]{1,160}")) }
+
+internal fun ContinuityChange.command(
+    scope: InsightScope,
+    revision: Long,
+) = buildJsonObject {
+    put("revision", revision)
+    scope.projectId?.let { put("projectId", it) }
+    scope.assistantId?.let { put("assistantId", it) }
+    when (val change = this@command) {
+        is ContinuityChange.Settings -> saveSettings(change)
+        is ContinuityChange.SaveGoal -> saveGoal(change)
+        is ContinuityChange.DeleteGoal -> {
+            put("action", "delete_goal")
+            put("id", change.id)
+        }
+        is ContinuityChange.Reset -> {
+            put("action", "reset")
+            change.id?.let { put("id", it) }
+        }
+    }
+}
+
+private fun JsonObjectBuilder.saveSettings(change: ContinuityChange.Settings) {
+    put("action", "settings")
+    change.rememberFeedback?.let { put("rememberFeedback", it) }
+    change.smartCatchUp?.let { put("smartCatchUp", it) }
+    change.backgroundInvestigations?.let { put("backgroundInvestigations", it) }
+    change.reviewBehavior?.let { put("reviewBehavior", it) }
+}
+
+private fun JsonObjectBuilder.saveGoal(goal: ContinuityChange.SaveGoal) {
+    if (!goal.valid) throw InsightFailure(InsightIssue.Rejected)
+    put("action", "save_goal")
+    goal.id?.let { put("id", it) }
+    put("title", goal.title.trim())
+    put("state", goal.state)
+    putJsonArray("steps") {
+        goal.steps.forEach { step ->
+            addJsonObject {
+                put("label", step.label.trim())
+                put("done", !step.automatic && step.done)
+            }
+        }
+    }
+}

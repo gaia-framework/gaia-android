@@ -57,7 +57,7 @@ internal fun InsightList(
             }
             state.inboxNotice()?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }
-        if (state.settings?.status?.reviewEnabled == true) {
+        if (InsightReviewPage.entries.any(state::canShow)) {
             item { VisitShortcuts(state, dispatch) }
         }
         if (!state.collecting) return@LazyColumn
@@ -68,6 +68,7 @@ internal fun InsightList(
                 }
             }
         }
+        if (state.feed == InsightFeed.Briefing) catchUpGroups(state.briefingGroups, state, dispatch)
         if (state.showEmptyInbox()) {
             item {
                 Text(state.feed.emptyMessage(), style = MaterialTheme.typography.bodyLarge)
@@ -84,7 +85,7 @@ internal fun InsightList(
     }
 }
 
-private fun InsightsUiState.showEmptyInbox() = items.isEmpty() && !busy && inboxNotice() == null
+private fun InsightsUiState.showEmptyInbox() = items.isEmpty() && briefingGroups.isEmpty() && !busy && inboxNotice() == null
 
 private fun InsightFeed.emptyMessage() =
     when (this) {
@@ -140,6 +141,13 @@ internal fun InsightCard(
             }
             Text(item.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             Text(item.why)
+            item.investigation?.let {
+                Text(
+                    "Investigation · $it",
+                    maxLines = 3,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
             Text("${item.classification.titleCase()} · ${item.state.titleCase()}", style = MaterialTheme.typography.labelLarge)
             val source =
                 item.evidence

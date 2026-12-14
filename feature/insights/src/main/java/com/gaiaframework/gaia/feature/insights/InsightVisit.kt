@@ -12,6 +12,7 @@ internal suspend fun InsightRepository.updateVisit(
     state: InsightsUiState,
     action: InsightsAction,
 ): InsightsUiState {
+    if (action is InsightsAction.ChangeContinuity) return applyContinuity(state, action)
     if (state.settings?.status?.reviewEnabled != true) return state
     return when {
         action is InsightsAction.MarkReviewed && state.reviewPage == InsightReviewPage.Updates -> {

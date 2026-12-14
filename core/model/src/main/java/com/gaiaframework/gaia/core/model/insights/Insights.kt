@@ -15,6 +15,7 @@ data class InsightStatus(
     val serverShadow: Boolean? = null,
     val notificationCeiling: Int? = null,
     val timedReminders: Boolean = false,
+    val continuityEnabled: Boolean = false,
 ) {
     val canNotify get() = available && !shadow && serverShadow != true && notificationsEnabled
     val canSpeak get() = available && !shadow && serverShadow != true && voiceEnabled
@@ -81,6 +82,7 @@ data class Insight(
     val activity: List<InsightActivity> = emptyList(),
     val revisions: List<InsightRevision> = emptyList(),
     val confirmedDueAt: String? = null,
+    val investigation: String? = null,
 )
 
 data class InsightRevision(

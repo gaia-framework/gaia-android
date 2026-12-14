@@ -21,6 +21,33 @@ Open **Controls** in the inbox to choose **Delivery**, **Sources**,
 across your account while keeping your choices and history. Even when a
 server pauses Insights, you can remove individual permissions.
 
+On supported servers, **Goals & learning** opens in the destination you
+selected. Add up to 12 goals with 1–10 milestones each. Check off manual
+steps, pause a goal, or complete it when the work is done. Pausing Insights
+keeps your goals. Turning off Insights deletes them.
+
+Use exact tracking lines for steps GAIA verifies. Examples include
+`pr owner/repo#123`, `release owner/repo v1.2.3`, `npm @scope/pkg@1.2.3`
+and `consumer owner/app @scope/pkg@1.2.3`. Choose **Dependency** under
+**Topics** in Insights settings and enable **Background investigations**
+in **Learning & feedback**. For GitHub, select each repository under **Sources**.
+Pausing or completing a goal stops its automatic checks and hides its
+progress count until you resume or reopen it. npm checks send the package
+name and version to the public npm registry. Only use package information
+you want to share publicly.
+
+Under **Learning & feedback**, each switch applies across your account.
+
+- **Remember feedback** uses feedback to adjust suggestions. Review
+  expiry dates and reset one or all saved signals in the current destination.
+- **Smart catch-up** groups related updates in Goals and Briefing. Open a
+  related insight to review its evidence.
+- **Background investigations** reads allowed evidence and GitHub check
+  results. Review findings near the evidence in an insight. This option
+  requires **Allow investigations** and makes no changes to connected services.
+- **Review behavior** prepares periodic summaries. Enable **Adapt to my
+  feedback**, **Reflect on feedback**, Identity and learned memory first.
+
 When your server supports **Preview only**, GAIA checks allowed sources
 silently. The inbox, alerts and actions stay hidden. Your server can also
 require preview mode. To keep the inbox and silence just the alerts, use

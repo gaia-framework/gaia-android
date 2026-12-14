@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.core.network
 import com.gaiaframework.gaia.core.network.dto.insights.ClearReceiptDto
 import com.gaiaframework.gaia.core.network.dto.insights.ExecuteRequestDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightCatchUpDto
+import com.gaiaframework.gaia.core.network.dto.insights.InsightContinuityDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightDiagnosticsDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightFeedbackDto
@@ -35,7 +36,20 @@ import retrofit2.http.QueryMap
 
 private const val ROOT = "me/insights"
 
-interface InsightApi {
+interface InsightContinuityApi {
+    @GET("$ROOT/continuity")
+    suspend fun continuity(
+        @Query("projectId") projectId: String? = null,
+        @Query("assistantId") assistantId: String? = null,
+    ): InsightContinuityDto
+
+    @POST("$ROOT/continuity")
+    suspend fun changeContinuity(
+        @Body command: JsonObject,
+    ): InsightContinuityDto
+}
+
+interface InsightApi : InsightContinuityApi {
     @GET("$ROOT/status")
     suspend fun status(): InsightStatusDto
 

@@ -83,6 +83,16 @@ and quiet previews including paused accounts. With the optional instrumentation
 argument `-e gaiaInsightScreenshots true`, these synthetic test screens are
 captured in the debug app cache as `insights-*.png`.
 
+Run the app's `InsightContinuityTest` on both emulator sizes to check
+Goals & learning, automatic milestones, opt-ins, scoped feedback resets,
+grouped briefings and investigation details. The corresponding feature
+and data unit tests exercise stale revisions, withdrawn permissions and
+request bodies. For `InsightContinuityAcceptanceTest`, point
+`GAIA_ANDROID_INSIGHTS_CONTINUITY_FIXTURE` to a disposable loopback
+fixture descriptor with Insights enabled. The test temporarily changes
+smart catch-up, exercises a manual goal, checks stale edits and restores
+the initial preference. Never copy the descriptor to the emulator.
+
 Run `InsightDiscussionPresentationTest` on the same devices to check
 preview cancellation, consent, explicit sending of edited text and the
 daily model limit with both older and newer server fixtures. Run the
