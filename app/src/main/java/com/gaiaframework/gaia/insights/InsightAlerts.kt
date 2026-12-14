@@ -18,17 +18,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewModelScope
 import com.gaiaframework.gaia.SessionContent
 import com.gaiaframework.gaia.core.domain.features.InsightFailure
 import com.gaiaframework.gaia.core.domain.features.InsightRepository
 import com.gaiaframework.gaia.core.domain.features.UserEventRepository
-import com.gaiaframework.gaia.core.domain.features.currentPersonalTarget
+import com.gaiaframework.gaia.core.domain.features.currentAlert
 import com.gaiaframework.gaia.core.domain.features.insightAccessChanged
+import com.gaiaframework.gaia.core.domain.features.recordReceipt
 import com.gaiaframework.gaia.core.model.UserEvent
-import com.gaiaframework.gaia.core.model.insights.allowsInterruption
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import javax.inject.Inject
@@ -69,10 +71,9 @@ internal class InsightAlertsViewModel
             if (!seen.add(id)) return false
             if (seen.size > 128) seen.remove(seen.first())
             return try {
-                val status = repository.status()
-                if (!status.canNotify) return false
-                val settings = repository.preferences()
-                status.allowsInterruption(settings) && settings.toast && repository.currentPersonalTarget(target)
+                val alert = repository.currentAlert(target, id, push = false) ?: return false
+                viewModelScope.launch { repository.recordReceipt(alert) }
+                true
             } catch (_: InsightFailure) {
                 false
             }

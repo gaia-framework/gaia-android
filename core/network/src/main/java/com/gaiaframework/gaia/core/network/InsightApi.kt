@@ -37,6 +37,12 @@ import retrofit2.http.QueryMap
 private const val ROOT = "me/insights"
 
 interface InsightContinuityApi {
+    @POST("$ROOT/{id}/response")
+    suspend fun respond(
+        @Path("id") id: String,
+        @Body command: JsonObject,
+    ): InsightDto
+
     @GET("$ROOT/continuity")
     suspend fun continuity(
         @Query("projectId") projectId: String? = null,

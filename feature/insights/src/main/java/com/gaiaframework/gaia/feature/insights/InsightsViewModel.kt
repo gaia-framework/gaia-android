@@ -103,8 +103,14 @@ class InsightsViewModel
 
         private fun route(action: InsightsAction) {
             when (action) {
-                InsightsAction.Settings -> {
-                    current = current.copy(settingsOpen = true, detail = null, notice = null)
+                InsightsAction.Settings, InsightsAction.ReviewDelivery -> {
+                    current =
+                        current.copy(
+                            settingsOpen = true,
+                            reviewDelivery = action == InsightsAction.ReviewDelivery,
+                            detail = null,
+                            notice = null,
+                        )
                     perform { load() }
                 }
                 is InsightsAction.SelectFeed -> select(current.scope, action.feed)
@@ -132,10 +138,8 @@ class InsightsViewModel
                     current = current.copy(notice = "Queued $count checks. Updates appear here automatically.")
                 }
                 is InsightsAction.Respond -> respond(action)
-                is InsightsAction.Preview ->
-                    current.detail?.let {
-                        current = current.copy(preview = repository.preview(it, action.action, action.reminder))
-                    }
+                is InsightsAction.ChangeDelivery -> current = repository.changeDelivery(current, action)
+                is InsightsAction.Preview -> current = repository.withPreview(current, action)
                 InsightsAction.Confirm -> confirm()
                 InsightsAction.ClearHistory -> {
                     val count = repository.clearHistory()
@@ -207,7 +211,10 @@ class InsightsViewModel
             markRead: Boolean,
         ): Insight {
             val item = repository.detail(id)
-            if (!item.inScope(current.scope)) throw InsightFailure(InsightIssue.Unavailable)
+            if (!item.inScope(current.scope)) {
+                if (!markRead || !current.canOpenProjectAlert(item)) throw InsightFailure(InsightIssue.Unavailable)
+                current = current.copy(scope = InsightScope(projectId = item.projectId))
+            }
             if (!markRead || item.read || item.state != "active") return item
             // Feedback acknowledges the change but can omit server-resolved actions and receipts.
             repository.feedback(item, InsightFeedback.Read)
@@ -223,7 +230,7 @@ class InsightsViewModel
 
         private suspend fun save(next: InsightPreferences) {
             val settings = current.settings ?: return
-            val result = repository.update(settings.preferences, next)
+            val result = repository.update(settings.preferences, next.withAllowedPriorities())
             if (settings.preferences.push != result.push) {
                 viewModelScope.launch { runCatching { registration.sync() } }
             }
@@ -302,6 +309,14 @@ class InsightsViewModel
     }
 
 private val InsightsUiState.leavingReview get() = !settingsOpen && detail == null && receipt == null && reviewPage != null
+
+private suspend fun InsightRepository.withPreview(
+    state: InsightsUiState,
+    action: InsightsAction.Preview,
+): InsightsUiState {
+    val item = state.detail ?: return state
+    return state.copy(preview = preview(item, action.action, action.reminder))
+}
 
 private fun InsightsUiState.reconcile(next: InsightSettings): InsightsUiState {
     val changed = settings?.preferences?.revision != next.preferences.revision

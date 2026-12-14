@@ -19,6 +19,8 @@ data class InsightStatusDto(
     val notificationCeiling: Int? = null,
     val timedReminders: Boolean = false,
     val continuityEnabled: Boolean = false,
+    val reliabilityEnabled: Boolean = false,
+    val automaticRemindersEnabled: Boolean? = null,
 )
 
 @Serializable
@@ -47,6 +49,7 @@ data class InsightPreferencesDto(
     val respectAvailability: Boolean? = null,
     val reflectOnFeedback: Boolean? = null,
     val focusUntil: String? = null,
+    val reliability: InsightReliabilityDto? = null,
 )
 
 @Serializable
@@ -87,6 +90,9 @@ data class InsightDto(
     val revisions: List<InsightRevisionDto> = emptyList(),
     val confirmedDueAt: String? = null,
     val investigation: String? = null,
+    val priority: String? = null,
+    val planningNote: String? = null,
+    val delivery: InsightDeliveryDto? = null,
 )
 
 @Serializable

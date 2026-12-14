@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
@@ -158,6 +159,90 @@ class InsightContinuityTest {
                 compose.onNodeWithText(label).assertIsNotEnabled()
             }
             assertTrue(fixture.writes.isEmpty())
+        }
+    }
+
+    @Test fun reviewsProposedChangeWithoutGrantingNewPermissions() {
+        fixture.suggest = true
+        screen {
+            open()
+            click("Learning & feedback")
+            click("Apply suggestion")
+            revision(3)
+            assertEquals("accept_suggestion", fixture.writes.single().getString("action"))
+            assertEquals("s-1", fixture.writes.single().getString("id"))
+            assertEquals(3, fixture.writes.single().length())
+            assertTrue(requireNotNull(model.state.value.continuity).suggestions.isEmpty())
+        }
+    }
+
+    @Test fun undoRuleOffersOnlyRestoreAndSendsOriginalId() {
+        fixture.suggest = true
+        fixture.restore = true
+        screen {
+            open()
+            click("Learning & feedback")
+            scroll("Restore ranking")
+            compose.onNodeWithText("Dismiss").assertDoesNotExist()
+            click("Restore ranking")
+            revision(3)
+            assertEquals("accept_suggestion", fixture.writes.single().getString("action"))
+            assertEquals("s-1", fixture.writes.single().getString("id"))
+            assertEquals("Ranking restored.", model.state.value.notice)
+        }
+    }
+
+    @Test fun channelsOnlyOpenDeliveryAndNeverWritePermissions() {
+        fixture.suggest = true
+        fixture.effect = "channels"
+        screen {
+            open()
+            click("Learning & feedback")
+            scroll("Review delivery settings")
+            compose.onNodeWithText("Apply suggestion").assertDoesNotExist()
+            capture("delivery-advice")
+            click("Review delivery settings")
+            ready { it.settingsOpen }
+            compose.onNodeWithText("Where updates appear").assertIsDisplayed()
+            back()
+            ready { !it.settingsOpen }
+            assertTrue(fixture.writes.isEmpty())
+            click("Dismiss")
+            revision(3)
+            assertEquals("dismiss_suggestion", fixture.writes.single().getString("action"))
+        }
+    }
+
+    @Test fun learnsFromSnoozesAndOffersScopedBriefing() {
+        fixture.suggest = true
+        fixture.effect = "briefing"
+        screen {
+            open()
+            click("Learning & feedback")
+            scroll("You snoozed this insight.")
+            scroll("Use daily briefing")
+            capture("briefing-advice")
+            click("Use daily briefing")
+            revision(3)
+            assertEquals("accept_suggestion", fixture.writes.single().getString("action"))
+            assertEquals("Routine updates will wait for your briefing.", model.state.value.notice)
+        }
+    }
+
+    @Test fun undoBriefingDoesNotOfferDismiss() {
+        fixture.suggest = true
+        fixture.effect = "briefing"
+        fixture.restore = true
+        screen {
+            open()
+            click("Learning & feedback")
+            scroll("Restore normal timing")
+            compose.onNodeWithText("Dismiss").assertDoesNotExist()
+            capture("briefing-undo")
+            click("Restore normal timing")
+            revision(3)
+            assertEquals("accept_suggestion", fixture.writes.single().getString("action"))
+            assertEquals("Normal timing restored.", model.state.value.notice)
         }
     }
 

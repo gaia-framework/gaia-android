@@ -12,6 +12,7 @@ import com.gaiaframework.gaia.core.model.insights.InsightPage
 import com.gaiaframework.gaia.core.model.insights.InsightPreferences
 import com.gaiaframework.gaia.core.model.insights.InsightQuietOptions
 import com.gaiaframework.gaia.core.model.insights.InsightReminder
+import com.gaiaframework.gaia.core.model.insights.InsightResponse
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
 import com.gaiaframework.gaia.core.model.insights.InsightStatus
@@ -150,6 +151,19 @@ class NetworkInsightRepository
 private class NetworkInsightReviews(
     private val api: InsightApi,
 ) : InsightReviews {
+    override suspend fun respond(
+        item: Insight,
+        action: InsightResponse,
+        notificationId: String?,
+    ) = request {
+        if (!item.id.matches(opaqueId)) throw InsightFailure(InsightIssue.Unavailable)
+        val result = api.respond(item.id, item.responseCommand(action, notificationId)).toDomain()
+        if (result.id != item.id || result.projectId != item.projectId || result.assistantId != item.assistantId) {
+            throw InsightFailure(InsightIssue.Unavailable)
+        }
+        result
+    }
+
     override suspend fun continuity(scope: InsightScope) =
         request {
             api.continuity(scope.projectId, scope.assistantId).toDomain()

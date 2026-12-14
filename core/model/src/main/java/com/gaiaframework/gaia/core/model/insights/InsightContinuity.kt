@@ -10,6 +10,18 @@ data class InsightContinuity(
     val signals: List<FeedbackSignal>,
     val groups: List<InsightGroup>,
     val reflections: List<String>,
+    val suggestions: List<InsightSuggestion> = emptyList(),
+    val situations: List<InsightSituation>? = null,
+    val investigationLimit: Int? = null,
+)
+
+data class InsightSuggestion(
+    val id: String,
+    val text: String,
+    val undo: Boolean = false,
+    val effect: String? = null,
+    val question: Boolean = false,
+    val evidence: String? = null,
 )
 
 data class InsightGoal(
@@ -45,11 +57,23 @@ data class InsightGroup(
 )
 
 sealed interface ContinuityChange {
+    data class Suggestion(
+        val id: String,
+        val accept: Boolean,
+    ) : ContinuityChange
+
     data class Settings(
         val rememberFeedback: Boolean? = null,
         val smartCatchUp: Boolean? = null,
         val backgroundInvestigations: Boolean? = null,
         val reviewBehavior: Boolean? = null,
+        val investigationLimit: Int? = null,
+    ) : ContinuityChange
+
+    data class Link(
+        val id: String,
+        val itemId: String,
+        val decision: LinkDecision,
     ) : ContinuityChange
 
     data class SaveGoal(

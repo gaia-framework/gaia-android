@@ -1,11 +1,13 @@
 package com.gaiaframework.gaia.core.data.features.insights
 
 import com.gaiaframework.gaia.core.model.insights.InsightPreferences
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
 internal fun InsightPreferences.patch(previous: InsightPreferences): JsonObject {
@@ -17,7 +19,7 @@ internal fun InsightPreferences.patch(previous: InsightPreferences): JsonObject 
     return JsonObject(if (previous.respectAvailability == null && previous.focusUntil == null) supported - "focusUntil" else supported)
 }
 
-private val switches = setOf("clarifyDates", "shadow", "respectAvailability", "reflectOnFeedback")
+private val switches = setOf("clarifyDates", "shadow", "respectAvailability", "reflectOnFeedback", "reliability")
 
 private fun InsightPreferences.values() =
     buildJsonObject {
@@ -50,4 +52,5 @@ private fun InsightPreferences.optionalSettings() =
         respectAvailability?.let { put("respectAvailability", it) }
         reflectOnFeedback?.let { put("reflectOnFeedback", it) }
         put("focusUntil", focusUntil?.let(::JsonPrimitive) ?: JsonNull)
+        reliability?.let { put("reliability", Json.encodeToJsonElement(it.toDto())) }
     }

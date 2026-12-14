@@ -5,6 +5,14 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Set up your private Insights inbox with separate source, topic and alert choices. Android checks the notification channel before recording push delivery.
+
+- See ongoing situations under **Insights → Goals & learning**. Review evidence, plans, investigations and history, correct a suggested link or restore an exclusion, and set a daily background check limit.
+
+- Get earlier deadline alerts within your existing notification limit. Learn from repeated activity only when you opt in, review and reset that feedback, or move routine updates to a daily briefing.
+
+- Customize Insights priorities, project alerts, critical follow-ups, reminders and planning. Review delivery history, protect a deadline, acknowledge an alert or provide feedback from the insight.
+
 - Track goals and release milestones in each Insights destination. Opt into grouped updates, feedback memory, background investigations and periodic behavior reviews in **Goals & learning**.
 
 - Preview Insights silently, pause alerts with Focus, and choose whether GAIA waits for availability or prepares feedback reflections.

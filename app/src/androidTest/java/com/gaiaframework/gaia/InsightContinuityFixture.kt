@@ -12,6 +12,10 @@ internal class InsightContinuityFixture : Dispatcher() {
     val writes = CopyOnWriteArrayList<JSONObject>()
     var allowed = true
     var legacy = false
+    var suggest = false
+    var question = false
+    var restore = false
+    var effect: String? = null
     private val state =
         JSONObject(
             """
@@ -25,6 +29,20 @@ internal class InsightContinuityFixture : Dispatcher() {
             """.trimIndent(),
         )
 
+    fun includeSituation() {
+        state.put("investigationLimit", 4)
+        val page =
+            """
+            [{"id":"g1","title":"Ship the Android release","summary":"One build needs review before publishing.",
+              "updatedAt":"2026-12-14T11:00:00Z","plan":"Review the build before the next meeting.",
+              "investigation":"The latest build failed. The cause is still unknown.",
+              "history":[{"at":"2026-12-14T09:00:00Z","detail":"Release candidate prepared."}],
+              "links":[{"itemId":"i1","title":"Review the build","reason":"The issue mentions this release.",
+                        "relationship":"suggested"}]}]
+            """.trimIndent()
+        state.put("situations", JSONArray(page))
+    }
+
     @Synchronized
     override fun dispatch(request: RecordedRequest): MockResponse {
         val path = request.path?.removePrefix("/api/v1/me/insights/")
@@ -35,6 +53,16 @@ internal class InsightContinuityFixture : Dispatcher() {
                 if (body.getInt("revision") != state.getInt("revision")) return MockResponse().setResponseCode(409)
                 apply(body)
                 state.put("revision", state.getInt("revision") + 1)
+            }
+            if (suggest) {
+                val proposal = JSONObject("""{"id":"s-1","text":"Group related release updates."}""")
+                if (restore) proposal.put("undo", true).put("text", "Use automatic ranking for release updates again.")
+                if (effect != null) addDeliveryAdvice(proposal)
+                if (question) {
+                    proposal.put("text", "Prioritize build updates?").put("question", true)
+                    proposal.put("evidence", "You investigated three builds.")
+                }
+                state.put("suggestions", JSONArray().put(proposal))
             }
             return response(state)
         }
@@ -52,11 +80,41 @@ internal class InsightContinuityFixture : Dispatcher() {
                     .put("sources", JSONArray("""["memory","identity","learned"]"""))
             "i1" -> json.put("investigation", "The final check passed.")
         }
+        if (suggest && path == "status") json.put("reliabilityEnabled", true)
+        if (suggest && path == "preferences") {
+            val reliability =
+                JSONObject(
+                    """
+                    {"priorities":[],"reserve":0,"bypassCooldown":false,"allowBusy":false,"criticalQuiet":false,
+                    "criticalCategories":[],"criticalSources":[],"alertProjects":[],"autoReminders":false,"leadMinutes":15,
+                    "retryMinutes":0,"retryLimit":0,"planning":false,"effortMinutes":30,"travelMinutes":0,"discoverDependencies":false,
+                    "learnOutcomes":true}
+                    """.trimIndent(),
+                )
+            if (effect != null) reliability.put("learnOutcomes", false).put("learnBehavior", true)
+            json.put("reliability", reliability)
+        }
         return response(json)
+    }
+
+    private fun addDeliveryAdvice(proposal: JSONObject) {
+        val text =
+            when {
+                effect == "channels" -> "You postponed three updates. Review delivery options before choosing a daily briefing."
+                restore -> "You chose to hold routine commitments for your briefing. Restore normal timing here?"
+                else -> "You postponed three updates. Hold routine commitments for your 14:30 briefing? Urgent alerts keep their timing."
+            }
+        proposal.put("effect", effect).put("text", text)
+        state.getJSONArray("signals").optJSONObject(0)?.put("reason", "behavior_snoozed")
     }
 
     private fun apply(command: JSONObject) {
         when (command.getString("action")) {
+            "situation_link" -> updateLink(command.getString("decision"))
+            "accept_suggestion", "dismiss_suggestion" -> {
+                suggest = false
+                state.put("suggestions", JSONArray())
+            }
             "settings" -> command.keys().forEach { key -> if (state.has(key)) state.put(key, command.get(key)) }
             "reset" -> if (command.has("id")) state.getJSONArray("signals").remove(0) else state.put("signals", JSONArray())
             "delete_goal" -> state.put("goals", JSONArray())
@@ -65,6 +123,19 @@ internal class InsightContinuityFixture : Dispatcher() {
                 state.put("goals", JSONArray().put(row))
             }
         }
+    }
+
+    private fun updateLink(decision: String) {
+        val situation = state.getJSONArray("situations").getJSONObject(0)
+        val link = situation.getJSONArray("links").getJSONObject(0)
+        val relationship =
+            when (decision) {
+                "confirm" -> "confirmed"
+                "exclude" -> "excluded"
+                "restore" -> "suggested"
+                else -> error("Unknown link decision")
+            }
+        link.put("relationship", relationship)
     }
 
     private fun response(value: JSONObject) = MockResponse().setHeader("Content-Type", "application/json").setBody(value.toString())

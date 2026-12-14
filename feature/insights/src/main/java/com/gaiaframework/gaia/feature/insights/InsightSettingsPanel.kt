@@ -1,12 +1,12 @@
 package com.gaiaframework.gaia.feature.insights
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -21,10 +21,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +34,6 @@ import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.domain.notifications.PushRegistrationStatus
 import com.gaiaframework.gaia.core.model.insights.InsightPreferences
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
-import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 private val categories =
@@ -65,19 +64,29 @@ internal fun InsightSettingsPanel(
     val busy = state.busy
     val save: (InsightPreferences) -> Unit = { dispatch(InsightsAction.Save(it)) }
     val available = settings.status.available
+    val policy = prefs.reliability?.takeIf { settings.status.reliabilityEnabled }
+    ReviewDelivery(state.reviewDelivery && prefs.enabled, listState, policy != null)
     LazyColumn(state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { Overview(settings, state, dispatch, save) }
+        item {
+            Overview(settings, state, dispatch, save) { NextSetupStep(settings, listState, policy != null) }
+        }
         if (!prefs.enabled) {
-            item { Text("Enable Insights to choose topics and sources. Alerts and voice offers require separate permission.") }
+            if (available) item { SetupGuide() }
             item { ClearHistory(!busy, dispatch) }
             return@LazyColumn
         }
-        item { SettingsLinks(listState, available) }
-        item { DeliveryPanel(settings, state, save, navigate) }
-        item { SourcePanel(settings, !busy, save, navigate) }
+        item { SettingsLinks(listState, available, policy != null) }
+        if (policy != null) item { PrioritySettings(settings, policy, !busy, save) }
+        item { SettingsGroup { DeliveryPanel(settings, state, save, navigate) } }
+        item {
+            SettingsGroup {
+                SourcePanel(settings, !busy, save, navigate)
+                ContinueSetup(settings, listState, policy != null)
+            }
+        }
         item {
             if (available) {
-                SchedulePanel(settings, !busy, save)
+                SettingsGroup { SchedulePanel(settings, !busy, save) }
             } else {
                 SectionTitle("Schedule paused by server")
                 if (prefs.briefingTime != null) {
@@ -85,10 +94,21 @@ internal fun InsightSettingsPanel(
                 }
             }
         }
-        item { CategoryPanel(prefs, !busy, available, save) }
-        item { FeaturePanel(settings, !busy, save) }
+        item { SettingsGroup { CategoryPanel(prefs, !busy, available, save) } }
+        item { SettingsGroup { FeaturePanel(settings, !busy, save) } }
         if (available && !settings.previewOnly) item { HistoryPanel(state, dispatch) }
         item { ClearHistory(!busy, dispatch) }
+    }
+}
+
+@Composable
+private fun ReviewDelivery(
+    requested: Boolean,
+    list: LazyListState,
+    priorities: Boolean,
+) {
+    LaunchedEffect(requested) {
+        if (requested) list.scrollToItem(if (priorities) 3 else 2)
     }
 }
 
@@ -98,15 +118,16 @@ private fun Overview(
     state: InsightsUiState,
     dispatch: (InsightsAction) -> Unit,
     save: (InsightPreferences) -> Unit,
+    setup: @Composable () -> Unit,
 ) {
     val prefs = settings.preferences
     val available = settings.status.available
     GaiaCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             EnableInsights(prefs, !state.busy && (available || prefs.enabled), save)
-            Text("GAIA checks only sources you allow. Fresh chats and calls are excluded.")
-            WorkerStatus(settings)
+            WorkerStatus(settings, state.collecting)
             if (prefs.enabled) {
+                setup()
                 PreviewMode(settings, !state.busy, save)
                 Toggle(
                     "Pause checks",
@@ -121,30 +142,13 @@ private fun Overview(
 }
 
 @Composable
-private fun SettingsLinks(
-    list: LazyListState,
-    available: Boolean,
-) {
-    val coroutine = rememberCoroutineScope()
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        FlowRow(maxItemsInEachRow = if (maxWidth >= 500.dp) 4 else 2, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Delivery", "Sources", "Schedule", "Topics").forEachIndexed { index, name ->
-                OutlinedButton({ coroutine.launch { list.scrollToItem(index + 2) } }, Modifier.weight(1f)) { Text(name) }
-            }
-        }
-    }
-    val saving = if (available) "Switches save immediately. Use Save schedule for time changes." else "You can still remove permissions."
-    Text(saving, style = MaterialTheme.typography.bodySmall)
-}
-
-@Composable
 private fun EnableInsights(
     prefs: InsightPreferences,
     enabled: Boolean,
     save: (InsightPreferences) -> Unit,
 ) {
     var confirm by remember(prefs.revision) { mutableStateOf(false) }
-    Toggle("Enable insights", prefs.enabled, enabled) {
+    Toggle("Enable insights", prefs.enabled, enabled, "GAIA checks only sources you allow. Fresh chats and calls are excluded.") {
         if (it) save(prefs.copy(enabled = true)) else confirm = true
     }
     if (confirm) {
@@ -166,20 +170,6 @@ private fun EnableInsights(
             dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
         )
     }
-}
-
-@Composable
-private fun WorkerStatus(settings: InsightSettings) {
-    val status = settings.status
-    val worker =
-        when {
-            !status.available -> "This server has disabled Insights. You can still turn off Insights or clear history."
-            settings.previewOnly -> settings.previewMessage()
-            status.running -> "Worker running"
-            else -> "Worker unavailable"
-        }
-    val queue = status.oldestDueSeconds?.let { " · Oldest pending check $it s" }.orEmpty()
-    Text(worker + queue, style = MaterialTheme.typography.labelLarge)
 }
 
 @Composable
@@ -227,8 +217,7 @@ private fun SourcePanel(
 ) {
     val preferences = settings.preferences
     SectionTitle("Sources and access")
-    Text("Choose what GAIA can read. Each allowed project or assistant has its own inbox. Switch inboxes using the menu above the list.")
-    DateQuestions(settings, enabled, save)
+    Text("Choose what GAIA can read. Each project or assistant you allow has a separate inbox.")
     Text(
         "Connect accounts in Integrations, then allow each calendar, repository or linked device here. Connecting alone grants no access.",
         style = MaterialTheme.typography.bodyMedium,
@@ -249,6 +238,7 @@ private fun SourcePanel(
         }
     }
     if (settings.sources.isEmpty()) Text("No sources available.")
+    DateQuestions(settings, enabled, save)
     FlowRow {
         TextButton({ navigate("memory", null) }) { Text("Memory") }
         TextButton({ navigate("identity", null) }) { Text("Identity") }
@@ -265,14 +255,25 @@ private fun FeaturePanel(
     val prefs = settings.preferences
     SectionTitle("Additional permissions")
     val available = settings.status.available
-    Toggle("Adapt to my feedback", prefs.personalize, enabled && (available || prefs.personalize)) { save(prefs.copy(personalize = it)) }
+    Toggle(
+        "Adapt to my feedback",
+        prefs.personalize,
+        enabled && (available || prefs.personalize),
+        "Use your feedback to adjust which updates GAIA prioritizes.",
+    ) { save(prefs.copy(personalize = it)) }
     FeedbackReflections(settings, enabled, save)
     val allowModel = enabled && (available && settings.status.modelEnabled || prefs.model)
     Toggle(
         "Allow model analysis",
         prefs.model,
         allowModel,
-        "GAIA may send allowed evidence to the configured model to rank alerts. Model-assisted Runs require separate review.",
+        if (settings.status.modelEnabled) {
+            "GAIA may send allowed evidence to the configured model to rank alerts. Model-assisted Runs require separate review."
+        } else if (prefs.model) {
+            "This server has paused model analysis. You can still turn it off."
+        } else {
+            "This server has paused model analysis."
+        },
     ) {
         save(prefs.copy(model = it))
     }
@@ -305,12 +306,13 @@ private fun InvestigationControls(
     ) {
         save(prefs.copy(investigate = it))
     }
-    val canInvestigate = prefs.enabled && prefs.investigate && "recall" in prefs.sources
-    if (canInvestigate && prefs.semantic != null) {
+    val semantic = prefs.semantic ?: return
+    val canGrant = available && prefs.investigate && "recall" in prefs.sources
+    if (canGrant || semantic) {
         Toggle(
             "Semantic search in investigations",
-            prefs.semantic == true,
-            enabled && (available || prefs.semantic == true),
+            semantic,
+            enabled,
             "When you confirm an investigation, the first 180 characters of the summary may go to the configured embedding provider.",
         ) { save(prefs.copy(semantic = it)) }
     }
@@ -333,9 +335,15 @@ private fun DeliveryPanel(
     ) = !state.busy && (available || selected)
 
     SectionTitle("Where updates appear")
-    Text("Updates go to your private Insights inbox without starting a chat. Only Personal updates can alert you.")
+    val scopeHint =
+        if (settings.status.reliabilityEnabled) {
+            "Use Important alerts to allow private project notifications."
+        } else {
+            "Only Personal updates can alert you."
+        }
+    Text("Updates go to your private Insights inbox without starting a chat. $scopeHint")
     Text(
-        "Choose in-app alerts or push to also see time-sensitive updates under the notification bell.",
+        "In-app alerts and push also put time-sensitive updates under the notification bell. Voice offers are for Personal only.",
         style = MaterialTheme.typography.bodyMedium,
     )
     DeliveryNotice(settings, notify)
@@ -466,11 +474,15 @@ internal fun Toggle(
     change: (Boolean) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().toggleable(checked, enabled, Role.Switch, onValueChange = change).padding(vertical = 8.dp),
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(checked, enabled, Role.Switch, onValueChange = change)
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = MaterialTheme.typography.titleSmall)
             description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }

@@ -36,6 +36,40 @@ class InsightPushDeliveryTest {
     private val marker = "pi-test-notice"
     private val owner = AuthSessionState.SignedIn(Long.MAX_VALUE, 1, "test-session")
 
+    @Test fun projectNeedsConsentAndOnlyCurrentEpisodeRecordsReceipt() {
+        MockWebServer().use { server ->
+            val fixture = InsightReliabilityFixture()
+            server.dispatcher = fixture
+            server.start(InetAddress.getByName("127.0.0.1"), 0)
+            val delivery = createDelivery(server.port)
+            val notice = message("/insights/i1")
+            fixture.projectAlert = true
+            manager.cancel(marker.hashCode())
+            try {
+                runBlocking {
+                    fixture.allowed = false
+                    delivery.deliver(context, notice, owner) { true }
+                    fixture.allowed = true
+                    fixture.episode = "another-episode"
+                    delivery.deliver(context, notice, owner) { true }
+                    assertTrue(fixture.actions.isEmpty())
+                    fixture.episode = marker
+                    repeat(2) { delivery.deliver(context, notice, owner) { true } }
+                }
+                if (manager.areNotificationsEnabled()) {
+                    assertEquals("received", fixture.actions.single().getString("action"))
+                    assertEquals(marker, fixture.actions.single().getString("notificationId"))
+                    compose.waitUntil(5000) { posted().isNotEmpty() }
+                    checkPrivateNotification(posted().single().notification)
+                } else {
+                    assertTrue(fixture.actions.isEmpty())
+                }
+            } finally {
+                manager.cancel(marker.hashCode())
+            }
+        }
+    }
+
     @Test fun checksPermissionSessionAndTargetBeforePrivateDisplay() {
         MockWebServer().use { server ->
             val fixture = InsightFixture(pushEnabled = true)

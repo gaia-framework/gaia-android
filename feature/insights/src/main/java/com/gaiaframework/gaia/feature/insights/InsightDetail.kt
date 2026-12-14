@@ -55,14 +55,16 @@ internal fun InsightDetail(
             Text(
                 "${state.scopeName} · ${entry.classification.titleCase()} · ${entry.state.titleCase()}",
                 color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
             )
             Text(entry.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         }
         item { InsightSummary(entry, state, discussion, navigate) }
         item {
             SectionTitle("Why now?")
-            Text(entry.why)
+            Text(entry.why, style = MaterialTheme.typography.bodyMedium)
         }
+        deliverySection(entry, state, dispatch)
         item { InsightTimes(entry) }
         entry.investigation?.let { note ->
             item {
@@ -103,8 +105,13 @@ internal fun InsightDetail(
 
 @Composable
 private fun InsightTimes(entry: Insight) {
-    Text("Checked ${entry.verifiedAt.readableTime()} · Revision ${entry.revision}", style = MaterialTheme.typography.bodySmall)
-    Text("Expires ${entry.expiresAt.readableTime()}", style = MaterialTheme.typography.bodySmall)
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Text(
+        "Checked ${entry.verifiedAt.readableTime()} · Revision ${entry.revision}",
+        style = MaterialTheme.typography.bodySmall,
+        color = color,
+    )
+    Text("Expires ${entry.expiresAt.readableTime()}", style = MaterialTheme.typography.bodySmall, color = color)
     entry.confirmedDueAt?.let { Text("Confirmed deadline ${it.readableTime()} · device time") }
     entry.snoozedUntil?.let { Text("Snoozed until ${it.readableTime()}") }
 }

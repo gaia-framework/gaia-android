@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -15,7 +16,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.gaiaframework.gaia.core.domain.features.allowsProjectAlert
 import com.gaiaframework.gaia.core.model.insights.InsightPreferences
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
@@ -25,6 +29,10 @@ internal fun InboxGuide(
     state: InsightsUiState,
     dispatch: (InsightsAction) -> Unit,
 ) {
+    if (state.offerSetup) {
+        FirstVisit(!state.busy) { dispatch(InsightsAction.Settings) }
+        return
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -39,7 +47,7 @@ internal fun InboxGuide(
                 Text("Private inbox", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 TextButton({ dispatch(InsightsAction.Settings) }, enabled = !state.busy) { Text("Controls") }
             }
-            Text("Updates appear here without starting a new chat.", style = MaterialTheme.typography.bodyMedium)
+            Text("Updates here don’t start a chat.", style = MaterialTheme.typography.bodyMedium)
             Text(
                 state.deliverySummary(),
                 Modifier.padding(top = 4.dp),
@@ -50,25 +58,61 @@ internal fun InboxGuide(
     }
 }
 
+internal val InsightsUiState.offerSetup get() = !enabled && settings?.status?.available == true
+
+@Composable
+private fun FirstVisit(
+    enabled: Boolean,
+    open: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Outlined.Lock, null, tint = MaterialTheme.colorScheme.primary)
+            Text("A private inbox for follow-ups", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Text("GAIA can flag a deadline or a change to a project you follow. Open an update to see what changed and why.")
+            Text(
+                "Insights are off. Choose the sources GAIA can read and the topics to watch. " +
+                    "Alerts are optional. Updates here don’t start a chat.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(open, enabled = enabled) { Text("Set up Insights") }
+        }
+    }
+}
+
 internal fun InsightsUiState.deliverySummary(): String {
     val settings = settings ?: return "Checking delivery…"
-    if (!collecting) return "Delivery is off"
-    if (scope != InsightScope()) return "This inbox only · No personal alerts"
-    val focus = settings.activeFocus()
-    val channels = settings.selectedAlerts()
+    val projectAlert = scope.projectId?.let { settings.preferences.allowsProjectAlert(it, settings.status) } == true
+    return when {
+        !collecting -> "Delivery is off"
+        settings.preferences.needsSetup -> "Setup incomplete"
+        scope.assistantId != null || !projectAlert && scope.projectId != null -> "This inbox only · No personal alerts"
+        else -> settings.channelSummary(projectAlert)
+    }
+}
+
+private fun InsightSettings.channelSummary(projectAlert: Boolean): String {
+    val focus = activeFocus()
+    val channels = selectedAlerts(projectAlert)
     return when {
         focus != null -> "Focus · Alerts paused until $focus"
-        settings.preferences.dailyLimit == 0 || settings.status.notificationCeiling == 0 -> "Inbox only · Daily alert limit is zero"
+        preferences.dailyLimit == 0 || status.notificationCeiling == 0 -> "Inbox only · Daily alert limit is zero"
         channels.isEmpty() -> "Inbox only · Alerts are off"
+        projectAlert -> "Private project alerts · " + channels.joinToString(" · ")
         else -> "Selected alerts · " + channels.joinToString(" · ")
     }
 }
 
-private fun InsightSettings.selectedAlerts() =
+private fun InsightSettings.selectedAlerts(projectAlert: Boolean) =
     buildList {
         if (preferences.toast && alertsAvailable) add("In-app")
         if (preferences.push && alertsAvailable) add("Push")
-        if (preferences.voice && voiceAvailable) add("Voice")
+        if (!projectAlert && preferences.voice && voiceAvailable) add("Voice")
     }
 
 internal fun InsightsUiState.inboxNotice(): String? {

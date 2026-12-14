@@ -16,7 +16,11 @@ import com.gaiaframework.gaia.core.model.insights.InsightPage
 import com.gaiaframework.gaia.core.model.insights.InsightPreferences
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
+import com.gaiaframework.gaia.core.model.insights.InsightSituation
 import com.gaiaframework.gaia.core.model.insights.InsightStatus
+import com.gaiaframework.gaia.core.model.insights.LinkDecision
+import com.gaiaframework.gaia.core.model.insights.SituationLink
+import com.gaiaframework.gaia.core.model.insights.SituationRelationship
 import com.gaiaframework.gaia.core.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -64,6 +68,29 @@ class InsightContinuityTest {
     private val summary = InsightGroup("Pending", "Review", listOf("i1"), true)
     private val original = InsightContinuity(3, false, true, false, false, emptyList(), emptyList(), listOf(summary), listOf("Prior"))
     private val open = InsightsAction.ShowReview(InsightReviewPage.Goals)
+
+    @Test fun onlyCurrentSituationChoicesAreAllowed() {
+        val choices =
+            mapOf(
+                SituationRelationship.Confirmed to setOf(LinkDecision.Exclude),
+                SituationRelationship.Verified to setOf(LinkDecision.Exclude),
+                SituationRelationship.Available to setOf(LinkDecision.Confirm),
+                SituationRelationship.Excluded to setOf(LinkDecision.Restore),
+                SituationRelationship.Suggested to setOf(LinkDecision.Confirm, LinkDecision.Exclude),
+            )
+        for ((relationship, permitted) in choices) {
+            val link = SituationLink("i", "Build", "Source", relationship)
+            val situation = InsightSituation("g", "Goal", "Pending", "now", listOf(link), emptyList())
+            val page = original.copy(situations = listOf(situation))
+            for (decision in LinkDecision.entries) {
+                val change = ContinuityChange.Link("g", "i", decision)
+                assertEquals(decision in permitted, page.allows(change))
+                assertFalse(original.allows(change))
+                assertFalse(page.allows(change.copy(id = "other")))
+                assertFalse(page.allows(change.copy(itemId = "another")))
+            }
+        }
+    }
 
     private fun model(): InsightsViewModel {
         val events =

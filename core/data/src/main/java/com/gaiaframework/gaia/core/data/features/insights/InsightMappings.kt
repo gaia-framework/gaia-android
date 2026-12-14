@@ -42,6 +42,8 @@ internal fun InsightStatusDto.toDomain() =
         notificationCeiling = notificationCeiling?.takeIf { it in 0..100 },
         timedReminders = timedReminders,
         continuityEnabled = continuityEnabled,
+        reliabilityEnabled = reliabilityEnabled,
+        automaticRemindersEnabled = automaticRemindersEnabled,
     )
 
 internal fun InsightPreferencesDto.toDomain() =
@@ -70,6 +72,7 @@ internal fun InsightPreferencesDto.toDomain() =
         respectAvailability = respectAvailability,
         reflectOnFeedback = reflectOnFeedback,
         focusUntil = focusUntil,
+        reliability = reliability?.toDomain(),
     )
 
 internal fun InsightDiagnosticsDto.toDomain() =
@@ -127,6 +130,9 @@ internal fun InsightDto.toDomain() =
         revisions = revisions.map { InsightRevision(it.revision, it.at, it.reason) },
         confirmedDueAt = confirmedDueAt,
         investigation = investigation?.takeIf(String::isNotBlank),
+        priority = priority,
+        planningNote = planningNote?.takeIf(String::isNotBlank),
+        delivery = delivery?.toDomain(),
     )
 
 internal fun InsightEvidenceDto.toDomain() =

@@ -16,6 +16,7 @@ import com.gaiaframework.gaia.core.model.insights.InsightQuietOptions
 import com.gaiaframework.gaia.core.model.insights.InsightQuietReport
 import com.gaiaframework.gaia.core.model.insights.InsightReceipt
 import com.gaiaframework.gaia.core.model.insights.InsightReminder
+import com.gaiaframework.gaia.core.model.insights.InsightResponse
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
 import java.time.Instant
@@ -37,10 +38,19 @@ enum class InsightReviewPage(
     Quiet("Why was GAIA quiet?"),
 }
 
+internal enum class GoalsSection(
+    val label: String,
+) {
+    Goals("Goals"),
+    Situations("Situations"),
+    Learning("Learning & feedback"),
+}
+
 data class InsightsUiState(
     val scope: InsightScope = InsightScope(),
     val feed: InsightFeed = InsightFeed.Inbox,
     val settingsOpen: Boolean = false,
+    val reviewDelivery: Boolean = false,
     val reviewPage: InsightReviewPage? = null,
     val updates: InsightCatchUp? = null,
     val continuity: InsightContinuity? = null,
@@ -92,6 +102,8 @@ sealed interface InsightsAction {
 
     data object Settings : InsightsAction
 
+    data object ReviewDelivery : InsightsAction
+
     data class ShowReview(
         val page: InsightReviewPage,
     ) : InsightsAction
@@ -126,6 +138,12 @@ sealed interface InsightsAction {
 
     data class Save(
         val preferences: InsightPreferences,
+    ) : InsightsAction
+
+    data class ChangeDelivery(
+        val id: String,
+        val revision: Long,
+        val response: InsightResponse,
     ) : InsightsAction
 
     data class Respond(

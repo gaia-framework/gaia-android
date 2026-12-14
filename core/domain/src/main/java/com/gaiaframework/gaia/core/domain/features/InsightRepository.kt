@@ -15,11 +15,18 @@ import com.gaiaframework.gaia.core.model.insights.InsightQuietOptions
 import com.gaiaframework.gaia.core.model.insights.InsightQuietReport
 import com.gaiaframework.gaia.core.model.insights.InsightReceipt
 import com.gaiaframework.gaia.core.model.insights.InsightReminder
+import com.gaiaframework.gaia.core.model.insights.InsightResponse
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
 import com.gaiaframework.gaia.core.model.insights.InsightStatus
 
 interface InsightReviews {
+    suspend fun respond(
+        item: Insight,
+        action: InsightResponse,
+        notificationId: String? = null,
+    ): Insight
+
     suspend fun continuity(scope: InsightScope): InsightContinuity
 
     suspend fun changeContinuity(

@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.core.notifications
 
+import android.app.NotificationManager
 import com.gaiaframework.gaia.core.model.AuthSessionState
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
 import org.junit.Assert.assertEquals
@@ -24,6 +25,13 @@ class InsightTapBindingTest {
         )
     private val owner = AuthSessionState.SignedIn(123L, 2L, "original-session")
     private val link = "gaia://insights/abc?notificationId=notice"
+
+    @Test fun firstDeliveryCanCreateTheChannelButAnExplicitBlockPreventsPosting() {
+        assertTrue(canPostGaiaUpdates(true, null))
+        assertTrue(canPostGaiaUpdates(true, NotificationManager.IMPORTANCE_DEFAULT))
+        assertFalse(canPostGaiaUpdates(true, NotificationManager.IMPORTANCE_NONE))
+        assertFalse(canPostGaiaUpdates(false, NotificationManager.IMPORTANCE_DEFAULT))
+    }
 
     @Test fun restoredSessionRetainsAnOpaqueBindingOnlyForTheOriginalTap() {
         val binding = requireNotNull(server.insightTapBinding(owner, link))

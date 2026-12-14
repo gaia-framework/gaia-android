@@ -63,6 +63,58 @@ The chat must reopen the composer and keep the partial response without sending 
 
 ### Insights
 
+Run `InsightSetupTest` to check first use at normal and enlarged text sizes.
+Opening setup must not enable checks. Choosing a source or topic must not
+also grant delivery or model access. The test uses a loopback server and
+can save synthetic screenshots with `-e gaiaInsightScreenshots true`.
+
+Run `InsightSituationTest` on a phone and a tablet. It checks link review,
+confirmation, exclusion, restoration, a preference question and the
+investigation limit. Supply `-e gaiaInsightDark true` for the dark theme
+and `-e gaiaInsightScreenshots true` for synthetic `situations-*.png`
+screenshots in the development app cache. For the optional live test use
+only a disposable emulator and isolated local owner with one active goal
+and one suggested or available insight. Use the same private session setup
+as the learning test below with `-e gaiaInsightSituationApi` instead of
+`-e gaiaInsightLearningApi`. The test changes that link and restores it.
+Discard the owner after testing as its history will include the changes.
+
+Run `InsightReliabilityTest`, `InsightContinuityTest` and `InsightPushDeliveryTest`
+on disposable emulators. These exercise priority edits, consent gates,
+deadline protection, feedback, acknowledgment and current versus stale
+notification IDs against a loopback server. Use `-e gaiaInsightScreenshots true`
+for synthetic screenshots in the debug cache. Local FCM injection tests
+Android handling after receipt. It does not test transport through Google.
+
+For `InsightReliabilityAcceptanceTest`, set
+`GAIA_ANDROID_INSIGHTS_RELIABILITY_FIXTURE` to a local JSON descriptor with
+`GAIA_INSIGHTS_FIXTURE_API` and `GAIA_INSIGHTS_FIXTURE_TOKEN`. Use only a
+disposable loopback owner with Insights on and one active Personal commitment
+eligible for protection. The test restores account preferences and leaves
+that synthetic commitment acknowledged. To verify accepting, restoring and
+dismissing a ranking rule, set `GAIA_ANDROID_INSIGHTS_RANKING_FIXTURE` to a
+second disposable owner descriptor with exactly two active Personal commitments.
+This test leaves synthetic outcome history. For
+`GAIA_ANDROID_INSIGHTS_LEARNING_FIXTURE`, use a separate owner with at
+least three active Personal commitments from the same source, no prior
+feedback and no scheduled briefing. The test checks snooze-based suggestions,
+applies and reverses a briefing rule, clears the test owner’s feedback,
+undoes the snoozes and restores preferences. These host tests read
+descriptors locally. Never transfer them to the emulator.
+
+For the optional native test
+`InsightReliabilityTest#localOwnerReviewsAndRevokesAdaptiveControls`, use a
+disposable emulator, the development debug variant and an isolated loopback
+test owner. Enable personalization, with planning and activity learning
+initially off. Use `adb reverse` to map only that fixture port. Supply
+`-e gaiaInsightLearningApi http://127.0.0.1:<port>/api/v1/` and place the
+temporary synthetic owner session in the debug app’s private cache as
+`gaia-insight-owner-<port>` via standard input to `run-as`. The test
+consumes and removes it before making requests. Never use a personal or
+hosted session, command-line credentials, shared storage or a physical
+device. After the test, verify the cache file is gone, remove the port
+mapping and discard the temporary owner and emulator.
+
 Run `InsightPresentationTest` and `InsightPushDeliveryTest` on a selected
 emulator to check evidence, preview confirmation and cancellation, snoozing,
 source controls and private notification taps. Repeat with Android notification

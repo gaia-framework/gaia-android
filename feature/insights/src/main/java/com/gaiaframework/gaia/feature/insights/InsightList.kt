@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,10 +11,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,12 +50,8 @@ internal fun InsightList(
         item("inbox-controls") {
             InboxGuide(state, dispatch)
         }
-        item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ScopeMenu(state, dispatch)
-                if (state.collecting) TextButton({ dispatch(InsightsAction.CheckNow) }, enabled = !state.busy) { Text("Check now") }
-            }
-            state.inboxNotice()?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        if (!state.offerSetup) {
+            item { InboxControls(state, dispatch) }
         }
         if (InsightReviewPage.entries.any(state::canShow)) {
             item { VisitShortcuts(state, dispatch) }
@@ -64,7 +60,16 @@ internal fun InsightList(
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 InsightFeed.entries.forEach { feed ->
-                    FilterChip(state.feed == feed, { dispatch(InsightsAction.SelectFeed(feed)) }, { Text(feed.name) })
+                    FilterChip(
+                        state.feed == feed,
+                        { dispatch(InsightsAction.SelectFeed(feed)) },
+                        { Text(feed.name) },
+                        colors =
+                            FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                    )
                 }
             }
         }
@@ -93,6 +98,20 @@ private fun InsightFeed.emptyMessage() =
         InsightFeed.Briefing -> "No items for this briefing."
         InsightFeed.History -> "No past insights here."
     }
+
+@Composable
+private fun InboxControls(
+    state: InsightsUiState,
+    dispatch: (InsightsAction) -> Unit,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ScopeMenu(state, dispatch)
+        if (state.collecting && state.settings?.preferences?.needsSetup == false) {
+            TextButton({ dispatch(InsightsAction.CheckNow) }, enabled = !state.busy) { Text("Check now") }
+        }
+    }
+    state.inboxNotice()?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+}
 
 @Composable
 private fun ScopeMenu(
@@ -126,21 +145,21 @@ internal fun InsightCard(
     enabled: Boolean,
     onOpen: () -> Unit,
 ) {
-    GaiaCard(modifier = Modifier.fillMaxWidth()) {
+    val colors = MaterialTheme.colorScheme
+    GaiaCard(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = if (selected) colors.surfaceContainerHigh else colors.surfaceContainerLow),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row {
+            InsightStatus(item) {
                 Text(
-                    listOfNotNull(
-                        "Urgent".takeIf { item.urgent },
-                        "New".takeUnless { item.read },
-                        item.kind.titleCase(),
-                    ).joinToString(" · "),
+                    listOfNotNull("New".takeUnless { item.read }, item.kind.titleCase()).joinToString(" · "),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
             Text(item.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            Text(item.why)
+            Text(item.why, style = MaterialTheme.typography.bodyMedium)
             item.investigation?.let {
                 Text(
                     "Investigation · $it",
@@ -155,11 +174,15 @@ internal fun InsightCard(
                     ?.label
                     ?.let { "$it · " }
                     .orEmpty()
-            Text("${source}Checked ${item.verifiedAt.readableTime()}", style = MaterialTheme.typography.bodySmall)
+            Text(
+                "${source}Checked ${item.verifiedAt.readableTime()}",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
             if (selected) {
-                Text("Viewing evidence")
+                Text("Viewing evidence", color = colors.primary, style = MaterialTheme.typography.labelLarge)
             } else {
-                Button(
+                OutlinedButton(
                     onClick = onOpen,
                     enabled = enabled,
                     modifier = Modifier.semantics { contentDescription = "Review evidence for ${item.title}" },

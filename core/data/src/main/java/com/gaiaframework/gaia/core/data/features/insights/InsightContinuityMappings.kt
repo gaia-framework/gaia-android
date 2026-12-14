@@ -9,6 +9,8 @@ import com.gaiaframework.gaia.core.model.insights.InsightContinuity
 import com.gaiaframework.gaia.core.model.insights.InsightGoal
 import com.gaiaframework.gaia.core.model.insights.InsightGroup
 import com.gaiaframework.gaia.core.model.insights.InsightScope
+import com.gaiaframework.gaia.core.model.insights.InsightSuggestion
+import com.gaiaframework.gaia.core.model.insights.dailyInvestigationRange
 import com.gaiaframework.gaia.core.network.dto.insights.InsightContinuityDto
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.addJsonObject
@@ -35,6 +37,9 @@ internal fun InsightContinuityDto.toDomain() =
         signals.map { FeedbackSignal(it.id, it.kind, it.reason, it.expiresAt) },
         groups.map { InsightGroup(it.title, it.summary, it.itemIds.safeLinks(), it.urgent) },
         reflections,
+        suggestions.map { InsightSuggestion(it.id, it.text, it.undo, it.effect, it.question, it.evidence) },
+        situations?.mapNotNull { it.toSituation() }?.distinctBy { it.id },
+        investigationLimit?.takeIf { it in dailyInvestigationRange },
     )
 
 private fun List<String>.safeLinks() = distinct().filter { it.matches(Regex("[A-Za-z0-9_-]{1,160}")) }
@@ -46,8 +51,17 @@ internal fun ContinuityChange.command(
     put("revision", revision)
     scope.projectId?.let { put("projectId", it) }
     scope.assistantId?.let { put("assistantId", it) }
-    when (val change = this@command) {
+    saveChange(this@command)
+}
+
+private fun JsonObjectBuilder.saveChange(change: ContinuityChange) {
+    when (change) {
         is ContinuityChange.Settings -> saveSettings(change)
+        is ContinuityChange.Link -> saveLink(change)
+        is ContinuityChange.Suggestion -> {
+            put("action", if (change.accept) "accept_suggestion" else "dismiss_suggestion")
+            put("id", change.id)
+        }
         is ContinuityChange.SaveGoal -> saveGoal(change)
         is ContinuityChange.DeleteGoal -> {
             put("action", "delete_goal")
@@ -66,6 +80,10 @@ private fun JsonObjectBuilder.saveSettings(change: ContinuityChange.Settings) {
     change.smartCatchUp?.let { put("smartCatchUp", it) }
     change.backgroundInvestigations?.let { put("backgroundInvestigations", it) }
     change.reviewBehavior?.let { put("reviewBehavior", it) }
+    change.investigationLimit?.let {
+        if (it !in dailyInvestigationRange) throw InsightFailure(InsightIssue.Rejected)
+        put("investigationLimit", it)
+    }
 }
 
 private fun JsonObjectBuilder.saveGoal(goal: ContinuityChange.SaveGoal) {

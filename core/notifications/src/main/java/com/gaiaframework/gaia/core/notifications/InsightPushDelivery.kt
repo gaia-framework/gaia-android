@@ -3,12 +3,13 @@ package com.gaiaframework.gaia.core.notifications
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import com.gaiaframework.gaia.core.domain.features.InsightAlert
 import com.gaiaframework.gaia.core.domain.features.InsightRepository
 import com.gaiaframework.gaia.core.domain.features.NotificationRepository
-import com.gaiaframework.gaia.core.domain.features.currentPersonalTarget
+import com.gaiaframework.gaia.core.domain.features.currentAlert
+import com.gaiaframework.gaia.core.domain.features.recordReceipt
 import com.gaiaframework.gaia.core.model.AuthSessionState
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
-import com.gaiaframework.gaia.core.model.insights.allowsInterruption
 import com.google.firebase.messaging.RemoteMessage
 import java.security.MessageDigest
 import java.util.Base64
@@ -33,12 +34,26 @@ class InsightPushDelivery
             current: suspend () -> Boolean,
         ) {
             val payload = FcmPayloadParser.parse(message.data, null, null, null) ?: return
+            if (!context.notificationsEnabled() || !current()) return
+            deliverCurrent(context, owner, current, payload)
+        }
+
+        private suspend fun deliverCurrent(
+            context: Context,
+            owner: AuthSessionState.SignedIn,
+            current: suspend () -> Boolean,
+            payload: FcmNotificationPayload,
+        ) {
             val path = payload.insightPath() ?: return
             val link = NotificationDeepLink.resolve(path, payload.id)
             val binding = configuration.insightTapBinding(owner, link.toString()) ?: return
-            if (!context.notificationsEnabled() || !current()) return
-            if (authorized(payload.id, path.removePrefix("/")) && current() && firstReceipt(binding)) {
-                context.postGaiaNotification(payload.id, payload.title, payload.preview, link, binding)
+            val alert = authorized(payload.id, path.removePrefix("/")) ?: return
+            if (current() && firstReceipt(binding)) {
+                if (!context.postGaiaNotification(payload.id, payload.title, payload.preview, link, binding)) {
+                    synchronized(this) { seen.remove(binding) }
+                } else if (current()) {
+                    insights.recordReceipt(alert)
+                }
             }
         }
 
@@ -51,27 +66,20 @@ class InsightPushDelivery
         ): Boolean {
             val link = intent.dataString ?: return false
             val expected = configuration.insightTapBinding(owner, link) ?: return false
-            return intent.getStringExtra(INSIGHT_TAP_BINDING) == expected && authorized(id, target)
+            return intent.getStringExtra(INSIGHT_TAP_BINDING) == expected && authorized(id, target) != null
         }
 
         private fun FcmNotificationPayload.insightPath() = url?.takeIf { type == "insight.available" && it.matches(INSIGHT_PATH) }
 
-        private fun Context.notificationsEnabled() = getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
+        private fun Context.notificationsEnabled() = getSystemService(NotificationManager::class.java)?.canPostGaiaUpdates() == true
 
         private suspend fun authorized(
             id: String,
             target: String,
-        ): Boolean {
-            val row = notifications.notifications(false).firstOrNull { it.id == id } ?: return false
-            if (row.read || row.archived || row.href != target) return false
-            return pushAllowed() && insights.currentPersonalTarget(target)
-        }
-
-        private suspend fun pushAllowed(): Boolean {
-            val status = insights.status()
-            if (!status.canNotify) return false
-            val prefs = insights.preferences()
-            return status.allowsInterruption(prefs) && prefs.push
+        ): InsightAlert? {
+            val row = notifications.notifications(false).firstOrNull { it.id == id } ?: return null
+            if (row.read || row.archived || row.href != target) return null
+            return insights.currentAlert(target, id, push = true)
         }
 
         @Synchronized

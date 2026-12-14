@@ -86,6 +86,7 @@ class InsightDateQuestionsTest {
                 .onNodeWithText(DATE_LABEL)
                 .assertIsOn()
                 .assertIsEnabled()
+                .performScrollTo()
                 .performClick()
             ready { it.clarifyDates == false }
             compose.onNodeWithText(DATE_LABEL).assertIsNotEnabled()

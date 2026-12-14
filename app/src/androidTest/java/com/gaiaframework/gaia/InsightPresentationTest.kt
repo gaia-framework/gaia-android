@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -270,11 +271,15 @@ class InsightPresentationTest {
 
 private val fixtureJson = Json { ignoreUnknownKeys = true }
 
-internal fun insightModel(url: String): InsightsViewModel {
+internal fun insightModel(
+    url: String,
+    client: OkHttpClient = OkHttpClient(),
+): InsightsViewModel {
     val retrofit =
         Retrofit
             .Builder()
             .baseUrl(url)
+            .client(client)
             .addConverterFactory(fixtureJson.asConverterFactory("application/json".toMediaType()))
             .build()
     val api = retrofit.create(InsightApi::class.java)

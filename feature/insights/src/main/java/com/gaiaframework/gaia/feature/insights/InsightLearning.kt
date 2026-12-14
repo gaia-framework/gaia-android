@@ -2,11 +2,13 @@ package com.gaiaframework.gaia.feature.insights
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +24,7 @@ import com.gaiaframework.gaia.core.model.insights.ContinuityChange
 import com.gaiaframework.gaia.core.model.insights.FeedbackSignal
 import com.gaiaframework.gaia.core.model.insights.InsightContinuity
 import com.gaiaframework.gaia.core.model.insights.InsightPreferences
+import com.gaiaframework.gaia.core.model.insights.InsightSuggestion
 
 internal fun LazyListScope.learningControls(
     state: InsightsUiState,
@@ -30,6 +33,16 @@ internal fun LazyListScope.learningControls(
     save: (ContinuityChange) -> Unit,
 ) {
     val prefs = state.settings?.preferences ?: return
+    val learns = prefs.personalize && (prefs.reliability?.learnBehavior == true || state.canLearnOutcomes)
+    if (learns && state.settings.status.reliabilityEnabled && current.suggestions.isNotEmpty()) {
+        item {
+            SectionTitle("Suggested changes")
+            Text("Review how GAIA ranks and delivers updates. Only you can change permissions.")
+        }
+        items(current.suggestions, key = { "suggestion:${it.id}" }) { suggestion ->
+            SuggestedChange(suggestion, !state.busy, dispatch, save)
+        }
+    }
     item {
         SectionTitle("Across your account")
         Text("Each switch saves immediately. Source access stays the same.")
@@ -64,12 +77,67 @@ internal fun LazyListScope.learningControls(
     }
 }
 
+@Composable
+private fun SuggestedChange(
+    proposal: InsightSuggestion,
+    enabled: Boolean,
+    dispatch: (InsightsAction) -> Unit,
+    save: (ContinuityChange) -> Unit,
+) {
+    GaiaCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (proposal.question && !proposal.undo) {
+                Text("A question from GAIA", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            }
+            Text(proposal.text)
+            proposal.evidence?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (proposal.effect == "channels") {
+                    Button({ dispatch(InsightsAction.ReviewDelivery) }, enabled = enabled) { Text("Review delivery settings") }
+                } else {
+                    proposal.applyLabel()?.let {
+                        Button({ save(ContinuityChange.Suggestion(proposal.id, true)) }, enabled = enabled) { Text(it) }
+                    }
+                }
+                if (!proposal.undo) {
+                    TextButton({ save(ContinuityChange.Suggestion(proposal.id, false)) }, enabled = enabled) { Text("Dismiss") }
+                }
+            }
+        }
+    }
+}
+
+private fun InsightSuggestion.applyLabel() =
+    when (effect) {
+        "briefing" -> if (undo) "Restore normal timing" else "Use daily briefing"
+        null -> rankingLabel()
+        else -> null
+    }
+
+private fun InsightSuggestion.rankingLabel() =
+    when {
+        undo -> "Restore ranking"
+        question -> "Accept"
+        else -> "Apply suggestion"
+    }
+
 private fun FeedbackSignal.feedbackDescription() =
     when (reason) {
         "fewer" -> "Show fewer updates like this."
         "wrong_timing" -> "This update arrived at the wrong time."
         "inaccurate" -> "This update was inaccurate."
-        else -> reason.titleCase()
+        else -> activityDescription() ?: reason.removePrefix("outcome_").outcomeLabel() ?: reason.titleCase()
+    }
+
+private fun FeedbackSignal.activityDescription() =
+    when (reason) {
+        "behavior_snoozed" -> "You snoozed this insight."
+        "behavior_dismissed" -> "You dismissed this insight."
+        "behavior_resolved_early" -> "You resolved this insight before an alert."
+        "behavior_investigated" -> "You investigated this insight within an hour."
+        else -> null
     }
 
 @Composable
@@ -98,6 +166,9 @@ private fun LearningSwitches(
         "Read allowed evidence and GitHub failure details without asking each time. No external changes or conversation search. " +
             "Requires Allow investigations.",
     ) { save(ContinuityChange.Settings(backgroundInvestigations = it)) }
+    current.investigationLimit?.let { limit ->
+        InvestigationLimit(limit, enabled) { save(ContinuityChange.Settings(investigationLimit = it)) }
+    }
     Toggle(
         "Review behavior",
         current.reviewBehavior,

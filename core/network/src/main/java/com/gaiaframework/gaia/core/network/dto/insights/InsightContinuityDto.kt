@@ -13,6 +13,19 @@ data class InsightContinuityDto(
     val signals: List<FeedbackSignalDto>,
     val groups: List<InsightGroupDto>,
     val reflections: List<String>,
+    val suggestions: List<InsightSuggestionDto> = emptyList(),
+    val situations: List<InsightSituationDto>? = null,
+    val investigationLimit: Int? = null,
+)
+
+@Serializable
+data class InsightSuggestionDto(
+    val id: String,
+    val text: String,
+    val undo: Boolean = false,
+    val effect: String? = null,
+    val question: Boolean = false,
+    val evidence: String? = null,
 )
 
 @Serializable

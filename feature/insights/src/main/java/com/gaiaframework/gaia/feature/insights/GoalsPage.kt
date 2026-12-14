@@ -41,9 +41,12 @@ internal fun GoalsPage(
     state: InsightsUiState,
     listState: LazyListState,
     dispatch: (InsightsAction) -> Unit,
+    selected: GoalsSection,
+    select: (GoalsSection) -> Unit,
 ) {
     val current = state.continuity ?: return
-    var learning by remember(state.scope) { mutableStateOf(false) }
+    val sections = GoalsSection.entries.filter { it != GoalsSection.Situations || current.situations != null }
+    val section = selected.takeIf { it in sections } ?: GoalsSection.Goals
     var editor by remember(state.scope, current.revision) { mutableStateOf<ContinuityChange.SaveGoal?>(null) }
     val save: (ContinuityChange) -> Unit = {
         dispatch(InsightsAction.ChangeContinuity(state.scope, current.revision, it))
@@ -55,32 +58,16 @@ internal fun GoalsPage(
     ) {
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(!learning, { learning = false }, { Text("Goals") })
-                FilterChip(learning, { learning = true }, { Text("Learning & feedback") })
+                sections.forEach { tab ->
+                    FilterChip(section == tab, { select(tab) }, { Text(tab.label) })
+                }
             }
             Text("Destination · ${state.scopeName}", style = MaterialTheme.typography.labelLarge)
         }
-        if (learning) {
-            learningControls(state, current, dispatch, save)
-        } else {
-            if (current.smartCatchUp) catchUpGroups(current.groups, state, dispatch)
-            item {
-                SectionTitle("Goals · ${current.goals.size} of 12")
-                if (current.goals.size >= 12) {
-                    Text("This destination has reached the goal limit. Delete an existing goal to add another.")
-                } else {
-                    Text("Track milestones in this destination. Check off your own steps or let GAIA verify release progress.")
-                }
-            }
-            item {
-                Button(
-                    { editor = ContinuityChange.SaveGoal(null, "", "active", listOf(GoalStep(""))) },
-                    enabled = !state.busy && current.goals.size < 12,
-                ) { Text("Add goal") }
-            }
-            items(current.goals, key = { it.id }) { goal ->
-                GoalCard(goal, state, dispatch, save) { editor = it }
-            }
+        when (section) {
+            GoalsSection.Learning -> learningControls(state, current, dispatch, save)
+            GoalsSection.Situations -> situationList(state, dispatch, save) { select(GoalsSection.Goals) }
+            GoalsSection.Goals -> goalList(state, dispatch, save) { editor = it }
         }
     }
     editor?.let { draft ->
@@ -88,6 +75,33 @@ internal fun GoalsPage(
             editor = null
             save(it)
         }
+    }
+}
+
+private fun LazyListScope.goalList(
+    state: InsightsUiState,
+    dispatch: (InsightsAction) -> Unit,
+    save: (ContinuityChange) -> Unit,
+    edit: (ContinuityChange.SaveGoal) -> Unit,
+) {
+    val current = state.continuity ?: return
+    if (current.smartCatchUp) catchUpGroups(current.groups, state, dispatch)
+    item {
+        SectionTitle("Goals · ${current.goals.size} of 12")
+        if (current.goals.size >= 12) {
+            Text("This destination has reached the goal limit. Delete an existing goal to add another.")
+        } else {
+            Text("Track milestones in this destination. Check off your own steps or let GAIA verify release progress.")
+        }
+    }
+    item {
+        Button(
+            { edit(ContinuityChange.SaveGoal(null, "", "active", listOf(GoalStep("")))) },
+            enabled = !state.busy && current.goals.size < 12,
+        ) { Text("Add goal") }
+    }
+    items(current.goals, key = { it.id }) { goal ->
+        GoalCard(goal, state, dispatch, save, edit)
     }
 }
 

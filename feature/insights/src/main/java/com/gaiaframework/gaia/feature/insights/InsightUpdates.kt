@@ -12,11 +12,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.NotificationsPaused
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,9 +25,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.model.insights.Insight
 import com.gaiaframework.gaia.core.model.insights.InsightCatchUp
 
@@ -38,13 +41,16 @@ internal fun VisitShortcuts(
     val pages = InsightReviewPage.entries.filter(state::canShow)
     if (pages.isEmpty()) return
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 226.dp * pages.size) {
+        if (maxWidth >= 226.dp * pages.size * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pages.forEach { VisitShortcut(it, !state.busy, dispatch, Modifier.weight(1f)) }
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                pages.forEach { VisitShortcut(it, !state.busy, dispatch, Modifier.fillMaxWidth()) }
+            GaiaCard(modifier = Modifier.fillMaxWidth()) {
+                pages.forEachIndexed { index, page ->
+                    if (index > 0) HorizontalDivider(Modifier.padding(start = 52.dp))
+                    VisitShortcut(page, !state.busy, dispatch, Modifier.fillMaxWidth())
+                }
             }
         }
     }
@@ -68,16 +74,20 @@ private fun VisitShortcut(
         enabled = enabled,
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.secondaryContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
-            Modifier.heightIn(min = 52.dp).padding(12.dp),
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null)
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(page.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

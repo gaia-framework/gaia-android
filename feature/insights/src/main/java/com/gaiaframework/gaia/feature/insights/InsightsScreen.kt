@@ -22,6 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -147,7 +150,11 @@ private fun InsightBody(
     navigate: (String, String?) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    LaunchedEffect(state.scope, state.feed, state.reviewPage) { listState.scrollToItem(0) }
+    // Keep the selected section when a narrow screen replaces the list with a linked detail.
+    var section by remember(state.scope, state.reviewPage) {
+        mutableStateOf(if (state.reviewDelivery) GoalsSection.Learning else GoalsSection.Goals)
+    }
+    LaunchedEffect(state.scope, state.feed, state.reviewPage, section) { listState.scrollToItem(0) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val split = maxWidth >= 800.dp
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -155,7 +162,7 @@ private fun InsightBody(
                 Box(Modifier.weight(1f)) {
                     when (state.reviewPage) {
                         InsightReviewPage.Updates -> UpdatesList(state, listState, dispatch)
-                        InsightReviewPage.Goals -> GoalsPage(state, listState, dispatch)
+                        InsightReviewPage.Goals -> GoalsPage(state, listState, dispatch, section) { section = it }
                         else -> InsightList(state, listState, dispatch)
                     }
                 }

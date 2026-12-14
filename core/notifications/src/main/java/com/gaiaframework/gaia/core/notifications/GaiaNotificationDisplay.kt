@@ -10,22 +10,31 @@ import androidx.core.app.NotificationCompat
 
 private const val CHANNEL_ID = "gaia_updates"
 
+internal fun NotificationManager.canPostGaiaUpdates(): Boolean =
+    canPostGaiaUpdates(areNotificationsEnabled(), getNotificationChannel(CHANNEL_ID)?.importance)
+
+internal fun canPostGaiaUpdates(
+    appEnabled: Boolean,
+    importance: Int?,
+) = appEnabled && importance != NotificationManager.IMPORTANCE_NONE
+
 fun Context.postGaiaNotification(
     id: String,
     title: String,
     body: String,
     deepLink: Uri,
     insightBinding: String? = null,
-) {
+): Boolean {
     val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "GAIA updates", NotificationManager.IMPORTANCE_DEFAULT))
+    if (!manager.canPostGaiaUpdates()) return false
     val launchIntent =
         packageManager.getLaunchIntentForPackage(packageName)?.apply {
             action = Intent.ACTION_VIEW
             data = deepLink
             if (insightBinding != null) putExtra(INSIGHT_TAP_BINDING, insightBinding)
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        } ?: return
+        } ?: return false
     val policy =
         if (insightBinding == null) {
             PendingIntent.FLAG_UPDATE_CURRENT
@@ -49,5 +58,11 @@ fun Context.postGaiaNotification(
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()
-    manager.notify(id.hashCode(), notification)
+    return try {
+        manager.notify(id.hashCode(), notification)
+        true
+    } catch (_: SecurityException) {
+        // Android can revoke notification permission while the network checks are running.
+        false
+    }
 }
