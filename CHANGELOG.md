@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.10.0 - 2026-12-13
+
 - End minimized Live calls when their chat is deleted here or on another device and reflect actual LiveKit assistant playback.
 - Restore live conversation updates when a device has no saved event cursor.
 - Keep Expressive permission scoped to new messages and recheck it after uploads and before requesting a reaction.
