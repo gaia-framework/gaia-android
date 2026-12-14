@@ -14,6 +14,7 @@ import com.google.firebase.messaging.RemoteMessage
 import java.security.MessageDigest
 import java.util.Base64
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 
 @Singleton
@@ -21,7 +22,8 @@ class InsightPushDelivery
     @Inject
     constructor(
         private val notifications: NotificationRepository,
-        private val insights: InsightRepository,
+        // The singleton can be created before restore. Bind each operation to its restored session.
+        private val repositories: Provider<InsightRepository>,
         private val configuration: EnvironmentConfiguration,
     ) {
         private val seen = linkedSetOf<String>()
@@ -47,7 +49,8 @@ class InsightPushDelivery
             val path = payload.insightPath() ?: return
             val link = NotificationDeepLink.resolve(path, payload.id)
             val binding = configuration.insightTapBinding(owner, link.toString()) ?: return
-            val alert = authorized(payload.id, path.removePrefix("/")) ?: return
+            val insights = repositories.get()
+            val alert = insights.authorized(payload.id, path.removePrefix("/")) ?: return
             if (current() && firstReceipt(binding)) {
                 if (!context.postGaiaNotification(payload.id, payload.title, payload.preview, link, binding)) {
                     synchronized(this) { seen.remove(binding) }
@@ -66,20 +69,20 @@ class InsightPushDelivery
         ): Boolean {
             val link = intent.dataString ?: return false
             val expected = configuration.insightTapBinding(owner, link) ?: return false
-            return intent.getStringExtra(INSIGHT_TAP_BINDING) == expected && authorized(id, target) != null
+            return intent.getStringExtra(INSIGHT_TAP_BINDING) == expected && repositories.get().authorized(id, target) != null
         }
 
         private fun FcmNotificationPayload.insightPath() = url?.takeIf { type == "insight.available" && it.matches(INSIGHT_PATH) }
 
         private fun Context.notificationsEnabled() = getSystemService(NotificationManager::class.java)?.canPostGaiaUpdates() == true
 
-        private suspend fun authorized(
+        private suspend fun InsightRepository.authorized(
             id: String,
             target: String,
         ): InsightAlert? {
             val row = notifications.notifications(false).firstOrNull { it.id == id } ?: return null
             if (row.read || row.archived || row.href != target) return null
-            return insights.currentAlert(target, id, push = true)
+            return currentAlert(target, id, push = true)
         }
 
         @Synchronized

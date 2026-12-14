@@ -14,19 +14,21 @@ import com.gaiaframework.gaia.core.data.features.insights.NetworkInsightReposito
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
 import com.gaiaframework.gaia.core.domain.auth.SecureSessionStore
 import com.gaiaframework.gaia.core.model.AuthSessionState
-import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
 import com.gaiaframework.gaia.core.model.StoredPendingAuthorization
 import com.gaiaframework.gaia.core.model.StoredRefreshCredential
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.network.InsightApi
 import com.gaiaframework.gaia.core.network.NotificationApi
+import com.gaiaframework.gaia.core.network.auth.AccessTokenInterceptor
 import com.gaiaframework.gaia.core.network.auth.NetworkOAuthGateway
 import com.gaiaframework.gaia.core.network.auth.OAuthApi
+import com.gaiaframework.gaia.core.network.di.InsightApiProvider
 import com.gaiaframework.gaia.core.notifications.InsightPushDelivery
 import com.gaiaframework.gaia.feature.insights.InsightDestination
 import com.gaiaframework.gaia.feature.insights.InsightsScreen
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -84,7 +86,7 @@ internal class InsightNotificationFixture(
             }
     }
 
-    fun delivery(server: EnvironmentConfiguration = configuration) = InsightPushDelivery(notifications, insights, server)
+    fun delivery() = InsightPushDelivery(notifications, { insights }, configuration)
 
     override fun onActivityCreated(
         activity: Activity,
@@ -92,9 +94,17 @@ internal class InsightNotificationFixture(
     ) {
         if (activity !is MainActivity) return
         activity.configuration = profile
-        activity.sessions = SessionManager(profile, NetworkOAuthGateway(api.create(OAuthApi::class.java)), LocalSession(session != null))
+        val sessions = SessionManager(profile, NetworkOAuthGateway(api.create(OAuthApi::class.java)), LocalSession(session != null))
+        activity.sessions = sessions
         activity.notifications = notifications
-        activity.insightPush = delivery(profile)
+        // Use the same client generation guard as production, before onCreate restores the session.
+        val client = OkHttpClient.Builder().addInterceptor(AccessTokenInterceptor(sessions)).build()
+        activity.insightPush =
+            InsightPushDelivery(
+                notifications,
+                { NetworkInsightRepository(InsightApiProvider.insightApi(api, client, sessions)) },
+                profile,
+            )
     }
 
     override fun onActivityStarted(activity: Activity) {

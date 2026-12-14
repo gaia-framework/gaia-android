@@ -141,7 +141,7 @@ class InsightPushDeliveryTest {
                 .build()
         return InsightPushDelivery(
             NetworkNotificationRepository(api.create(NotificationApi::class.java)),
-            NetworkInsightRepository(api.create(InsightApi::class.java)),
+            { NetworkInsightRepository(api.create(InsightApi::class.java)) },
             AppConfigurationModule.environmentConfiguration(context).copy(
                 confirmedIssuer = "https://fixture.invalid",
                 serverGeneration = "test-server",
