@@ -15,6 +15,13 @@ internal val Run.isTerminal: Boolean
 internal val Run.isActive: Boolean
     get() = status in setOf(RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING_FOR_APPROVAL, RunStatus.WAITING_FOR_SUBAGENTS)
 
+internal fun ChatsUiState.usingTool(): Boolean =
+    executionPause == null &&
+        !runReconnecting &&
+        streamedContent.any { it.type == "tool_invocation" && it.status in activeToolStates }
+
+private val activeToolStates = setOf("started", "executing", "running")
+
 internal fun Run.statusLabel(
     approval: Boolean = false,
     reconnecting: Boolean = false,
@@ -78,6 +85,17 @@ internal data class RunStatusAnchors(
     val rows: Map<String, Run>,
     val unanchored: List<Run>,
 )
+
+// One slot per run, including the gap before history catches up with the live stream.
+internal fun ChatsUiState.statusAnchors(
+    rows: List<ChatTimelineRow>,
+    companion: Run?,
+): RunStatusAnchors {
+    val visible = if (showRunStatusAndDuration) runs else emptyList()
+    val inline = companion?.takeIf { it.conversationId == selectedConversationId }
+    val statuses = if (inline == null || visible.any { it.id == inline.id }) visible else visible + inline
+    return runStatusAnchors(rows, statuses, this)
+}
 
 /** Keep every message intact and attach one row to its first visible assistant/tool segment. */
 internal fun runStatusAnchors(

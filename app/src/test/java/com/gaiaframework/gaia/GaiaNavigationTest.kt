@@ -85,6 +85,19 @@ class GaiaNavigationTest {
     }
 
     @Test
+    fun repeatedCompanionRestoresReopenTheChatWithoutStackingDuplicates() {
+        val stack: MutableList<NavKey> = mutableListOf(GaiaRoute.Chats)
+        stack.restoreChat("chat/42", generation = 1)
+        stack.restoreChat("chat/42", generation = 2)
+        assertEquals(listOf(GaiaRoute.Chats, GaiaRoute.Chat("chat/42", 2)), stack)
+        stack.add(GaiaRoute.Settings)
+        stack.restoreChat("chat/42", generation = 3)
+        assertEquals(listOf(GaiaRoute.Chats, GaiaRoute.Chat("chat/42", 3)), stack)
+        stack.restoreChat("chat/43", generation = 4)
+        assertEquals(listOf(GaiaRoute.Chats, GaiaRoute.Chat("chat/42", 3), GaiaRoute.Chat("chat/43", 4)), stack)
+    }
+
+    @Test
     fun repeatedChatDeepLinksRetainTheirRequestGeneration() {
         val first = nativeDeepLinkRoute("chat/camera", generation = 1)
         val second = nativeDeepLinkRoute("chat/camera", generation = 2)

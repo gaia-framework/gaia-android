@@ -42,6 +42,7 @@ import com.gaiaframework.gaia.core.model.MediaExport
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
 import com.gaiaframework.gaia.core.model.VoiceSessionState
+import com.gaiaframework.gaia.core.ui.companion.VoiceCompanion
 import com.gaiaframework.gaia.core.ui.voice.LiveVoicePanel
 import com.gaiaframework.gaia.core.ui.voice.LocalVoiceSubagentInspector
 
@@ -140,6 +141,7 @@ private fun ActiveVoiceSession(
                     formatDuration(session.durationSeconds),
                 ),
             )
+            VoiceCompanion(session)
             AudioLevels(session)
             session.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (session.mode == VoiceSessionMode.Translation) {
@@ -226,7 +228,7 @@ private fun rememberVoiceStart(onAction: (VoiceAction) -> Unit): (VoiceSessionMo
     DisposableEffect(Unit) {
         onDispose {
             pendingMode = null
-            onAction(VoiceAction.Stop)
+            onAction(VoiceAction.LeaveScreen)
         }
     }
 

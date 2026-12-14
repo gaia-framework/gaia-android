@@ -7,6 +7,9 @@ import android.app.Service
 import android.content.Intent
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import com.gaiaframework.gaia.core.domain.features.UserEventRepository
+import com.gaiaframework.gaia.core.model.UserEvent
+import com.gaiaframework.gaia.core.model.deletedConversationId
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +21,8 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MicrophoneSessionService : Service() {
     @Inject lateinit var engine: VoiceRuntime
+
+    @Inject lateinit var userEvents: UserEventRepository
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var started = false
 
@@ -43,6 +48,15 @@ class MicrophoneSessionService : Service() {
                 .addAction(0, "End", stopIntent)
                 .build(),
         )
+        // The chat screen may be gone while a minimized call is still capturing audio.
+        scope.launch {
+            userEvents.events.collect { event ->
+                if (event.deletesVoiceOwner(engine.state.value)) {
+                    engine.stop()
+                    stopSelf()
+                }
+            }
+        }
         scope.launch {
             engine.state.collect { state ->
                 if (state.connection !in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)) {
@@ -83,6 +97,12 @@ class MicrophoneSessionService : Service() {
         const val NOTIFICATION_ID = 7401
         const val ACTION_STOP = "com.gaiaframework.gaia.STOP_VOICE"
     }
+}
+
+internal fun UserEvent.deletesVoiceOwner(state: VoiceSessionState): Boolean {
+    if (state.connection == VoiceConnectionState.IDLE || state.connection == VoiceConnectionState.FAILED) return false
+    val id = deletedConversationId ?: return false
+    return id == state.conversationId
 }
 
 private fun Intent?.toVoiceConfiguration(): VoiceSessionConfiguration {

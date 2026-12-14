@@ -27,6 +27,7 @@ internal class LiveVoiceProjection(
             "message.persisted" -> typedInput(event.payload, state)
             "voice.recording.updated" -> recording(event.payload, state)
             "voice.task.event" -> task(event.payload, state)
+            "voice.playback.clear" -> state.copy(playbackInterruptions = state.playbackInterruptions + 1, outputLevel = 0f)
             else -> state
         }
 
@@ -51,6 +52,12 @@ internal class LiveVoiceProjection(
         state.copy(
             error = state.error.takeUnless { it == SAVED_VOICE_REFRESH_ERROR },
             recordings = saved.recordings,
+            recordingStatus =
+                if (state.connection == VoiceConnectionState.IDLE || state.connection == VoiceConnectionState.FAILED) {
+                    saved.snapshot.recordingStatus ?: state.recordingStatus
+                } else {
+                    state.recordingStatus
+                },
             captions = merge(state.captions, saved.snapshot.captions),
             taskRunIds = (state.taskRunIds + saved.snapshot.tasks.mapNotNull { it.runId }).distinct(),
         )

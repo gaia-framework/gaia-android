@@ -117,6 +117,8 @@ sealed interface VoiceAction {
 
     data object Stop : Session
 
+    data object LeaveScreen : Session
+
     data object ExportTranslation : Session
 
     data object Refresh : VoiceAction
@@ -184,8 +186,13 @@ class VoiceViewModel
                 is VoiceAction.SetRecording -> sessions.setRecording(action.enabled)
                 is VoiceAction.SendText -> onVoiceControl(VoiceControlAction.Text(action.text))
                 VoiceAction.Stop -> stopSession()
+                VoiceAction.LeaveScreen -> leaveScreen()
                 VoiceAction.ExportTranslation -> exportTranslation()
             }
+        }
+
+        private fun leaveScreen() {
+            if (sessions.navigation?.retain(sessions.state.value) != true) stopSession()
         }
 
         private fun stopSession() {

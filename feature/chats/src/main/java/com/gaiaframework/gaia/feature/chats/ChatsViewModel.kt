@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.chats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.features.ImageCatalogRepository
 import com.gaiaframework.gaia.core.domain.features.UnavailableImageCatalog
 import com.gaiaframework.gaia.core.domain.features.UserEventRepository
@@ -28,10 +29,13 @@ import com.gaiaframework.gaia.core.model.SavedImageReference
 import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
+import com.gaiaframework.gaia.core.model.deletedConversationId
 import com.gaiaframework.gaia.core.model.resolveVoiceModel
 import com.gaiaframework.gaia.core.notifications.ActiveConversationTracker
+import com.gaiaframework.gaia.core.ui.companion.CompanionSubmission
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -285,7 +289,9 @@ sealed interface ChatsAction {
         val id: String,
     ) : VoiceSelection
 
-    data object Send : Run
+    data class Send(
+        val companion: CompanionSubmission? = null,
+    ) : Run
 
     data object CancelRun : Run
 
@@ -531,13 +537,14 @@ class ChatsViewModel
                     }
                 }
                 ChatCommand.Remote.LoadImageCatalog -> imageDiscovery.refresh(viewModelScope, imageCatalog, mutableState)
-                ChatCommand.Remote.Send -> send()
+                is ChatCommand.Remote.Send -> send(command.companion)
                 is ChatCommand.Remote.SetFresh ->
                     viewModelScope.launch {
                         updateChatFresh(dependencies.conversations, mutableState, command.id, command.fresh)
                     }
                 is ChatCommand.Remote.SetDelegation -> delegation.update(viewModelScope, mutableState, command.enabled)
-                ChatCommand.Remote.DeleteConversation -> deleteConversation()
+                ChatCommand.Remote.DeleteConversation ->
+                    mutableState.deleteConversation(viewModelScope, dependencies.conversations, ::applyConversationDeletion)
                 ChatCommand.Remote.RenameConversation ->
                     conversationRenamer.rename(viewModelScope, mutableState) {
                         conversationListGeneration +=
@@ -576,7 +583,9 @@ class ChatsViewModel
                 }
             }
             viewModelScope.launch {
-                userEvents.events.filter { it.family == "conversation" }.collect { loadConversations(showLoading = false) }
+                userEvents.events.filter { it.family == "conversation" }.collect { event ->
+                    event.deletedConversationId?.let(::applyConversationDeletion) ?: loadConversations(showLoading = false)
+                }
             }
             loadConversations()
             imageDiscovery.refresh(viewModelScope, imageCatalog, mutableState)
@@ -670,7 +679,7 @@ class ChatsViewModel
             })
         }
 
-        private fun send() {
+        private fun send(companion: CompanionSubmission?) {
             val snapshot = mutableState.value
 
             if (voice.acceptsText(snapshot)) {
@@ -691,6 +700,8 @@ class ChatsViewModel
             viewModelScope.launch {
                 runCatching { submission.start(snapshot) { generation == selectionGeneration } }
                     .onSuccess { started ->
+                        // A newly admitted run can already be in the background after a slow upload.
+                        started.run?.let { companion?.admit(it, snapshot.draft.isNotBlank()) }
                         if (generation != selectionGeneration) return@onSuccess
                         val next = mutableState.updateAndGet { optimisticRunState(it, started, snapshot.draft) }
                         restoredDraft = ChatDraft(next.selectedConversationId, next.draft)
@@ -931,29 +942,21 @@ class ChatsViewModel
             }
         }
 
-        private fun deleteConversation() {
-            val candidate = mutableState.value.deleteCandidate ?: return
-            viewModelScope.launch {
-                runCatching { dependencies.conversations.delete(candidate.id) }
-                    .onSuccess {
-                        // A refresh started before deletion must not restore its stale row.
-                        conversationListGeneration += 1
-                        if (mutableState.value.selectedConversationId == candidate.id) {
-                            approvalObserver.invalidate()
-                            selectionGeneration += 1
-                            activeConversation.setActive(null)
-                        }
-                        mutableState.update { state -> deletedConversationState(state, candidate.id).copy(isLoading = false) }
-                    }.onFailure { error ->
-                        if (error is CancellationException) throw error
-                        mutableState.update {
-                            it.copy(
-                                deleteCandidate = null,
-                                conversationListError = "The conversation could not be deleted. Refresh and try again.",
-                            )
-                        }
-                    }
+        private fun applyConversationDeletion(id: String) {
+            val current = mutableState.value
+            if (current.selectedConversationId != id && current.conversations.none { it.id == id } && current.deleteCandidate?.id != id) {
+                // A replay during initial loading must not cancel the only list request.
+                loadConversations(showLoading = false)
+                return
             }
+            // A refresh started before deletion must not restore its stale row.
+            conversationListGeneration += 1
+            if (mutableState.value.selectedConversationId == id) {
+                approvalObserver.invalidate()
+                selectionGeneration += 1
+                activeConversation.setActive(null)
+            }
+            mutableState.update { state -> deletedConversationState(state, id).copy(isLoading = false) }
         }
 
         override fun onCleared() {
@@ -1136,6 +1139,28 @@ internal fun optimisticRunState(
     )
 }
 
+private fun MutableStateFlow<ChatsUiState>.deleteConversation(
+    scope: CoroutineScope,
+    conversations: ConversationRepository,
+    onDeleted: (String) -> Unit,
+) {
+    val candidate = value.deleteCandidate ?: return
+    scope.launch {
+        runCatching { conversations.delete(candidate.id) }
+            .onSuccess { onDeleted(candidate.id) }
+            .onFailure { error ->
+                if (error is CancellationException) throw error
+                update {
+                    if (it.deleteCandidate != candidate) return@update it
+                    it.copy(
+                        deleteCandidate = null,
+                        conversationListError = "The conversation could not be deleted. Refresh and try again.",
+                    )
+                }
+            }
+    }
+}
+
 private fun deletedConversationState(
     state: ChatsUiState,
     id: String,
@@ -1145,7 +1170,7 @@ private fun deletedConversationState(
         selectedConversationId = state.selectedConversationId.takeUnless { it == id },
         messages = if (state.selectedConversationId == id) emptyList() else state.messages,
         showConversationList = state.showConversationList || state.selectedConversationId == id,
-        deleteCandidate = null,
+        deleteCandidate = state.deleteCandidate?.takeUnless { it.id == id },
     )
 
 internal fun MutableStateFlow<ChatsUiState>.showError(

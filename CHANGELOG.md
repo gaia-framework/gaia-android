@@ -5,6 +5,25 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.10.0 - 2026-12-13
+
+- End minimized Live calls when their chat is deleted here or on another device and reflect actual LiveKit assistant playback.
+- Restore live conversation updates when a device has no saved event cursor.
+- Keep Expressive permission scoped to new messages and recheck it after uploads and before requesting a reaction.
+- Prioritize pending approvals and paused runs, preserve unseen results briefly and retire completed tool activity.
+- Discard expired microphone retries when a delayed writer has already recovered.
+
+- Keep in-flight Live reactions through caption revisions within a turn and cancel them on interruption.
+- Prepare the laptop shader during companion startup to reduce pauses on the first typing gesture.
+- Align the chat companion with the reply and restore the normal run status above the answer after completion.
+- Add an optional AI Companion for voice calls, text chat progress and background task updates. Choose how it moves, or turn it off in Settings.
+- Keep companion cards off the current chat, reopen the same chat on repeated taps and avoid repeating completion notices already shown.
+- Limit Live reactions to input received after enabling AI Companion. Stop gestures when playback is interrupted and clear stale task activity.
+- Fix GPT-Live calls getting stuck on Reconnecting when the connected server uses a prefixed API path.
+- Allow GPT-Live to recover from brief upload and playback stalls. Show a retry message if the audio device cannot keep up.
+- Stop refreshing saved call details after hangup once recordings and task links settle or the server rejects access.
+- Use backend readiness for System status and keep proxy pages and raw network errors out of Settings.
+
 ## v1.9.0 - 2026-12-12
 
 - Resume interrupted audio and video uploads to the private Media Library. Review whole clips or time ranges on supported models.

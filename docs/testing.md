@@ -138,3 +138,26 @@ generation.
 Dependency review and CodeQL need GitHub Code Security on private repositories. They
 run only when the repository variable `GAIA_CODE_SECURITY_ENABLED` is `true`. CodeQL
 disables the Gradle build cache so a restored cache can't skip extraction.
+
+## AI Companion
+
+Use an isolated API 37 phone emulator with hardware acceleration and a current
+Android System WebView. The Compose fixture in `core:ui` renders the same
+packaged model used by the app. It uses synthetic call and task state, makes
+no network requests, and does not need a microphone or a GAIA account.
+
+Run `CompanionPreviewTest` for the settings toggle check. Pass the Android
+instrumentation argument `capture=true` to require the WebGL ready signal and
+save `settings.png`, `calling.png` and `calling-next.png` in the test package's
+private files directory. Use `record=true` as well to hold the animated settings
+view for 16 extra seconds during a local screen recording. Enable system
+animations on this test emulator for the WebGL checks. With system animation
+disabled, verify the static portrait separately.
+
+For a signed-in smoke check, use a disposable account. Start a Live call,
+turn on AI Companion, leave the page, and check mute, audio, return and hangup.
+Repeat from a chat and verify the compact controls remain accessible without
+showing the original transcript in a different chat. Translation and calls
+without the companion should keep their previous navigation behavior. Test
+text progress, approval, completion and opening a background task separately.
+A settings preview or simulated call is not evidence of live voice delivery.

@@ -10,6 +10,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 
 interface VoiceSessions {
+    /** Only a signed-in shell with visible call controls can retain a call across in-app navigation. */
+    val navigation: VoiceNavigation?
+        get() = null
+
     val state: StateFlow<VoiceSessionState>
     val clipUpdates: Flow<VoiceClipUpdate>
         get() = emptyFlow()
@@ -36,4 +40,11 @@ interface VoiceSessions {
     fun stop()
 
     suspend fun exportTranslationAudio(): MediaExport
+}
+
+class VoiceNavigation {
+    var minimizedControlsAvailable: Boolean = false
+
+    fun retain(state: VoiceSessionState): Boolean =
+        minimizedControlsAvailable && state.mode != com.gaiaframework.gaia.core.model.VoiceSessionMode.Translation
 }
