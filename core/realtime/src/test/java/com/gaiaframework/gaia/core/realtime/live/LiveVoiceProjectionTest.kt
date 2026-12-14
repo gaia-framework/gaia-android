@@ -21,6 +21,16 @@ import org.junit.Test
 
 class LiveVoiceProjectionTest {
     @Test
+    fun playbackClearSignalsEachInterruptionEvenBeforeTheNextCaption() {
+        val projection = LiveVoiceProjection(Json)
+        val clear = LiveVoiceEvent("voice.playback.clear", "session", buildJsonObject {})
+        val speaking = VoiceSessionState(outputLevel = 0.75f, inputLevel = 0.2f, connection = VoiceConnectionState.ACTIVE)
+        val listening = projection.apply(clear, speaking)
+        assertEquals(speaking.copy(outputLevel = 0f, playbackInterruptions = 1), listening)
+        assertEquals(listening.copy(playbackInterruptions = 2), projection.apply(clear, listening))
+    }
+
+    @Test
     fun replacedConnectionCannotPublishAnOldReadFailure() {
         val old = LiveVoiceProtocol(Json)
         val replacement = LiveVoiceProtocol(Json)

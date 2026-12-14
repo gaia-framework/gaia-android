@@ -82,6 +82,7 @@ data class VoiceSessionSnapshot(
     val captions: List<VoiceCaption>,
     val tasks: List<VoiceTaskAssociation>,
     val durationSeconds: Long = 0,
+    val recordingStatus: String? = null,
 )
 
 fun RealtimeProvider.voiceModels(): List<VoiceModel> =

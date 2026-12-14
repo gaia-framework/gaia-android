@@ -78,7 +78,7 @@ internal class LiveVoiceRoomController(
         refresh()
     }
 
-    suspend fun report(): JsonObject? {
+    suspend fun report(): RoomPlayback? {
         val current = adapter ?: return null
         val report = current.playback()
 

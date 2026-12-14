@@ -25,6 +25,27 @@ internal sealed interface GaiaNavigationRequest : NavigationRequest {
     data class ImageDraft(
         val image: SavedImageReference,
     ) : GaiaNavigationRequest
+
+    data class RestoreChat(
+        val path: String,
+    ) : GaiaNavigationRequest
+}
+
+// Returning to the list can leave its original detail destination on the stack.
+// A fresh generation asks ChatsScreen to select the conversation again, without
+// pushing another copy of the same detail route on every restore.
+internal fun MutableList<NavKey>.restoreChat(
+    path: String,
+    generation: Long = System.nanoTime(),
+) {
+    val existing = indexOfLast { it is GaiaRoute.Chat && it.initialRoute == path }
+    val route = GaiaRoute.Chat(path, generation)
+    if (existing < 0) {
+        add(route)
+    } else {
+        while (lastIndex > existing) removeAt(lastIndex)
+        this[existing] = route
+    }
 }
 
 /** Rebind retained requests to this host; root Back delegates only after the Settings handler is disabled. */
@@ -45,6 +66,7 @@ internal fun GaiaNavigationHost(
                     is GaiaNavigationRequest.Destination ->
                         if (request.replaceRoot) backStack.replaceWith(request.route) else backStack.navigateTo(request.route)
                     is GaiaNavigationRequest.ImageDraft -> openImageDraft(request.image)
+                    is GaiaNavigationRequest.RestoreChat -> backStack.restoreChat(request.path)
                 }
             }
         }

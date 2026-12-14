@@ -71,7 +71,7 @@ class ChatsViewModelTest {
             val vm = viewModel()
             advanceUntilIdle()
             vm.onAction(ChatsAction.DraftChanged("Task"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             advanceUntilIdle()
             vm.onAction(ChatsAction.CancelRun)
             runCurrent()
@@ -100,7 +100,7 @@ class ChatsViewModelTest {
             val vm = viewModel()
             advanceUntilIdle()
             vm.onAction(ChatsAction.DraftChanged("Task"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             advanceUntilIdle()
             assertFalse(vm.state.value.isSending)
             assertEquals("run", vm.state.value.activeRunId)
@@ -137,7 +137,7 @@ class ChatsViewModelTest {
             val vm = viewModel()
             advanceUntilIdle()
             vm.onAction(ChatsAction.DraftChanged("one synthetic request"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             advanceUntilIdle()
             assertEquals(
                 "approval-one",
@@ -160,7 +160,7 @@ class ChatsViewModelTest {
             val vm = viewModel()
             advanceUntilIdle()
             vm.onAction(ChatsAction.DraftChanged("one synthetic request"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             advanceUntilIdle()
             assertTrue(vm.state.value.approvalRecoveryRequired)
             assertEquals(null, vm.state.value.pendingApproval)
@@ -171,7 +171,7 @@ class ChatsViewModelTest {
                     .contains("private"),
             )
             vm.onAction(ChatsAction.DraftChanged("do not send this"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             vm.onAction(ChatsAction.Approve)
             advanceUntilIdle()
             coVerify(exactly = 1) { runStarter.start(any()) }
@@ -196,7 +196,7 @@ class ChatsViewModelTest {
             val vm = viewModel()
             advanceUntilIdle()
             vm.onAction(ChatsAction.DraftChanged("one synthetic request"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             advanceUntilIdle()
             assertTrue(vm.state.value.approvalRecoveryRequired)
             assertTrue(vm.state.value.runWriteBlocked)
@@ -212,7 +212,7 @@ class ChatsViewModelTest {
             val vm = viewModel()
             advanceUntilIdle()
             vm.onAction(ChatsAction.DraftChanged("one synthetic request"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             advanceUntilIdle()
             coVerify(exactly = 0) { runs.recovery(any()) }
             coVerify(exactly = 1) { runStarter.start(any()) }
@@ -228,7 +228,7 @@ class ChatsViewModelTest {
             val vm = viewModel()
             advanceUntilIdle()
             vm.onAction(ChatsAction.DraftChanged("one synthetic request"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             advanceUntilIdle()
             assertTrue(vm.state.value.approvalRecoveryRequired)
             assertTrue(vm.state.value.runWriteBlocked)
@@ -265,7 +265,7 @@ class ChatsViewModelTest {
             advanceUntilIdle()
             vm.onAction(ChatsAction.ScreenVisibilityChanged("screen", true))
             vm.onAction(ChatsAction.DraftChanged("Only send once"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             runCurrent()
             assertTrue(vm.state.value.needsRunRecovery)
             coEvery { runs.recovery("run") } returns
@@ -299,7 +299,7 @@ class ChatsViewModelTest {
             advanceUntilIdle()
             vm.onAction(ChatsAction.ScreenVisibilityChanged("screen", true))
             vm.onAction(ChatsAction.DraftChanged("Only send once"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             runCurrent()
             coEvery { runs.recovery("run") } throws IOException("offline")
             terminal.complete(Run("run", "one", RunStatus.CANCELLED))
@@ -326,7 +326,7 @@ class ChatsViewModelTest {
             advanceUntilIdle()
             vm.onAction(ChatsAction.ScreenVisibilityChanged("screen", true))
             vm.onAction(ChatsAction.DraftChanged("Only once"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             runCurrent()
             coEvery { runs.recovery("run") } coAnswers { stale.await() }
             vm.onAction(ChatsAction.RecoverApproval)
@@ -358,7 +358,7 @@ class ChatsViewModelTest {
             advanceUntilIdle()
             vm.onAction(ChatsAction.ScreenVisibilityChanged("screen", true))
             vm.onAction(ChatsAction.DraftChanged("Only once"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             runCurrent()
             assertFalse(vm.state.value.needsRunRecovery)
             assertTrue(vm.state.value.executionPause != null)
@@ -423,11 +423,15 @@ class ChatsViewModelTest {
             val vm = viewModel()
             advanceUntilIdle()
             vm.onAction(ChatsAction.DraftChanged("send this"))
-            vm.onAction(ChatsAction.Send)
+            val admitted = mutableListOf<Run>()
+            vm.onAction(ChatsAction.Send { run, hasText -> if (hasText) admitted.add(run) })
             runCurrent()
             coVerify(exactly = 0) { drafts.clearIfMatches(any()) }
-            start.complete(ChatRunStart(conversation("one"), emptyList(), "run"))
+            assertTrue(admitted.isEmpty())
+            val accepted = Run("run", "one", RunStatus.RUNNING)
+            start.complete(ChatRunStart(conversation("one"), emptyList(), "run", run = accepted))
             advanceUntilIdle()
+            assertEquals(listOf(accepted), admitted)
             coVerify(exactly = 1) { drafts.clearIfMatches(ChatDraft(null, "send this")) }
 
             assertEquals("", vm.state.value.draft)
@@ -451,7 +455,7 @@ class ChatsViewModelTest {
             assertTrue(vm.state.value.runWriteBlocked)
             assertTrue(vm.state.value.needsRunRecovery)
             vm.onAction(ChatsAction.DraftChanged("Do not send again"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             advanceUntilIdle()
             coVerify(exactly = 0) { runStarter.start(any()) }
             coEvery { runs.recovery("linked") } returns RunRecovery(Run("linked", "one", RunStatus.CANCELLED), 2, emptyList(), null)
@@ -470,7 +474,7 @@ class ChatsViewModelTest {
             val vm = viewModel()
             advanceUntilIdle()
             vm.onAction(ChatsAction.DraftChanged("keep this draft"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             advanceUntilIdle()
 
             assertEquals("keep this draft", vm.state.value.draft)
@@ -478,7 +482,7 @@ class ChatsViewModelTest {
 
             val start = CompletableDeferred<ChatRunStart>()
             coEvery { runStarter.start(any()) } coAnswers { start.await() }
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             runCurrent()
             vm.onAction(ChatsAction.Initialize("chat/new", requestGeneration = 9))
             vm.onAction(ChatsAction.DraftChanged("new draft"))
@@ -562,7 +566,7 @@ class ChatsViewModelTest {
             vm.onAction(ChatsAction.Approve)
             vm.onAction(ChatsAction.Reject)
             vm.onAction(ChatsAction.DraftChanged("Continue"))
-            vm.onAction(ChatsAction.Send)
+            vm.onAction(ChatsAction.Send())
             advanceUntilIdle()
             coVerify(exactly = 1) { runs.approve(any(), any()) }
             coVerify(exactly = 0) { runs.reject(any(), any()) }
@@ -721,7 +725,7 @@ class ChatsViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
             viewModel.onAction(ChatsAction.DraftChanged("Edit this"))
-            viewModel.onAction(ChatsAction.Send)
+            viewModel.onAction(ChatsAction.Send())
             advanceUntilIdle()
 
             coEvery { conversations.conversations() } throws IllegalStateException("list offline")
@@ -912,7 +916,7 @@ class ChatsViewModelTest {
             model.onAction(ChatsAction.DelegationChanged(false))
             runCurrent()
             assertTrue(model.state.value.runWriteBlocked)
-            model.onAction(ChatsAction.Send)
+            model.onAction(ChatsAction.Send())
             runCurrent()
             coVerify(exactly = 0) { runStarter.start(any()) }
             pending.completeExceptionally(IllegalStateException("offline"))
@@ -962,7 +966,7 @@ class ChatsViewModelTest {
             assertTrue(model.state.value.delegationSaving)
             assertEquals(false, model.state.value.delegationEnabled)
             model.onAction(ChatsAction.DraftChanged("Wait for policy"))
-            model.onAction(ChatsAction.Send)
+            model.onAction(ChatsAction.Send())
             runCurrent()
             coVerify(exactly = 0) { runStarter.start(any()) }
             model.onAction(ChatsAction.SelectConversation("two"))

@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.core.model
 
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 data class Assistant(
     val id: String,
@@ -508,11 +509,17 @@ data class AppSettings(
     val providerStreamingEnabled: Boolean = true,
 )
 
+enum class SystemAvailability {
+    READY,
+    NOT_READY,
+    REACHABLE,
+    UNVERIFIED,
+}
+
 data class SystemStatus(
-    val reachable: Boolean,
+    val availability: SystemAvailability,
     val httpStatus: Int,
     val version: String?,
-    val detail: String?,
     val latencyMillis: Long,
     val checkedAtEpochMillis: Long,
 )
@@ -529,6 +536,13 @@ data class UserEvent(
     val payload: JsonObject,
     val replayed: Boolean,
 )
+
+val UserEvent.deletedConversationId: String?
+    get() {
+        if (family != "conversation" || type != "conversation.deleted") return null
+        val id = payload["conversationId"] as? JsonPrimitive ?: return null
+        return id.content.takeIf { id.isString && it.isNotBlank() }
+    }
 
 data class LearnedMemoryPage(
     val memories: List<LearnedMemory>,

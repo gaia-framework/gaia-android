@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.feature.chats
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunStatus
+import com.gaiaframework.gaia.core.ui.companion.CompanionRunStatus
+import com.gaiaframework.gaia.core.ui.companion.activeCompanionRun
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -49,6 +52,28 @@ fun RunStatusRow(
             }
         }
     }
+    val companion = activeCompanionRun(run.conversationId)?.id == run.id
+    // Keep the same left edge and collapse only the space used by the avatar.
+    Box(modifier.animateContentSize()) {
+        if (companion) {
+            CompanionRunStatus(
+                run,
+                run.statusLabel(approval, reconnecting),
+                run.elapsedSeconds(now)?.let { formatRunDuration(it) },
+            )
+        } else {
+            StandardRunStatus(run, approval, reconnecting, now)
+        }
+    }
+}
+
+@Composable
+private fun StandardRunStatus(
+    run: Run,
+    approval: Boolean,
+    reconnecting: Boolean,
+    now: Long,
+) {
     val color =
         when (run.status) {
             RunStatus.FAILED -> MaterialTheme.colorScheme.error
@@ -56,7 +81,7 @@ fun RunStatusRow(
             else -> MaterialTheme.colorScheme.primary
         }
     Row(
-        modifier.fillMaxWidth().padding(bottom = 4.dp).semantics { contentDescription = "Run status" },
+        Modifier.fillMaxWidth().padding(bottom = 4.dp).semantics { contentDescription = "Run status" },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

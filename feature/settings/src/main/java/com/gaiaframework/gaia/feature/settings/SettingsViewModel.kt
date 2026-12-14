@@ -265,11 +265,12 @@ class SettingsViewModel
                     .onSuccess { status ->
                         mutableState.update { it.copy(isCheckingStatus = false, systemStatus = status) }
                     }.onFailure { error ->
+                        if (error is CancellationException) throw error
                         mutableState.update {
                             it.copy(
                                 isCheckingStatus = false,
                                 systemStatus = null,
-                                statusError = error.message ?: "GAIA is unreachable.",
+                                statusError = "Unable to reach GAIA. Check your connection and try again.",
                             )
                         }
                     }

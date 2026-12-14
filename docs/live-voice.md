@@ -12,6 +12,30 @@ channel, and Android never connects directly to OpenAI. The app uses a fallback
 route only when the backend advertises one. Other Realtime providers and
 translation keep their existing paths.
 
+The confirmed server must route WebSocket upgrades on `/live` at the API origin,
+even when the REST API has a prefix such as `/api/v1`. The Android client checks
+the scheme, host, port and exact socket path before sending credentials.
+
+For WebSocket audio, a busy writer can resume within two 40 ms microphone frames.
+Capture suspends with one frame while the existing queue drains. It releases the
+call lock, so mute, end and reconnect stay responsive. A sustained backlog ends
+the call with a connection error.
+
+The WebSocket output reader normally hands audio straight to the player. If the
+one-second playback queue fills, the reader allows up to 100 ms for the device
+to drain it. It holds neither the call lock nor the device lock during this wait.
+This budget is shared until the queue returns to half a second. Muting output,
+interruption, call teardown and reconnect discard a waiting frame.
+A sustained stall stops playback and asks you to start a new call. These limits
+do not change LiveKit media transport.
+
+A network gap of at least 400 ms can drain the speaker and leave the call late
+after a catch-up burst. Android only recovers measured lost time after the
+speaker resumes and at least 150 ms of continuous silent PCM16 has arrived.
+Only small packets whose samples are all zero or one quantization step from zero
+can be skipped. One sample outside this range preserves the whole packet.
+Skipped samples count as discarded. Playback speed and the queue limit stay fixed.
+
 Activity shows backend-owned tasks, exact approvals, clarification questions and
 results. Opening or dismissing Activity doesn't restart audio or discard pending
 decisions. Approval and rejection refer to the current request and its arguments.
@@ -34,6 +58,13 @@ volume keys and **Replay volume** control that stream only during playback, then
 restore the previous routing. No automatic gain is applied. Collection playback
 refreshes each segment URL, and export streams a ZIP to a document chosen through
 the Storage Access Framework. Cancelling an export clears the incomplete document.
+
+After hangup, Android continues checking the saved call every two seconds for
+final captions, recording segments and links to dispatched tasks. Checks stop
+once the call is closed or failed and those updates have settled. A rejected
+session stops checks immediately. Three consecutive failed reads or 30 checks
+in total also stop post-call refresh. These limits do not apply while the call
+is active or reconnecting. The saved call can still be opened from history.
 
 ## Call layout
 
@@ -108,3 +139,49 @@ optional `gaiaIdentitySpeechMarker` from the end of the spoken fixture. After
 logcat reports `GaiaIdentityGateway: Fixture microphone ready`, stream the PCM
 into the emulator using its authenticated local `EmulatorController.injectAudio`
 RPC. This path exercises Android's microphone capture and playback runtime.
+
+## Optional AI Companion
+
+When enabled for text chats, the companion occupies the run status position above the first visible part of the reply. After completion, the usual status and duration return there if run status is enabled. Long replies can scroll the companion out of view along with the start of the answer.
+
+Open **Settings → AI Companion**. Changes are saved immediately on this device for
+the current server and signed-in account. The master switch hides all companion
+surfaces. Showing the character in new calls, text reactions, background updates
+and personalization start off. The settings preview plays locally.
+
+- Tap **AI Companion** during a call. Leave the voice page to use the compact
+  in-app controls. The call continues through the existing microphone service.
+  Open the call again to return to full controls. The overlay yields to the
+  keyboard. Deleting the conversation that owns a minimized Live call ends
+  capture, even when another chat is selected. If you delete that conversation
+  on another device, Android stops capture when the deletion event arrives.
+  Deleting a different chat leaves the call connected. Translation is a separate experience.
+- Live calls can request AI reactions through the authenticated GAIA voice
+  session. A new user turn can include up to four recent lines of up to 480
+  UTF-16 code units each. Turning on the animated companion excludes earlier
+  captions and typed messages. Minimizing and restoring the call keeps the
+  same window of eligible input. A playback interruption stops the current
+  gesture even before the next caption arrives. Other voice transports use
+  audio levels and call state only. The companion never starts a microphone
+  session. LiveKit and LiveKit Cloud use the assistant track's existing
+  playback statistics for the speaking pose. This adds no audio stream.
+- Text **Activity** shows progress. **Expressive** can also ask the server for
+  reactions to new text runs. Task requests identify the existing run without
+  uploading chat text again. Expressive must be enabled with motion at Send,
+  when the run starts and when the request goes out. Changing the text,
+  motion or personalization preference does not authorize earlier messages.
+  Personalization is optional. Animated Live and
+  Expressive interactions can incur additional model usage.
+- **Important** shows approval requests and results while using other pages.
+  **All** also shows ongoing work. Approval requests and pauses take priority
+  over ordinary work. Results hidden by the keyboard or a call can wait up
+  to two hours for a free slot. The brief display timer starts when the
+  result appears. Dismissing a card never cancels its task.
+  Opening the conversation removes its floating card. Completions already
+  shown in the conversation stay there when you leave the page.
+  These updates follow work started in the current signed-in session.
+- **Always show a still image** and disabled system animations skip animated
+  rendering and companion model requests. The WebView only renders packaged
+  assets and receives validated pose labels, phases and audio levels. It never
+  receives credentials, captions, tool arguments or messages. If a direction
+  request fails, the existing voice and chat operations continue independently.

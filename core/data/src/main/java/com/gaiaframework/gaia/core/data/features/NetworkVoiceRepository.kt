@@ -107,6 +107,7 @@ class NetworkVoiceRepository
                 captions = response.entries.map(VoiceCaptionDto::toModel),
                 tasks = response.tasks.map { VoiceTaskAssociation(it.taskId, it.runId, it.status) },
                 durationSeconds = response.session.savedDurationSeconds(),
+                recordingStatus = response.session.recordingStatus,
             )
         }
 

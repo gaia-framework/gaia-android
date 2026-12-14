@@ -120,8 +120,10 @@ object NetworkProviders {
     ): Boolean {
         val target = request.url
         if (!target.isHttps || target.host != base.host || target.port != base.port) return false
-        if (target.encodedPath == "/health") return allowHealth && request.method == "GET" && target.query == null
-        if (target.encodedPath in setOf("/session", "/realtime", "/realtime/translations")) {
+        if (target.encodedPath in setOf("/health", "/health/ready")) {
+            return allowHealth && request.method == "GET" && target.query == null
+        }
+        if (target.encodedPath in setOf("/session", "/live", "/realtime", "/realtime/translations")) {
             return !allowHealth && request.header("Upgrade").equals("websocket", ignoreCase = true)
         }
 

@@ -252,7 +252,7 @@ class NativeVoiceSamsungReferenceComparisonTest {
                     requirePairedRoute(manager)
 
                     val end = minOf(offset + 960, pcm.size)
-                    player.play(pcm.copyOfRange(offset, end))
+                    check(player.tryPlay(pcm.copyOfRange(offset, end)))
                     offset = end
                     delay((offset / 48L - (System.nanoTime() - started) / 1_000_000).coerceAtLeast(1))
                 }

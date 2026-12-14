@@ -13,7 +13,12 @@ interface LiveVoiceAudio {
 
     fun setMuted(muted: Boolean)
 
-    fun play(bytes: ByteArray)
+    /** Transfers ownership on success. A full output queue leaves the caller's bytes untouched. */
+    fun tryPlay(bytes: ByteArray): Boolean
+
+    fun play(bytes: ByteArray) {
+        check(tryPlay(bytes)) { LIVE_PLAYBACK_RETRY }
+    }
 
     fun position(): LivePlaybackPosition
 
@@ -25,7 +30,7 @@ interface LiveVoiceAudio {
 interface LiveVoiceAudioFactory {
     fun create(
         scope: CoroutineScope,
-        onCapture: (ByteArray) -> Boolean,
+        onCapture: suspend (ByteArray) -> Boolean,
         onFailure: (String) -> Unit,
         onLevels: (Float, Float) -> Unit,
     ): LiveVoiceAudio

@@ -85,6 +85,8 @@ class LiveKitVoiceAudio internal constructor(
     private val subscribed = CompletableDeferred<Unit>()
     private val playbackHealth = VoiceRtcPlaybackHealth()
 
+    @Volatile private var playoutMeter = RtcPlayoutMeter()
+
     @Volatile private var receiverReady: Boolean? = null
 
     @Volatile private var reconnecting = false
@@ -179,6 +181,7 @@ class LiveKitVoiceAudio internal constructor(
     ): Boolean = identity == assistantIdentity && name == assistantName && kind == Track.Kind.AUDIO
 
     private val tracksReady: Boolean get() = assistant != null && microphone != null
+    private val playing: Boolean get() = active && !outputMuted
 
     private fun handle(event: RoomEvent) {
         if (lostVoiceAssistant(event, assistant?.sid, assistantIdentity)) {
@@ -217,6 +220,7 @@ class LiveKitVoiceAudio internal constructor(
             return
         }
         track.setVolume(0.0)
+        playoutMeter = RtcPlayoutMeter()
         assistant = track
         subscribed.complete(Unit)
     }
@@ -226,15 +230,18 @@ class LiveKitVoiceAudio internal constructor(
         microphoneMuted: Boolean,
         speakerMuted: Boolean,
     ) {
+        val wasAudible = playing
         active = enabled && !stopped
         outputMuted = speakerMuted
+        if (wasAudible != playing) playoutMeter = RtcPlayoutMeter()
         microphone?.enabled = active && !microphoneMuted
         assistant?.setVolume(if (active && !speakerMuted) 1.0 else 0.0)
     }
 
-    suspend fun playback(): JsonObject? {
+    internal suspend fun playback(): RoomPlayback? {
         val tracks = currentTracks() ?: return null
         val (remote, local) = tracks
+        val meter = playoutMeter
         val inbound =
             remote
                 .getRTCStats()
@@ -253,7 +260,11 @@ class LiveKitVoiceAudio internal constructor(
                 .orEmpty()
         if (stopped || remote !== assistant || local !== microphone) return null
         return trackIds(remote, local)?.let { ids ->
-            if (observeReceiver(inbound.isNotEmpty())) playbackReport(ids, inbound, outbound, remote.enabled) else null
+            if (!observeReceiver(inbound.isNotEmpty())) return null
+            // Readiness, mute and track changes may have invalidated this in-flight sample.
+            val audible = playing && remote.enabled
+            val level = meter.sample(inbound, audible && meter === playoutMeter)
+            RoomPlayback(playbackReport(ids, inbound, outbound, remote.enabled), level)
         }
     }
 
@@ -306,7 +317,7 @@ class LiveKitVoiceAudio internal constructor(
             put("microphoneTrackId", ids.second)
             put("provenance", "rtc_track_statistics")
             put("playbackSeconds", (inbound["totalSamplesDuration"] as? Number)?.toDouble()?.coerceAtLeast(0.0) ?: 0.0)
-            put("playing", active && !outputMuted && remoteEnabled)
+            put("playing", playing && remoteEnabled)
             (inbound["bytesReceived"] as? Number)?.let { put("receivedBytes", it.toLong()) }
             (outbound["bytesSent"] as? Number)?.let { put("sentBytes", it.toLong()) }
             (inbound["packetsReceived"] as? Number)?.let { put("packetsReceived", it.toLong()) }

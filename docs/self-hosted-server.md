@@ -2,6 +2,8 @@
 
 Install the standard Android app. Select **Connect to a server**, enter your HTTPS GAIA website, review the displayed website and account server, then tap **Connect**. After restart, tap **Sign in to GAIA**. Sign out to change servers.
 
+Route `GET /health/ready` and `GET /health` on the confirmed API origin to the GAIA backend, outside any API path prefix. Settings checks the readiness response before reporting availability. For older servers that only expose process health, it reports reachability without claiming the dependencies are ready. A web page or unexpected response is shown as unverified.
+
 Include `android` in `AUTH_CLIENT_ENABLED_NATIVE_APPS` on the server and register the exact login callback in `AUTH_CLIENT_MOBILE_ANDROID_REDIRECT_URIS`. The app compares its built-in callback with the server’s published `gaia_mobile.android_redirect_uris` during review and confirmation. Update the server first. A missing list, a placeholder-only list, or a list for a different distribution prevents connection. The API may be mounted at the origin root or under a prefix such as `/api/v1`. The standard package keeps its verified callback host `chat.gaiaframework.com`. Allow its full login callback in both the backend redirect list and `VITE_ANDROID_SELF_HOSTED_REDIRECT_URIS` on the website. Set `VITE_ANDROID_PRODUCTION_HOST=chat.gaiaframework.com` on the callback site so the browser fallback opens the correct package.
 
 Microsoft account linking uses the selected GAIA website. Configure Microsoft on the server. Operators can use the standard APK without supplying an Entra client ID or API scope when building Android. The account-link flow returns through the registered HTTPS account-access callback.

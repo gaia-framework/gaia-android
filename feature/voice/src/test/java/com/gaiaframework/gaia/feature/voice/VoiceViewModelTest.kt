@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.voice
 
 import com.gaiaframework.gaia.core.domain.features.RealtimeRepository
 import com.gaiaframework.gaia.core.domain.features.SettingsRepository
+import com.gaiaframework.gaia.core.domain.voice.VoiceNavigation
 import com.gaiaframework.gaia.core.domain.voice.VoiceRepository
 import com.gaiaframework.gaia.core.model.AppSettings
 import com.gaiaframework.gaia.core.model.RealtimeModel
@@ -180,6 +181,24 @@ class VoiceViewModelTest {
 
             assertEquals("OpenAI realtime translation is unavailable.", viewModel.state.value.error)
             verify(exactly = 0) { sessions.start(any()) }
+        }
+
+    @Test
+    fun navigationOnlyRetainsCallsWithCompanionControlsAndExplicitHangupStillStops() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubEnabledProvider()
+            val navigation = VoiceNavigation()
+            every { sessions.state } returns MutableStateFlow(VoiceSessionState())
+            every { sessions.navigation } returns navigation
+            every { sessions.stop() } just runs
+            val model = VoiceViewModel(repository, settings, sessions)
+            advanceUntilIdle()
+            model.onAction(VoiceAction.LeaveScreen)
+            navigation.minimizedControlsAvailable = true
+            model.onAction(VoiceAction.LeaveScreen)
+            verify(exactly = 1) { sessions.stop() }
+            model.onAction(VoiceAction.Stop)
+            verify(exactly = 2) { sessions.stop() }
         }
 
     @Test
