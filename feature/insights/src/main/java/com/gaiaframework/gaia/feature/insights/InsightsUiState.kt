@@ -12,6 +12,7 @@ import com.gaiaframework.gaia.core.model.insights.InsightPreview
 import com.gaiaframework.gaia.core.model.insights.InsightQuietOptions
 import com.gaiaframework.gaia.core.model.insights.InsightQuietReport
 import com.gaiaframework.gaia.core.model.insights.InsightReceipt
+import com.gaiaframework.gaia.core.model.insights.InsightReminder
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
 import java.time.Instant
@@ -54,7 +55,7 @@ data class InsightsUiState(
     val error: String? = null,
 ) {
     val enabled get() = settings?.preferences?.enabled == true
-    val collecting get() = enabled && settings?.status?.available == true && !settings.status.shadow && !settings.preferences.paused
+    val collecting get() = enabled && settings?.status?.available == true && !settings.previewOnly && !settings.preferences.paused
     val scopeName get() =
         listOfNotNull(
             scope.projectId?.let { label("project:$it") ?: "Project" },
@@ -122,6 +123,7 @@ sealed interface InsightsAction {
 
     data class Preview(
         val action: String,
+        val reminder: InsightReminder? = null,
     ) : InsightsAction
 }
 

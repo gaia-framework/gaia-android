@@ -54,9 +54,11 @@ internal fun InsightsUiState.deliverySummary(): String {
     val settings = settings ?: return "Checking delivery…"
     if (!collecting) return "Delivery is off"
     if (scope != InsightScope()) return "This inbox only · No personal alerts"
+    val focus = settings.activeFocus()
     val channels = settings.selectedAlerts()
     return when {
-        settings.preferences.dailyLimit == 0 -> "Inbox only · Daily alert limit is zero"
+        focus != null -> "Focus · Alerts paused until $focus"
+        settings.preferences.dailyLimit == 0 || settings.status.notificationCeiling == 0 -> "Inbox only · Daily alert limit is zero"
         channels.isEmpty() -> "Inbox only · Alerts are off"
         else -> "Selected alerts · " + channels.joinToString(" · ")
     }
@@ -64,9 +66,9 @@ internal fun InsightsUiState.deliverySummary(): String {
 
 private fun InsightSettings.selectedAlerts() =
     buildList {
-        if (preferences.toast && status.canNotify) add("In-app")
-        if (preferences.push && status.canNotify) add("Push")
-        if (preferences.voice && status.canSpeak) add("Voice")
+        if (preferences.toast && alertsAvailable) add("In-app")
+        if (preferences.push && alertsAvailable) add("Push")
+        if (preferences.voice && voiceAvailable) add("Voice")
     }
 
 internal fun InsightsUiState.inboxNotice(): String? {
@@ -74,7 +76,7 @@ internal fun InsightsUiState.inboxNotice(): String? {
     val prefs = settings.preferences
     return when {
         !settings.status.available -> "This server has disabled Insights. You can still remove permissions in Controls."
-        settings.status.shadow -> "The server is testing Insights. Delivery is off."
+        settings.previewOnly -> settings.previewMessage()
         !prefs.enabled -> "Insights are off. Open Controls to enable checks and choose sources."
         prefs.paused -> "Checks are paused. Open Controls to resume with the same permissions."
         !settings.status.running -> "Background checks are unavailable. Recent changes may be missing."

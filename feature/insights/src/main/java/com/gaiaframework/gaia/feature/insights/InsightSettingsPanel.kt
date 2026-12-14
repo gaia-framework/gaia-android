@@ -77,7 +77,7 @@ internal fun InsightSettingsPanel(
         item { SourcePanel(settings, !busy, save, navigate) }
         item {
             if (available) {
-                SchedulePanel(prefs, !busy, save)
+                SchedulePanel(settings, !busy, save)
             } else {
                 SectionTitle("Schedule paused by server")
                 if (prefs.briefingTime != null) {
@@ -87,7 +87,7 @@ internal fun InsightSettingsPanel(
         }
         item { CategoryPanel(prefs, !busy, available, save) }
         item { FeaturePanel(settings, !busy, save) }
-        if (available) item { HistoryPanel(state, dispatch) }
+        if (available && !settings.previewOnly) item { HistoryPanel(state, dispatch) }
         item { ClearHistory(!busy, dispatch) }
     }
 }
@@ -107,6 +107,7 @@ private fun Overview(
             Text("GAIA checks only sources you allow. Fresh chats and calls are excluded.")
             WorkerStatus(settings)
             if (prefs.enabled) {
+                PreviewMode(settings, !state.busy, save)
                 Toggle(
                     "Pause checks",
                     prefs.paused,
@@ -172,7 +173,7 @@ private fun WorkerStatus(settings: InsightSettings) {
     val worker =
         when {
             !status.available -> "This server has disabled Insights. You can still turn off Insights or clear history."
-            status.shadow -> "Testing only · delivery disabled"
+            settings.previewOnly -> settings.previewMessage()
             status.running -> "Worker running"
             else -> "Worker unavailable"
         }
@@ -227,6 +228,10 @@ private fun SourcePanel(
     SectionTitle("Sources and access")
     Text("Choose what GAIA can read. Each allowed project or assistant has its own inbox. Switch inboxes using the menu above the list.")
     DateQuestions(settings, enabled, save)
+    Text(
+        "Connect accounts in Integrations, then allow each calendar, repository or linked device here. Connecting alone grants no access.",
+        style = MaterialTheme.typography.bodyMedium,
+    )
     settings.sources.forEach { source ->
         val selected = source.id in preferences.sources
         val label = if (source.kind in setOf("project", "assistant")) "${source.kind.titleCase()} · ${source.label}" else source.label
@@ -260,6 +265,7 @@ private fun FeaturePanel(
     SectionTitle("Additional permissions")
     val available = settings.status.available
     Toggle("Adapt to my feedback", prefs.personalize, enabled && (available || prefs.personalize)) { save(prefs.copy(personalize = it)) }
+    FeedbackReflections(settings, enabled, save)
     val allowModel = enabled && (available && settings.status.modelEnabled || prefs.model)
     Toggle(
         "Allow model analysis",
@@ -308,8 +314,8 @@ private fun DeliveryPanel(
     navigate: (String, String?) -> Unit,
 ) {
     val prefs = settings.preferences
-    val notify = settings.status.canNotify
-    val speak = settings.status.canSpeak
+    val notify = settings.alertsAvailable
+    val speak = settings.voiceAvailable
 
     fun allowed(
         available: Boolean,
@@ -322,7 +328,7 @@ private fun DeliveryPanel(
         "Choose in-app alerts or push to also see time-sensitive updates under the notification bell.",
         style = MaterialTheme.typography.bodyMedium,
     )
-    if (!notify) Text("The server has paused alerts and push notifications. You can still turn them off.")
+    DeliveryNotice(settings, notify)
     Toggle("In-app alerts", prefs.toast, allowed(notify, prefs.toast), "Show a short message while GAIA is open.") {
         save(prefs.copy(toast = it))
     }
@@ -331,11 +337,12 @@ private fun DeliveryPanel(
     Toggle("Push notifications", prefs.push, allowed(available, prefs.push), message) {
         save(prefs.copy(push = it))
     }
-    val voice = if (speak) "Offer to review an update during a quiet moment in a supported call." else "The server has paused voice offers."
+    val voice = if (speak) "Offer to review an update during a quiet moment in a supported call." else "Voice offers are paused."
     Toggle("Voice offers", prefs.voice, allowed(speak, prefs.voice), voice) {
         save(prefs.copy(voice = it))
     }
     TextButton({ navigate("notifications", null) }) { Text("Manage notifications") }
+    AvailabilityControls(settings, !state.busy, save)
     if (notify) {
         Text("In Schedule, set a briefing time to group eligible updates. Leave it blank for no scheduled briefing.")
     }
@@ -361,15 +368,17 @@ private fun validTimes(
 
 @Composable
 private fun SchedulePanel(
-    prefs: InsightPreferences,
+    settings: InsightSettings,
     enabled: Boolean,
     save: (InsightPreferences) -> Unit,
 ) {
+    val prefs = settings.preferences
+    val ceiling = settings.status.notificationCeiling ?: 100
     var zone by remember(prefs.timeZone) { mutableStateOf(prefs.timeZone) }
     var from by remember(prefs.quietStart) { mutableStateOf(prefs.quietStart) }
     var to by remember(prefs.quietEnd) { mutableStateOf(prefs.quietEnd) }
     var briefing by remember(prefs.briefingTime) { mutableStateOf(prefs.briefingTime.orEmpty()) }
-    var limit by remember(prefs.dailyLimit) { mutableStateOf(prefs.dailyLimit.toString()) }
+    var limit by remember(prefs.dailyLimit, ceiling) { mutableStateOf(prefs.dailyLimit.coerceIn(0, ceiling).toString()) }
     val validTime = validTimes(from, to, briefing)
     val validZone = remember(zone) { zone in ZoneId.getAvailableZoneIds() || zone == "UTC" }
     val updated =
@@ -388,9 +397,10 @@ private fun SchedulePanel(
         ScheduleField("Quiet from (HH:mm)", from, localTime.matches(from)) { from = it }
         ScheduleField("Quiet until (HH:mm)", to, localTime.matches(to)) { to = it }
         ScheduleField("Briefing time (HH:mm)", briefing, briefing.isEmpty() || localTime.matches(briefing)) { briefing = it }
-        ScheduleField("Daily interruption limit (0–100)", limit, updated.dailyLimit in 0..100) { limit = it }
+        ScheduleField("Daily interruption limit (0–$ceiling)", limit, updated.dailyLimit in 0..ceiling) { limit = it }
+        Text("Zero turns off alerts. Your inbox stays available unless you use preview mode.", style = MaterialTheme.typography.bodySmall)
         ScheduleErrors(validTime, validZone)
-        val valid = validTime && validZone && updated.dailyLimit in 0..100
+        val valid = validTime && validZone && updated.dailyLimit in 0..ceiling
         Button({ save(updated) }, enabled = enabled && valid && updated != prefs) { Text("Save schedule") }
     }
 }

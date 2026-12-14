@@ -12,6 +12,7 @@ import com.gaiaframework.gaia.core.model.insights.InsightPreview
 import com.gaiaframework.gaia.core.model.insights.InsightQuietOptions
 import com.gaiaframework.gaia.core.model.insights.InsightQuietReport
 import com.gaiaframework.gaia.core.model.insights.InsightReceipt
+import com.gaiaframework.gaia.core.model.insights.InsightReminder
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
 import com.gaiaframework.gaia.core.model.insights.InsightStatus
@@ -80,6 +81,7 @@ interface InsightRepository : InsightReviews {
     suspend fun preview(
         item: Insight,
         action: String,
+        reminder: InsightReminder? = null,
     ): InsightPreview
 
     suspend fun execute(

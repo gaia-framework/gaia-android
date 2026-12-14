@@ -134,7 +134,7 @@ class InsightsViewModel
                 is InsightsAction.Respond -> respond(action)
                 is InsightsAction.Preview ->
                     current.detail?.let {
-                        current = current.copy(preview = repository.preview(it, action.action))
+                        current = current.copy(preview = repository.preview(it, action.action, action.reminder))
                     }
                 InsightsAction.Confirm -> confirm()
                 InsightsAction.ClearHistory -> {

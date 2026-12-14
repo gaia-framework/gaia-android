@@ -62,7 +62,7 @@ internal fun InsightsUiState.historyBlocker(): String? {
     val grants = settings.preferences.sources
     val hasMemory = "memory" in grants || "learned" in grants
     return when {
-        settings.status.shadow -> "Unavailable in testing mode."
+        settings.previewOnly -> "Unavailable in preview mode."
         !collecting -> "Enable insights and resume checks to review past commitments."
         !scopeAllowed(grants) -> "Allow access to this destination first."
         !hasMemory -> "Allow saved or learned memories first."

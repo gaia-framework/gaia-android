@@ -53,6 +53,7 @@ class NetworkInsightDiscussionTest {
         mockk<InsightPreferences> {
             every { enabled } returns true
             every { paused } returns false
+            every { shadow } returns null
             every { sources } returns grants.map { it.id }
         }
 

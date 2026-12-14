@@ -16,6 +16,7 @@ import com.gaiaframework.gaia.core.model.AuthSessionState
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
 import com.gaiaframework.gaia.core.model.VoiceSessionState
+import com.gaiaframework.gaia.core.model.insights.allowsInterruption
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -110,7 +111,7 @@ class VoiceOffers
             val status = status()
             if (!status.canSpeak) return false
             val prefs = preferences()
-            return prefs.enabled && !prefs.paused && prefs.voice
+            return status.allowsInterruption(prefs) && prefs.voice
         }
 
         private suspend fun speakIfGranted(

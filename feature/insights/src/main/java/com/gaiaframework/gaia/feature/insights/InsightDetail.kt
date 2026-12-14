@@ -66,6 +66,7 @@ internal fun InsightDetail(
         item {
             Text("Checked ${entry.verifiedAt.readableTime()} · Revision ${entry.revision}", style = MaterialTheme.typography.bodySmall)
             Text("Expires ${entry.expiresAt.readableTime()}", style = MaterialTheme.typography.bodySmall)
+            entry.confirmedDueAt?.let { Text("Confirmed deadline ${it.readableTime()} · device time") }
             entry.snoozedUntil?.let { Text("Snoozed until ${it.readableTime()}") }
         }
         item { SectionTitle("Evidence") }
@@ -157,7 +158,7 @@ private fun InsightControls(
     val active = entry.state == "active" && entry.expiresAt.instant()?.isAfter(Instant.now()) == true
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (active && state.collecting && state.settings?.status?.actionsEnabled == true) {
-            PreviewButtons(entry.actions, !state.busy, dispatch)
+            PreviewButtons(entry, state, dispatch)
         }
         if (active) {
             OutlinedButton({ dispatch(InsightsAction.Respond(InsightFeedback.Resolve)) }, enabled = !state.busy) { Text("Resolve") }
@@ -171,16 +172,27 @@ private fun InsightControls(
 
 @Composable
 private fun PreviewButtons(
-    actions: List<String>,
-    enabled: Boolean,
+    entry: Insight,
+    state: InsightsUiState,
     dispatch: (InsightsAction) -> Unit,
 ) {
-    actions.forEachIndexed { index, action ->
-        val start = { dispatch(InsightsAction.Preview(action)) }
+    val settings = state.settings ?: return
+    var timing by remember(entry.id, entry.revision, settings.preferences.revision) { mutableStateOf(false) }
+    val enabled = !state.busy
+    entry.actions.forEachIndexed { index, action ->
+        val timed = action == "create_reminder" && settings.status.timedReminders
+        val start = { if (timed) timing = true else dispatch(InsightsAction.Preview(action)) }
+        val label = if (timed) "Choose reminder time" else actionLabel(action)
         if (index == 0) {
-            Button(start, enabled = enabled) { Text(actionLabel(action)) }
+            Button(start, enabled = enabled) { Text(label) }
         } else {
-            OutlinedButton(start, enabled = enabled) { Text(actionLabel(action)) }
+            OutlinedButton(start, enabled = enabled) { Text(label) }
+        }
+    }
+    if (timing && settings.status.timedReminders && "create_reminder" in entry.actions) {
+        ReminderDialog(entry, settings.preferences, enabled, { timing = false }) {
+            timing = false
+            dispatch(InsightsAction.Preview("create_reminder", it))
         }
     }
 }

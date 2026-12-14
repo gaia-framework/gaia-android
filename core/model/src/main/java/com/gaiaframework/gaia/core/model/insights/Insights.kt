@@ -12,9 +12,12 @@ data class InsightStatus(
     val voiceEnabled: Boolean = true,
     val reviewEnabled: Boolean = false,
     val modelRequestCeiling: Int? = null,
+    val serverShadow: Boolean? = null,
+    val notificationCeiling: Int? = null,
+    val timedReminders: Boolean = false,
 ) {
-    val canNotify get() = available && !shadow && notificationsEnabled
-    val canSpeak get() = available && !shadow && voiceEnabled
+    val canNotify get() = available && !shadow && serverShadow != true && notificationsEnabled
+    val canSpeak get() = available && !shadow && serverShadow != true && voiceEnabled
 }
 
 data class InsightPreferences(
@@ -38,6 +41,10 @@ data class InsightPreferences(
     val semantic: Boolean? = null,
     val dailyModelLimit: Int? = null,
     val clarifyDates: Boolean? = null,
+    val shadow: Boolean? = null,
+    val respectAvailability: Boolean? = null,
+    val reflectOnFeedback: Boolean? = null,
+    val focusUntil: String? = null,
 )
 
 data class InsightSource(
@@ -73,6 +80,7 @@ data class Insight(
     val actions: List<String> = emptyList(),
     val activity: List<InsightActivity> = emptyList(),
     val revisions: List<InsightRevision> = emptyList(),
+    val confirmedDueAt: String? = null,
 )
 
 data class InsightRevision(
@@ -105,6 +113,7 @@ data class InsightPreview(
     val description: String,
     val expiresAt: String,
     val requiresApproval: Boolean,
+    val action: String? = null,
 )
 
 data class InsightReceipt(
@@ -137,4 +146,8 @@ data class InsightSettings(
     val status: InsightStatus,
     val preferences: InsightPreferences,
     val sources: List<InsightSource>,
-)
+) {
+    val previewOnly get() = status.shadow || status.serverShadow == true || preferences.shadow == true
+    val alertsAvailable get() = status.canNotify && !previewOnly
+    val voiceAvailable get() = status.canSpeak && !previewOnly
+}

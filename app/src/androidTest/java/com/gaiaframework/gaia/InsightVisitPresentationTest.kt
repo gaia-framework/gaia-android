@@ -49,8 +49,10 @@ class InsightVisitPresentationTest {
             compose.onNodeWithText("Inbox only · Alerts are off").assertExists()
             compose.onNodeWithText("Controls").performClick()
             ready { it.settingsOpen }
+            compose.onNodeWithText("Preview only").assertDoesNotExist()
             screenshot("settings")
             jump("Delivery")
+            compose.onNodeWithText("Wait until I’m available").assertDoesNotExist()
             compose.onNodeWithText("notification bell", substring = true).assertExists()
             screenshot("delivery")
             jump("Sources")

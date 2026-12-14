@@ -38,6 +38,9 @@ internal fun InsightStatusDto.toDomain() =
         voiceEnabled = voiceEnabled,
         reviewEnabled = reviewEnabled,
         modelRequestCeiling = modelRequestCeiling?.takeIf { it in 0..1000 },
+        serverShadow = serverShadow,
+        notificationCeiling = notificationCeiling?.takeIf { it in 0..100 },
+        timedReminders = timedReminders,
     )
 
 internal fun InsightPreferencesDto.toDomain() =
@@ -62,6 +65,10 @@ internal fun InsightPreferencesDto.toDomain() =
         semantic = semantic,
         dailyModelLimit = dailyModelLimit,
         clarifyDates = clarifyDates,
+        shadow = shadow,
+        respectAvailability = respectAvailability,
+        reflectOnFeedback = reflectOnFeedback,
+        focusUntil = focusUntil,
     )
 
 internal fun InsightDiagnosticsDto.toDomain() =
@@ -117,6 +124,7 @@ internal fun InsightDto.toDomain() =
         actions = actions,
         activity = activity.map { InsightActivity(it.action, it.status, it.at, it.conversationId, it.runId) },
         revisions = revisions.map { InsightRevision(it.revision, it.at, it.reason) },
+        confirmedDueAt = confirmedDueAt,
     )
 
 internal fun InsightEvidenceDto.toDomain() =

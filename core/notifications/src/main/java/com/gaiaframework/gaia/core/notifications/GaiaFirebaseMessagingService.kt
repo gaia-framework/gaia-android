@@ -58,7 +58,7 @@ class GaiaFirebaseMessagingService : FirebaseMessagingService() {
                     if (activeConversation.isAppForeground) return@withTimeoutOrNull
                     if (sessions.state.value == AuthSessionState.Restoring) sessions.restore()
                     val auth = sessions.state.value as? AuthSessionState.SignedIn ?: return@withTimeoutOrNull
-                    insightPush.deliver(this@GaiaFirebaseMessagingService, message) {
+                    insightPush.deliver(this@GaiaFirebaseMessagingService, message, auth) {
                         val current = sessions.state.value as? AuthSessionState.SignedIn
                         current?.sessionGeneration == auth.sessionGeneration &&
                             !activeConversation.isAppForeground &&

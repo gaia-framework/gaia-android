@@ -115,7 +115,7 @@ internal fun GaiaApp(
                 when (sessionState) {
                     AuthSessionState.Restoring -> RestoringSession()
                     is AuthSessionState.SignedIn ->
-                        SignedInGaia(deepLink, onDeepLinkConsumed, server) {
+                        SignedInGaia(deepLink?.forSession(sessionState), onDeepLinkConsumed, server) {
                             sessionScope.launch { runCatching { sessions.logout() } }
                         }
                     else ->
@@ -306,6 +306,9 @@ private fun GaiaRoute.contentWidth() =
         -> 840.dp
         is GaiaRoute.ComputerDesktop -> 1600.dp
     }
+
+internal fun DeepLinkRequest.forSession(session: AuthSessionState): DeepLinkRequest? =
+    takeIf { sessionGeneration == null || sessionGeneration == (session as? AuthSessionState.SignedIn)?.sessionGeneration }
 
 internal fun shouldApplyDeepLink(
     initialGeneration: Long?,

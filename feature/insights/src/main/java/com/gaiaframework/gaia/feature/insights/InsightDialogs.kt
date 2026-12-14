@@ -37,7 +37,13 @@ internal fun InsightDialogs(
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Inbox · ${state.scopeName}")
                     Text(preview.description)
-                    Text(if (preview.requiresApproval) "You may need to approve the final step in the chat." else "Runs after you confirm.")
+                    Text(
+                        when {
+                            preview.action == "create_reminder" -> "Confirming starts a new chat for reminder approval."
+                            preview.requiresApproval -> "You may need to approve the final step in the chat."
+                            else -> "Runs after you confirm."
+                        },
+                    )
                     Text("Expires ${preview.expiresAt.readableTime()}")
                 }
             },

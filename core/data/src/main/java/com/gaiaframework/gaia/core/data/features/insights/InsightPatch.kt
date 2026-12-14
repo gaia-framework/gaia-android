@@ -12,9 +12,12 @@ internal fun InsightPreferences.patch(previous: InsightPreferences): JsonObject 
     require(revision == previous.revision)
     val before = previous.values()
     val changes = values().filter { (key, value) -> key == "revision" || value != before[key] }
-    // An omitted or null flag means this server does not support in-context questions.
-    return JsonObject(if (previous.clarifyDates == null) changes - "clarifyDates" else changes)
+    // Never send an optional switch that was absent on this server.
+    val supported = changes.filterKeys { key -> key !in switches || key in before }
+    return JsonObject(if (previous.respectAvailability == null && previous.focusUntil == null) supported - "focusUntil" else supported)
 }
+
+private val switches = setOf("clarifyDates", "shadow", "respectAvailability", "reflectOnFeedback")
 
 private fun InsightPreferences.values() =
     buildJsonObject {
@@ -37,5 +40,14 @@ private fun InsightPreferences.values() =
         put("push", push)
         semantic?.let { put("semantic", it) }
         dailyModelLimit?.let { put("dailyModelLimit", it) }
+        optionalSettings().forEach { (key, value) -> put(key, value) }
+    }
+
+private fun InsightPreferences.optionalSettings() =
+    buildJsonObject {
         clarifyDates?.let { put("clarifyDates", it) }
+        shadow?.let { put("shadow", it) }
+        respectAvailability?.let { put("respectAvailability", it) }
+        reflectOnFeedback?.let { put("reflectOnFeedback", it) }
+        put("focusUntil", focusUntil?.let(::JsonPrimitive) ?: JsonNull)
     }

@@ -44,7 +44,8 @@ internal fun QuietPage(
     val report = state.report ?: return
     val scroll = rememberScrollState()
     val editor = rememberScrollState()
-    var draft by remember(state.scope, prefs) { mutableStateOf(QuietDraft(prefs)) }
+    val maximum = state.settings?.status?.notificationCeiling ?: 100
+    var draft by remember(state.scope, prefs, maximum) { mutableStateOf(QuietDraft(prefs, maximum)) }
     val matches = state.simulation == draft.options()
     LaunchedEffect(state.simulation) {
         if (state.simulation != null) scroll.animateScrollTo(0)
@@ -117,9 +118,10 @@ private fun QuietDecisionCard(
 
 private data class QuietDraft(
     val prefs: InsightPreferences,
-    val limit: String = prefs.dailyLimit.toString(),
+    val maximum: Int,
+    val limit: String = prefs.dailyLimit.coerceIn(0, maximum).toString(),
 ) {
-    val valid get() = localTime.matches(prefs.quietStart) && localTime.matches(prefs.quietEnd) && limit.toIntOrNull() in 0..100
+    val valid get() = localTime.matches(prefs.quietStart) && localTime.matches(prefs.quietEnd) && limit.toIntOrNull() in 0..maximum
 
     fun options() =
         InsightQuietOptions(
@@ -154,7 +156,9 @@ private fun QuietEditor(
         }
         Text("Quiet hours · ${prefs.timeZone}", style = MaterialTheme.typography.titleSmall)
         QuietHours(prefs, ::update)
-        ScheduleField("Daily limit (0–100)", draft.limit, draft.limit.toIntOrNull() in 0..100) { edit(draft.copy(limit = it)) }
+        ScheduleField("Daily limit (0–${draft.maximum})", draft.limit, draft.limit.toIntOrNull() in 0..draft.maximum) {
+            edit(draft.copy(limit = it))
+        }
         Toggle("In-app alerts", prefs.toast, true) { update(prefs.copy(toast = it)) }
         Toggle("Push notifications", prefs.push, true) { update(prefs.copy(push = it)) }
         Toggle("Voice offers", prefs.voice, true) { update(prefs.copy(voice = it)) }

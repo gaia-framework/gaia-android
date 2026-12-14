@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.core.data.features.insights
 import com.gaiaframework.gaia.core.domain.features.InsightFailure
 import com.gaiaframework.gaia.core.domain.features.InsightIssue
 import com.gaiaframework.gaia.core.model.insights.InsightScope
+import com.gaiaframework.gaia.core.model.insights.allowsInterruption
 import com.gaiaframework.gaia.core.network.dto.insights.InsightCatchUpDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightPreferencesDto
@@ -11,6 +12,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InsightVisitMappingsTest {
@@ -37,6 +39,34 @@ class InsightVisitMappingsTest {
     }
 
     private val now = "2026-12-12T12:00:00Z"
+
+    @Test fun controlsOmitLegacyFlagsClearFocusAndGateDelivery() {
+        val base =
+            """
+            {"enabled":true,"paused":false,"revision":7,"level":"balanced","categories":["commitment"],"sources":["learned"],
+            "timeZone":"UTC","quietStart":"22:00","quietEnd":"08:00","dailyLimit":3,"voice":false,"personalize":false,
+            "model":false,"investigate":false,"toast":true,"push":false}
+            """.trimIndent()
+        val legacy = Json.decodeFromString<InsightPreferencesDto>(base).toDomain()
+        val added = ""","shadow":false,"respectAvailability":false,"reflectOnFeedback":false,"focusUntil":null}"""
+        val prefs = Json.decodeFromString<InsightPreferencesDto>(base.dropLast(1) + added).toDomain()
+        val until = "2026-12-12T13:00:00Z"
+        val focused = prefs.copy(focusUntil = until)
+        assertEquals("""{"revision":7}""", focused.patch(legacy).toString())
+        assertEquals("""{"revision":7,"focusUntil":"$until"}""", focused.patch(prefs).toString())
+        assertEquals("""{"revision":7,"focusUntil":null}""", prefs.patch(focused).toString())
+        assertEquals("""{"revision":7,"shadow":true}""", focused.copy(shadow = true).patch(focused).toString())
+        val current = InsightStatusDto(true, false, true, null, false, true, now).toDomain()
+        assertTrue(current.allowsInterruption(prefs))
+        assertTrue(current.copy(serverTime = until).allowsInterruption(focused))
+        assertFalse(current.allowsInterruption(focused))
+        assertFalse(current.allowsInterruption(prefs.copy(focusUntil = "invalid")))
+        assertFalse(current.allowsInterruption(prefs.copy(shadow = true)))
+        assertFalse(current.copy(serverShadow = true).allowsInterruption(prefs))
+        assertFalse(current.copy(notificationCeiling = 0).allowsInterruption(prefs))
+        assertFalse(current.allowsInterruption(prefs.copy(dailyLimit = 0)))
+    }
+
     private val item =
         InsightDto(
             id = "visible",

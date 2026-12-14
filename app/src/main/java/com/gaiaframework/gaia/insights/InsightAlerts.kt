@@ -25,6 +25,7 @@ import com.gaiaframework.gaia.core.domain.features.UserEventRepository
 import com.gaiaframework.gaia.core.domain.features.currentPersonalTarget
 import com.gaiaframework.gaia.core.domain.features.insightAccessChanged
 import com.gaiaframework.gaia.core.model.UserEvent
+import com.gaiaframework.gaia.core.model.insights.allowsInterruption
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
@@ -71,7 +72,7 @@ internal class InsightAlertsViewModel
                 val status = repository.status()
                 if (!status.canNotify) return false
                 val settings = repository.preferences()
-                settings.enabled && !settings.paused && settings.toast && repository.currentPersonalTarget(target)
+                status.allowsInterruption(settings) && settings.toast && repository.currentPersonalTarget(target)
             } catch (_: InsightFailure) {
                 false
             }

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.data.features.NetworkNotificationRepository
 import com.gaiaframework.gaia.core.data.features.insights.NetworkInsightRepository
+import com.gaiaframework.gaia.core.model.AuthSessionState
 import com.gaiaframework.gaia.core.network.InsightApi
 import com.gaiaframework.gaia.core.network.NotificationApi
 import com.gaiaframework.gaia.core.notifications.InsightPushDelivery
@@ -33,6 +34,7 @@ class InsightPushDeliveryTest {
     private val context = instrumentation.targetContext
     private val manager = context.getSystemService(NotificationManager::class.java)!!
     private val marker = "pi-test-notice"
+    private val owner = AuthSessionState.SignedIn(Long.MAX_VALUE, 1, "test-session")
 
     @Test fun checksPermissionSessionAndTargetBeforePrivateDisplay() {
         MockWebServer().use { server ->
@@ -43,14 +45,14 @@ class InsightPushDeliveryTest {
             manager.cancel(marker.hashCode())
             try {
                 runBlocking {
-                    delivery.deliver(context, message("/insights/i1")) { false }
-                    delivery.deliver(context, message("https://other.test/insights/i1")) { true }
-                    delivery.deliver(context, message("/insights/wrong")) { true }
+                    delivery.deliver(context, message("/insights/i1"), owner) { false }
+                    delivery.deliver(context, message("https://other.test/insights/i1"), owner) { true }
+                    delivery.deliver(context, message("/insights/wrong"), owner) { true }
                     fixture.deliveryPaused.set(true)
-                    delivery.deliver(context, message("/insights/i1")) { true }
+                    delivery.deliver(context, message("/insights/i1"), owner) { true }
                     assertTrue(posted().isEmpty())
                     fixture.deliveryPaused.set(false)
-                    repeat(2) { delivery.deliver(context, message("/insights/i1")) { true } }
+                    repeat(2) { delivery.deliver(context, message("/insights/i1"), owner) { true } }
                 }
                 if (manager.areNotificationsEnabled()) {
                     compose.waitUntil(5000) { posted().isNotEmpty() }
@@ -106,6 +108,11 @@ class InsightPushDeliveryTest {
         return InsightPushDelivery(
             NetworkNotificationRepository(api.create(NotificationApi::class.java)),
             NetworkInsightRepository(api.create(InsightApi::class.java)),
+            AppConfigurationModule.environmentConfiguration(context).copy(
+                confirmedIssuer = "https://fixture.invalid",
+                serverGeneration = "test-server",
+                apiBaseUrl = api.baseUrl().toString(),
+            ),
         )
     }
 }

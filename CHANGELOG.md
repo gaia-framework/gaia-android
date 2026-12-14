@@ -5,6 +5,10 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Preview Insights silently, pause alerts with Focus, and choose whether GAIA waits for availability or prepares feedback reflections.
+- Set daily limits within server caps and choose reminder times before reviewing a separate approval in chat.
+- Old Insights notifications no longer reopen after activity recreation or a change of server or sign-in session.
+
 - The private Insights inbox now explains where updates appear. Jump directly to delivery, sources, schedule or topics, and withdraw existing permissions even when the server disables Insights.
 - Discuss an active insight in a new regular chat after editing the preview and confirming. Set a daily Insights model limit on supported servers.
 - Opt into inline questions for commitments missing a day in regular chats and calls on supported servers.

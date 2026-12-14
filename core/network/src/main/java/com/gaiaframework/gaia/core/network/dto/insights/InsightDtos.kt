@@ -15,6 +15,9 @@ data class InsightStatusDto(
     val voiceEnabled: Boolean = true,
     val reviewEnabled: Boolean = false,
     val modelRequestCeiling: Int? = null,
+    val serverShadow: Boolean? = null,
+    val notificationCeiling: Int? = null,
+    val timedReminders: Boolean = false,
 )
 
 @Serializable
@@ -39,6 +42,10 @@ data class InsightPreferencesDto(
     val semantic: Boolean? = null,
     val dailyModelLimit: Int? = null,
     val clarifyDates: Boolean? = null,
+    val shadow: Boolean? = null,
+    val respectAvailability: Boolean? = null,
+    val reflectOnFeedback: Boolean? = null,
+    val focusUntil: String? = null,
 )
 
 @Serializable
@@ -77,6 +84,7 @@ data class InsightDto(
     val actions: List<String> = emptyList(),
     val activity: List<InsightActivityDto> = emptyList(),
     val revisions: List<InsightRevisionDto> = emptyList(),
+    val confirmedDueAt: String? = null,
 )
 
 @Serializable
@@ -139,6 +147,8 @@ data class InsightFeedbackDto(
 data class PreviewRequestDto(
     val revision: Long,
     val action: String,
+    val reminderTiming: String? = null,
+    val remindAt: String? = null,
 )
 
 @Serializable

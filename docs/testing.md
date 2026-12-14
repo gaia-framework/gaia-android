@@ -68,6 +68,15 @@ emulator to check evidence, preview confirmation and cancellation, snoozing,
 source controls and private notification taps. Repeat with Android notification
 permission denied. These tests use controlled local services.
 
+With notification permission granted, run `InsightNotificationEntryTest` on
+a disposable emulator. It posts synthetic data messages through the app’s
+delivery code, clicks Android’s notification shade with no activity open and
+again from Home, and sends a pending intent while the app is foregrounded.
+It checks one navigation and one read per tap, activity recreation, account
+and server changes, sign-out, disabled alerts and forged intents. Authentication
+and Insights responses come from a loopback fixture. This exercises activity
+startup inside instrumentation, without a real FCM token or push transport.
+
 Run `InsightVisitPresentationTest` at phone and tablet widths. It checks
 the three review groups, evidence, change history, explicit acknowledgement,
 and quiet previews including paused accounts. With the optional instrumentation
@@ -85,6 +94,15 @@ Commitments prerequisites, explicit opt-in, permission withdrawal, and
 that the preference stays separate from alerts. The loopback test
 `updatesInlineDateQuestionsWithoutChangingDelivery` uses a disposable
 fixture with both prerequisites granted and restores its initial choice.
+
+Run `InsightControlsTest` on phone and tablet to exercise preview mode,
+focus, identity permissions, reminder previews and older servers.
+`ReminderOptionsTest` checks deadlines and daylight saving transitions.
+For a dedicated loopback owner with an eligible timed commitment over
+an hour away and a valid upcoming 9 AM option, set
+`GAIA_ANDROID_INSIGHTS_TIMED_FIXTURE` to its fixture file and run
+`./gradlew :core:data:testDebugUnitTest --tests "*InsightControlsAcceptanceTest" --rerun`.
+This previews six times without execution and restores delivery settings.
 
 For the live repository check, use a dedicated framework `Insights.local.mts`
 fixture with its original observatory commitment. Set

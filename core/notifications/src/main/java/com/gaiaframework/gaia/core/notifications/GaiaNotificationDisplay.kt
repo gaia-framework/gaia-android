@@ -15,6 +15,7 @@ fun Context.postGaiaNotification(
     title: String,
     body: String,
     deepLink: Uri,
+    insightBinding: String? = null,
 ) {
     val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "GAIA updates", NotificationManager.IMPORTANCE_DEFAULT))
@@ -22,14 +23,21 @@ fun Context.postGaiaNotification(
         packageManager.getLaunchIntentForPackage(packageName)?.apply {
             action = Intent.ACTION_VIEW
             data = deepLink
+            if (insightBinding != null) putExtra(INSIGHT_TAP_BINDING, insightBinding)
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         } ?: return
+    val policy =
+        if (insightBinding == null) {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        } else {
+            PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_CANCEL_CURRENT
+        }
     val pendingIntent =
         PendingIntent.getActivity(
             this,
             id.hashCode(),
             launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            policy or PendingIntent.FLAG_IMMUTABLE,
         )
     val notification =
         NotificationCompat

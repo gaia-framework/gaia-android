@@ -10,6 +10,7 @@ import com.gaiaframework.gaia.core.model.insights.InsightFeedback
 import com.gaiaframework.gaia.core.model.insights.InsightPage
 import com.gaiaframework.gaia.core.model.insights.InsightPreferences
 import com.gaiaframework.gaia.core.model.insights.InsightQuietOptions
+import com.gaiaframework.gaia.core.model.insights.InsightReminder
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
 import com.gaiaframework.gaia.core.model.insights.InsightStatus
@@ -122,9 +123,12 @@ class NetworkInsightRepository
         override suspend fun preview(
             item: Insight,
             action: String,
+            reminder: InsightReminder?,
         ) = request {
             require(action in item.actions)
-            api.preview(item.id, PreviewRequestDto(item.revision, action)).toDomain()
+            require(reminder == null || action == "create_reminder")
+            val body = PreviewRequestDto(item.revision, action, reminder?.timing?.value, reminder?.remindAt?.toString())
+            api.preview(item.id, body).toDomain().copy(action = action)
         }
 
         override suspend fun execute(

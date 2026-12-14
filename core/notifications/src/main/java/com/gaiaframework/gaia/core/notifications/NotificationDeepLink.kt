@@ -4,6 +4,13 @@ import android.net.Uri
 
 private fun Uri.effectivePort() = if (port < 0) 443 else port
 
+// Match the native route normalizer before validating the raw authority and encoded path.
+internal fun String?.isInsightRoutePrefix(): Boolean =
+    when (this?.trim()?.trimStart('/')?.substringBefore('/')) {
+        "insights", "insights-project", "insights-assistant" -> true
+        else -> false
+    }
+
 private fun Uri.canonicalPath(): Boolean {
     val rawPath = encodedPath ?: return false
     return fragment == null && !rawPath.endsWith('/') && !rawPath.contains("//")
@@ -129,7 +136,7 @@ object NotificationDeepLink {
 
     fun isInsightLink(uri: Uri): Boolean =
         uri.isHierarchical &&
-            (uri.host == "insights" || uri.pathSegments.firstOrNull()?.substringBefore('/') == "insights")
+            (uri.host.isInsightRoutePrefix() || uri.pathSegments.firstOrNull(String::isNotBlank).isInsightRoutePrefix())
 
     fun isInsightInbox(
         uri: Uri,

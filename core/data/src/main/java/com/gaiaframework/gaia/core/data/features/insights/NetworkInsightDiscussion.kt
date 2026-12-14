@@ -93,7 +93,7 @@ class NetworkInsightDiscussion(
         check(item.id.matches(routeId) && item.state == "active" && item.summary.isNotBlank())
         check(scope == InsightScope(item.projectId, item.assistantId))
         val status = repository.status()
-        check(status.available && !status.shadow)
+        check(status.available && !status.shadow && status.serverShadow != true)
         val settings = repository.settings(status, destinationsOnly = true)
         settings.requireAccess(scope)
         val latest = repository.detail(item.id)
@@ -106,7 +106,7 @@ class NetworkInsightDiscussion(
     }
 
     private fun InsightSettings.requireAccess(scope: InsightScope) {
-        check(preferences.enabled && !preferences.paused)
+        check(preferences.enabled && !preferences.paused && preferences.shadow != true)
         scope.projectId?.let { requireGrant("project", it) }
         scope.assistantId?.let { requireGrant("assistant", it) }
     }

@@ -73,6 +73,7 @@ class InsightsViewModelTest {
             every { revision } returns 1
             every { enabled } returns true
             every { paused } returns false
+            every { shadow } returns null
         }
 
     private fun model(): InsightsViewModel {

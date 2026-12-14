@@ -21,6 +21,26 @@ Open **Controls** in the inbox to choose **Delivery**, **Sources**,
 across your account while keeping your choices and history. Even when a
 server pauses Insights, you can remove individual permissions.
 
+When your server supports **Preview only**, GAIA checks allowed sources
+silently. The inbox, alerts and actions stay hidden. Your server can also
+require preview mode. To keep the inbox and silence just the alerts, use
+**Delivery → Focus** for one hour, four hours or until midnight in your
+Insights time zone. **End focus** clears that choice. **Wait until I’m
+available** can defer alerts during calls, connected meetings, recent
+views or busy periods on linked devices. Connect accounts in Integrations
+and choose each allowed source separately.
+
+Set your daily alert limit in **Schedule** and model request limit below
+**Topics**. Zero disables the respective activity. The server sets each
+maximum. **Reflect on feedback** requires feedback personalization,
+Identity access and Adaptive Identity learning. Review reflections in Identity.
+
+For eligible insights, **Choose reminder time** offers a custom date and
+time or one hour from now. Confirmed deadlines also support reminders
+at the deadline, 15 minutes or one hour before, or at 9 AM that day.
+Use the Insights time zone. Previewing creates no chat. Confirming
+starts a new chat where you approve the reminder separately.
+
 On supported servers, **Sources → Ask about missing dates** lets GAIA ask
 which day you meant when a commitment has a time but no day. The question
 appears in the same chat or call, with no notification or new chat. Fresh
@@ -39,8 +59,10 @@ switches between Personal and allowed project or assistant destinations.
 After choosing a project or assistant, reopen the menu to choose a
 combination if both have permission.
 Android can open verified links to `/insights` and individual insights
-on your configured website. A notification tap requires the matching
-notification in your active account.
+on your configured website. A notification opens only once, while you’re
+still signed in to the original server and the matching update is still
+available and unread. If you switched servers or signed in again, open
+the Insights inbox to check for current updates.
 **Review evidence** shows what GAIA checked, the time, the source and the
 certainty of the suggestion. An available source message opens in its
 conversation. **More options** lets you snooze, dismiss, flag a mistake,

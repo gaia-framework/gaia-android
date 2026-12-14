@@ -155,6 +155,9 @@ class InsightPresentationTest {
             "https://self.test/insights/i1/extra",
             "https://other.test/insights",
             "gaia://insights/i1#fragment",
+            "gaia://insights%2Fi1?notificationId=notice",
+            "gaia://insights-project/p1?notificationId=notice",
+            "gaia://insights-assistant/a1?notificationId=notice",
         ).forEach { assertEquals("notifications", deepLinkRoute(Uri.parse(it), "https://self.test")) }
     }
 
