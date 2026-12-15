@@ -26,6 +26,7 @@ internal fun nativeDeepLinkRoute(
     val destination = nativeGaiaRoute(route)
     return when {
         route == "voice/call" -> GaiaRoute.VoiceCall(generation)
+        destination is GaiaRoute.Insights -> destination.copy(requestGeneration = generation)
         destination is GaiaRoute.Chat -> destination.copy(requestGeneration = generation)
         destination is GaiaRoute.Watchers && destination.id != null -> destination.copy(requestGeneration = generation)
         destination is GaiaRoute.Workflows && destination.executionId != null -> destination.copy(requestGeneration = generation)
@@ -37,11 +38,16 @@ private fun Uri.toGaiaRoute(webOrigin: String?): String =
     when {
         isWatcherLink() ->
             getQueryParameter("watcher")?.let { "watchers?watcher=$it" } ?: "watchers"
+        NotificationDeepLink.isInsightLink(this) -> insightRoute(webOrigin)
         isWorkflowLink() -> workflowRoute(webOrigin)
         scheme == "gaia" -> customSchemeRoute()
         pathSegments.firstOrNull() == "conversations" -> conversationRoute()
         else -> pathSegments.firstOrNull().orEmpty()
     }
+
+private fun Uri.insightRoute(webOrigin: String?): String =
+    NotificationDeepLink.insightId(this, webOrigin)?.let { "insights/$it" }
+        ?: if (NotificationDeepLink.isInsightInbox(this, webOrigin)) "insights" else "notifications"
 
 private fun Uri.isWatcherLink(): Boolean = scheme == "gaia" && host == "watchers" || path == "/watchers"
 

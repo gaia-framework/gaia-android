@@ -99,6 +99,15 @@ internal sealed interface GaiaRoute : NavKey {
     data object Memory : GaiaRoute
 
     @Serializable
+    data class Insights(
+        val id: String? = null,
+        val projectId: String? = null,
+        val assistantId: String? = null,
+        val settings: Boolean = false,
+        val requestGeneration: Long = 0,
+    ) : GaiaRoute
+
+    @Serializable
     data class Identity(
         val assistantId: String? = null,
         val projectId: String? = null,
@@ -145,6 +154,7 @@ internal fun GaiaRoute.topLevelDestination(): TopLevelDestination =
         is GaiaRoute.Cameras,
         GaiaRoute.Memory,
         is GaiaRoute.Identity,
+        is GaiaRoute.Insights,
         is GaiaRoute.Account,
         GaiaRoute.Settings,
         GaiaRoute.Computers,

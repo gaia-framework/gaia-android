@@ -5,6 +5,34 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Open evidence by tapping an insight card. Find sources by name or type in larger lists and use the grouped settings shortcuts.
+
+- Keep delivery changes in sync in **Since my last visit**. If an insight or setting changed elsewhere, Android shows the latest version before you try the edit again.
+
+- Set up your private Insights inbox with separate source, topic and alert choices. Android checks the notification channel before recording push delivery.
+
+- See ongoing situations under **Insights → Goals & learning**. Review evidence, plans, investigations and history, correct a suggested link or restore an exclusion, and set a daily background check limit.
+
+- Get earlier deadline alerts within your existing notification limit. Learn from repeated activity only when you opt in, review and reset that feedback, or move routine updates to a daily briefing.
+
+- Customize Insights priorities, project alerts, critical follow-ups, reminders and planning. Review delivery history, protect a deadline, acknowledge an alert or provide feedback from the insight.
+
+- Track goals and release milestones in each Insights destination. Opt into grouped updates, feedback memory, background investigations and periodic behavior reviews in **Goals & learning**.
+
+- Preview Insights silently, pause alerts with Focus, and choose whether GAIA waits for availability or prepares feedback reflections.
+- Set daily limits within server caps and choose reminder times before reviewing a separate approval in chat.
+- Old Insights notifications no longer reopen after activity recreation or a change of server or sign-in session.
+
+- The private Insights inbox now explains where updates appear. Jump directly to delivery, sources, schedule or topics, and withdraw existing permissions even when the server disables Insights.
+- Discuss an active insight in a new regular chat after editing the preview and confirming. Set a daily Insights model limit on supported servers.
+- Opt into inline questions for commitments missing a day in regular chats and calls on supported servers.
+
+- Added a private Insights inbox with briefings, evidence, feedback, action previews and optional voice offers during eligible live calls.
+- Owners can choose individual past commitments for the inbox, inspect background activity, and control sources, investigation permissions, schedules and notification channels.
+- Android now shows when the server pauses alerts or voice offers and lets owners withdraw those permissions while paused.
+- Review scoped updates since your last visit across devices without changing unread status. Open an insight to see its change history.
+- See why GAIA was quiet, then preview different delivery settings without saving them or sending alerts.
+
 ## v1.10.0 - 2026-12-13
 
 - End minimized Live calls when their chat is deleted here or on another device and reflect actual LiveKit assistant playback.

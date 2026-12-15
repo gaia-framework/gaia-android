@@ -57,7 +57,7 @@ class NetworkConversationRepository
                         request.title,
                         request.model,
                         request.instructions,
-                        request.assistantId,
+                        request.assistantId?.let(::JsonPrimitive),
                         request.settings,
                         request.delegationEnabled?.let(::DelegationDto),
                         fresh = request.fresh,

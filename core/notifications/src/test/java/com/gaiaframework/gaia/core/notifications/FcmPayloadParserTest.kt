@@ -5,6 +5,20 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FcmPayloadParserTest {
+    @Test fun insightPushNeverIncludesEvidenceOrConversationTargets() {
+        val payload =
+            FcmPayloadParser.parse(
+                mapOf("type" to "insight.available", "notificationId" to "n", "title" to "Private", "url" to "/conversations/c"),
+                null,
+                null,
+                "Private body",
+            )
+        assertEquals("GAIA", payload?.title)
+        assertEquals("A new insight is ready to review.", payload?.preview)
+        assertEquals(null, payload?.url)
+        assertEquals(null, payload?.conversationId)
+    }
+
     @Test fun `table delimiters are removed before preview truncation`() {
         val body = "| Name | Value |\n| --- | --- |\n| Result | **" + "a".repeat(600) + "** |"
         val payload = FcmPayloadParser.parse(mapOf("notificationId" to "table", "preview" to body), null, null, null)

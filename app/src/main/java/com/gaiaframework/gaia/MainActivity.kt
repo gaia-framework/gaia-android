@@ -24,6 +24,8 @@ import com.gaiaframework.gaia.core.model.AuthSessionState
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
 import com.gaiaframework.gaia.core.model.NativeExternalFlow
 import com.gaiaframework.gaia.core.model.NativeExternalReturn
+import com.gaiaframework.gaia.core.notifications.InsightPushDelivery
+import com.gaiaframework.gaia.core.notifications.NotificationDeepLink
 import com.gaiaframework.gaia.core.realtime.camera.CameraViewerFactory
 import com.gaiaframework.gaia.feature.chats.LocalIntegrationFiles
 import dagger.hilt.android.AndroidEntryPoint
@@ -34,6 +36,8 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var voiceOffers: com.gaiaframework.gaia.insights.VoiceOffers
+
     @Inject lateinit var mcp: com.gaiaframework.gaia.core.domain.features.McpRepository
 
     @Inject lateinit var sessions: SessionManager
@@ -41,6 +45,8 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var hostedReturns: com.gaiaframework.gaia.core.auth.HostedAccountReturn
 
     @Inject lateinit var notifications: NotificationRepository
+
+    @Inject lateinit var insightPush: InsightPushDelivery
 
     @Inject lateinit var configuration: EnvironmentConfiguration
 
@@ -74,10 +80,12 @@ class MainActivity : ComponentActivity() {
             return
         }
         val server = AppServer(configuration, ::parseAccountReturn) { ServerSetupActivity.open(this) }
-        publishDeepLink(intent?.data)
+        voiceOffers.attach(this)
+        val initial = intent
+        publishExternalLink(initial?.data)
         lifecycleScope.launch {
             sessions.restore()
-            handleIntent(intent)
+            if (intent === initial && !initial.isRestoredInsight(savedInstanceState)) handleIntent(initial)
         }
         setContent {
             GaiaTheme {
@@ -107,8 +115,13 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        publishDeepLink(intent.data)
-        lifecycleScope.launch { handleIntent(intent) }
+        publishExternalLink(intent.data)
+        lifecycleScope.launch {
+            if (intent.data?.let(NotificationDeepLink::isInsightLink) == true && sessions.state.value == AuthSessionState.Restoring) {
+                sessions.restore()
+            }
+            if (this@MainActivity.intent === intent) handleIntent(intent)
+        }
     }
 
     private suspend fun handleIntent(intent: Intent?) {
@@ -117,11 +130,42 @@ class MainActivity : ComponentActivity() {
             runCatching { sessions.completeAuthorization(callback.toString()) }
             return
         }
+        if (NotificationDeepLink.isInsightLink(callback)) {
+            handleInsightLink(intent, callback)
+            return
+        }
         val notificationId = callback.notificationReadId() ?: return
         if (sessions.state.value is AuthSessionState.SignedIn) runCatching { notifications.setRead(notificationId, true) }
     }
 
-    private fun publishDeepLink(uri: Uri?) {
+    private fun publishExternalLink(uri: Uri?) {
+        // Defer private notification links until the initiating session has been restored.
+        publishDeepLink(uri?.takeUnless(NotificationDeepLink::isInsightLink))
+    }
+
+    private suspend fun handleInsightLink(
+        source: Intent,
+        callback: Uri,
+    ) {
+        val owner = sessions.state.value as? AuthSessionState.SignedIn ?: return
+        val target = deepLinkRoute(callback, configuration.webBaseUrl)
+        if (target != "insights" && !target.startsWith("insights/")) return
+        if (callback.isWebInsight()) {
+            publishDeepLink(callback, owner.sessionGeneration)
+            return
+        }
+        val id = callback.notificationReadId() ?: return
+        val matches = runCatching { insightPush.isCurrentTap(source, owner, id, target) }.getOrDefault(false)
+        if (matches && intent === source && sessions.state.value.sameOwner(owner)) {
+            publishDeepLink(callback, owner.sessionGeneration)
+            runCatching { notifications.setRead(id, true) }
+        }
+    }
+
+    private fun publishDeepLink(
+        uri: Uri?,
+        sessionGeneration: Long? = null,
+    ) {
         if (uri != null &&
             uri.matchesConfiguredCallback(configuration.integrationCallbackUrl) &&
             uri.getQueryParameter("state")?.startsWith("mcp-") == true
@@ -136,6 +180,7 @@ class MainActivity : ComponentActivity() {
                 DeepLinkRequest(
                     generation = generation,
                     uri = it,
+                    sessionGeneration = sessionGeneration,
                     webOrigin = configuration.webBaseUrl,
                     nativeReturn = NativeCallbackParser(configuration, hostedReturns::consume).parse(it.toString(), generation),
                 )
@@ -168,17 +213,28 @@ data class DeepLinkRequest(
     val uri: Uri,
     val nativeReturn: NativeExternalReturn? = null,
     val webOrigin: String? = null,
+    val sessionGeneration: Long? = null,
 )
+
+private fun Intent?.isRestoredInsight(saved: Bundle?): Boolean =
+    this != null &&
+        (saved != null || flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) &&
+        data?.let(NotificationDeepLink::isInsightLink) == true
+
+private fun AuthSessionState.sameOwner(owner: AuthSessionState.SignedIn) =
+    this is AuthSessionState.SignedIn &&
+        sessionGeneration == owner.sessionGeneration &&
+        authorizationSessionId == owner.authorizationSessionId
+
+private fun Uri.isWebInsight() = scheme == "https" && getQueryParameters("notificationId").isEmpty()
 
 private fun Uri.notificationReadId(): String? {
     if (!isHierarchical) return null
-    val workflow = isWorkflowLink()
-    if (workflow && scheme != "gaia") return null
-    if (workflow &&
-        com.gaiaframework.gaia.core.notifications.NotificationDeepLink
-            .workflowExecutionId(this) == null
-    ) {
-        return null
-    }
+    if (NotificationDeepLink.isInsightLink(this) && !isValidInsightTap()) return null
+    val links = NotificationDeepLink
+    if (isWorkflowLink() && (scheme != "gaia" || links.workflowExecutionId(this) == null)) return null
     return getQueryParameters("notificationId").singleOrNull()?.takeIf { it.matches(Regex("[A-Za-z0-9._:-]{1,160}")) }
 }
+
+private fun Uri.isValidInsightTap(): Boolean =
+    scheme == "gaia" && (NotificationDeepLink.insightId(this) != null || NotificationDeepLink.isInsightInbox(this, null))

@@ -21,6 +21,45 @@ import org.junit.Test
 
 class LiveVoiceProjectionTest {
     @Test
+    fun inlineDateQuestionAndReplyRemainInTheSameCallAcrossCaptionUpdates() {
+        val projection = LiveVoiceProjection(Json)
+        val state = VoiceSessionState(live = true, conversationId = "original", sessionId = "call")
+
+        fun caption(
+            index: Int,
+            speaker: String,
+            text: String,
+            revision: Int = 1,
+        ): LiveVoiceEvent {
+            val entry =
+                buildJsonObject {
+                    put("id", "entry-$index")
+                    put("messageId", "message-$index")
+                    put("speaker", speaker)
+                    put("text", text)
+                    put("revision", revision)
+                    put("index", index)
+                    put("epoch", 1)
+                }
+            val type = if (revision > 1) "conversation.entry.updated" else "conversation.entry.added"
+            return LiveVoiceEvent(type, "call", buildJsonObject { put("entry", entry) })
+        }
+
+        val question = caption(1, "assistant", "Which day?", 2)
+        val events =
+            listOf(
+                caption(0, "user", "I will call at 4 pm."),
+                caption(1, "assistant", "Which"),
+                question,
+                caption(2, "user", "Thursday."),
+                question,
+            )
+        val result = events.fold(state) { current, event -> projection.apply(event, current) }
+        assertEquals(listOf("I will call at 4 pm.", "Which day?", "Thursday."), result.captions.map { it.text })
+        assertEquals(state.copy(captions = result.captions), result)
+    }
+
+    @Test
     fun playbackClearSignalsEachInterruptionEvenBeforeTheNextCaption() {
         val projection = LiveVoiceProjection(Json)
         val clear = LiveVoiceEvent("voice.playback.clear", "session", buildJsonObject {})

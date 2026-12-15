@@ -118,7 +118,7 @@ internal fun GaiaApp(
                 when (sessionState) {
                     AuthSessionState.Restoring -> RestoringSession()
                     is AuthSessionState.SignedIn ->
-                        SignedInGaia(deepLink, onDeepLinkConsumed, server) {
+                        SignedInGaia(deepLink?.forSession(sessionState), onDeepLinkConsumed, server) {
                             sessionScope.launch { runCatching { sessions.logout() } }
                         }
                     else ->
@@ -200,7 +200,16 @@ private fun SignedInGaia(
         val companion = hiltViewModel<CompanionViewModel>(viewModelStoreOwner = owner)
         CompanionHost(companion.controller) {
             SignedInShell(deepLink, onDeepLinkConsumed) { route, stack, onDetail ->
-                GaiaRouteContent(route, stack, server, onSignOut, onDetail)
+                Box(Modifier.fillMaxSize()) {
+                    GaiaRouteContent(route, stack, server, onSignOut, onDetail)
+                    if (route.canShowInsightAlerts()) {
+                        val guard = LocalNavigationGuard.current
+                        com.gaiaframework.gaia.insights.InsightAlerts { target ->
+                            val destination = nativeActionRoute(target)
+                            guard?.navigate(GaiaNavigationRequest.Destination(destination)) ?: stack.navigateTo(destination)
+                        }
+                    }
+                }
             }
         }
     }
@@ -271,6 +280,14 @@ internal fun SignedInShell(
     }
 }
 
+private fun NavKey.canShowInsightAlerts() =
+    when (this) {
+        is GaiaRoute.Chat, GaiaRoute.Chats, GaiaRoute.Voice, is GaiaRoute.VoiceCall,
+        is GaiaRoute.Insights, GaiaRoute.Notifications,
+        -> false
+        else -> true
+    }
+
 @Composable
 private fun ShellCompanion(
     navigation: com.gaiaframework.gaia.core.ui.NavigationGuard,
@@ -306,13 +323,16 @@ private fun GaiaRoute.contentWidth() =
         GaiaRoute.Chats, is GaiaRoute.Chat, GaiaRoute.Media, is GaiaRoute.MediaItem,
         GaiaRoute.Home, GaiaRoute.Create, GaiaRoute.More, GaiaRoute.Devices, GaiaRoute.Settings, GaiaRoute.Assistants, GaiaRoute.Prompts,
         -> 1600.dp
-        GaiaRoute.Voice, is GaiaRoute.VoiceCall, is GaiaRoute.Cameras -> 1120.dp
+        GaiaRoute.Voice, is GaiaRoute.VoiceCall, is GaiaRoute.Cameras, is GaiaRoute.Insights -> 1120.dp
         GaiaRoute.Speech, GaiaRoute.Transcription,
         GaiaRoute.Notifications, is GaiaRoute.Integrations, GaiaRoute.Memory, is GaiaRoute.Identity, is GaiaRoute.Account,
         GaiaRoute.ApiKeys, GaiaRoute.Tasks, is GaiaRoute.Watchers, is GaiaRoute.Workflows, GaiaRoute.Projects, GaiaRoute.Computers,
         -> 840.dp
         is GaiaRoute.ComputerDesktop -> 1600.dp
     }
+
+internal fun DeepLinkRequest.forSession(session: AuthSessionState): DeepLinkRequest? =
+    takeIf { sessionGeneration == null || sessionGeneration == (session as? AuthSessionState.SignedIn)?.sessionGeneration }
 
 internal fun shouldApplyDeepLink(
     initialGeneration: Long?,
@@ -424,7 +444,7 @@ private fun MoreRouteContent(
     when (route) {
         GaiaRoute.More -> MoreHubScreen(openRoute, onSignOut)
         GaiaRoute.ApiKeys, is GaiaRoute.Cameras, GaiaRoute.Tasks, is GaiaRoute.Watchers, is GaiaRoute.Workflows, GaiaRoute.Projects,
-        GaiaRoute.Computers, is GaiaRoute.ComputerDesktop, is GaiaRoute.Identity,
+        GaiaRoute.Computers, is GaiaRoute.ComputerDesktop, is GaiaRoute.Identity, is GaiaRoute.Insights,
         -> PrivateMoreRouteContent(route, openRoute)
         GaiaRoute.Notifications -> NotificationsScreen(openRoute)
         is GaiaRoute.Integrations -> IntegrationsScreen(route.externalReturn)
@@ -444,7 +464,7 @@ private fun MoreRouteContent(
                 externalReturn = route.externalReturn,
                 onOpenApiKeys = { openRoute("api-keys") },
             )
-        else -> SettingsScreen(onOpenIdentity = { openRoute("identity") })
+        else -> SettingsScreen(onOpenIdentity = { openRoute("identity") }, onOpenInsights = { openRoute("insight-settings") })
     }
 }
 

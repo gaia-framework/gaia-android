@@ -5,6 +5,8 @@ import java.net.URI
 private val EXACT_ROUTES =
     mapOf(
         "identity" to GaiaRoute.Identity(),
+        "insights" to GaiaRoute.Insights(),
+        "insight-settings" to GaiaRoute.Insights(settings = true),
         "home" to GaiaRoute.Home,
         "chats" to GaiaRoute.Chats,
         "chat" to GaiaRoute.Chats,
@@ -41,6 +43,7 @@ private val SETTINGS_ROUTES =
     mapOf(
         "" to GaiaRoute.Settings,
         "identity" to GaiaRoute.Identity(),
+        "insights" to GaiaRoute.Insights(settings = true),
         "profile" to GaiaRoute.Settings,
         "general" to GaiaRoute.Settings,
         "personalization" to GaiaRoute.Settings,
@@ -108,7 +111,7 @@ private fun URI.safeOrigin(): WebOrigin? {
 private fun knownGaiaRoute(request: String): GaiaRoute? {
     val normalized = request.trim().trimStart('/')
     if (normalized.contains("://")) return null
-    return EXACT_ROUTES[normalized] ?: detailGaiaRoute(normalized)
+    return EXACT_ROUTES[normalized] ?: normalized.insightsRoute() ?: detailGaiaRoute(normalized)
 }
 
 private fun detailGaiaRoute(route: String): GaiaRoute? =

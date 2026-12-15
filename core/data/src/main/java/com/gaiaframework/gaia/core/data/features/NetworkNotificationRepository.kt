@@ -66,7 +66,8 @@ class NetworkNotificationRepository
         private fun notificationRoute(action: NotificationActionDto): String? {
             val targetId = action.targetId?.safeIdentifier()
             return when (action.type) {
-                "open_conversation" -> targetId?.let { action.chatRoute(it) }
+                "open_conversation" -> action.chatRoute(targetId)
+                "open_insight" -> insightPath(targetId)
                 "open_watcher" -> action.watcherRoute(targetId)
                 "open_workflow_run" -> targetId?.let { "workflow-executions/$it" }
                 "open_settings" -> "settings"
@@ -74,7 +75,11 @@ class NetworkNotificationRepository
             } ?: action.href?.conversationRoute()
         }
 
-        private fun NotificationActionDto.chatRoute(id: String): String {
+        private fun insightPath(id: String?): String =
+            id?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,160}")) }?.let { "insights/$it" } ?: "insights"
+
+        private fun NotificationActionDto.chatRoute(id: String?): String? {
+            if (id == null) return null
             val query =
                 listOf("runId" to data?.runId, "approvalRequestId" to data?.approvalRequestId)
                     .mapNotNull { (name, value) -> value?.safeIdentifier()?.let { "$name=$it" } }

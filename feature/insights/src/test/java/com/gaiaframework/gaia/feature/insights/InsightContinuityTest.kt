@@ -1,0 +1,188 @@
+package com.gaiaframework.gaia.feature.insights
+
+import com.gaiaframework.gaia.core.domain.features.InsightFailure
+import com.gaiaframework.gaia.core.domain.features.InsightIssue
+import com.gaiaframework.gaia.core.domain.features.InsightRepository
+import com.gaiaframework.gaia.core.domain.features.UserEventRepository
+import com.gaiaframework.gaia.core.domain.notifications.PushRegistrationCoordinator
+import com.gaiaframework.gaia.core.domain.notifications.PushRegistrationState
+import com.gaiaframework.gaia.core.model.insights.ContinuityChange
+import com.gaiaframework.gaia.core.model.insights.GoalStep
+import com.gaiaframework.gaia.core.model.insights.InsightContinuity
+import com.gaiaframework.gaia.core.model.insights.InsightFeed
+import com.gaiaframework.gaia.core.model.insights.InsightGoal
+import com.gaiaframework.gaia.core.model.insights.InsightGroup
+import com.gaiaframework.gaia.core.model.insights.InsightPage
+import com.gaiaframework.gaia.core.model.insights.InsightPreferences
+import com.gaiaframework.gaia.core.model.insights.InsightScope
+import com.gaiaframework.gaia.core.model.insights.InsightSettings
+import com.gaiaframework.gaia.core.model.insights.InsightSituation
+import com.gaiaframework.gaia.core.model.insights.InsightStatus
+import com.gaiaframework.gaia.core.model.insights.LinkDecision
+import com.gaiaframework.gaia.core.model.insights.SituationLink
+import com.gaiaframework.gaia.core.model.insights.SituationRelationship
+import com.gaiaframework.gaia.core.testing.MainDispatcherRule
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class InsightContinuityTest {
+    @get:Rule val main = MainDispatcherRule()
+    private val repo = mockk<InsightRepository>()
+    private val status = InsightStatus(true, false, true, null, false, true, "now", continuityEnabled = true)
+    private val prefs =
+        InsightPreferences(
+            1,
+            true,
+            false,
+            "balanced",
+            listOf("commitment"),
+            listOf("identity", "learned"),
+            "UTC",
+            "21:00",
+            "07:00",
+            3,
+            voice = false,
+            personalize = true,
+            model = false,
+            investigate = true,
+            toast = false,
+            push = false,
+            reflectOnFeedback = true,
+        )
+    private val workspace = InsightScope("project", "assistant")
+    private val summary = InsightGroup("Pending", "Review", listOf("i1"), true)
+    private val original = InsightContinuity(3, false, true, false, false, emptyList(), emptyList(), listOf(summary), listOf("Prior"))
+    private val open = InsightsAction.ShowReview(InsightReviewPage.Goals)
+
+    @Test fun onlyCurrentSituationChoicesAreAllowed() {
+        val choices =
+            mapOf(
+                SituationRelationship.Confirmed to setOf(LinkDecision.Exclude),
+                SituationRelationship.Verified to setOf(LinkDecision.Exclude),
+                SituationRelationship.Available to setOf(LinkDecision.Confirm),
+                SituationRelationship.Excluded to setOf(LinkDecision.Restore),
+                SituationRelationship.Suggested to setOf(LinkDecision.Confirm, LinkDecision.Exclude),
+            )
+        for ((relationship, permitted) in choices) {
+            val link = SituationLink("i", "Build", "Source", relationship)
+            val situation = InsightSituation("g", "Goal", "Pending", "now", listOf(link), emptyList())
+            val page = original.copy(situations = listOf(situation))
+            for (decision in LinkDecision.entries) {
+                val change = ContinuityChange.Link("g", "i", decision)
+                assertEquals(decision in permitted, page.allows(change))
+                assertFalse(original.allows(change))
+                assertFalse(page.allows(change.copy(id = "other")))
+                assertFalse(page.allows(change.copy(itemId = "another")))
+            }
+        }
+    }
+
+    private fun model(): InsightsViewModel {
+        val events =
+            mockk<UserEventRepository> {
+                every { events } returns emptyFlow()
+                every { connected } returns emptyFlow()
+            }
+        val push = mockk<PushRegistrationCoordinator> { every { state } returns MutableStateFlow(PushRegistrationState()) }
+        coEvery { repo.status() } returns status
+        coEvery { repo.settings(any(), any()) } answers { InsightSettings(firstArg(), prefs, emptyList()) }
+        coEvery { repo.list(any(), any(), any()) } returns InsightPage(emptyList())
+        coEvery { repo.continuity(workspace) } returns original
+        return InsightsViewModel(repo, events, push, mockk())
+    }
+
+    @Test fun pausedAndCompletedGoalsOnlyHideProgressWhenProofIsUnavailable() {
+        val manual = InsightGoal("g", "Ship", "active", listOf(GoalStep("Check release notes", true)), emptyList())
+        val tracked = manual.copy(steps = manual.steps + GoalStep("pr owner/app#42"))
+        assertFalse(tracked.automaticChecksStopped)
+        listOf("paused", "completed").forEach { state ->
+            assertFalse(manual.copy(state = state).automaticChecksStopped)
+            assertTrue(tracked.copy(state = state).automaticChecksStopped)
+        }
+    }
+
+    @Test fun conflictingEditRefetchesTheRightScopeAndDoesNotReplay() =
+        runTest(main.dispatcher) {
+            val model = model()
+            model.resume(InsightDestination(scope = workspace))
+            advanceUntilIdle()
+            model.onAction(open)
+            advanceUntilIdle()
+            assertEquals(original, model.state.value.continuity)
+            val change = ContinuityChange.Settings(rememberFeedback = true)
+            val newer = original.copy(revision = 4, reflections = listOf("Current"))
+            coEvery { repo.changeContinuity(workspace, 3, change) } throws InsightFailure(InsightIssue.Conflict)
+            coEvery { repo.continuity(workspace) } returns newer
+            model.onAction(InsightsAction.ChangeContinuity(workspace, 3, change))
+            advanceUntilIdle()
+            assertEquals(newer, model.state.value.continuity)
+            assertNotNull(model.state.value.error)
+            model.onAction(InsightsAction.ChangeContinuity(InsightScope(), 4, change))
+            advanceUntilIdle()
+            coVerify(exactly = 1) { repo.changeContinuity(any(), any(), any()) }
+            model.onAction(InsightsAction.Back)
+            advanceUntilIdle()
+            assertEquals(workspace, model.state.value.scope)
+            assertNull(model.state.value.continuity)
+        }
+
+    @Test fun usesReturnedRevisionAndErasesWithdrawnGroupsAndFeedback() =
+        runTest(main.dispatcher) {
+            val model = model()
+            val change = ContinuityChange.Reset()
+            coEvery { repo.changeContinuity(workspace, 3, change) } returns original.copy(revision = 9)
+            model.resume(InsightDestination(scope = workspace))
+            advanceUntilIdle()
+            model.onAction(InsightsAction.SelectFeed(InsightFeed.Briefing))
+            advanceUntilIdle()
+            assertEquals(listOf(summary), model.state.value.briefingGroups)
+            model.onAction(open)
+            advanceUntilIdle()
+            model.onAction(InsightsAction.ChangeContinuity(workspace, 3, change))
+            advanceUntilIdle()
+            assertEquals(
+                9L,
+                model.state.value.continuity
+                    ?.revision,
+            )
+            coEvery { repo.status() } returns status.copy(continuityEnabled = false)
+            model.refreshVisible(accessChanged = true)
+            assertNull(model.state.value.continuity)
+            advanceUntilIdle()
+            assertTrue(
+                model.state.value.briefingGroups
+                    .isEmpty(),
+            )
+            assertNull(model.state.value.reviewPage)
+            model.onAction(open)
+            assertNull(model.state.value.reviewPage)
+            coVerify(exactly = 2) { repo.continuity(workspace) }
+        }
+
+    @Test fun pausedAndShadowedDestinationsStayPrivateAndReviewRequiresAllGrants() {
+        val state = InsightsUiState(settings = InsightSettings(status, prefs, emptyList()))
+        assertTrue(state.canShow(InsightReviewPage.Goals))
+        assertFalse(state.copy(settings = InsightSettings(status.copy(shadow = true), prefs, emptyList())).canShow(InsightReviewPage.Goals))
+        assertFalse(state.copy(settings = InsightSettings(status, prefs.copy(paused = true), emptyList())).canShow(InsightReviewPage.Goals))
+        assertTrue(prefs.allowsBehaviorReview)
+        assertFalse(prefs.copy(sources = listOf("identity")).allowsBehaviorReview)
+        assertFalse(prefs.copy(sources = listOf("learned")).allowsBehaviorReview)
+        assertFalse(prefs.copy(personalize = false).allowsBehaviorReview)
+        assertFalse(prefs.copy(reflectOnFeedback = false).allowsBehaviorReview)
+    }
+}

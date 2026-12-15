@@ -20,6 +20,16 @@ internal object FcmPayloadParser {
     ): FcmNotificationPayload? {
         if (!data.hasSupportedSchema()) return null
         val id = notificationId(data, fallbackMessageId) ?: return null
+        if (data.isInsight()) {
+            return FcmNotificationPayload(
+                id = id,
+                type = "insight.available",
+                title = "GAIA",
+                preview = "A new insight is ready to review.",
+                url = data.insightUrl(),
+                conversationId = null,
+            )
+        }
         return FcmNotificationPayload(
             id = id,
             type = data["type"]?.safeIdentifier(),
@@ -29,6 +39,10 @@ internal object FcmPayloadParser {
             conversationId = data["conversationId"]?.safeIdentifier(),
         )
     }
+
+    private fun Map<String, String>.isInsight() = get("type") == "insight.available" || get("category") == "insights"
+
+    private fun Map<String, String>.insightUrl() = get("url")?.takeIf { it.length <= MAX_URL_LENGTH && it.contains("/insights") }
 
     private fun Map<String, String>.hasSupportedSchema(): Boolean = get("schemaVersion")?.let(CURRENT_SCHEMA_VERSION::equals) != false
 
