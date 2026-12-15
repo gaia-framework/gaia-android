@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -240,7 +242,8 @@ class InsightReliabilityTest {
             compose.onNodeWithText("Protect deadline").performClick()
             ready { it.detail?.delivery?.protected == true }
             scroll("Critical")
-            compose.onNodeWithText("Critical").performScrollTo().assertIsDisplayed()
+            val deliveryPane = hasScrollAction() and hasAnyDescendant(hasText("Delivery"))
+            compose.onNode(hasText("Critical") and hasAnyAncestor(deliveryPane)).performScrollTo().assertIsDisplayed()
             click("Acknowledge")
             ready { it.detail?.delivery?.acknowledged == true }
             click("Give feedback")
@@ -285,12 +288,12 @@ class InsightReliabilityTest {
     }
 
     private fun toggle(label: String) {
-        compose.onNodeWithText(label).performScrollTo().performClick()
+        compose.onNode(hasText(label) and hasAnyAncestor(isDialog())).performScrollTo().performClick()
     }
 
     private fun click(label: String) {
         scroll(label)
-        toggle(label)
+        compose.onNodeWithText(label).performScrollTo().performClick()
     }
 
     private fun scroll(label: String) {
