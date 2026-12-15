@@ -21,27 +21,40 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.insights.ContinuityChange
 import com.gaiaframework.gaia.core.model.insights.GoalStep
+import com.gaiaframework.gaia.core.model.insights.InsightTimeZones
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
+import java.time.ZoneOffset
 
 @Composable
 internal fun GoalEditor(
     initial: ContinuityChange.SaveGoal,
-    destination: String,
-    enabled: Boolean,
+    state: InsightsUiState,
     close: () -> Unit,
     save: (ContinuityChange.SaveGoal) -> Unit,
 ) {
     var draft by remember(initial) { mutableStateOf(initial) }
+    val zone = InsightTimeZones.resolve(state.zoneName)
+    var time by remember(initial, zone) {
+        mutableStateOf(
+            initial.targetAt
+                ?.instant()
+                ?.atZone(zone ?: ZoneOffset.UTC)
+                ?.toLocalDateTime(),
+        )
+    }
+    val target = if (zone == null) initial.targetAt else time?.toTarget(zone, initial.targetAt)
+    val valid = draft.valid && (time == null || target != null)
     ReviewDialog(
         title = if (draft.id == null) "New goal" else "Edit goal",
         close = close,
         actions = {
+            MilestoneWarning(draft)
             TextButton(close) { Text("Cancel") }
-            Button({ save(draft) }, enabled = enabled && draft.valid) { Text("Save goal") }
+            Button({ save(draft.copy(targetAt = target)) }, enabled = !state.busy && valid) { Text("Save goal") }
         },
     ) {
         item {
-            Text("Destination · $destination", style = MaterialTheme.typography.labelLarge)
+            Text("Destination · ${state.scopeName}", style = MaterialTheme.typography.labelLarge)
             OutlinedTextField(
                 draft.title,
                 { draft = draft.copy(title = it) },
@@ -52,18 +65,18 @@ internal fun GoalEditor(
                 supportingText = { Text("${draft.title.length} / 100") },
             )
         }
+        if (draft.includePlanning) {
+            item {
+                if (zone != null) {
+                    GoalTarget(time, target, zone) { time = it }
+                } else {
+                    Text("Choose a named time zone or UTC in Insight settings → Schedule to edit the target.")
+                }
+            }
+        }
         item { Text("Add 1–10 milestones. Write a task to check off yourself, or use a tracking line below.") }
         items(draft.steps.size) { index ->
-            MilestoneField(
-                draft.steps[index],
-                index,
-                draft.steps.size > 1,
-                remove = { draft = draft.copy(steps = draft.steps.filterIndexed { i, _ -> i != index }) },
-                change = { value ->
-                    val steps = draft.steps.mapIndexed { i, step -> if (i == index && step.label != value) GoalStep(value) else step }
-                    draft = draft.copy(steps = steps)
-                },
-            )
+            EditableStep(draft, index) { draft = draft.copy(steps = it) }
         }
         item {
             OutlinedButton(
@@ -73,6 +86,37 @@ internal fun GoalEditor(
         }
         item { TrackingHelp() }
     }
+}
+
+@Composable
+private fun MilestoneWarning(draft: ContinuityChange.SaveGoal) {
+    if (!draft.hasDuplicateSteps) return
+    Text(
+        "Give each milestone a different name.",
+        Modifier.fillMaxWidth(),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+    )
+}
+
+@Composable
+private fun EditableStep(
+    draft: ContinuityChange.SaveGoal,
+    index: Int,
+    change: (List<GoalStep>) -> Unit,
+) {
+    val current = draft.steps[index]
+    val update: (GoalStep) -> Unit = { step ->
+        change(draft.steps.mapIndexed { i, old -> if (i == index) step else old })
+    }
+    MilestoneField(
+        current,
+        index,
+        draft.steps.size > 1,
+        remove = { change(draft.steps.filterIndexed { i, _ -> i != index }) },
+        change = { value -> if (current.label != value) update(GoalStep(value, minutes = current.minutes)) },
+    )
+    if (draft.includePlanning) MilestoneEstimate(index, current.minutes) { update(current.copy(minutes = it)) }
 }
 
 @Composable

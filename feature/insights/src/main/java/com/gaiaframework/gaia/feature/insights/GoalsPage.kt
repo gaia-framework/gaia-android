@@ -35,6 +35,10 @@ import com.gaiaframework.gaia.core.model.insights.ContinuityChange
 import com.gaiaframework.gaia.core.model.insights.GoalStep
 import com.gaiaframework.gaia.core.model.insights.InsightGoal
 import com.gaiaframework.gaia.core.model.insights.InsightGroup
+import com.gaiaframework.gaia.core.model.insights.InsightTimeZones
+
+private fun goalSections(hasSituations: Boolean) =
+    if (hasSituations) GoalsSection.entries else GoalsSection.entries - GoalsSection.Situations
 
 @Composable
 internal fun GoalsPage(
@@ -45,9 +49,11 @@ internal fun GoalsPage(
     select: (GoalsSection) -> Unit,
 ) {
     val current = state.continuity ?: return
-    val sections = GoalsSection.entries.filter { it != GoalsSection.Situations || current.situations != null }
+    val sections = goalSections(current.situations != null)
     val section = selected.takeIf { it in sections } ?: GoalsSection.Goals
     var editor by remember(state.scope, current.revision) { mutableStateOf<ContinuityChange.SaveGoal?>(null) }
+    // The keyboard can remove the working hours row from the visible list mid-edit.
+    var editingHours by remember(state.scope, current.revision, state.zoneName) { mutableStateOf(false) }
     val save: (ContinuityChange) -> Unit = {
         dispatch(InsightsAction.ChangeContinuity(state.scope, current.revision, it))
     }
@@ -67,11 +73,17 @@ internal fun GoalsPage(
         when (section) {
             GoalsSection.Learning -> learningControls(state, current, dispatch, save)
             GoalsSection.Situations -> situationList(state, dispatch, save) { select(GoalsSection.Goals) }
-            GoalsSection.Goals -> goalList(state, dispatch, save) { editor = it }
+            GoalsSection.Goals -> goalList(state, dispatch, save, { editingHours = true }) { editor = it }
+        }
+    }
+    if (editingHours) {
+        HoursEditor(state, { editingHours = false }) {
+            editingHours = false
+            save(it)
         }
     }
     editor?.let { draft ->
-        GoalEditor(draft, state.scopeName, !state.busy, { editor = null }) {
+        GoalEditor(draft, state, { editor = null }) {
             editor = null
             save(it)
         }
@@ -82,6 +94,7 @@ private fun LazyListScope.goalList(
     state: InsightsUiState,
     dispatch: (InsightsAction) -> Unit,
     save: (ContinuityChange) -> Unit,
+    editHours: () -> Unit,
     edit: (ContinuityChange.SaveGoal) -> Unit,
 ) {
     val current = state.continuity ?: return
@@ -94,9 +107,14 @@ private fun LazyListScope.goalList(
             Text("Track milestones in this destination. Check off your own steps or let GAIA verify release progress.")
         }
     }
+    if (current.workSchedule != null) item { WorkScheduleSettings(state, editHours) }
     item {
         Button(
-            { edit(ContinuityChange.SaveGoal(null, "", "active", listOf(GoalStep("")))) },
+            {
+                edit(
+                    ContinuityChange.SaveGoal(null, "", "active", listOf(GoalStep("")), includePlanning = current.supportsGoalPlanning),
+                )
+            },
             enabled = !state.busy && current.goals.size < 12,
         ) { Text("Add goal") }
     }
@@ -153,10 +171,23 @@ private fun GoalCard(
     save: (ContinuityChange) -> Unit,
     edit: (ContinuityChange.SaveGoal) -> Unit,
 ) {
-    val draft = ContinuityChange.SaveGoal(goal.id, goal.title, goal.state, goal.steps)
+    val draft =
+        ContinuityChange.SaveGoal(
+            goal.id,
+            goal.title,
+            goal.state,
+            goal.steps,
+            goal.targetAt,
+            includePlanning = state.continuity?.supportsGoalPlanning == true,
+        )
     GaiaCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionTitle(goal.title)
+            goal.targetAt?.let {
+                val zone = InsightTimeZones.resolve(state.zoneName)
+                val target = if (zone == null) it else it.instant()?.inZone(zone) ?: "Unknown time"
+                Text("Target · $target${zone?.let { tz -> " ($tz)" }.orEmpty()}", style = MaterialTheme.typography.bodyMedium)
+            }
             GoalProgress(goal, state)
             goal.steps.forEachIndexed { index, step ->
                 Milestone(step, !state.busy && goal.state != "completed", goal.automaticChecksStopped) { done ->
@@ -218,6 +249,7 @@ private fun Milestone(
         Checkbox(step.done, null, enabled = manual)
         Column {
             Text(step.label)
+            step.minutes?.let { Text("$it min", style = MaterialTheme.typography.bodySmall) }
             if (step.automatic) {
                 Text("Automatic check", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 if (step.detail.isNotBlank()) Text(step.detail, style = MaterialTheme.typography.bodySmall)

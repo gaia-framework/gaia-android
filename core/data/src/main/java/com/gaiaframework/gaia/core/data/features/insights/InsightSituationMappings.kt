@@ -17,15 +17,17 @@ private val relationships = SituationRelationship.entries.associateBy { it.name.
 
 internal fun InsightSituationDto.toSituation(): InsightSituation? {
     if (!safeId.matches(id)) return null
+    val mappedLinks = links.mapNotNull { it.toLink() }.distinctBy { it.itemId }
     return InsightSituation(
         id,
         title,
         summary,
         updatedAt,
-        links.mapNotNull { it.toLink() }.distinctBy { it.itemId },
+        mappedLinks,
         history.map { SituationEvent(it.at, it.detail) },
         plan?.takeIf(String::isNotBlank),
         investigation?.takeIf(String::isNotBlank),
+        outlook?.toOutlook(mappedLinks),
     )
 }
 

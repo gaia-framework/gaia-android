@@ -29,9 +29,11 @@ import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.model.insights.ContinuityChange
 import com.gaiaframework.gaia.core.model.insights.InsightSituation
+import com.gaiaframework.gaia.core.model.insights.InsightTimeZones
 import com.gaiaframework.gaia.core.model.insights.LinkDecision
 import com.gaiaframework.gaia.core.model.insights.SituationLink
 import com.gaiaframework.gaia.core.model.insights.SituationRelationship
+import java.time.ZoneId
 
 internal fun LazyListScope.situationList(
     state: InsightsUiState,
@@ -61,15 +63,13 @@ private fun SituationCard(
     save: (ContinuityChange) -> Unit,
 ) {
     val (managed, visible) = situation.links.partition { it.relationship.inManagement }
+    val zone = InsightTimeZones.resolve(state.zoneName)
     GaiaCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionTitle(situation.title)
-            SupportingText("Updated ${situation.updatedAt.readableTime()}")
-            Text(situation.summary)
-            situation.plan?.let { SituationNote("Plan", it) }
-            situation.investigation?.let { SituationNote("Investigation", it) }
+            SituationOverview(situation, state)
             val render: @Composable (SituationLink) -> Unit = { link ->
-                LinkRow(link, state, dispatch) { save(ContinuityChange.Link(situation.id, link.itemId, it)) }
+                val cited = situation.outlook?.evidenceIds?.contains(link.itemId) == true
+                LinkRow(link, state, dispatch, cited) { save(ContinuityChange.Link(situation.id, link.itemId, it)) }
             }
             visible.forEach { render(it) }
             if (managed.isNotEmpty()) {
@@ -82,13 +82,33 @@ private fun SituationCard(
                 ExpandSection("History", situation.title) {
                     situation.history.forEach { event ->
                         HorizontalDivider()
-                        SupportingText(event.at.readableTime())
+                        SupportingText(event.at.atDestination(zone))
                         Text(event.detail)
                     }
                 }
             }
         }
     }
+}
+
+private fun String.atDestination(zone: ZoneId?) = zone?.let { instant()?.inZone(it) } ?: this
+
+@Composable
+private fun SituationOverview(
+    situation: InsightSituation,
+    state: InsightsUiState,
+) {
+    val zone = InsightTimeZones.resolve(state.zoneName)
+    SectionTitle(situation.title)
+    SupportingText("Updated ${situation.updatedAt.atDestination(zone)}")
+    Text(situation.summary)
+    val outlook = situation.outlook
+    if (outlook != null) {
+        SituationOutlook(outlook, situation.title, state.zoneName, state.continuity?.workSchedule?.summary())
+    } else {
+        situation.plan?.let { SituationNote("Plan", it) }
+    }
+    situation.investigation?.let { SituationNote("Investigation", it) }
 }
 
 @Composable
@@ -106,7 +126,7 @@ private fun SupportingText(text: String) {
 }
 
 @Composable
-private fun ExpandSection(
+internal fun ExpandSection(
     label: String,
     context: String,
     content: @Composable () -> Unit,
@@ -130,12 +150,14 @@ private fun LinkRow(
     link: SituationLink,
     state: InsightsUiState,
     dispatch: (InsightsAction) -> Unit,
+    cited: Boolean,
     decide: (LinkDecision) -> Unit,
 ) {
     val relationship = link.relationship
     var excluding by remember(link.itemId, state.continuity?.revision) { mutableStateOf(false) }
     HorizontalDivider()
-    Text(relationship.label(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    val label = if (cited) "Plan evidence · ${relationship.label()}" else relationship.label()
+    Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     Text(link.title, style = MaterialTheme.typography.titleSmall)
     if (link.reason.isNotBlank() && !link.reason.trimEnd('.').equals(relationship.label(), ignoreCase = true)) {
         SupportingText(link.reason)

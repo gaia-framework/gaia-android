@@ -1,6 +1,9 @@
 package com.gaiaframework.gaia.core.data.features.insights
 
+import com.gaiaframework.gaia.core.domain.features.InsightFailure
+import com.gaiaframework.gaia.core.domain.features.InsightIssue
 import com.gaiaframework.gaia.core.model.insights.InsightPreferences
+import com.gaiaframework.gaia.core.model.insights.InsightTimeZones
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -12,6 +15,7 @@ import kotlinx.serialization.json.put
 
 internal fun InsightPreferences.patch(previous: InsightPreferences): JsonObject {
     require(revision == previous.revision)
+    if (timeZone != previous.timeZone && InsightTimeZones.resolve(timeZone) == null) throw InsightFailure(InsightIssue.Rejected)
     val before = previous.values()
     val changes = values().filter { (key, value) -> key == "revision" || value != before[key] }
     // Never send an optional switch that was absent on this server.

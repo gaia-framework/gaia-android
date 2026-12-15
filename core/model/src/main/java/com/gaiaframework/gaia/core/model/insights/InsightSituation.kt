@@ -9,6 +9,7 @@ data class InsightSituation(
     val history: List<SituationEvent>,
     val plan: String? = null,
     val investigation: String? = null,
+    val outlook: GoalOutlook? = null,
 )
 
 data class SituationLink(

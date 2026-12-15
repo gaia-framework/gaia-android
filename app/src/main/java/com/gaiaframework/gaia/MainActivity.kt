@@ -28,6 +28,7 @@ import com.gaiaframework.gaia.core.notifications.InsightPushDelivery
 import com.gaiaframework.gaia.core.notifications.NotificationDeepLink
 import com.gaiaframework.gaia.core.realtime.camera.CameraViewerFactory
 import com.gaiaframework.gaia.feature.chats.LocalIntegrationFiles
+import com.gaiaframework.gaia.insights.BriefingBanner
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -106,6 +107,7 @@ class MainActivity : ComponentActivity() {
                             media = media,
                             settings = settings,
                         )
+                        BriefingBanner(voiceOffers.prompts)
                     }
                 }
             }

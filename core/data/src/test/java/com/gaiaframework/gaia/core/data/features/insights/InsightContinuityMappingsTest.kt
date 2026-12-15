@@ -59,9 +59,13 @@ class InsightContinuityMappingsTest {
             assertFalse(json.toString().contains("detail"))
         }
         assertFalse(GoalStep("Release review").automatic)
-        assertTrue(create.copy(title = "a".repeat(100), steps = List(10) { GoalStep("s".repeat(180)) }).valid)
+        val maximum = List(10) { GoalStep(it.toString() + "s".repeat(179)) }
+        assertTrue(create.copy(title = "a".repeat(100), steps = maximum).valid)
         assertFalse(create.copy(title = "a".repeat(101)).valid)
-        assertFalse(create.copy(steps = List(11) { GoalStep("s") }).valid)
+        assertFalse(create.copy(steps = maximum + GoalStep("Another")).valid)
+        val duplicate = create.copy(steps = listOf(GoalStep("Read"), GoalStep(" Read ")))
+        assertFalse(duplicate.valid)
+        assertThrows(InsightFailure::class.java) { duplicate.command(personal, 1) }
         assertFalse(create.copy(steps = listOf(GoalStep("s".repeat(181)))).valid)
         assertThrows(InsightFailure::class.java) { create.copy(steps = emptyList()).command(personal, 1) }
     }

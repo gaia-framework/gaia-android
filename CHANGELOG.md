@@ -5,6 +5,10 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Set working hours, including overnight shifts, and search for an Insights time zone. Preview how it compares with your device clock before updating your goals, quiet hours and scheduled briefings.
+
+- Set a goal target and estimate milestone effort. Review the updated forecast, evidence and risks in **Situations**.
+- Review feedback trends by destination, and optionally hear personal briefings in supported live calls after you agree each time.
 - Retry companion startup once and respect partial captions and quiet gaps so AI reactions can finish.
 
 - Open evidence by tapping an insight card. Find sources by name or type in larger lists and use the grouped settings shortcuts.

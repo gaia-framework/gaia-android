@@ -13,7 +13,14 @@ data class InsightContinuity(
     val suggestions: List<InsightSuggestion> = emptyList(),
     val situations: List<InsightSituation>? = null,
     val investigationLimit: Int? = null,
-)
+    val spokenBriefings: Boolean? = null,
+    val briefingLength: BriefingLength? = null,
+    val evaluation: InsightEvaluation? = null,
+    val workSchedule: List<WorkHours>? = null,
+    val timeZone: String? = null,
+) {
+    val supportsGoalPlanning get() = workSchedule != null || spokenBriefings != null
+}
 
 data class InsightSuggestion(
     val id: String,
@@ -30,12 +37,14 @@ data class InsightGoal(
     val state: String,
     val steps: List<GoalStep>,
     val matches: List<String>,
+    val targetAt: String? = null,
 )
 
 data class GoalStep(
     val label: String,
     val done: Boolean = false,
     val detail: String = "",
+    val minutes: Int? = null,
 ) {
     val automatic get() = detail.isNotBlank() || label.trim().substringBefore(' ', missingDelimiterValue = "") in reserved
 }
@@ -68,6 +77,10 @@ sealed interface ContinuityChange {
         val backgroundInvestigations: Boolean? = null,
         val reviewBehavior: Boolean? = null,
         val investigationLimit: Int? = null,
+        val spokenBriefings: Boolean? = null,
+        val briefingLength: BriefingLength? = null,
+        val workSchedule: List<WorkHours>? = null,
+        val timeZone: String? = null,
     ) : ContinuityChange
 
     data class Link(
@@ -81,12 +94,17 @@ sealed interface ContinuityChange {
         val title: String,
         val state: String,
         val steps: List<GoalStep>,
+        val targetAt: String? = null,
+        val includePlanning: Boolean = false,
     ) : ContinuityChange {
+        val hasDuplicateSteps get() = steps.distinctBy { it.label.trim() }.size != steps.size
+
         val valid get() =
             title.trim().length in 1..100 &&
                 state in setOf("active", "paused", "completed") &&
                 steps.size in 1..10 &&
-                steps.all { it.label.trim().length in 1..180 }
+                !hasDuplicateSteps &&
+                steps.all { it.label.trim().length in 1..180 && (it.minutes == null || it.minutes in milestoneMinutes) }
     }
 
     data class DeleteGoal(

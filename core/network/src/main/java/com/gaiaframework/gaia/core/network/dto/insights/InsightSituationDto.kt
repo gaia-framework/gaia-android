@@ -12,6 +12,7 @@ data class InsightSituationDto(
     val history: List<SituationEventDto>,
     val plan: String? = null,
     val investigation: String? = null,
+    val outlook: GoalOutlookDto? = null,
 )
 
 @Serializable

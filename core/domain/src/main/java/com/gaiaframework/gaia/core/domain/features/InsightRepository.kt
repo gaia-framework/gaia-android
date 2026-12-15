@@ -19,6 +19,7 @@ import com.gaiaframework.gaia.core.model.insights.InsightResponse
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
 import com.gaiaframework.gaia.core.model.insights.InsightStatus
+import com.gaiaframework.gaia.core.model.insights.InsightVoiceOffer
 
 interface InsightReviews {
     suspend fun respond(
@@ -109,6 +110,14 @@ interface InsightRepository : InsightReviews {
     suspend fun offer(
         conversationId: String,
         sessionId: String,
+        allowBriefing: Boolean,
+    ): InsightVoiceOffer?
+
+    suspend fun answerOffer(
+        conversationId: String,
+        sessionId: String,
+        offer: InsightVoiceOffer.Briefing,
+        accept: Boolean,
     ): String?
 }
 
