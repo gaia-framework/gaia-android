@@ -7,14 +7,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -186,7 +189,7 @@ class InsightSituationTest {
         screen {
             click("Edit working hours")
             compose.onNodeWithText("Use device time zone").performScrollTo().performClick()
-            compose.onNodeWithText(device).assertIsDisplayed()
+            assertDraftValue(hasText(device))
             compose.onNodeWithText("Cancel").performClick()
             assertZone(selected)
             click("Edit goal")
@@ -209,7 +212,18 @@ class InsightSituationTest {
         search.performTextReplacement(name.substringAfter('/'))
         if (name != "UTC") capture("zone-search", dialog = true)
         compose.onNode(hasText(name) and !hasSetTextAction()).performClick()
-        compose.onNodeWithText(name).assertIsDisplayed()
+        assertDraftValue(hasText(name))
+    }
+
+    private fun assertDraftValue(value: SemanticsMatcher) {
+        // The nested picker and IME can leave the parent list resized on API 26.
+        // Verify the value in Working hours after that dialog regains its window.
+        compose.waitUntil(5_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().size == 1 }
+        val inEditor = hasAnyAncestor(isDialog())
+        compose.onNode(hasScrollAction() and inEditor).performScrollToNode(value)
+        val field = compose.onNode(value and inEditor).performScrollTo()
+        compose.waitUntil(5_000) { field.isDisplayed() }
+        field.assertIsDisplayed()
     }
 
     private fun dialogScroll(label: String) {
@@ -225,7 +239,7 @@ class InsightSituationTest {
         compose.onNodeWithContentDescription("$tuesday Start 09:00").performScrollTo().performClick()
         compose.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("10")
         compose.onNodeWithText("Set time").performClick()
-        compose.onNodeWithContentDescription("$tuesday Start 10:00").assertIsDisplayed()
+        assertDraftValue(hasContentDescription("$tuesday Start 10:00"))
         dialogScroll("Copy $tuesday to selected days")
         capture("hours-copy", dialog = true)
         compose.onNodeWithText("Copy $tuesday to selected days").performScrollTo().performClick()
