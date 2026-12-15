@@ -180,7 +180,7 @@ private fun VoiceModelDto.toModel() =
         appTransports = appTransports?.let { VoiceAppTransports(it.supported, it.preferred, it.websocketFallbackEnabled) },
     )
 
-private fun VoiceCaptionDto.toModel() = VoiceCaption(id, messageId, speaker, text, revision, index, epoch)
+private fun VoiceCaptionDto.toModel() = VoiceCaption(id, messageId, speaker, text, revision, index, epoch, partial)
 
 private fun VoiceRecordingDto.toModel() =
     VoiceRecording(id, sessionId, epoch, index, kind, status, startMs, endMs, mediaId, timing, outputProvenance)

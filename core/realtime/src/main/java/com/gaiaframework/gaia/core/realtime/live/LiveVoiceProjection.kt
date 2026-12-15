@@ -114,7 +114,8 @@ internal class LiveVoiceProjection(
         state: VoiceSessionState,
     ): VoiceSessionState {
         val entry = json.decodeFromJsonElement<VoiceCaptionDto>(payload.getValue("entry"))
-        val value = VoiceCaption(entry.id, entry.messageId, entry.speaker, entry.text, entry.revision, entry.index, entry.epoch)
+        val value =
+            VoiceCaption(entry.id, entry.messageId, entry.speaker, entry.text, entry.revision, entry.index, entry.epoch, entry.partial)
 
         return state.copy(captions = merge(state.captions, listOf(value)))
     }

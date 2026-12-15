@@ -21,6 +21,29 @@ import org.junit.Test
 
 class LiveVoiceProjectionTest {
     @Test
+    fun partialFlagSurvivesProjectionUntilFinalRevision() {
+        val projection = LiveVoiceProjection(Json)
+        val entry =
+            buildJsonObject {
+                put("id", "turn")
+                put("messageId", "message")
+                put("speaker", "user")
+                put("text", "draft")
+                put("index", 0)
+                put("epoch", 1)
+                put("revision", 1)
+                put("partial", true)
+            }
+        val added = LiveVoiceEvent("conversation.entry.added", "session", buildJsonObject { put("entry", entry) })
+        val draft = projection.apply(added, VoiceSessionState())
+        assertTrue(draft.captions.single().partial)
+        val final = JsonObject(entry - "partial" + ("revision" to JsonPrimitive(2)))
+        val updated = LiveVoiceEvent("conversation.entry.updated", "session", buildJsonObject { put("entry", final) })
+        val corrected = projection.apply(updated, draft)
+        assertFalse(corrected.captions.single().partial)
+    }
+
+    @Test
     fun inlineDateQuestionAndReplyRemainInTheSameCallAcrossCaptionUpdates() {
         val projection = LiveVoiceProjection(Json)
         val state = VoiceSessionState(live = true, conversationId = "original", sessionId = "call")

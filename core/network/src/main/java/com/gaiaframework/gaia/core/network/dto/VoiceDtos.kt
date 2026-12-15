@@ -62,6 +62,7 @@ data class VoiceCaptionDto(
     val revision: Long,
     val index: Int,
     val epoch: Int,
+    val partial: Boolean = false,
 )
 
 @Serializable
