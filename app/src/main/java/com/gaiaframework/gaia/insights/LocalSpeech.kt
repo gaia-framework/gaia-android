@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.insights
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.CompletableDeferred
@@ -15,6 +16,13 @@ internal suspend fun withLocalSpeech(
     val voice = TextToSpeech(context) { ready.complete(it) }
     try {
         if (withTimeoutOrNull(3_000) { ready.await() } != TextToSpeech.SUCCESS) return
+        val callAudio =
+            AudioAttributes
+                .Builder()
+                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+        if (voice.setAudioAttributes(callAudio) != TextToSpeech.SUCCESS) return
         if (voice.voice?.isNetworkConnectionRequired == false) run { voice.play(it) }
     } finally {
         voice.stop()

@@ -12,6 +12,7 @@ import com.gaiaframework.gaia.core.domain.features.UserEventRepository
 import com.gaiaframework.gaia.core.domain.features.insightAccessChanged
 import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
 import com.gaiaframework.gaia.core.model.AuthSessionState
+import com.gaiaframework.gaia.core.model.UserEvent
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
 import com.gaiaframework.gaia.core.model.VoiceSessionState
@@ -21,6 +22,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -98,22 +100,7 @@ class VoiceOffers
             states: StateFlow<VoiceSessionState>,
             repository: InsightRepository,
         ) {
-            var lastSession: String? = null
-            var nextCheck = 0L
-            val calls = states.map { it.activeCall() }.distinctUntilChanged()
-            val withdrawals = events.events.filter { it.insightAccessChanged }.map { null }
-            merge(calls, withdrawals).collectLatest { call ->
-                if (call == null) return@collectLatest
-                states.map { it.idleCall() }.distinctUntilChanged().collect { idle ->
-                    if (idle == null || idle.sessionId != call.second) return@collect
-                    val now = states.value.durationSeconds
-                    if (lastSession == idle.sessionId && now < nextCheck) return@collect
-                    states.whileQuiet(idle) { delay(SILENCE_MILLIS) } ?: return@collect
-                    lastSession = idle.sessionId
-                    nextCheck = now + INTERVAL_SECONDS
-                    offer(repository, idle, states)
-                }
-            }
+            states.monitorOffers(events.events) { idle -> offer(repository, idle, states) }
         }
 
         private suspend fun offer(
@@ -137,6 +124,35 @@ class VoiceOffers
             }
         }
     }
+
+internal suspend fun StateFlow<VoiceSessionState>.monitorOffers(
+    events: Flow<UserEvent>,
+    check: suspend (IdleCall) -> Unit,
+) {
+    var lastAttempt: IdleCall? = null
+    var nextCheck = 0L
+    val calls = map { it.activeCall() }.distinctUntilChanged()
+    // Cancel pending playback on any access change, then observe the call again.
+    // A later turn must pass a new silence interval and permission check.
+    val changes = events.filter { it.insightAccessChanged }.map { value.activeCall() }
+    merge(calls, changes).collectLatest { call ->
+        if (call == null) return@collectLatest
+        map { it.idleCall() }.distinctUntilChanged().collect { idle ->
+            if (idle == null || idle.sessionId != call.second || idle.conversationId != call.first) return@collect
+            val previous = lastAttempt
+            if (
+                previous?.sessionId == idle.sessionId &&
+                (previous.captionId == idle.captionId || value.durationSeconds < nextCheck)
+            ) {
+                return@collect
+            }
+            whileQuiet(idle) { delay(SILENCE_MILLIS) } ?: return@collect
+            lastAttempt = idle
+            nextCheck = value.durationSeconds + INTERVAL_SECONDS
+            check(idle)
+        }
+    }
+}
 
 internal class VoiceBriefing(
     private val repository: InsightRepository,

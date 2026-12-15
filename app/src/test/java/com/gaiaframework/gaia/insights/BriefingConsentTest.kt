@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.insights
 
 import com.gaiaframework.gaia.core.domain.features.InsightRepository
+import com.gaiaframework.gaia.core.model.UserEvent
 import com.gaiaframework.gaia.core.model.VoiceCaption
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionState
@@ -9,11 +10,14 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -45,6 +49,35 @@ class BriefingConsentTest {
         }
 
     private val session = VoiceBriefing(api, states, consent) { played.add(it) }
+
+    @Test fun accessChangeCancelsOfferAndRechecksOnlyAfterAnotherQuietTurn() =
+        runTest {
+            val changes = MutableSharedFlow<UserEvent>()
+            val withdrawal = buildJsonObject { put("reason", "withdrawal") }
+            backgroundScope.launch { states.monitorOffers(changes) { session.run(it, true) } }
+            advanceTimeBy(5_000)
+            runCurrent()
+            val stale = requireNotNull(consent.visible.value)
+            changes.emit(UserEvent("insight", "insight.changed", 1, withdrawal, false))
+            runCurrent()
+            assertNull(consent.visible.value)
+            stale.answer(true)
+            states.value = active.copy(durationSeconds = 120)
+            changes.emit(UserEvent("insight", "insight.changed", 2, withdrawal, true))
+            advanceTimeBy(6_000)
+            coVerify(exactly = 1) { api.offer("c", "s", true) }
+            coVerify(exactly = 0) { api.answerOffer(any(), any(), any(), any()) }
+
+            coEvery { api.offer("c", "s", true) } returns null
+            states.value = states.value.copy(captions = listOf(original, caller, next))
+            advanceTimeBy(4_999)
+            coVerify(exactly = 1) { api.offer("c", "s", true) }
+            advanceTimeBy(1)
+            runCurrent()
+            coVerify(exactly = 2) { api.offer("c", "s", true) }
+            assertNull(consent.visible.value)
+            assertEquals(listOf(InsightVoiceOffer.BRIEFING), played)
+        }
 
     @Test fun explicitTapRequiresCompletedPlaybackAndCannotRepeat() =
         runTest {

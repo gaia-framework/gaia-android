@@ -18,7 +18,9 @@ data class InsightContinuity(
     val evaluation: InsightEvaluation? = null,
     val workSchedule: List<WorkHours>? = null,
     val timeZone: String? = null,
-)
+) {
+    val supportsGoalPlanning get() = workSchedule != null || spokenBriefings != null
+}
 
 data class InsightSuggestion(
     val id: String,
@@ -95,10 +97,13 @@ sealed interface ContinuityChange {
         val targetAt: String? = null,
         val includePlanning: Boolean = false,
     ) : ContinuityChange {
+        val hasDuplicateSteps get() = steps.distinctBy { it.label.trim() }.size != steps.size
+
         val valid get() =
             title.trim().length in 1..100 &&
                 state in setOf("active", "paused", "completed") &&
                 steps.size in 1..10 &&
+                !hasDuplicateSteps &&
                 steps.all { it.label.trim().length in 1..180 && (it.minutes == null || it.minutes in milestoneMinutes) }
     }
 

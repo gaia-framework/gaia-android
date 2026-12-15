@@ -17,6 +17,7 @@ internal class InsightContinuityFixture : Dispatcher() {
     var restore = false
     var effect: String? = null
     var horizon = false
+    var voiceEnabled = true
     var timeZone: String? = null
     private val state =
         JSONObject(
@@ -101,7 +102,7 @@ internal class InsightContinuityFixture : Dispatcher() {
         if (path !in setOf("status", "preferences", "i1")) return result
         val json = JSONObject(requireNotNull(result.getBody()).readUtf8())
         when (path) {
-            "status" -> if (!legacy) json.put("continuityEnabled", true)
+            "status" -> if (!legacy) json.put("continuityEnabled", true).put("voiceEnabled", voiceEnabled)
             "preferences" ->
                 json
                     .put("timeZone", state.optString("timeZone", "UTC"))

@@ -100,7 +100,7 @@ private fun LazyListScope.goalList(
         Button(
             {
                 edit(
-                    ContinuityChange.SaveGoal(null, "", "active", listOf(GoalStep("")), includePlanning = current.spokenBriefings != null),
+                    ContinuityChange.SaveGoal(null, "", "active", listOf(GoalStep("")), includePlanning = current.supportsGoalPlanning),
                 )
             },
             enabled = !state.busy && current.goals.size < 12,
@@ -166,7 +166,7 @@ private fun GoalCard(
             goal.state,
             goal.steps,
             goal.targetAt,
-            includePlanning = state.continuity?.spokenBriefings != null,
+            includePlanning = state.continuity?.supportsGoalPlanning == true,
         )
     GaiaCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

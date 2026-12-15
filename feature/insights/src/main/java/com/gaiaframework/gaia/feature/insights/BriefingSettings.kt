@@ -17,6 +17,7 @@ import com.gaiaframework.gaia.core.model.insights.BriefingLength
 import com.gaiaframework.gaia.core.model.insights.ContinuityChange
 import com.gaiaframework.gaia.core.model.insights.InsightContinuity
 import com.gaiaframework.gaia.core.model.insights.InsightEvaluation
+import com.gaiaframework.gaia.core.model.insights.InsightSettings
 
 @Composable
 internal fun SpokenBriefingSettings(
@@ -27,18 +28,19 @@ internal fun SpokenBriefingSettings(
     val settings = state.settings ?: return
     val allowed = settings.preferences.voice && settings.voiceAvailable
     val enabled = current.spokenBriefings ?: return
-    Toggle("Spoken briefings", enabled, !state.busy && (allowed || enabled), briefingHint(allowed)) {
+    Toggle("Spoken briefings", enabled, !state.busy && (allowed || enabled), settings.briefingHint()) {
         save(ContinuityChange.Settings(spokenBriefings = it))
     }
     val selected = current.briefingLength ?: return
     if (enabled) BriefingLengthChoices(selected, !state.busy && allowed, save)
 }
 
-private fun briefingHint(allowed: Boolean) =
-    if (allowed) {
-        "GAIA asks before reading personal updates aloud in a supported call. Fresh calls are excluded."
-    } else {
-        "Requires Voice offers in Insights delivery settings. Unavailable during Fresh calls."
+private fun InsightSettings.briefingHint() =
+    when {
+        !status.voiceEnabled -> "This server has paused voice offers and spoken briefings."
+        previewOnly -> "Spoken briefings are paused in preview mode."
+        !preferences.voice -> "Requires Voice offers in Insights delivery settings. Unavailable during Fresh calls."
+        else -> "GAIA asks before reading personal updates aloud in a supported call. Fresh calls are excluded."
     }
 
 @Composable

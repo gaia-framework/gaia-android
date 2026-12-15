@@ -48,6 +48,7 @@ internal fun GoalEditor(
         title = if (draft.id == null) "New goal" else "Edit goal",
         close = close,
         actions = {
+            MilestoneWarning(draft)
             TextButton(close) { Text("Cancel") }
             Button({ save(draft.copy(targetAt = target)) }, enabled = !state.busy && valid) { Text("Save goal") }
         },
@@ -85,6 +86,17 @@ internal fun GoalEditor(
         }
         item { TrackingHelp() }
     }
+}
+
+@Composable
+private fun MilestoneWarning(draft: ContinuityChange.SaveGoal) {
+    if (!draft.hasDuplicateSteps) return
+    Text(
+        "Give each milestone a different name.",
+        Modifier.fillMaxWidth(),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+    )
 }
 
 @Composable

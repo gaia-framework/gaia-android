@@ -83,6 +83,18 @@ class InsightSituationTest {
         }
     }
 
+    @Test fun pausedVoiceDeploymentOverridesTheOwnersVoicePreference() {
+        fixture.horizon = true
+        fixture.voiceEnabled = false
+        screen {
+            click("Learning & feedback")
+            scroll("Spoken briefings")
+            compose.onNodeWithText("Spoken briefings").assertIsNotEnabled()
+            scroll("This server has paused voice offers and spoken briefings.")
+            assertTrue(fixture.writes.isEmpty())
+        }
+    }
+
     @Test fun editTimingAndPreserveItWhenMarkingDone() {
         fixture.horizon = true
         screen {
@@ -100,6 +112,22 @@ class InsightSituationTest {
             val saved = fixture.writes.last()
             assertEquals(fixture.writes.first().getString("targetAt"), saved.getString("targetAt"))
             assertEquals(120, saved.getJSONArray("steps").getJSONObject(0).getInt("minutes"))
+        }
+    }
+
+    @Test fun duplicateMilestonesKeepTheDraftOpenForCorrection() {
+        fixture.horizon = true
+        screen {
+            click("Edit goal")
+            dialogScroll("Milestone 2")
+            compose.onNodeWithText("Milestone 2").performTextReplacement(" Check release notes ")
+            compose.onNodeWithText("Save goal").assertIsNotEnabled()
+            compose.onNodeWithText("Give each milestone a different name.").assertIsDisplayed()
+            compose.onNodeWithText("Milestone 2").performTextReplacement("Publish release notes")
+            compose.onNodeWithText("Save goal").performClick()
+            revision(3)
+            val steps = fixture.writes.single().getJSONArray("steps")
+            assertEquals("Publish release notes", steps.getJSONObject(1).getString("label"))
         }
     }
 
