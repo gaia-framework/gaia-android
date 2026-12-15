@@ -61,6 +61,150 @@ The chat must reopen the composer and keep the partial response without sending 
 
 ## Presentation fixtures
 
+### Insights
+
+Run `InsightSetupTest` to check first use at normal and enlarged text sizes.
+Opening setup must not enable checks. Choosing a source or topic must not
+also grant delivery or model access. The test uses a loopback server and
+can save synthetic screenshots with `-e gaiaInsightScreenshots true`.
+
+Run `InsightSituationTest` on a phone and a tablet. It checks link review,
+confirmation, exclusion, restoration, a preference question and the
+investigation limit. Supply `-e gaiaInsightDark true` for the dark theme
+and `-e gaiaInsightScreenshots true` for synthetic `situations-*.png`
+screenshots in the development app cache. For the optional live test use
+only a disposable emulator and isolated local owner with one active goal
+and one suggested or available insight. Use the same private session setup
+as the learning test below with `-e gaiaInsightSituationApi` instead of
+`-e gaiaInsightLearningApi`. The test changes that link and restores it.
+Discard the owner after testing as its history will include the changes.
+
+For `InsightSituationTest#localOwnerReplansAndReviewsFeedback`, use
+`-e gaiaHorizonApi` with the same private session setup. The disposable
+account needs one active Personal goal with two pending manual milestones,
+a target within six weeks, one confirmed commitment link, planning,
+voice offers, outcome learning and the default Monday to Friday schedule in UTC.
+The test removes Monday, changes Tuesday's start, copies it to selected
+days and changes the zone to Asia/Tokyo on supported servers. It checks
+that the saved schedule and account zone survive a refresh, restores
+the original settings, marks and reopens a milestone,
+checks that the schedule changes, follows evidence, rates and clears
+feedback and changes and restores the spoken briefing setting.
+
+`InsightBriefingTest` uses a loopback server and a synthetic active call.
+It verifies that only the generic invitation plays before explicit consent,
+including a final caller caption arriving after the assistant starts responding.
+Pass `-e gaiaLocalSpeech true` on an emulator with an offline speech engine
+to require Android playback callbacks for both the prompt and reply.
+The JVM `BriefingConsentTest` uses virtual time to cover expiry, changed
+captions, overlapping audio, decline and spoken acceptance.
+
+Run `InsightReliabilityTest`, `InsightContinuityTest` and `InsightPushDeliveryTest`
+on disposable emulators. These exercise priority edits, consent gates,
+deadline protection, feedback, acknowledgment and current versus stale
+notification IDs against a loopback server. Use `-e gaiaInsightScreenshots true`
+for synthetic screenshots in the debug cache. Local FCM injection tests
+Android handling after receipt. It does not test transport through Google.
+
+For `InsightReliabilityAcceptanceTest`, set
+`GAIA_ANDROID_INSIGHTS_RELIABILITY_FIXTURE` to a local JSON descriptor with
+`GAIA_INSIGHTS_FIXTURE_API` and `GAIA_INSIGHTS_FIXTURE_TOKEN`. Use only a
+disposable loopback owner with Insights on and one active Personal commitment
+eligible for protection. The test restores account preferences and leaves
+that synthetic commitment acknowledged. To verify accepting, restoring and
+dismissing a ranking rule, set `GAIA_ANDROID_INSIGHTS_RANKING_FIXTURE` to a
+second disposable owner descriptor with exactly two active Personal commitments.
+This test leaves synthetic outcome history. For
+`GAIA_ANDROID_INSIGHTS_LEARNING_FIXTURE`, use a separate owner with at
+least three active Personal commitments from the same source, no prior
+feedback and no scheduled briefing. The test checks snooze-based suggestions,
+applies and reverses a briefing rule, clears the test owner’s feedback,
+undoes the snoozes and restores preferences. These host tests read
+descriptors locally. Never transfer them to the emulator.
+
+For the optional native test
+`InsightReliabilityTest#localOwnerReviewsAndRevokesAdaptiveControls`, use a
+disposable emulator, the development debug variant and an isolated loopback
+test owner. Enable personalization, with planning and activity learning
+initially off. Use `adb reverse` to map only that fixture port. Supply
+`-e gaiaInsightLearningApi http://127.0.0.1:<port>/api/v1/` and place the
+temporary synthetic owner session in the debug app’s private cache as
+`gaia-insight-owner-<port>` via standard input to `run-as`. The test
+consumes and removes it before making requests. Never use a personal or
+hosted session, command-line credentials, shared storage or a physical
+device. After the test, verify the cache file is gone, remove the port
+mapping and discard the temporary owner and emulator.
+
+Run `InsightPresentationTest` and `InsightPushDeliveryTest` on a selected
+emulator to check evidence, preview confirmation and cancellation, snoozing,
+source controls and private notification taps. Repeat with Android notification
+permission denied. These tests use controlled local services.
+
+With notification permission granted, run `InsightNotificationEntryTest` on
+a disposable emulator. It posts synthetic data messages through the app’s
+delivery code, clicks Android’s notification shade with no activity open and
+again from Home, and sends a pending intent while the app is foregrounded.
+It checks one navigation and one read per tap, activity recreation, account
+and server changes, sign-out, disabled alerts and forged intents. Authentication
+and Insights responses come from a loopback fixture. This exercises activity
+startup inside instrumentation, without a real FCM token or push transport.
+
+Run `InsightVisitPresentationTest` at phone and tablet widths. It checks
+the three review groups, evidence, change history, explicit acknowledgement,
+and quiet previews including paused accounts. With the optional instrumentation
+argument `-e gaiaInsightScreenshots true`, these synthetic test screens are
+captured in the debug app cache as `insights-*.png`.
+
+Run the app's `InsightContinuityTest` on both emulator sizes to check
+Goals & learning, automatic milestones, opt-ins, scoped feedback resets,
+grouped briefings and investigation details. The corresponding feature
+and data unit tests exercise stale revisions, withdrawn permissions and
+request bodies. For `InsightContinuityAcceptanceTest`, point
+`GAIA_ANDROID_INSIGHTS_CONTINUITY_FIXTURE` to a disposable loopback
+fixture descriptor with Insights enabled. The test temporarily changes
+smart catch-up, exercises a manual goal, checks stale edits and restores
+the initial preference. Never copy the descriptor to the emulator.
+
+Run `InsightDiscussionPresentationTest` on the same devices to check
+preview cancellation, consent, explicit sending of edited text and the
+daily model limit with both older and newer server fixtures. Run the
+repository tests in `NetworkInsightDiscussionTest` for revision, grant,
+destination, session and Fresh checks.
+
+Run `InsightDateQuestionsTest` to verify the learned-memory and
+Commitments prerequisites, explicit opt-in, permission withdrawal, and
+that the preference stays separate from alerts. The loopback test
+`updatesInlineDateQuestionsWithoutChangingDelivery` uses a disposable
+fixture with both prerequisites granted and restores its initial choice.
+
+Run `InsightControlsTest` on phone and tablet to exercise preview mode,
+focus, identity permissions, reminder previews and older servers.
+`ReminderOptionsTest` checks deadlines and daylight saving transitions.
+For a dedicated loopback owner with an eligible timed commitment over
+an hour away and a valid upcoming 9 AM option, set
+`GAIA_ANDROID_INSIGHTS_TIMED_FIXTURE` to its fixture file and run
+`./gradlew :core:data:testDebugUnitTest --tests "*InsightControlsAcceptanceTest" --rerun`.
+This previews six times without execution and restores delivery settings.
+
+For the live repository check, use a dedicated framework `Insights.local.mts`
+fixture with its original observatory commitment. Set
+`GAIA_ANDROID_INSIGHTS_FIXTURE` to the path of its local fixture file, then run
+`./gradlew :core:data:testDebugUnitTest --tests "*InsightApiAcceptanceTest" --rerun`.
+The host JVM test signs in a second owner session on the loopback fixture.
+It checks the model budget and the private discussion preview. Only on
+a disposable test owner, set `GAIA_ANDROID_INSIGHTS_DISCUSSION_SEND=1`
+to additionally create one regular chat and send a synthetic text-only
+message. This can consume provider tokens.
+It uses Android's user-event socket, waits for replay to finish and checks
+that marking updates reviewed sends a live, reason-only change to that session.
+It then confirms the inbox stays unchanged, checks a private draft and
+quiet preview, verifies snooze across sessions and restores the item to
+active. Use a fresh fixture for each run since review acknowledgement persists.
+The check skips without the fixture path. Keep disposable credentials out
+of arguments, screenshots and logs.
+
+### Other fixtures
+
 Most Compose tests render real screens with controlled state and fake repositories.
 They need no backend, credentials, microphone or audio. Examples:
 

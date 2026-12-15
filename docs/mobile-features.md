@@ -13,6 +13,295 @@ section titles help TalkBack users move between groups. On **More → Settings**
 tap the label or switch for a General or Notifications preference. Check the
 status beside **Save settings** and save to apply the change.
 
+## Review insights
+
+Updates appear in your private **Insights** inbox without starting a chat.
+Open **Controls** in the inbox to choose **Delivery**, **Sources**,
+**Schedule** or **Topics**. **Pause checks** stops checks and alerts
+across your account while keeping your choices and history. Even when a
+server pauses Insights, you can remove individual permissions.
+
+Tap an insight card to open its evidence. **Since my last visit** uses
+the same reminder timing and feedback controls as the inbox. Giving
+feedback refreshes that review without marking the whole batch reviewed.
+In an action preview, expand **Exact parameters (JSON)** to inspect the
+original automation details when provided. The description and approval
+requirements stay visible even when those details are collapsed.
+If another device changes an item or a preference while you're editing,
+check the latest version before trying the edit again.
+
+When Insights is off, **Set up Insights** opens the controls without
+turning on checks. Enable Insights, then choose what GAIA can read under
+**Sources** and what to watch under **Topics**. You can use the private
+inbox without turning on alerts. Android also respects a blocked
+**GAIA updates** notification channel.
+
+With more than five sources, use **Find a source** to filter the list
+by name or type. For example, search for a project or a calendar.
+Filtering never changes access. Clear the search to see every source again.
+
+On supported servers, **Goals & learning** opens in the destination you
+selected. Add up to 12 goals with 1–10 milestones each. Check off manual
+steps, pause a goal, or complete it when the work is done. Pausing Insights
+keeps your goals. Turning off Insights deletes them.
+
+When you add or edit a goal, **Set a target** chooses a date and time in
+your Insights time zone. The initial suggestion is one week away at 5 PM.
+Enter 1–4,800 minutes for each milestone you can estimate. Leave other
+estimates empty. List the milestones in the order you expect to do them.
+Removing the target allows GAIA to use the earliest linked, confirmed
+commitment deadline when available.
+
+Open **Goals & learning → Situations** on a supporting server to review an
+ongoing goal, its current plan, investigation and history. A possible link
+is a suggestion. Open **Review insight** to inspect the original before
+choosing **Confirm link**. **Exclude** keeps the insight out of the
+situation until you change your mind. **Manage links** lists other
+available insights and lets you restore excluded ones. Restoring lets GAIA
+consider the relationship again. Each choice applies to the current
+destination and uses the latest revision.
+
+Turn on **Flag schedule conflicts** in **Planning and dependencies** to see
+a forecast for up to six weeks. **Estimated schedule** works backward from
+the target using your working hours in the Insights time zone.
+Open **Goals & learning → Goals → Edit working hours** to select workdays
+and set each day's start and end. An earlier end falls on the next day.
+Shifts can touch but cannot overlap, including Sunday into Monday.
+Use **Copy Monday to selected days** to repeat the first selected day's
+hours without enabling any days off. The button follows your first workday.
+Choose **Save hours** to update all goals. Reset restores Monday through
+Friday, 09:00–17:00, after you save. Older servers may omit these controls.
+
+**Time zone** starts at UTC for a new account. In **Edit working hours**,
+search for a city or region, or choose **Use device time zone**. Compare
+the preview with the device clock before choosing **Save hours**. You can
+change the zone and hours together. Changing hours alone leaves the zone
+unchanged. You can also open the **Insight settings** gear, choose
+**Schedule** under **Jump to**, then select a **Time zone** under
+**Quiet hours and briefing** and choose **Save schedule**.
+
+The saved zone applies across devices to all goals, quiet hours and
+scheduled briefings. **Use device time zone** copies the current zone
+once. Travel does not automatically update it. Choose a named zone such
+as `America/New_York` or UTC, since a numeric offset cannot capture
+seasonal changes. If Android does not recognize a saved zone, the forecast
+keeps its original workday label and displays milestone times in UTC.
+Choose a supported zone to edit targets. Goal target entry uses the
+Insights zone and also shows the equivalent device time when different.
+
+Changing hours, a target or a milestone refreshes the plan. Review
+**Evidence and risks** to see what GAIA observed, which sources it used
+and what could delay the work. Meetings and other work outside GAIA’s
+allowed sources can change the estimate. A forecast never changes a
+deadline or schedules time on your calendar.
+
+Use exact tracking lines for steps GAIA verifies. Examples include
+`pr owner/repo#123`, `release owner/repo v1.2.3`, `npm @scope/pkg@1.2.3`
+and `consumer owner/app @scope/pkg@1.2.3`. Choose **Dependency** under
+**Topics** in Insights settings and enable **Background investigations**
+in **Learning & feedback**. For GitHub, select each repository under **Sources**.
+Pausing or completing a goal stops its automatic checks and hides its
+progress count until you resume or reopen it. npm checks send the package
+name and version to the public npm registry. Only use package information
+you want to share publicly.
+
+Under **Learning & feedback**, each switch applies across your account.
+
+- **Remember feedback** uses feedback to adjust suggestions. Review
+  expiry dates and reset one or all saved signals in the current destination.
+- **Smart catch-up** groups related updates in Goals and Briefing. Open a
+  related insight to review its evidence.
+- **Spoken briefings** lets GAIA ask before reading eligible Personal
+  updates in a supported live call. First allow **Voice offers** in
+  delivery settings. Choose **Brief** for short summaries or **Detailed**
+  for more context. Fresh calls are excluded.
+- **Background investigations** reads allowed evidence and GitHub check
+  results. Review findings near the evidence in an insight. This option
+  requires **Allow investigations** and makes no changes to connected services.
+  Choose a daily investigation limit from zero to twelve checks for the
+  account. Changing the limit leaves source permissions unchanged.
+- **Review behavior** prepares periodic summaries. Enable **Adapt to my
+  feedback**, **Reflect on feedback**, Identity and learned memory first.
+
+When GAIA asks about an uncertain preference, review its evidence before
+accepting or dismissing the suggested change. Accepted rules can be undone.
+
+When your server supports **Preview only**, GAIA checks allowed sources
+silently. The inbox, alerts and actions stay hidden. Your server can also
+require preview mode. To keep the inbox and silence just the alerts, use
+**Delivery → Focus** for one hour, four hours or until midnight in your
+Insights time zone. **End focus** clears that choice. **Wait until I’m
+available** can defer alerts during calls, connected meetings, recent
+views or busy periods on linked devices. Connect accounts in Integrations
+and choose each allowed source separately.
+
+Set your daily alert limit in **Schedule** and model request limit below
+**Topics**. Zero disables the respective activity. The server sets each
+maximum. **Reflect on feedback** requires feedback personalization,
+Identity access and Adaptive Identity learning. Review reflections in Identity.
+
+For eligible insights, **Choose reminder time** offers a custom date and
+time or one hour from now. Confirmed deadlines also support reminders
+at the deadline, 15 minutes or one hour before, or at 9 AM that day.
+Use the Insights time zone. Previewing creates no chat. Confirming
+starts a new chat where you approve the reminder separately.
+
+On supported servers, **Sources → Ask about missing dates** lets GAIA ask
+which day you meant when a commitment has a time but no day. The question
+appears in the same chat or call, with no notification or new chat. Fresh
+chats and calls are excluded. Turning off learned memory or the
+**Commitments** topic also turns off these questions.
+
+By default, only **Personal** updates can alert you. On supported servers,
+open **Insight settings → Priorities** to change these account
+settings. Each dialog lets you review and save its changes together.
+
+- **Priorities and interests** accepts up to ten phrases, one per line,
+  starting with the most important. Clear the list to use automatic ranking.
+- **Important alerts** marks matching verified topics or primary sources as
+  critical. Select allowed projects separately to receive private project
+  notifications. This does not make all project updates critical. Named
+  assistants stay in their own inboxes.
+- **Delivery and escalation** reserves urgent slots within the daily limit
+  and controls exceptions for busy times, cooldowns and quiet hours.
+  You can opt into up to three critical follow-ups. Focus still blocks alerts.
+- **Automatic reminders** lets GAIA schedule tasks without asking for each
+  new eligible Personal commitment with a confirmed deadline. This requires
+  scheduled tasks and actions on the server, learned memory, activity access
+  and the Commitments topic.
+  Turning it off leaves existing tasks in place.
+- **Planning and dependencies** checks allowed sources for conflicts using
+  effort and travel estimates. With **Flag schedule conflicts** on, you can
+  also enable **Allow earlier deadline alerts**. GAIA sets aside room in
+  your existing alert limit for upcoming deadlines and estimates when you
+  need to start. Turning off conflict checks also turns off early alerts.
+  Allow investigations, select Dependency and
+  grant access to specific GitHub repositories before enabling discovery.
+- **Feedback and learning** lets GAIA use your feedback about timing,
+  accuracy and channels. It retains topic and source feedback, including
+  requests for fewer alerts, for up to 30 days. Turning this off leaves the
+  separate seven-day **Remember feedback** setting unchanged.
+  Enable **Adapt to my feedback** first. With **Learn from my activity**
+  enabled, GAIA also remembers snoozes, dismissals, early resolutions and
+  prompt investigations for up to 30 days. Repeated actions may adjust
+  the order of routine insights. Review and reset this feedback within
+  each destination under **Goals & learning → Learning & feedback**.
+- Select **Use daily briefing** to hold routine updates on a suggested
+  topic for your existing briefing in that destination. **Restore normal
+  timing** reverses it. Urgent alerts keep their timing. Use **Restore
+  ranking** to undo a ranking rule. **Review delivery settings** opens the
+  delivery controls without changing them. Set a briefing time in **Schedule**.
+
+On an eligible commitment, **Always remind me** protects its deadline with
+your critical alert rules. This is separate from a scheduled reminder.
+**Delivery history** shows recorded events and attempts. A device receipt
+means Android received the update. Reading an insight does not acknowledge
+an alert. **Acknowledge** stops further repeats for that alert without
+resolving the insight. **Give feedback** lets you change or clear your
+assessment. Channel preferences do not grant delivery permissions.
+
+With feedback learning enabled, open **Goals & learning → Learning &
+feedback** to compare helpful reports in two recent periods for this
+destination. The review separates incorrect, mistimed and reported
+missed updates from dismissals. An unrated update says nothing about its
+accuracy. Sparse feedback may be insufficient to establish a trend.
+
+In-app alerts or push can put eligible updates under the notification bell.
+Scheduled briefings group eligible updates. Voice offers ask whether you
+want to review an update during a quiet moment in a supported call.
+
+Open **More → Insights** or the Insights action inside a project or named
+assistant. Pick **Inbox**, **Briefing** or **History**. The scope menu
+switches between Personal and allowed project or assistant destinations.
+After choosing a project or assistant, reopen the menu to choose a
+combination if both have permission.
+Android can open verified links to `/insights` and individual insights
+on your configured website. A notification opens only once, while you’re
+still signed in to the original server and the alert is current. A new
+deadline alert can open an insight you read earlier. If you switched
+servers or signed in again, open
+the Insights inbox to check for current updates.
+**Review evidence** shows what GAIA checked, the time, the source and the
+certainty of the suggestion. An available source message opens in its
+conversation. **More options** lets you snooze, dismiss, flag a mistake,
+report poor timing or reduce suggestions. Resolve completed work and use
+History to undo an eligible change.
+
+Choose **Discuss with GAIA** on an active insight to edit a private
+preview. It starts with a question and the quoted summary. Evidence and
+source links stay out of the draft. **Cancel** creates nothing. To send,
+opt into a regular chat that can use memory even when Fresh is your
+default. **Send in new chat** creates a chat in the same destination
+and sends the text you reviewed. Other drafts stay unchanged. If sending
+is interrupted, check Chats before trying again.
+
+On a server with review support, open **Since my last visit** to see
+urgent items, other updates and suggestions in your selected scope.
+Opening evidence here preserves unread status. **Change history** shows
+when an insight changed and why. Choose **Mark updates reviewed** to
+acknowledge the displayed batch across your devices. This leaves items
+in the inbox. Review each remaining batch separately.
+
+**Why was GAIA quiet?** explains what currently limits interruptions,
+even while checks are paused or turned off. Try a different level,
+quiet hours, daily limit or delivery channel and select **Preview changes**
+to compare results. Previews never update permissions or send alerts.
+
+Actions open a server preview. Read the consequences, then choose **Confirm**
+or **Cancel**. A changed or expired preview requires another review. The app
+does not queue changes while offline. The next refresh reads server state.
+When a reminder, watcher or workflow draft requires a separate approval, use
+**Open chat** on the receipt to review it. Automatic checklist and report
+updates apply only to the reviewed item and can be stopped from its actions.
+**Check now** requests a scan. While open, Insights checks for changes
+on user events, reconnect and once per minute.
+
+Open **More → Settings → Insights settings** to enable or pause checks,
+choose categories, allow individual sources and set the delivery schedule.
+Changes to switches save immediately. Use **Save schedule** for times in the
+selected time zone. Empty the briefing time to turn off scheduled briefings.
+When supported, **Insights model budget** under **Additional permissions**
+lets you choose a daily model request limit up to the server maximum.
+Choose **Save model limit** to apply it. Zero stops Insights model
+requests, including semantic searches. Regular chats are unaffected.
+The worker status and oldest pending check come from the server. Clearing
+history applies across your account. Fresh conversations are excluded.
+Use **Check activity** to see the last successful check, pending checks,
+model requests, interruptions and the last status of each checked source.
+
+To include older commitments, select the destination in Insights and open
+its settings. Choose **Review past commitments**, check the individual
+items to keep and tap **Add to inbox**. The review covers the previous
+30 days of allowed memories. No items start selected. Cancel to discard the
+preview. Imported items do not trigger push notifications or voice offers.
+If the preview expires or the selection changes, start another review.
+
+**Allow model analysis** permits the configured model to rank alerts
+using allowed evidence. Model-assisted Runs require separate review.
+Investigations require separate conversation recall access. With **Semantic
+search in investigations** enabled, confirming a search may send the first
+180 characters of the summary to the configured embedding provider. With
+the switch off, investigations use keyword search.
+
+No push setup is required for the inbox. Optional push requires a configured
+Firebase build, registration and Android notification permission. Alerts and
+voice offers stay off when the server pauses their channel. You can
+still turn off your prior consent in **Delivery**. If Insights is disabled
+on the server, settings still offer **Clear insight history** and the option
+to turn off Insights for your account. A background
+push is only a signal to recheck server state. Without access, a matching
+unread notification and a current target, Android stays quiet. During
+a foreground managed live call, a supported device may speak a generic
+invitation using local text-to-speech after an idle assistant turn.
+With spoken briefings allowed, wait for that invitation to finish. Tap
+**Read aloud** or **Not now**. You can also say “Read my briefing.”
+Android waits for a complete caller turn followed by an assistant turn
+and two seconds of silence. A partial “yes” is insufficient. The invitation
+expires after a minute. The server rechecks the call, access and selected
+updates before sending a summary for local playback. Muting, recording,
+switching apps or speaking can interrupt playback. Without an offline
+speech engine, the inbox remains available.
+
 ## Set chat defaults
 
 Open **More → Settings → Model and instructions**. Tap **Default model** to search

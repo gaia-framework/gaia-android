@@ -43,6 +43,7 @@ data class VoiceCaption(
     val revision: Long,
     val index: Int,
     val epoch: Int,
+    val partial: Boolean = false,
 )
 
 /** Confirmed user input is a saved message, not a provider-generated transcript entry. */

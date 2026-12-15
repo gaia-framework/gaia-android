@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.core.ui.companion
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -75,6 +76,26 @@ internal class VoiceActivation(
             session.captions.filter { it.messageId.isNotBlank() }.forEach { add(it.messageId) }
         }
 
+    // Survives a move between the full and compact surfaces without retaining text.
+    private var observed: Pair<String, Long>? = null
+    private var changedAt = 0L
+    private var blocked: String? = null
+
+    fun fresh(
+        line: VoiceCaption?,
+        now: Long,
+        interrupted: Boolean,
+    ): Boolean {
+        if (line == null) return false
+        if (interrupted) blocked = line.id
+        val revision = line.id to line.revision
+        if (revision != observed) {
+            observed = revision
+            changedAt = now
+        }
+        return line.id != blocked && now - changedAt < 2400
+    }
+
     fun allows(line: VoiceCaption) = line.id !in existing && line.messageId !in messages
 }
 
@@ -91,21 +112,18 @@ internal fun VoiceSessionState.dialogue(activation: VoiceActivation = VoiceActiv
     return eligible.take(eligible.indexOfLast { it.speaker == "user" } + 1).takeLast(4)
 }
 
+private val VoiceSessionState.listeningLevel get() = if (muted) 0f else inputLevel
+
 internal fun VoiceSessionState.livePose(working: Boolean): Performance {
     val speaking = !outputMuted && outputLevel > 0.015f
-    val level =
-        if (speaking) {
-            outputLevel
-        } else if (muted) {
-            0f
-        } else {
-            inputLevel
-        }
+    val level = if (speaking) outputLevel else listeningLevel
     val phase =
         when {
             connection != VoiceConnectionState.ACTIVE -> "idle"
             speaking -> "speaking"
             working || pendingText -> "busy"
+            // A return to attend cancels queued beats. Silence after a reply isn't a new turn.
+            captions.lastOrNull()?.speaker == "assistant" -> "idle"
             else -> "attend"
         }
     return Performance(phase, quantized(level))
@@ -122,6 +140,11 @@ internal fun Run?.voiceActivity() =
     }
 
 private val VoiceSessionState.available get() = live && connection == VoiceConnectionState.ACTIVE
+
+internal fun VoiceSessionState.awaitingFinal(line: VoiceCaption?): Boolean =
+    line?.partial == true && captions.none { it.speaker == "assistant" && it.index > line.index && it.epoch == line.epoch }
+
+private fun VoiceSessionState.directorSession(ready: Boolean) = sessionId?.takeIf { ready && available && it.isNotBlank() }
 
 @Composable
 internal fun CallAvatar(
@@ -150,14 +173,30 @@ internal fun CallAvatar(
     }
     // A caption can be revised even after speech ends. Keep the request alive
     // for the same turn, but cancel immediately on interruption or a new turn.
-    val latest by rememberUpdatedState(if (session.playbackInterruptions == playbackAtTurnStart) lines else emptyList())
-    LaunchedEffect(sid, user?.id, activation, session.playbackInterruptions, taskId, activity, ready, prefs, session.connection) {
-        if (!ready || prefs.still) return@LaunchedEffect
-        if (!session.available || sid.isNullOrBlank()) {
-            return@LaunchedEffect
-        }
-        val taskEvent = activity?.let { MotionEvent("$sid/$taskId/$it", sid, sid, voice = true, activity = it) }
-        director.perform(sid, { latest }, taskEvent, prefs) {
+    val interrupted = session.playbackInterruptions != playbackAtTurnStart
+    val awaitingReply = remember(session.captions, user) { session.awaitingFinal(user) }
+    val latest by rememberUpdatedState(if (awaitingReply) emptyList() else lines)
+    LaunchedEffect(activation, user, interrupted) {
+        activation.fresh(user, SystemClock.elapsedRealtime(), interrupted)
+    }
+    LaunchedEffect(
+        sid,
+        user?.id,
+        activation,
+        session.playbackInterruptions,
+        taskId,
+        activity,
+        ready,
+        prefs,
+        session.connection,
+        awaitingReply,
+    ) {
+        val sessionId = session.directorSession(ready) ?: return@LaunchedEffect
+        val taskEvent =
+            activity?.let { MotionEvent("$sessionId/$taskId/$it", sessionId, sessionId, voice = true, activity = it) }
+        val fresh = activation.fresh(user, SystemClock.elapsedRealtime(), interrupted)
+        director.perform(sessionId, { if (fresh) latest else emptyList() }, taskEvent, prefs) {
+            android.util.Log.d("GaiaCompanion", "Validated voice direction delivered")
             cue = Performance(direction = it, cueId = cue.cueId + 1)
         }
     }
@@ -177,18 +216,28 @@ internal suspend fun CompanionDirector.perform(
     val user = dialogue().lastOrNull()
     val key = "$sid/user/${user?.id}"
     if (user != null && !used(key)) {
-        var lines = dialogue()
-        do {
-            val text = lines.lastOrNull()?.text
-            delay(480)
-            lines = dialogue()
-            val latest = lines.lastOrNull() ?: return
-            if (latest.id != user.id) return
-        } while (latest.text != text)
+        val lines = settledLines(user, dialogue) ?: return
         direct(MotionEvent(key, sid, sid, voice = true, lines = lines), prefs)?.let(show)
     }
     if (taskEvent != null) {
         delay(1200)
         direct(taskEvent, prefs)?.let(show)
+    }
+}
+
+// The caller filters partials until a reply starts. Give a racing final one
+// grace period, without extending the deadline for every assistant token.
+private suspend fun settledLines(
+    user: VoiceCaption,
+    dialogue: () -> List<VoiceCaption>,
+): List<VoiceCaption>? {
+    var before = user
+    while (true) {
+        delay(if (before.partial) 250 else 350)
+        val lines = dialogue()
+        val latest = lines.lastOrNull() ?: return null
+        if (latest.id != user.id) return null
+        if (before.partial || before == latest) return lines
+        before = latest
     }
 }

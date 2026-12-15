@@ -60,7 +60,7 @@ fun AssistantsScreen(
     val showingDetail = state.draft != null || state.selected != null
     BackHandler(enabled = showingDetail) { if (!state.busy) viewModel.onAction(AssistantsAction.CloseDetail) }
     GaiaCatalogGrid(showingDetail = showingDetail) {
-        assistantsContent(state, viewModel::onAction, onDelete = { deleteTarget = it }, onIdentity = { onAction("identity/$it") })
+        assistantsContent(state, viewModel::onAction, onDelete = { deleteTarget = it }, openRoute = onAction)
     }
     deleteTarget?.let { assistant ->
         DeleteAssistantDialog(
@@ -106,12 +106,12 @@ private fun LazyGridScope.assistantsContent(
     state: AssistantsUiState,
     onAction: (AssistantsAction) -> Unit,
     onDelete: (Assistant) -> Unit,
-    onIdentity: (String) -> Unit,
+    openRoute: (String) -> Unit,
 ) {
     item(span = { GridItemSpan(maxLineSpan) }) { AssistantsHeader(state, onAction) }
     state.draft?.let { draft -> item(span = { GridItemSpan(maxLineSpan) }) { AssistantEditor(draft, state, onAction) } }
     state.selected?.let { assistant ->
-        item(span = { GridItemSpan(maxLineSpan) }) { AssistantDetail(assistant, onAction, onIdentity, onDelete = { onDelete(assistant) }) }
+        item(span = { GridItemSpan(maxLineSpan) }) { AssistantDetail(assistant, onAction, openRoute, onDelete = { onDelete(assistant) }) }
     }
     if (state.draft == null && state.selected == null) {
         assistantResults(state, onAction)
@@ -164,7 +164,7 @@ private fun AssistantRow(
 private fun AssistantDetail(
     assistant: Assistant,
     onAction: (AssistantsAction) -> Unit,
-    onIdentity: (String) -> Unit,
+    openRoute: (String) -> Unit,
     onDelete: () -> Unit,
 ) {
     GaiaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -193,7 +193,8 @@ private fun AssistantDetail(
                 Button(
                     onClick = { onAction(AssistantsAction.StartChat(assistant.id)) },
                 ) { Text(stringResource(R.string.gaia_assistants_start_chat)) }
-                TextButton(onClick = { onIdentity(assistant.id) }) { Text("View identity") }
+                TextButton(onClick = { openRoute("identity/${assistant.id}") }) { Text("View identity") }
+                TextButton(onClick = { openRoute("insights-assistant/${assistant.id}") }) { Text("Insights") }
                 GaiaIconButton(stringResource(R.string.gaia_assistants_delete_assistant), Icons.Outlined.DeleteOutline, onDelete)
             }
         }

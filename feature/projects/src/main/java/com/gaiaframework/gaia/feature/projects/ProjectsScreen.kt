@@ -163,6 +163,7 @@ private fun ProjectActions.Toolbar() {
                 Text("All projects")
             }
             SectionAction(project)
+            TextButton(onClick = { openRoute("insights-project/${project.id}") }, enabled = !state.busy) { Text("Insights") }
             TextButton(
                 onClick = { model.choices(false) { openDialog("edit") } },
                 enabled = !state.busy,

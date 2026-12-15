@@ -47,7 +47,10 @@ internal class UserEventProtocol(
         }
     }
 
-    fun subscribe(cursor: UserEventCursor): String =
+    fun subscribe(
+        cursor: UserEventCursor,
+        insight: Long = 0L,
+    ): String =
         JsonObject(
             mapOf(
                 "type" to JsonPrimitive("user_events.subscribe"),
@@ -61,6 +64,7 @@ internal class UserEventProtocol(
                                         // An explicit null rejects the whole subscription on a fresh install.
                                         "conversation" to JsonPrimitive(cursor.conversation ?: 0L),
                                         "notification" to JsonPrimitive(cursor.notification ?: 0L),
+                                        "insight" to JsonPrimitive(insight),
                                     ),
                                 ),
                         ),

@@ -185,3 +185,12 @@ and personalization start off. The settings preview plays locally.
   assets and receives validated pose labels, phases and audio levels. It never
   receives credentials, captions, tool arguments or messages. If a direction
   request fails, the existing voice and chat operations continue independently.
+
+
+### Companion reaction timing
+
+A partial caller caption waits for a final revision or the start of a reply.
+A reply allows 250 ms for corrections. Final captions settle for 350 ms.
+The app waits for a rendered frame before requesting a reaction and skips
+startup captions older than 2.4 seconds. A transient renderer failure gets one
+retry. Quiet gaps during speech let the AI-selected sequence finish.

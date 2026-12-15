@@ -30,6 +30,7 @@ dependencies {
     ksp(libs.hilt.compiler)
     testImplementation(libs.junit)
     testImplementation(project(":core:testing"))
+    testImplementation(project(":core:realtime"))
     testImplementation(libs.mockk)
     testImplementation(platform(libs.okhttp.bom))
     testImplementation(libs.okhttp.mockwebserver)

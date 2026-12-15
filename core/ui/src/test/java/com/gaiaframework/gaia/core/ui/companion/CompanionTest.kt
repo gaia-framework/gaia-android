@@ -42,6 +42,46 @@ class CompanionTest {
     private val event = MotionEvent("turn", "run", "chat")
 
     @Test
+    fun partialWaitsForReplyAndUsesLateFinal() =
+        runBlocking {
+            var line = VoiceCaption("new", "", "user", "part", 1, 3, 1, partial = true)
+            val session = VoiceSessionState(captions = listOf(line))
+            assertTrue(session.awaitingFinal(line))
+            val reply = line.copy(id = "reply", speaker = "assistant", index = 4)
+            assertFalse(session.copy(captions = listOf(line, reply)).awaitingFinal(line))
+            launch {
+                delay(30)
+                line = line.copy(text = "final", revision = 2, partial = false)
+            }
+            director.perform("call", { listOf(line) }, null, prefs) {}
+            val request = service.requests.single()
+            val lineSent = request.getValue("lines").jsonArray.single()
+            val text = lineSent.jsonObject.getValue("text")
+            assertEquals("final", text.jsonPrimitive.content)
+        }
+
+    @Test
+    fun retryOnceForTransientFailureOnly() {
+        assertEquals(1, nextAttempt(0, true))
+        assertEquals(2, nextAttempt(1, true))
+        assertEquals(2, nextAttempt(0, false))
+    }
+
+    @Test
+    fun startupAndQuietGapsRespectTurnBoundaries() {
+        val window = VoiceActivation()
+        val line = VoiceCaption("a", "", "user", "question", 1, 0, 1)
+        assertTrue(window.fresh(line, 10, false))
+        assertFalse(window.fresh(line, 2410, false))
+        assertFalse(window.fresh(line, 2500, true))
+        assertFalse(window.fresh(line.copy(revision = 2), 2510, false))
+        val reply = line.copy(id = "b", speaker = "assistant")
+        val state = VoiceSessionState(connection = VoiceConnectionState.ACTIVE, captions = listOf(line, reply))
+        assertEquals("idle", state.livePose(false).phase)
+        assertEquals("attend", state.copy(captions = listOf(reply, line)).livePose(false).phase)
+    }
+
+    @Test
     fun sameTurnRevisionsSettleBeforeOneDecision() =
         runBlocking {
             val first = VoiceCaption("turn", "", "user", "It failed", 1, 0, 1)

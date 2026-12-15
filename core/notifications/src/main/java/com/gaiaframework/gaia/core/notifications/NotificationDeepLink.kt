@@ -2,6 +2,23 @@ package com.gaiaframework.gaia.core.notifications
 
 import android.net.Uri
 
+private fun Uri.effectivePort() = if (port < 0) 443 else port
+
+// Match the native route normalizer before validating the raw authority and encoded path.
+internal fun String?.isInsightRoutePrefix(): Boolean =
+    when (this?.trim()?.trimStart('/')?.substringBefore('/')) {
+        "insights", "insights-project", "insights-assistant" -> true
+        else -> false
+    }
+
+private fun Uri.canonicalPath(): Boolean {
+    val rawPath = encodedPath ?: return false
+    return fragment == null && !rawPath.endsWith('/') && !rawPath.contains("//")
+}
+
+private fun Uri.matchesOrigin(trusted: Uri): Boolean =
+    trusted.scheme == "https" && host == trusted.host && effectivePort() == trusted.effectivePort()
+
 object NotificationDeepLink {
     fun resolve(
         rawUrl: String?,
@@ -13,7 +30,39 @@ object NotificationDeepLink {
                 // Android Uri can mistake a colon in a relative query value for a scheme separator.
                 Uri.parse(if (url.startsWith("/watchers?")) "$APP_SCHEME:/$url" else url)
             }
-        return parsed?.let { workflowExecutionId(it, webOrigin) }?.let {
+        if (parsed != null && isInsightLink(parsed)) return resolveInsight(parsed, notificationId, webOrigin)
+        return resolveLegacy(parsed, notificationId, webOrigin)
+    }
+
+    private fun resolveInsight(
+        parsed: Uri,
+        notificationId: String,
+        webOrigin: String?,
+    ): Uri {
+        if (isInsightInbox(parsed, webOrigin)) {
+            return Uri
+                .Builder()
+                .scheme(APP_SCHEME)
+                .authority("insights")
+                .appendQueryParameter(NOTIFICATION_ID, notificationId)
+                .build()
+        }
+        val id = insightId(parsed, webOrigin) ?: return resolveNotification(null, notificationId)
+        return Uri
+            .Builder()
+            .scheme(APP_SCHEME)
+            .authority("insights")
+            .appendPath(id)
+            .appendQueryParameter(NOTIFICATION_ID, notificationId)
+            .build()
+    }
+
+    private fun resolveLegacy(
+        parsed: Uri?,
+        notificationId: String,
+        webOrigin: String?,
+    ): Uri =
+        parsed?.let { workflowExecutionId(it, webOrigin) }?.let {
             Uri
                 .Builder()
                 .scheme(APP_SCHEME)
@@ -22,7 +71,6 @@ object NotificationDeepLink {
                 .appendQueryParameter(NOTIFICATION_ID, notificationId)
                 .build()
         } ?: resolveNotification(parsed?.takeUnless(::isWorkflowLink), notificationId)
-    }
 
     private fun resolveNotification(
         parsed: Uri?,
@@ -66,6 +114,7 @@ object NotificationDeepLink {
             ?.trim()
             ?.takeIf(String::isNotEmpty)
             ?.let(Uri::parse)
+            ?.takeUnless(::isInsightLink)
             ?.takeUnless(::isWorkflowLink)
             ?.conversationId()
 
@@ -83,6 +132,42 @@ object NotificationDeepLink {
         if (scheme == "https" && host !in TRUSTED_HTTPS_HOSTS) return null
         val index = pathSegments.indexOf(CONVERSATIONS_SEGMENT)
         return if (index >= 0) pathSegments.getOrNull(index + 1)?.safeIdentifier() else null
+    }
+
+    fun isInsightLink(uri: Uri): Boolean =
+        uri.isHierarchical &&
+            (uri.host.isInsightRoutePrefix() || uri.pathSegments.firstOrNull(String::isNotBlank).isInsightRoutePrefix())
+
+    fun isInsightInbox(
+        uri: Uri,
+        webOrigin: String?,
+    ): Boolean {
+        if (!uri.isHierarchical || uri.fragment != null) return false
+        return if (uri.scheme == APP_SCHEME) {
+            uri.encodedAuthority == "insights" && uri.encodedPath.isNullOrEmpty()
+        } else {
+            uri.encodedPath == "/insights" && uri.trustedInsightOrigin(webOrigin)
+        }
+    }
+
+    private fun Uri.trustedInsightOrigin(webOrigin: String?): Boolean {
+        if (scheme == null || webOrigin.isNullOrBlank()) return trustedWorkflowOrigin(webOrigin)
+        return scheme == "https" && userInfo == null && matchesOrigin(Uri.parse(webOrigin))
+    }
+
+    fun insightId(
+        uri: Uri,
+        webOrigin: String? = null,
+    ): String? {
+        if (!uri.canonicalPath()) return null
+        val path = uri.encodedPath ?: return null
+        val id =
+            when {
+                uri.scheme == APP_SCHEME && uri.encodedAuthority == "insights" -> path.removePrefix("/")
+                path.startsWith("/insights/") && uri.trustedInsightOrigin(webOrigin) -> path.removePrefix("/insights/")
+                else -> null
+            }
+        return id?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,160}")) }
     }
 
     fun isWorkflowLink(uri: Uri): Boolean =
@@ -105,21 +190,11 @@ object NotificationDeepLink {
         return candidate?.safeIdentifier()?.takeUnless { it == "." || it == ".." }
     }
 
-    private fun Uri.canonicalPath(): Boolean {
-        val rawPath = encodedPath ?: return false
-        return fragment == null && !rawPath.endsWith('/') && !rawPath.contains("//")
-    }
-
     private fun Uri.trustedWorkflowOrigin(webOrigin: String?): Boolean {
         if (scheme == null) return authority == null
         if (scheme != "https" || userInfo != null) return false
         return host in TRUSTED_HTTPS_HOSTS && effectivePort() == 443 || webOrigin?.let(Uri::parse)?.let { matchesOrigin(it) } == true
     }
-
-    private fun Uri.matchesOrigin(trusted: Uri): Boolean =
-        trusted.scheme == "https" && host == trusted.host && effectivePort() == trusted.effectivePort()
-
-    private fun Uri.effectivePort() = if (port < 0) 443 else port
 
     private fun Uri.Builder.copyQueryParameter(
         source: Uri,

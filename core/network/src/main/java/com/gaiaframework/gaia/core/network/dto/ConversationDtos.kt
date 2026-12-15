@@ -34,10 +34,12 @@ data class CreateConversationDto(
     val title: String,
     val model: String,
     val instructions: String? = null,
-    val assistantId: String? = null,
+    // Omitted uses the project default. JsonNull explicitly requests no assistant.
+    val assistantId: JsonElement? = null,
     val settings: JsonObject? = null,
     val delegation: DelegationDto? = null,
     val fresh: Boolean? = null,
+    val projectId: String? = null,
 )
 
 @Serializable
