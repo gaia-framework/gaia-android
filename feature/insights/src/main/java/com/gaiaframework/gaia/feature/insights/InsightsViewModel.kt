@@ -153,6 +153,7 @@ class InsightsViewModel
         private suspend fun review(action: InsightsAction) {
             if (current.reviewPage != null && !current.settingsOpen) {
                 current = repository.updateVisit(current, action)
+                if (action.changesZone) load()
                 return
             }
             if (!current.settingsOpen) return

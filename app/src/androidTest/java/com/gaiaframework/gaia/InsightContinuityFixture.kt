@@ -16,6 +16,8 @@ internal class InsightContinuityFixture : Dispatcher() {
     var question = false
     var restore = false
     var effect: String? = null
+    var horizon = false
+    var timeZone: String? = null
     private val state =
         JSONObject(
             """
@@ -41,6 +43,34 @@ internal class InsightContinuityFixture : Dispatcher() {
                         "relationship":"suggested"}]}]
             """.trimIndent()
         state.put("situations", JSONArray(page))
+        if (horizon) includeHorizon()
+    }
+
+    private fun includeHorizon() {
+        base.voice.set(true)
+        timeZone?.let { state.put("timeZone", it) }
+        state.put("spokenBriefings", false).put("briefingLength", "brief")
+        val days = JSONArray()
+        for (day in 1..5) days.put(JSONObject("""{"day":$day,"start":"09:00","end":"17:00"}"""))
+        state.put("workSchedule", days)
+        state.put(
+            "evaluation",
+            JSONObject(
+                """{"days":30,"helpful":4,"rated":6,"previousHelpful":3,"previousRated":5,"missed":1,"inaccurate":0,
+                   "mistimed":1,"dismissed":3,"summary":"Two updates needed attention.","advice":"Review timing."}""",
+            ),
+        )
+        val situation = state.getJSONArray("situations").getJSONObject(0)
+        situation.getJSONArray("links").getJSONObject(0).put("relationship", "verified")
+        situation.put(
+            "outlook",
+            JSONObject(
+                """{"status":"at_risk","summary":"Estimated latest start · Dec 16, 12:00 PM UTC.","facts":["Approval pending."],
+                   "risks":["Testing could run late."],"next":"Request a review.","targetAt":"2026-12-18T17:00:00Z",
+                   "startBy":"2026-12-16T12:00:00Z","evidenceIds":["i1"],"milestones":[{"label":"Test app",
+                   "minutes":240,"startAt":"2026-12-16T12:00:00Z","finishAt":"2026-12-16T16:00:00Z"}]}""",
+            ),
+        )
     }
 
     @Synchronized
@@ -74,14 +104,15 @@ internal class InsightContinuityFixture : Dispatcher() {
             "status" -> if (!legacy) json.put("continuityEnabled", true)
             "preferences" ->
                 json
+                    .put("timeZone", state.optString("timeZone", "UTC"))
                     .put("personalize", allowed)
                     .put("investigate", allowed)
                     .put("reflectOnFeedback", allowed)
                     .put("sources", JSONArray("""["memory","identity","learned"]"""))
             "i1" -> json.put("investigation", "The final check passed.")
         }
-        if (suggest && path == "status") json.put("reliabilityEnabled", true)
-        if (suggest && path == "preferences") {
+        if ((suggest || horizon) && path == "status") json.put("reliabilityEnabled", true)
+        if ((suggest || horizon) && path == "preferences") {
             val reliability =
                 JSONObject(
                     """

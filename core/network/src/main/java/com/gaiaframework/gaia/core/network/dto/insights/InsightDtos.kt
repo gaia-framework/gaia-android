@@ -169,11 +169,17 @@ data class ExecuteRequestDto(
 data class VoiceRequestDto(
     val conversationId: String,
     val sessionId: String,
+    val briefing: Boolean? = null,
+    val offerId: String? = null,
+    val answer: String? = null,
 )
 
 @Serializable
 data class VoiceOfferDto(
     val announcement: String? = null,
+    val offerId: String? = null,
+    val count: Int? = null,
+    val briefing: String? = null,
 )
 
 @Serializable

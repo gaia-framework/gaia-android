@@ -34,7 +34,7 @@ import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.domain.notifications.PushRegistrationStatus
 import com.gaiaframework.gaia.core.model.insights.InsightPreferences
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
-import java.time.ZoneId
+import com.gaiaframework.gaia.core.model.insights.InsightTimeZones
 
 private val categories =
     listOf(
@@ -280,6 +280,13 @@ private fun InvestigationControls(
     }
 }
 
+private fun InsightSettings.voiceHint() =
+    when {
+        !voiceAvailable -> "Voice offers are paused."
+        preferences.voice && status.continuityEnabled -> "See Goals & learning → Learning & feedback for spoken briefing options."
+        else -> "Offer to review an update during a quiet moment in a supported call."
+    }
+
 @Composable
 private fun DeliveryPanel(
     settings: InsightSettings,
@@ -317,8 +324,7 @@ private fun DeliveryPanel(
     Toggle("Push notifications", prefs.push, allowed(available, prefs.push), message) {
         save(prefs.copy(push = it))
     }
-    val voice = if (speak) "Offer to review an update during a quiet moment in a supported call." else "Voice offers are paused."
-    Toggle("Voice offers", prefs.voice, allowed(speak, prefs.voice), voice) {
+    Toggle("Voice offers", prefs.voice, allowed(speak, prefs.voice), settings.voiceHint()) {
         save(prefs.copy(voice = it))
     }
     TextButton({ navigate("notifications", null) }) { Text("Manage notifications") }
@@ -360,7 +366,7 @@ private fun SchedulePanel(
     var briefing by remember(prefs.briefingTime) { mutableStateOf(prefs.briefingTime.orEmpty()) }
     var limit by remember(prefs.dailyLimit, ceiling) { mutableStateOf(prefs.dailyLimit.coerceIn(0, ceiling).toString()) }
     val validTime = validTimes(from, to, briefing)
-    val validZone = remember(zone) { zone in ZoneId.getAvailableZoneIds() || zone == "UTC" }
+    val validZone = InsightTimeZones.resolve(zone) != null
     val updated =
         prefs.copy(
             timeZone = zone,
@@ -372,26 +378,16 @@ private fun SchedulePanel(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Quiet hours and briefing")
         Text("Quiet hours and the daily limit affect alerts. You can still review your inbox.")
-        ScheduleField("Time zone", zone, validZone) { zone = it }
-        TextButton({ zone = ZoneId.systemDefault().id }) { Text("Use device time zone") }
+        InsightZonePicker(zone, enabled) { zone = it }
         ScheduleField("Quiet from (HH:mm)", from, localTime.matches(from)) { from = it }
         ScheduleField("Quiet until (HH:mm)", to, localTime.matches(to)) { to = it }
         ScheduleField("Briefing time (HH:mm)", briefing, briefing.isEmpty() || localTime.matches(briefing)) { briefing = it }
         ScheduleField("Daily interruption limit (0–$ceiling)", limit, updated.dailyLimit in 0..ceiling) { limit = it }
         Text("Zero turns off alerts. Your inbox stays available unless you use preview mode.", style = MaterialTheme.typography.bodySmall)
-        ScheduleErrors(validTime, validZone)
+        if (!validTime) Text("Use a 24-hour time such as 22:00. Leave the briefing blank to turn it off.")
         val valid = validTime && validZone && updated.dailyLimit in 0..ceiling
         Button({ save(updated) }, enabled = enabled && valid && updated != prefs) { Text("Save schedule") }
     }
-}
-
-@Composable
-private fun ScheduleErrors(
-    validTime: Boolean,
-    validZone: Boolean,
-) {
-    if (!validTime) Text("Use a 24-hour time such as 22:00. Leave the briefing blank to turn it off.")
-    if (!validZone) Text("Use a time zone such as America/New_York or select your device time zone.")
 }
 
 @Composable

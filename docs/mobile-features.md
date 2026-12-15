@@ -45,6 +45,13 @@ selected. Add up to 12 goals with 1–10 milestones each. Check off manual
 steps, pause a goal, or complete it when the work is done. Pausing Insights
 keeps your goals. Turning off Insights deletes them.
 
+When you add or edit a goal, **Set a target** chooses a date and time in
+your Insights time zone. The initial suggestion is one week away at 5 PM.
+Enter 1–4,800 minutes for each milestone you can estimate. Leave other
+estimates empty. List the milestones in the order you expect to do them.
+Removing the target allows GAIA to use the earliest linked, confirmed
+commitment deadline when available.
+
 Open **Goals & learning → Situations** on a supporting server to review an
 ongoing goal, its current plan, investigation and history. A possible link
 is a suggestion. Open **Review insight** to inspect the original before
@@ -53,6 +60,40 @@ situation until you change your mind. **Manage links** lists other
 available insights and lets you restore excluded ones. Restoring lets GAIA
 consider the relationship again. Each choice applies to the current
 destination and uses the latest revision.
+
+Turn on **Flag schedule conflicts** in **Planning and dependencies** to see
+a forecast for up to six weeks. **Estimated schedule** works backward from
+the target using your working hours in the Insights time zone.
+Open **Goals & learning → Goals → Edit working hours** to select workdays
+and set each day's start and end. An earlier end falls on the next day.
+Shifts can touch but cannot overlap, including Sunday into Monday.
+Use **Copy Monday to selected days** to repeat the first selected day's
+hours without enabling any days off. The button follows your first workday.
+Choose **Save hours** to update all goals. Reset restores Monday through
+Friday, 09:00–17:00, after you save. Older servers may omit these controls.
+
+**Time zone** starts at UTC for a new account. In **Edit working hours**,
+search for a city or region, or choose **Use device time zone**. Compare
+the preview with the device clock before choosing **Save hours**. You can
+change the zone and hours together. Changing hours alone leaves the zone
+unchanged. You can also open the **Insight settings** gear, choose
+**Schedule** under **Jump to**, then select a **Time zone** under
+**Quiet hours and briefing** and choose **Save schedule**.
+
+The saved zone applies across devices to all goals, quiet hours and
+scheduled briefings. **Use device time zone** copies the current zone
+once. Travel does not automatically update it. Choose a named zone such
+as `America/New_York` or UTC, since a numeric offset cannot capture
+seasonal changes. If Android does not recognize a saved zone, the forecast
+keeps its original workday label and displays milestone times in UTC.
+Choose a supported zone to edit targets. Goal target entry uses the
+Insights zone and also shows the equivalent device time when different.
+
+Changing hours, a target or a milestone refreshes the plan. Review
+**Evidence and risks** to see what GAIA observed, which sources it used
+and what could delay the work. Meetings and other work outside GAIA’s
+allowed sources can change the estimate. A forecast never changes a
+deadline or schedules time on your calendar.
 
 Use exact tracking lines for steps GAIA verifies. Examples include
 `pr owner/repo#123`, `release owner/repo v1.2.3`, `npm @scope/pkg@1.2.3`
@@ -70,6 +111,10 @@ Under **Learning & feedback**, each switch applies across your account.
   expiry dates and reset one or all saved signals in the current destination.
 - **Smart catch-up** groups related updates in Goals and Briefing. Open a
   related insight to review its evidence.
+- **Spoken briefings** lets GAIA ask before reading eligible Personal
+  updates in a supported live call. First allow **Voice offers** in
+  delivery settings. Choose **Brief** for short summaries or **Detailed**
+  for more context. Fresh calls are excluded.
 - **Background investigations** reads allowed evidence and GitHub check
   results. Review findings near the evidence in an insight. This option
   requires **Allow investigations** and makes no changes to connected services.
@@ -154,6 +199,12 @@ means Android received the update. Reading an insight does not acknowledge
 an alert. **Acknowledge** stops further repeats for that alert without
 resolving the insight. **Give feedback** lets you change or clear your
 assessment. Channel preferences do not grant delivery permissions.
+
+With feedback learning enabled, open **Goals & learning → Learning &
+feedback** to compare helpful reports in two recent periods for this
+destination. The review separates incorrect, mistimed and reported
+missed updates from dismissals. An unrated update says nothing about its
+accuracy. Sparse feedback may be insufficient to establish a trend.
 
 In-app alerts or push can put eligible updates under the notification bell.
 Scheduled briefings group eligible updates. Voice offers ask whether you
@@ -241,10 +292,15 @@ to turn off Insights for your account. A background
 push is only a signal to recheck server state. Without access, a matching
 unread notification and a current target, Android stays quiet. During
 a foreground managed live call, a supported device may speak a generic
-invitation using local text-to-speech after an idle assistant turn. No
-evidence or conversation content is sent to text-to-speech. Muting,
-recording, switching apps or speaking suppresses the offer. Unsupported
-calls and older servers leave delivery to the inbox.
+invitation using local text-to-speech after an idle assistant turn.
+With spoken briefings allowed, wait for that invitation to finish. Tap
+**Read aloud** or **Not now**. You can also say “Read my briefing.”
+Android waits for a complete caller turn followed by an assistant turn
+and two seconds of silence. A partial “yes” is insufficient. The invitation
+expires after a minute. The server rechecks the call, access and selected
+updates before sending a summary for local playback. Muting, recording,
+switching apps or speaking can interrupt playback. Without an offline
+speech engine, the inbox remains available.
 
 ## Set chat defaults
 

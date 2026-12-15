@@ -79,6 +79,26 @@ as the learning test below with `-e gaiaInsightSituationApi` instead of
 `-e gaiaInsightLearningApi`. The test changes that link and restores it.
 Discard the owner after testing as its history will include the changes.
 
+For `InsightSituationTest#localOwnerReplansAndReviewsFeedback`, use
+`-e gaiaHorizonApi` with the same private session setup. The disposable
+account needs one active Personal goal with two pending manual milestones,
+a target within six weeks, one confirmed commitment link, planning,
+voice offers, outcome learning and the default Monday to Friday schedule in UTC.
+The test removes Monday, changes Tuesday's start, copies it to selected
+days and changes the zone to Asia/Tokyo on supported servers. It checks
+that the saved schedule and account zone survive a refresh, restores
+the original settings, marks and reopens a milestone,
+checks that the schedule changes, follows evidence, rates and clears
+feedback and changes and restores the spoken briefing setting.
+
+`InsightBriefingTest` uses a loopback server and a synthetic active call.
+It verifies that only the generic invitation plays before explicit consent,
+including a final caller caption arriving after the assistant starts responding.
+Pass `-e gaiaLocalSpeech true` on an emulator with an offline speech engine
+to require Android playback callbacks for both the prompt and reply.
+The JVM `BriefingConsentTest` uses virtual time to cover expiry, changed
+captions, overlapping audio, decline and spoken acceptance.
+
 Run `InsightReliabilityTest`, `InsightContinuityTest` and `InsightPushDeliveryTest`
 on disposable emulators. These exercise priority edits, consent gates,
 deadline protection, feedback, acknowledgment and current versus stale

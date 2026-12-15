@@ -44,8 +44,8 @@ internal suspend fun InsightRepository.changeDelivery(
             preview = null,
             notice = action.response.confirmation(),
         )
-    // The checkpoint belongs to the exact revisions shown, so replace the entire snapshot together.
-    return if (state.reviewPage == InsightReviewPage.Updates) refreshVisit(next) else next
+    // Refresh the visit checkpoint or goal feedback counts in the same destination.
+    return refreshReview(next)
 }
 
 private fun InsightDelivery.supports(

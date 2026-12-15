@@ -43,10 +43,12 @@ internal fun LazyListScope.learningControls(
             SuggestedChange(suggestion, !state.busy, dispatch, save)
         }
     }
+    feedbackReview(state, current)
     item {
         SectionTitle("Across your account")
         Text("Each switch saves immediately. Source access stays the same.")
         LearningSwitches(prefs, current, !state.busy, save)
+        SpokenBriefingSettings(current, state, save)
         TextButton({ dispatch(InsightsAction.Settings) }, enabled = !state.busy) { Text("Manage Insights permissions") }
     }
     item {
@@ -75,6 +77,14 @@ internal fun LazyListScope.learningControls(
     items(current.reflections) { text ->
         GaiaCard(modifier = Modifier.fillMaxWidth()) { Text(text, Modifier.padding(16.dp)) }
     }
+}
+
+private fun LazyListScope.feedbackReview(
+    state: InsightsUiState,
+    current: InsightContinuity,
+) {
+    val evaluation = current.evaluation ?: return
+    if (state.canLearnOutcomes) item { FeedbackReview(evaluation, state.scopeName) }
 }
 
 @Composable

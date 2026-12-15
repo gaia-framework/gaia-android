@@ -16,6 +16,18 @@ data class InsightContinuityDto(
     val suggestions: List<InsightSuggestionDto> = emptyList(),
     val situations: List<InsightSituationDto>? = null,
     val investigationLimit: Int? = null,
+    val spokenBriefings: Boolean? = null,
+    val briefingLength: String? = null,
+    val evaluation: InsightEvaluationDto? = null,
+    val workSchedule: List<WorkHoursDto>? = null,
+    val timeZone: String? = null,
+)
+
+@Serializable
+data class WorkHoursDto(
+    val day: Int = 0,
+    val start: String = "",
+    val end: String = "",
 )
 
 @Serializable
@@ -35,6 +47,7 @@ data class InsightGoalDto(
     val state: String,
     val steps: List<GoalStepDto>,
     val matches: List<String>,
+    val targetAt: String? = null,
 )
 
 @Serializable
@@ -42,6 +55,7 @@ data class GoalStepDto(
     val label: String,
     val done: Boolean,
     val detail: String = "",
+    val minutes: Int? = null,
 )
 
 @Serializable

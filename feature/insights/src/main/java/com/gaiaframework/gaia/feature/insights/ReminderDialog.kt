@@ -126,7 +126,7 @@ private fun ReminderChoices(
                 }
             }
         }
-        if (selected == ReminderTiming.Custom) CustomReminder(options.custom, change)
+        if (selected == ReminderTiming.Custom) DateTimeFields(options.custom, change)
         if (options.request(selected) == null) {
             Text(
                 "Choose a future time within 365 days, no later than the deadline. Avoid hours skipped or repeated by a clock change.",
@@ -148,7 +148,7 @@ private fun reminderCaption(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CustomReminder(
+internal fun DateTimeFields(
     value: LocalDateTime,
     change: (LocalDateTime) -> Unit,
 ) {

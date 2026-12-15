@@ -16,6 +16,7 @@ import com.gaiaframework.gaia.core.model.insights.InsightResponse
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
 import com.gaiaframework.gaia.core.model.insights.InsightStatus
+import com.gaiaframework.gaia.core.model.insights.InsightVoiceOffer
 import com.gaiaframework.gaia.core.network.InsightApi
 import com.gaiaframework.gaia.core.network.dto.insights.ExecuteRequestDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightFeedbackDto
@@ -143,8 +144,26 @@ class NetworkInsightRepository
         override suspend fun offer(
             conversationId: String,
             sessionId: String,
+            allowBriefing: Boolean,
         ) = request {
-            api.offer(VoiceRequestDto(conversationId, sessionId)).announcement
+            val input = VoiceRequestDto(conversationId, sessionId, briefing = true.takeIf { allowBriefing })
+            try {
+                api.offer(input).toOffer(allowBriefing)
+            } catch (failure: HttpException) {
+                // A legacy server strictly rejects the extra request field before making an offer.
+                if (!allowBriefing || failure.code() != 400) throw failure
+                api.offer(input.copy(briefing = null)).toOffer(allowBriefing = false)
+            }
+        }
+
+        override suspend fun answerOffer(
+            conversationId: String,
+            sessionId: String,
+            offer: InsightVoiceOffer.Briefing,
+            accept: Boolean,
+        ) = request {
+            val answer = if (accept) "accept" else "decline"
+            api.offer(VoiceRequestDto(conversationId, sessionId, offerId = offer.id, answer = answer)).audioText(accept)
         }
     }
 

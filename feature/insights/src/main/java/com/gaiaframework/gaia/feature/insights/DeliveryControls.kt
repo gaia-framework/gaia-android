@@ -9,12 +9,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.insights.InsightPreferences
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
+import com.gaiaframework.gaia.core.model.insights.InsightTimeZones
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-internal fun InsightPreferences.insightZone() = runCatching { ZoneId.of(timeZone) }.getOrNull()
+internal fun InsightPreferences.insightZone() = InsightTimeZones.resolve(timeZone)
 
 internal fun Instant.inZone(zone: ZoneId): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withZone(zone).format(this)

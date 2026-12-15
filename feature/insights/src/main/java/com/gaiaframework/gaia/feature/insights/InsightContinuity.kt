@@ -10,6 +10,9 @@ import com.gaiaframework.gaia.core.model.insights.InsightGroup
 import com.gaiaframework.gaia.core.model.insights.InsightPreferences
 import com.gaiaframework.gaia.core.model.insights.LinkDecision
 
+internal val InsightsAction.changesZone: Boolean
+    get() = this is InsightsAction.ChangeContinuity && change is ContinuityChange.Settings && change.timeZone != null
+
 internal fun InsightsUiState.canShow(page: InsightReviewPage) =
     when (page) {
         InsightReviewPage.Goals -> collecting && settings?.status?.continuityEnabled == true
