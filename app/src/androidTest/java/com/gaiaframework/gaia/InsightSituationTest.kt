@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -29,7 +28,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.platform.app.InstrumentationRegistry
@@ -220,14 +218,13 @@ class InsightSituationTest {
     }
 
     private fun chooseInPicker(choice: SemanticsMatcher) {
-        // LatinIME can move the dialog between pointer down and up on API 26.
-        // Invoke the visible control's accessibility action once the keyboard closes.
+        // Keep the keyboard from moving the touch target while the tap is in flight.
         closeSoftKeyboard()
         compose
             .onNode(choice and hasAnyAncestor(isDialog()))
             .assertIsDisplayed()
             .assertIsEnabled()
-            .performSemanticsAction(SemanticsActions.OnClick)
+            .performClick()
     }
 
     private fun assertDraftValue(value: SemanticsMatcher) {

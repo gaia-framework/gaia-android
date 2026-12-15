@@ -56,25 +56,18 @@ internal fun List<WorkHours>.summary(): String =
 @Composable
 internal fun WorkScheduleSettings(
     state: InsightsUiState,
-    save: (ContinuityChange) -> Unit,
+    edit: () -> Unit,
 ) {
     val current = state.continuity ?: return
     val hours = current.workSchedule ?: return
     val zone = state.zoneName
-    var editing by remember(state.scope, current.revision, zone) { mutableStateOf(false) }
     Text("Working hours · $zone", style = MaterialTheme.typography.titleSmall)
     Text(hours.summary(), style = MaterialTheme.typography.bodyMedium)
     if (InsightTimeZones.resolve(zone) == null) {
         val location = if (current.timeZone != null) "Edit working hours" else "Insight settings → Schedule"
         Text("Choose a supported zone or UTC in $location.", color = MaterialTheme.colorScheme.error)
     }
-    TextButton({ editing = true }, enabled = !state.busy) { Text("Edit working hours") }
-    if (editing) {
-        HoursEditor(WorkingPlan(hours, zone, current.timeZone != null), !state.busy, { editing = false }) {
-            editing = false
-            save(it)
-        }
-    }
+    TextButton(edit, enabled = !state.busy) { Text("Edit working hours") }
 }
 
 private data class WorkingPlan(
@@ -95,12 +88,14 @@ private data class WorkingPlan(
 }
 
 @Composable
-private fun HoursEditor(
-    initial: WorkingPlan,
-    enabled: Boolean,
+internal fun HoursEditor(
+    state: InsightsUiState,
     close: () -> Unit,
     save: (ContinuityChange.Settings) -> Unit,
 ) {
+    val current = state.continuity ?: return
+    val initial = WorkingPlan(current.workSchedule ?: return, state.zoneName, current.timeZone != null)
+    val enabled = !state.busy
     var zone by remember { mutableStateOf(initial.zone) }
     var days by remember { mutableStateOf(initial.hours.associateBy { it.day }) }
     var selected by remember { mutableStateOf(days.keys) }

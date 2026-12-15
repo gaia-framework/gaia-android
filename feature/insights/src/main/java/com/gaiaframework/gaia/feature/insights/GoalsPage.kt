@@ -37,6 +37,9 @@ import com.gaiaframework.gaia.core.model.insights.InsightGoal
 import com.gaiaframework.gaia.core.model.insights.InsightGroup
 import com.gaiaframework.gaia.core.model.insights.InsightTimeZones
 
+private fun goalSections(hasSituations: Boolean) =
+    if (hasSituations) GoalsSection.entries else GoalsSection.entries - GoalsSection.Situations
+
 @Composable
 internal fun GoalsPage(
     state: InsightsUiState,
@@ -46,9 +49,11 @@ internal fun GoalsPage(
     select: (GoalsSection) -> Unit,
 ) {
     val current = state.continuity ?: return
-    val sections = GoalsSection.entries.filter { it != GoalsSection.Situations || current.situations != null }
+    val sections = goalSections(current.situations != null)
     val section = selected.takeIf { it in sections } ?: GoalsSection.Goals
     var editor by remember(state.scope, current.revision) { mutableStateOf<ContinuityChange.SaveGoal?>(null) }
+    // The keyboard can remove the working hours row from the visible list mid-edit.
+    var editingHours by remember(state.scope, current.revision, state.zoneName) { mutableStateOf(false) }
     val save: (ContinuityChange) -> Unit = {
         dispatch(InsightsAction.ChangeContinuity(state.scope, current.revision, it))
     }
@@ -68,7 +73,13 @@ internal fun GoalsPage(
         when (section) {
             GoalsSection.Learning -> learningControls(state, current, dispatch, save)
             GoalsSection.Situations -> situationList(state, dispatch, save) { select(GoalsSection.Goals) }
-            GoalsSection.Goals -> goalList(state, dispatch, save) { editor = it }
+            GoalsSection.Goals -> goalList(state, dispatch, save, { editingHours = true }) { editor = it }
+        }
+    }
+    if (editingHours) {
+        HoursEditor(state, { editingHours = false }) {
+            editingHours = false
+            save(it)
         }
     }
     editor?.let { draft ->
@@ -83,6 +94,7 @@ private fun LazyListScope.goalList(
     state: InsightsUiState,
     dispatch: (InsightsAction) -> Unit,
     save: (ContinuityChange) -> Unit,
+    editHours: () -> Unit,
     edit: (ContinuityChange.SaveGoal) -> Unit,
 ) {
     val current = state.continuity ?: return
@@ -95,7 +107,7 @@ private fun LazyListScope.goalList(
             Text("Track milestones in this destination. Check off your own steps or let GAIA verify release progress.")
         }
     }
-    if (current.workSchedule != null) item { WorkScheduleSettings(state, save) }
+    if (current.workSchedule != null) item { WorkScheduleSettings(state, editHours) }
     item {
         Button(
             {
