@@ -17,7 +17,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -42,23 +43,25 @@ internal fun CompanionAvatar(
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val animate = !preferences.still && lifecycle.allowsMotion()
     val listener by rememberUpdatedState(onReady)
-    var failed by remember { mutableStateOf(false) }
+    var attempt by remember(animate) { mutableIntStateOf(0) }
     val supported = remember(animate) { animate && WebView.getCurrentWebViewPackage() != null }
     Box(modifier) {
-        if (supported && !failed) {
+        if (supported && attempt < 2) {
             // The bundled document owns its loading poster so it never overlaps the first frame.
             DisposableEffect(Unit) { onDispose { listener(false) } }
-            AndroidView(
-                factory = {
-                    AvatarWindow(it) { success ->
-                        failed = !success
-                        listener(success)
-                    }
-                },
-                modifier = Modifier.matchParentSize(),
-                onRelease = { it.release() },
-                update = { it.submit(performance.snapshot(preferences)) },
-            )
+            key(attempt) {
+                AndroidView(
+                    factory = {
+                        AvatarWindow(it) { success, retry ->
+                            if (!success) attempt = nextAttempt(attempt, retry)
+                            listener(success)
+                        }
+                    },
+                    modifier = Modifier.matchParentSize(),
+                    onRelease = { it.release() },
+                    update = { it.submit(performance.snapshot(preferences)) },
+                )
+            }
         } else {
             val poster =
                 remember(context) {
@@ -69,6 +72,11 @@ internal fun CompanionAvatar(
     }
 }
 
+internal fun nextAttempt(
+    attempt: Int,
+    retry: Boolean,
+) = if (retry) attempt + 1 else 2
+
 private fun Lifecycle.State.allowsMotion() = isAtLeast(Lifecycle.State.RESUMED) && ValueAnimator.areAnimatorsEnabled()
 
 private const val ORIGIN = "https://appassets.androidplatform.net/"
@@ -78,13 +86,29 @@ private const val INDEX = ORIGIN + "index.html"
 @SuppressLint("SetJavaScriptEnabled")
 private class AvatarWindow(
     context: Context,
-    private val onReady: (Boolean) -> Unit,
+    private val onReady: (Boolean, Boolean) -> Unit,
 ) : WebView(context) {
     private var released = false
     private var loaded = false
     private var crashed = false
     private var lastState = ""
-    private var attempts = 0
+    private var failed = false
+    private val started = android.os.SystemClock.elapsedRealtime()
+    private var warming = false
+    private val timeout = Runnable { fail(if (warming) "first frame timeout" else "load timeout") }
+
+    private fun fail(
+        reason: String,
+        retry: Boolean = true,
+    ) {
+        if (released || failed) return
+        failed = true
+        android.util.Log.d("GaiaCompanion", "Renderer unavailable, reason=$reason")
+        removeCallbacks(timeout)
+        removeCallbacks(probe)
+        onReady(false, retry)
+    }
+
     private val probe = Runnable { checkReady() }
 
     init {
@@ -135,10 +159,11 @@ private class AvatarWindow(
                     detail: RenderProcessGoneDetail,
                 ): Boolean {
                     crashed = true
-                    if (!released) onReady(false)
+                    fail("process gone")
                     return true
                 }
             }
+        postDelayed(timeout, 12000L)
         loadUrl(INDEX)
     }
 
@@ -149,7 +174,7 @@ private class AvatarWindow(
         }
     }
 
-    private val available get() = !released && !crashed
+    private val available get() = !released && !crashed && !failed
 
     private fun updateSnapshot() {
         if (loaded && available && lastState.isNotEmpty()) {
@@ -161,17 +186,37 @@ private class AvatarWindow(
         if (!available) return
         evaluateJavascript("window.gaiaCompanion?.status()") { value ->
             if (available) {
-                when {
-                    value == "\"ready\"" -> onReady(true)
-                    value == "\"still\"" || value == "\"failed\"" || attempts++ > 90 -> onReady(false)
+                when (value) {
+                    "\"ready\"" -> {
+                        removeCallbacks(timeout)
+                        val elapsed = android.os.SystemClock.elapsedRealtime() - started
+                        android.util.Log.d("GaiaCompanion", "First frame ready after ${elapsed}ms")
+                        onReady(true, false)
+                    }
+                    "\"still\"" -> fail("still", retry = false)
+                    "\"failed\"" -> fail("startup failed")
+                    "\"loading\"" -> waitForFrame()
                     else -> postDelayed(probe, 160L)
                 }
             }
         }
     }
 
+    // The document is responsive. Software WebGL may still be compiling shaders.
+    // Allow that step its own bounded deadline once, never reset it on each poll.
+    private fun waitForFrame() {
+        if (!warming) {
+            warming = true
+            removeCallbacks(timeout)
+            postDelayed(timeout, 30000L)
+            android.util.Log.d("GaiaCompanion", "Waiting for first frame")
+        }
+        postDelayed(probe, 160L)
+    }
+
     fun release() {
         released = true
+        removeCallbacks(timeout)
         removeCallbacks(probe)
         if (!crashed) evaluateJavascript("window.gaiaCompanion?.dispose()", null)
         destroy()

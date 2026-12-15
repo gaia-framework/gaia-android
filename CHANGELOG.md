@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Retry companion startup once and respect partial captions and quiet gaps so AI reactions can finish.
+
 - Open evidence by tapping an insight card. Find sources by name or type in larger lists and use the grouped settings shortcuts.
 
 - Keep delivery changes in sync in **Since my last visit**. If an insight or setting changed elsewhere, Android shows the latest version before you try the edit again.
