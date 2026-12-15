@@ -1,15 +1,18 @@
 package com.gaiaframework.gaia.feature.insights
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -26,8 +29,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -150,7 +154,18 @@ internal fun InsightCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = if (selected) colors.surfaceContainerHigh else colors.surfaceContainerLow),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val action =
+            if (selected) {
+                Modifier
+            } else {
+                Modifier.clickable(
+                    enabled = enabled,
+                    onClickLabel = "Review evidence for ${item.title}",
+                    role = Role.Button,
+                    onClick = onOpen,
+                )
+            }
+        Column(action.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             InsightStatus(item) {
                 Text(
                     listOfNotNull("New".takeUnless { item.read }, item.kind.titleCase()).joinToString(" · "),
@@ -179,15 +194,21 @@ internal fun InsightCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
-            if (selected) {
-                Text("Viewing evidence", color = colors.primary, style = MaterialTheme.typography.labelLarge)
-            } else {
-                OutlinedButton(
-                    onClick = onOpen,
-                    enabled = enabled,
-                    modifier = Modifier.semantics { contentDescription = "Review evidence for ${item.title}" },
-                ) { Text("Review evidence") }
-            }
+            EvidenceLink(selected)
         }
+    }
+}
+
+@Composable
+private fun EvidenceLink(selected: Boolean) {
+    val color = MaterialTheme.colorScheme.primary
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (selected) "Viewing evidence" else "Review evidence",
+            Modifier.weight(1f),
+            color = color,
+            style = MaterialTheme.typography.labelLarge,
+        )
+        if (!selected) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = color)
     }
 }

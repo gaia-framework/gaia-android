@@ -14,11 +14,13 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
@@ -78,6 +80,7 @@ class InsightSetupTest {
             click("Choose sources")
             compose.onNodeWithText("Sources and access").assertIsDisplayed()
             capture("sources-$theme")
+            filterSources(theme)
             click("Saved memory")
             ready(2)
             click("Continue to topics")
@@ -92,6 +95,17 @@ class InsightSetupTest {
             assertEquals(listOf("commitment"), prefs.categories)
             assertTrue(!prefs.model && !prefs.toast && !prefs.push && !prefs.voice)
         }
+    }
+
+    private fun filterSources(theme: String) {
+        val search = compose.onNodeWithText("Find a source")
+        search.performScrollTo().performTextReplacement("Unknown source")
+        compose.onNodeWithText("No matching sources.").assertExists()
+        compose.onNodeWithContentDescription("Clear search").performClick()
+        search.performTextReplacement("MEMORY")
+        compose.onNodeWithText("1 shown · 0 allowed in total").assertExists()
+        capture("filtered-$theme")
+        assertEquals(listOf(setOf("enabled")), fixture.patches)
     }
 
     private fun ready(revision: Long) {
@@ -136,6 +150,15 @@ private class SetupFixture : Dispatcher() {
 
     override fun dispatch(request: RecordedRequest): MockResponse {
         val path = request.path?.removePrefix("/api/v1/me/insights")
+        if (path == "/sources") {
+            val sources = JSONArray()
+            sources.put(JSONObject("""{"id":"memory","kind":"memory","label":"Saved memory","description":"Review commitments."}"""))
+            repeat(6) { index ->
+                val project = """{"id":"project:p$index","kind":"project","label":"Project $index","description":"Check deadlines."}"""
+                sources.put(JSONObject(project))
+            }
+            return json(JSONObject().put("sources", sources))
+        }
         if (path == "") return json(JSONObject().put("items", JSONArray()))
         if (path != "/preferences") return base.dispatch(request)
         if (request.method == "PATCH") {

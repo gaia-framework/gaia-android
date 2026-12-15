@@ -140,7 +140,7 @@ class InsightsViewModel
                 is InsightsAction.Respond -> respond(action)
                 is InsightsAction.ChangeDelivery -> current = repository.changeDelivery(current, action)
                 is InsightsAction.Preview -> current = repository.withPreview(current, action)
-                InsightsAction.Confirm -> confirm()
+                is InsightsAction.Confirm -> confirm(action.previewId)
                 InsightsAction.ClearHistory -> {
                     val count = repository.clearHistory()
                     current = current.copy(notice = "History cleared ($count).")
@@ -230,13 +230,13 @@ class InsightsViewModel
 
         private suspend fun save(next: InsightPreferences) {
             val settings = current.settings ?: return
+            if (next.revision != settings.preferences.revision) throw InsightFailure(InsightIssue.Conflict)
             val result = repository.update(settings.preferences, next.withAllowedPriorities())
             if (settings.preferences.push != result.push) {
                 viewModelScope.launch { runCatching { registration.sync() } }
             }
             current =
-                current.copy(
-                    settings = settings.copy(preferences = result),
+                current.reconcile(settings.copy(preferences = result)).copy(
                     notice = "Settings saved.",
                     items = emptyList(),
                     next = null,
@@ -246,16 +246,17 @@ class InsightsViewModel
         }
 
         private suspend fun respond(action: InsightsAction.Respond) {
-            val item = current.detail ?: return
+            val item = current.requireDetail(action.id, action.revision)
             val until = action.snoozeHours?.let { Instant.now().plus(it, ChronoUnit.HOURS).toString() }
             val result = repository.feedback(item, action.feedback, until)
             current = current.copy(detail = null, notice = "Updated · ${result.state.titleCase()}")
             load()
         }
 
-        private suspend fun confirm() {
+        private suspend fun confirm(previewId: String) {
             val item = current.detail ?: return
             val preview = current.preview ?: return
+            if (preview.id != previewId) throw InsightFailure(InsightIssue.Conflict)
             current = current.copy(preview = null)
             val latest = repository.detail(item.id)
             if (latest.revision != item.revision || preview.expiresAt.instant()?.isAfter(Instant.now()) != true) {
@@ -310,11 +311,19 @@ class InsightsViewModel
 
 private val InsightsUiState.leavingReview get() = !settingsOpen && detail == null && receipt == null && reviewPage != null
 
+internal fun InsightsUiState.requireDetail(
+    id: String,
+    revision: Long,
+): Insight =
+    detail?.takeIf { it.id == id && it.revision == revision && it.inScope(scope) }
+        ?: throw InsightFailure(InsightIssue.Conflict)
+
 private suspend fun InsightRepository.withPreview(
     state: InsightsUiState,
     action: InsightsAction.Preview,
 ): InsightsUiState {
-    val item = state.detail ?: return state
+    val item = state.requireDetail(action.id, action.revision)
+    if (action.action !in item.actions || state.settings?.status?.actionsEnabled != true) throw InsightFailure(InsightIssue.Conflict)
     return state.copy(preview = preview(item, action.action, action.reminder))
 }
 

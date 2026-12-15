@@ -21,11 +21,24 @@ Open **Controls** in the inbox to choose **Delivery**, **Sources**,
 across your account while keeping your choices and history. Even when a
 server pauses Insights, you can remove individual permissions.
 
+Tap an insight card to open its evidence. **Since my last visit** uses
+the same reminder timing and feedback controls as the inbox. Giving
+feedback refreshes that review without marking the whole batch reviewed.
+In an action preview, expand **Exact parameters (JSON)** to inspect the
+original automation details when provided. The description and approval
+requirements stay visible even when those details are collapsed.
+If another device changes an item or a preference while you're editing,
+check the latest version before trying the edit again.
+
 When Insights is off, **Set up Insights** opens the controls without
 turning on checks. Enable Insights, then choose what GAIA can read under
 **Sources** and what to watch under **Topics**. You can use the private
 inbox without turning on alerts. Android also respects a blocked
 **GAIA updates** notification channel.
+
+With more than five sources, use **Find a source** to filter the list
+by name or type. For example, search for a project or a calendar.
+Filtering never changes access. Clear the search to see every source again.
 
 On supported servers, **Goals & learning** opens in the destination you
 selected. Add up to 12 goals with 1–10 milestones each. Check off manual

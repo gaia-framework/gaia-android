@@ -5,6 +5,9 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.RecordedRequest
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** The body is read already, but the new deadline alert is unacknowledged. */
@@ -16,6 +19,10 @@ internal class InsightReliabilityFixture : Dispatcher() {
     var scheduledTasks = true
     var activitySupported = true
     var episode = "pi-test-notice"
+    private val tomorrow = LocalDate.now(ZoneOffset.UTC).plusDays(1)
+    private val due = tomorrow.atTime(13, 0).toInstant(ZoneOffset.UTC)
+    val parameters = """{"schedule": {"dueAt": "${due.minusSeconds(900)}"}, "enabled": true}"""
+    val approval = "Create one reminder for $tomorrow at 12:45 PM UTC. No email will be sent."
 
     private val delivery =
         JSONObject(
@@ -28,6 +35,8 @@ internal class InsightReliabilityFixture : Dispatcher() {
     private val item =
         JSONObject(base.insight)
             .put("priority", "urgent")
+            .put("confirmedDueAt", due.toString())
+            .put("actions", JSONArray("""["investigate","create_reminder"]"""))
             .put("planningNote", "A meeting leaves only 20 minutes for review.")
             .put("delivery", delivery)
     private var policy =
@@ -44,6 +53,8 @@ internal class InsightReliabilityFixture : Dispatcher() {
     @Synchronized
     override fun dispatch(request: RecordedRequest): MockResponse {
         val path = request.path?.removePrefix("/api/v1/me/insights")
+        if (path == "/catch-up") return catchUp()
+        if (path == "/i1/actions/preview") return preview(JSONObject(request.body.readUtf8()))
         if (path == "/i1/response") return respond(JSONObject(request.body.readUtf8()))
         if (path == "?projectId=p1" && projectAlert || path == "" && !projectAlert) {
             return jsonResponse(JSONObject().put("items", JSONArray().put(currentItem())))
@@ -59,7 +70,11 @@ internal class InsightReliabilityFixture : Dispatcher() {
         val json = JSONObject(requireNotNull(result.getBody()).readUtf8())
         val response =
             when (path) {
-                "/status" -> json.put("reliabilityEnabled", true).put("automaticRemindersEnabled", scheduledTasks)
+                "/status" ->
+                    json
+                        .put("reliabilityEnabled", true)
+                        .put("automaticRemindersEnabled", scheduledTasks)
+                        .put("timedReminders", true)
                 "/preferences" -> settings(json)
                 "/i1" -> currentItem()
                 else -> json.put("sources", JSONArray("""[{"id":"project:p1","label":"App","kind":"project","description":""}]"""))
@@ -84,6 +99,27 @@ internal class InsightReliabilityFixture : Dispatcher() {
             .put("toast", true)
             .put("reliability", policy)
     }
+
+    private fun preview(request: JSONObject): MockResponse {
+        if (request.optString("reminderTiming") != "before_15m") return MockResponse().setResponseCode(400)
+        return jsonResponse(
+            JSONObject()
+                .put("id", "preview")
+                .put("title", "Review reminder")
+                .put("description", "$approval\n\n$parameters")
+                .put("expiresAt", Instant.now().plusSeconds(300).toString())
+                .put("requiresApproval", true),
+        )
+    }
+
+    private fun catchUp(): MockResponse =
+        jsonResponse(
+            JSONObject()
+                .put("items", JSONArray().put(currentItem()))
+                .put("asOf", Instant.now().toString())
+                .put("checkpoint", "batch-" + item.getInt("revision"))
+                .put("remaining", 0),
+        )
 
     private fun currentItem(): JSONObject {
         delivery.put("notificationId", episode)

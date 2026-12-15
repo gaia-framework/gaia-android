@@ -241,7 +241,10 @@ class InsightPresentationTest {
                 ?.state == "snoozed" &&
                 !model.state.value.busy
         }
-        compose.runOnIdle { model.onAction(InsightsAction.Respond(InsightFeedback.Undo)) }
+        compose.runOnIdle {
+            val entry = requireNotNull(model.state.value.detail)
+            model.onAction(InsightsAction.Respond(entry.id, entry.revision, InsightFeedback.Undo))
+        }
         compose.waitUntil(15_000) {
             !model.state.value.busy &&
                 model.state.value.items

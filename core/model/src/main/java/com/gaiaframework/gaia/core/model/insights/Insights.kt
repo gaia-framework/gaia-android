@@ -122,6 +122,7 @@ data class InsightPreview(
     val expiresAt: String,
     val requiresApproval: Boolean,
     val action: String? = null,
+    val parametersJson: String? = null,
 )
 
 data class InsightReceipt(

@@ -335,17 +335,52 @@ class InsightsViewModelTest {
             assertNotNull(model.state.value.error)
         }
 
+    @Test fun staleSettingsNeverOverwriteAChangeFromAnotherDevice() =
+        runTest(main.dispatcher) {
+            val model = model()
+            model.resume(InsightDestination(settings = true))
+            advanceUntilIdle()
+            val old = mockk<InsightPreferences> { every { revision } returns 0 }
+            model.onAction(InsightsAction.Save(old))
+            advanceUntilIdle()
+            coVerify(exactly = 0) { repository.update(any(), any()) }
+            assertNotNull(model.state.value.error)
+            assertEquals(prefs, requireNotNull(model.state.value.settings).preferences)
+        }
+
+    @Test fun refreshedDetailsRejectStaleFeedbackAndPreviews() =
+        runTest(main.dispatcher) {
+            val model = model()
+            val stale =
+                listOf(
+                    InsightsAction.Respond("another", item.revision, InsightFeedback.Resolve),
+                    InsightsAction.Preview(item.id, item.revision - 1, "draft"),
+                    InsightsAction.Preview(item.id, item.revision, "create_watcher"),
+                )
+            stale.forEach { action ->
+                model.resume(InsightDestination())
+                advanceUntilIdle()
+                model.onAction(InsightsAction.Open(item.id))
+                advanceUntilIdle()
+                model.onAction(action)
+                advanceUntilIdle()
+                assertNotNull(model.state.value.error)
+            }
+            coVerify(exactly = 0) { repository.feedback(any(), any(), any()) }
+            coVerify(exactly = 0) { repository.preview(any(), any(), any()) }
+        }
+
     @Test fun revalidatesPreviewAndRefusesAChangedDecision() =
         runTest(main.dispatcher) {
             val model = model()
             coEvery { repository.preview(item, "draft") } returns InsightPreview("preview", "Draft", "Review", item.expiresAt, true)
             model.resume(InsightDestination(id = item.id))
             advanceUntilIdle()
-            model.onAction(InsightsAction.Preview("draft"))
+            model.onAction(InsightsAction.Preview(item.id, item.revision, "draft"))
             advanceUntilIdle()
             assertNotNull(model.state.value.preview)
             coEvery { repository.detail(item.id) } returns item.copy(revision = 2)
-            model.onAction(InsightsAction.Confirm)
+            model.onAction(InsightsAction.Confirm("preview"))
             advanceUntilIdle()
             assertNull(model.state.value.preview)
             assertNotNull(model.state.value.error)

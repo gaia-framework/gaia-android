@@ -172,15 +172,15 @@ private fun InsightControls(
     dispatch: (InsightsAction) -> Unit,
 ) {
     val active = entry.state == "active" && entry.expiresAt.instant()?.isAfter(Instant.now()) == true
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (active && state.collecting && state.settings?.status?.actionsEnabled == true) {
             PreviewButtons(entry, state, dispatch)
         }
         if (active) {
-            OutlinedButton({ dispatch(InsightsAction.Respond(InsightFeedback.Resolve)) }, enabled = !state.busy) { Text("Resolve") }
+            OutlinedButton({ dispatch(entry.feedback(InsightFeedback.Resolve)) }, enabled = !state.busy) { Text("Resolve") }
             FeedbackMenu(entry, !state.busy, dispatch)
         } else if (entry.state in setOf("dismissed", "snoozed", "resolved")) {
-            OutlinedButton({ dispatch(InsightsAction.Respond(InsightFeedback.Undo)) }, enabled = !state.busy) { Text("Undo") }
+            OutlinedButton({ dispatch(entry.feedback(InsightFeedback.Undo)) }, enabled = !state.busy) { Text("Undo") }
         }
         TextButton({ dispatch(InsightsAction.Back) }) { Text("Close") }
     }
@@ -197,7 +197,7 @@ private fun PreviewButtons(
     val enabled = !state.busy
     entry.actions.forEachIndexed { index, action ->
         val timed = action == "create_reminder" && settings.status.timedReminders
-        val start = { if (timed) timing = true else dispatch(InsightsAction.Preview(action)) }
+        val start = { if (timed) timing = true else dispatch(InsightsAction.Preview(entry.id, entry.revision, action)) }
         val label = if (timed) "Choose reminder time" else actionLabel(action)
         if (index == 0) {
             Button(start, enabled = enabled) { Text(label) }
@@ -208,7 +208,7 @@ private fun PreviewButtons(
     if (timing && settings.status.timedReminders && "create_reminder" in entry.actions) {
         ReminderDialog(entry, settings.preferences, enabled, { timing = false }) {
             timing = false
-            dispatch(InsightsAction.Preview("create_reminder", it))
+            dispatch(InsightsAction.Preview(entry.id, entry.revision, "create_reminder", it))
         }
     }
 }
@@ -231,21 +231,26 @@ private val actionLabels =
 
 private fun actionLabel(action: String) = actionLabels[action] ?: "Review · ${action.titleCase()}"
 
+private fun Insight.feedback(
+    action: InsightFeedback,
+    hours: Long? = null,
+) = InsightsAction.Respond(id, revision, action, hours)
+
 @Composable
 private fun FeedbackMenu(
     entry: Insight,
     enabled: Boolean,
     dispatch: (InsightsAction) -> Unit,
 ) {
-    var expanded by remember(entry.id) { mutableStateOf(false) }
-    var mute by remember(entry.revision) { mutableStateOf(false) }
+    var expanded by remember(entry.id, entry.revision) { mutableStateOf(false) }
+    var mute by remember(entry.id, entry.revision) { mutableStateOf(false) }
 
     fun respond(
         action: InsightFeedback,
         hours: Long? = null,
     ) {
         expanded = false
-        dispatch(InsightsAction.Respond(action, hours))
+        dispatch(entry.feedback(action, hours))
     }
     Column {
         OutlinedButton({ expanded = true }, enabled = enabled) { Text("More options") }

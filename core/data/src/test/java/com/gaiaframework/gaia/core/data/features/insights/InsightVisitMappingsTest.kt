@@ -7,6 +7,7 @@ import com.gaiaframework.gaia.core.model.insights.allowsInterruption
 import com.gaiaframework.gaia.core.network.dto.insights.InsightCatchUpDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightPreferencesDto
+import com.gaiaframework.gaia.core.network.dto.insights.InsightPreviewDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightStatusDto
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -16,6 +17,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InsightVisitMappingsTest {
+    @Test fun separatesOnlyATrailingObjectAndPreservesEveryCharacter() {
+        fun preview(body: String) = InsightPreviewDto("p", "Reminder", body, "2099-01-01T00:00:00Z", true).toDomain()
+
+        val prose = "Open a regular chat.\n\nApproval required."
+        val raw = "{\n  \"when\": \"tomorrow\", \"steps\": [1, true, null]\n}\n"
+        val body = "$prose\n\n$raw"
+        assertEquals(raw, preview(body).parametersJson)
+        assertEquals(body, preview(body).description)
+        val invalid = listOf("""{"x":notJSON}""", """{"x":[01]}""", """{"x":NaN}""", "{broken}", "[]")
+        val unsupported = listOf(raw, "$prose\n$raw", "${body}Extra approval") + invalid.map { "$prose\n\n$it" }
+        for (other in unsupported) {
+            assertEquals(null, preview(other).parametersJson)
+            assertEquals(other, preview(other).description)
+        }
+    }
+
     @Test fun dateQuestionsDistinguishLegacyServersFromExplicitOptOut() {
         val base =
             """

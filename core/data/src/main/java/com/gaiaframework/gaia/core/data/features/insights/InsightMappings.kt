@@ -24,6 +24,12 @@ import com.gaiaframework.gaia.core.network.dto.insights.InsightPreviewDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightReceiptDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightSourceDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightStatusDto
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 internal fun InsightStatusDto.toDomain() =
     InsightStatus(
@@ -153,7 +159,30 @@ internal fun InsightPreviewDto.toDomain() =
         description = description,
         expiresAt = expiresAt,
         requiresApproval = requiresApproval,
+        parametersJson = description.trailingParameters(),
     )
+
+// The service appends the exact automation plan after a blank line. Keep the source text intact.
+private fun String.trailingParameters(): String? {
+    val boundary = lastIndexOf("\n\n{")
+    if (boundary <= 0 || take(boundary).isBlank()) return null
+    val raw = substring(boundary + 2)
+    return try {
+        raw.takeIf { Json.decodeFromString<JsonObject>(it).validLiterals() }
+    } catch (_: SerializationException) {
+        null
+    }
+}
+
+// The JSON tree decoder accepts arbitrary unquoted primitives. Never hide prose in a malformed plan.
+private val jsonNumber = Regex("""-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?""")
+
+private fun JsonElement.validLiterals(): Boolean =
+    when (this) {
+        is JsonObject -> values.all { it.validLiterals() }
+        is JsonArray -> all { it.validLiterals() }
+        is JsonPrimitive -> isString || content in setOf("true", "false", "null") || jsonNumber.matches(content)
+    }
 
 internal fun InsightReceiptDto.toDomain() =
     InsightReceipt(

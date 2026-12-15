@@ -122,7 +122,9 @@ sealed interface InsightsAction {
         val options: InsightQuietOptions,
     ) : InsightsAction
 
-    data object Confirm : InsightsAction
+    data class Confirm(
+        val previewId: String,
+    ) : InsightsAction
 
     data class SelectFeed(
         val feed: InsightFeed,
@@ -147,11 +149,15 @@ sealed interface InsightsAction {
     ) : InsightsAction
 
     data class Respond(
+        val id: String,
+        val revision: Long,
         val feedback: InsightFeedback,
         val snoozeHours: Long? = null,
     ) : InsightsAction
 
     data class Preview(
+        val id: String,
+        val revision: Long,
         val action: String,
         val reminder: InsightReminder? = null,
     ) : InsightsAction

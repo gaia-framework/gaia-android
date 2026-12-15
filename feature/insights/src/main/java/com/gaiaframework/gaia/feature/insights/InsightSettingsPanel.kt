@@ -80,7 +80,7 @@ internal fun InsightSettingsPanel(
         item { SettingsGroup { DeliveryPanel(settings, state, save, navigate) } }
         item {
             SettingsGroup {
-                SourcePanel(settings, !busy, save, navigate)
+                SourcePanel(settings, !busy, save, navigate) { dispatch(InsightsAction.Reload) }
                 ContinueSetup(settings, listState, policy != null)
             }
         }
@@ -205,44 +205,6 @@ private fun CategoryPanel(
                 save(prefs.copy(categories = updated))
             }, { Text(if (kind == "commitment") "Commitments" else kind.titleCase()) }, enabled = enabled && (available || selected))
         }
-    }
-}
-
-@Composable
-private fun SourcePanel(
-    settings: InsightSettings,
-    enabled: Boolean,
-    save: (InsightPreferences) -> Unit,
-    navigate: (String, String?) -> Unit,
-) {
-    val preferences = settings.preferences
-    SectionTitle("Sources and access")
-    Text("Choose what GAIA can read. Each project or assistant you allow has a separate inbox.")
-    Text(
-        "Connect accounts in Integrations, then allow each calendar, repository or linked device here. Connecting alone grants no access.",
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    settings.sources.forEach { source ->
-        val selected = source.id in preferences.sources
-        val label = if (source.kind in setOf("project", "assistant")) "${source.kind.titleCase()} · ${source.label}" else source.label
-        val canGrant = settings.status.available && source.kind != "unavailable"
-        Toggle(label, selected, enabled && (canGrant || selected), source.description) { allowed ->
-            val sources = if (allowed) preferences.sources + source.id else preferences.sources - source.id
-            save(preferences.copy(sources = sources))
-        }
-    }
-    val missing = preferences.sources - settings.sources.map { it.id }.toSet()
-    missing.forEachIndexed { index, id ->
-        Toggle("Unavailable source ${index + 1}", true, enabled, "Turn off to withdraw access.") {
-            save(preferences.copy(sources = preferences.sources - id))
-        }
-    }
-    if (settings.sources.isEmpty()) Text("No sources available.")
-    DateQuestions(settings, enabled, save)
-    FlowRow {
-        TextButton({ navigate("memory", null) }) { Text("Memory") }
-        TextButton({ navigate("identity", null) }) { Text("Identity") }
-        TextButton({ navigate("integrations", null) }) { Text("Integrations") }
     }
 }
 

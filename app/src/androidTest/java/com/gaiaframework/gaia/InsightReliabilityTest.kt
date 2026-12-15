@@ -264,6 +264,41 @@ class InsightReliabilityTest {
             )
         }
 
+    @Test fun catchUpSupportsTimedRemindersAndRefreshesTheWholeBatchAfterFeedback() =
+        screen(InsightDestination()) {
+            click("Since my last visit")
+            ready { it.updates?.checkpoint == "batch-3" }
+            click("Review evidence")
+            ready { it.detail?.id == "i1" }
+            click("Choose reminder time")
+            listOf("At the deadline", "15 minutes before", "1 hour before", "9:00 AM on the day", "In 1 hour", "Custom date and time")
+                .forEach { compose.onNodeWithText(it).assertExists() }
+            compose.onNodeWithText("15 minutes before").performScrollTo().performClick()
+            capture("catch-up-reminder", dialog = true)
+            checkReminderPreview()
+            click("Give feedback")
+            compose.onNodeWithText("Bad timing").performClick()
+            ready { it.updates?.checkpoint == "batch-4" }
+            val update = requireNotNull(model.state.value.updates).items.single()
+            assertEquals("bad_timing", update.delivery?.outcome)
+            assertEquals(listOf("bad_timing"), fixture.actions.map { it.getString("action") })
+        }
+
+    private fun checkReminderPreview() {
+        compose.onNodeWithText("Preview reminder").performClick()
+        ready { it.preview != null }
+        compose.onNodeWithText("Since my last visit · Personal").assertExists()
+        compose.onNodeWithText(fixture.approval).assertExists()
+        compose.onNodeWithText("Confirming starts a new chat for reminder approval.").assertExists()
+        compose.onNodeWithText(fixture.parameters).assertDoesNotExist()
+        capture("catch-up-preview", dialog = true)
+        compose.onNodeWithText("Exact parameters (JSON)").performScrollTo().performClick()
+        compose.onNodeWithText(fixture.parameters).performScrollTo().assertIsDisplayed()
+        capture("catch-up-parameters", dialog = true)
+        compose.onNodeWithText("Cancel").performClick()
+        ready { it.preview == null && it.receipt == null }
+    }
+
     @Test fun opensConsentedProjectFromAlert() {
         fixture.projectAlert = true
         screen(InsightDestination(id = "i1")) {

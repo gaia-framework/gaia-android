@@ -4,24 +4,32 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.FormatListNumbered
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
@@ -44,24 +52,23 @@ internal fun SettingsLinks(
 ) {
     val coroutine = rememberCoroutineScope()
     val links = settingsLinks(priorities)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Jump to")
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val textWidth = maxWidth / LocalDensity.current.fontScale.coerceAtLeast(1f)
             val columns =
                 when {
-                    textWidth >= 660.dp -> links.size
-                    textWidth >= 360.dp -> 3
-                    textWidth >= 220.dp -> 2
+                    textWidth >= 462.dp -> 3
+                    textWidth >= 304.dp -> 2
                     else -> 1
                 }
-            FlowRow(maxItemsInEachRow = columns, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                links.forEachIndexed { index, name ->
-                    OutlinedButton(
-                        onClick = { coroutine.launch { list.scrollToItem(index + 2) } },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    ) { Text(name) }
+            FlowRow(
+                maxItemsInEachRow = columns,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                links.forEachIndexed { index, section ->
+                    SettingsShortcut(section, Modifier.weight(1f)) { coroutine.launch { list.scrollToItem(index + 2) } }
                 }
             }
         }
@@ -73,8 +80,41 @@ internal fun SettingsLinks(
     }
 }
 
-private fun settingsLinks(priorities: Boolean) =
-    listOfNotNull("Priorities".takeIf { priorities }, "Delivery", "Sources", "Schedule", "Topics", "Permissions")
+private enum class SettingsSection(
+    val icon: ImageVector,
+) {
+    Priorities(Icons.Outlined.FormatListNumbered),
+    Delivery(Icons.Outlined.NotificationsActive),
+    Sources(Icons.Outlined.Hub),
+    Schedule(Icons.Outlined.Schedule),
+    Topics(Icons.Outlined.Category),
+    Permissions(Icons.Outlined.Security),
+}
+
+@Composable
+private fun SettingsShortcut(
+    section: SettingsSection,
+    modifier: Modifier,
+    open: () -> Unit,
+) {
+    Surface(
+        onClick = open,
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Row(
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(section.icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(section.name, style = MaterialTheme.typography.titleSmall)
+        }
+    }
+}
+
+private fun settingsLinks(priorities: Boolean) = SettingsSection.entries.filter { priorities || it != SettingsSection.Priorities }
 
 internal val InsightPreferences.needsSetup get() = sources.isEmpty() || categories.isEmpty()
 
@@ -95,12 +135,12 @@ internal fun NextSetupStep(
 ) {
     val prefs = settings.preferences
     if (!prefs.enabled || !prefs.needsSetup || !settings.status.available) return
-    val section = if (prefs.sources.isEmpty()) "Sources" else "Topics"
+    val section = if (prefs.sources.isEmpty()) SettingsSection.Sources else SettingsSection.Topics
     Text(
         "Choose at least one source and one topic. You can keep updates in your inbox without turning on alerts.",
         style = MaterialTheme.typography.bodyMedium,
     )
-    SetupLink(list, priorities, section, "Choose ${section.lowercase()}")
+    SetupLink(list, priorities, section, "Choose ${section.name.lowercase()}")
 }
 
 @Composable
@@ -112,14 +152,14 @@ internal fun ContinueSetup(
     val prefs = settings.preferences
     if (!settings.status.available || prefs.sources.isEmpty() || prefs.categories.isNotEmpty()) return
     Text("Source selected. Choose what to watch for next.", style = MaterialTheme.typography.bodyMedium)
-    SetupLink(list, priorities, "Topics", "Continue to topics")
+    SetupLink(list, priorities, SettingsSection.Topics, "Continue to topics")
 }
 
 @Composable
 private fun SetupLink(
     list: LazyListState,
     priorities: Boolean,
-    section: String,
+    section: SettingsSection,
     label: String,
 ) {
     val coroutine = rememberCoroutineScope()

@@ -1,7 +1,5 @@
 package com.gaiaframework.gaia.feature.insights
 
-import com.gaiaframework.gaia.core.domain.features.InsightFailure
-import com.gaiaframework.gaia.core.domain.features.InsightIssue
 import com.gaiaframework.gaia.core.domain.features.InsightRepository
 import com.gaiaframework.gaia.core.domain.features.allowsAlertScope
 import com.gaiaframework.gaia.core.model.insights.Insight
@@ -35,19 +33,19 @@ internal suspend fun InsightRepository.changeDelivery(
     state: InsightsUiState,
     action: InsightsAction.ChangeDelivery,
 ): InsightsUiState {
-    val item = state.detail ?: return state
+    val item = state.requireDetail(action.id, action.revision)
     val delivery = item.delivery ?: return state
-    if (item.id != action.id || item.revision != action.revision || !item.inScope(state.scope)) {
-        throw InsightFailure(InsightIssue.Conflict)
-    }
     if (!state.canRespond(item) || !delivery.supports(action.response, state.canLearnOutcomes)) return state
     val updated = respond(item, action.response)
-    return state.copy(
-        detail = updated,
-        items = state.items.map { if (it.id == item.id) updated else it },
-        preview = null,
-        notice = action.response.confirmation(),
-    )
+    val next =
+        state.copy(
+            detail = updated,
+            items = state.items.map { if (it.id == item.id) updated else it },
+            preview = null,
+            notice = action.response.confirmation(),
+        )
+    // The checkpoint belongs to the exact revisions shown, so replace the entire snapshot together.
+    return if (state.reviewPage == InsightReviewPage.Updates) refreshVisit(next) else next
 }
 
 private fun InsightDelivery.supports(
