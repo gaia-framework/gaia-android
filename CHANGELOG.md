@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.11.0 - 2026-12-15
+
 - Set working hours, including overnight shifts, and search for an Insights time zone. Preview how it compares with your device clock before updating your goals, quiet hours and scheduled briefings.
 
 - Set a goal target and estimate milestone effort. Review the updated forecast, evidence and risks in **Situations**.
