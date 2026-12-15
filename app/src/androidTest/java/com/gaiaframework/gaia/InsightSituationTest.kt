@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
@@ -27,7 +29,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
 import com.gaiaframework.gaia.core.model.insights.SituationRelationship
@@ -211,8 +215,19 @@ class InsightSituationTest {
         compose.onNodeWithText("No matching zone. Try a city or UTC.").assertIsDisplayed()
         search.performTextReplacement(name.substringAfter('/'))
         if (name != "UTC") capture("zone-search", dialog = true)
-        compose.onNode(hasText(name) and !hasSetTextAction()).performClick()
+        chooseInPicker(hasText(name) and !hasSetTextAction())
         assertDraftValue(hasText(name))
+    }
+
+    private fun chooseInPicker(choice: SemanticsMatcher) {
+        // LatinIME can move the dialog between pointer down and up on API 26.
+        // Invoke the visible control's accessibility action once the keyboard closes.
+        closeSoftKeyboard()
+        compose
+            .onNode(choice and hasAnyAncestor(isDialog()))
+            .assertIsDisplayed()
+            .assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
     }
 
     private fun assertDraftValue(value: SemanticsMatcher) {
@@ -238,7 +253,7 @@ class InsightSituationTest {
         dialogScroll(tuesday)
         compose.onNodeWithContentDescription("$tuesday Start 09:00").performScrollTo().performClick()
         compose.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("10")
-        compose.onNodeWithText("Set time").performClick()
+        chooseInPicker(hasText("Set time"))
         assertDraftValue(hasContentDescription("$tuesday Start 10:00"))
         dialogScroll("Copy $tuesday to selected days")
         capture("hours-copy", dialog = true)
