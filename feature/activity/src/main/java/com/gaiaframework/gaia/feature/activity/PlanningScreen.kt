@@ -39,6 +39,7 @@ internal fun PlanningScreen(
         TextButton({ model.refresh() }, enabled = !state.busy) { Text("Reload briefing") }
         return
     }
+    val discard = planningDiscardAction(state, model.planner)
     val scroll = rememberLazyListState()
     LaunchedEffect(panel, briefing.plan?.id) { scroll.scrollToItem(0) }
     LazyColumn(
@@ -49,7 +50,7 @@ internal fun PlanningScreen(
     ) {
         item { Supporting(state.destinations.description(briefing.scope)) }
         when (panel) {
-            PlanningPanel.Plan, PlanningPanel.NewObjective -> editor(briefing, state, model.planner, panel)
+            PlanningPanel.Plan, PlanningPanel.NewObjective -> editor(briefing, state, model.planner, panel, discard)
             PlanningPanel.Objectives -> objectives(briefing, state, model)
             PlanningPanel.Routines -> routines(briefing, state, model)
             PlanningPanel.Alerts ->
@@ -68,7 +69,12 @@ private fun LazyListScope.editor(
     state: ActivityState,
     planner: ActivityPlanner,
     panel: PlanningPanel,
+    discard: () -> Unit,
 ) {
+    if (state.planConflict) {
+        item { ChangedDraft(state, planner) }
+        return
+    }
     val ongoing = panel == PlanningPanel.NewObjective
     val plan = briefing.plan.takeUnless { ongoing }
     val value = state.editor
@@ -79,7 +85,7 @@ private fun LazyListScope.editor(
             value = value.title,
             onValueChange = { planner.edit(value.copy(title = it)) },
             label = { Text(if (plan == null) "Objective" else "Plan title") },
-            enabled = !state.busy,
+            enabled = state.canEditPlan,
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -90,15 +96,18 @@ private fun LazyListScope.editor(
             label = { Text(if (ongoing) "Milestones" else "Steps") },
             placeholder = { Text("One per line") },
             minLines = 3,
-            enabled = !state.busy,
+            enabled = state.canEditPlan,
             modifier = Modifier.fillMaxWidth(),
             isError = invalid != null,
             supportingText = { Text(invalid ?: "One per line. Plain text needs your confirmation.") },
         )
     }
-    if (ongoing) item { TargetDate(value, !state.busy, planner::edit) }
-    if (plan != null) item { StepDependencies(value, !state.busy, planner::edit) }
-    item { EditorActions(briefing, state, planner, ongoing, invalid == null) }
+    if (ongoing) item { TargetDate(value, state.canEditPlan, planner::edit) }
+    if (plan != null) item { StepDependencies(value, state.canEditPlan, planner::edit) }
+    item {
+        EditorActions(briefing, state, planner, ongoing, invalid == null)
+        if (plan != null) TextButton(discard, enabled = state.canAct) { Text("Discard draft") }
+    }
 }
 
 @Composable
@@ -149,6 +158,10 @@ private fun EditorActions(
     val focus = LocalFocusManager.current
     val plan = briefing.plan.takeUnless { ongoing }
     val (label, change) = value.submit(ongoing, plan)
+    if (plan?.sourceChanged(state.assignment?.reference) == true) {
+        Supporting("The original assignment changed. Copy any edits you need and return to the assignment to review its latest status.")
+        return
+    }
     val complete = value.title.isNotBlank() && valid && (change is BriefingAction.Plan || value.steps.isNotEmpty())
     Button(
         onClick = {
@@ -158,9 +171,6 @@ private fun EditorActions(
         enabled = state.canAct && complete && (ongoing || state.canDelegate),
         modifier = Modifier.fillMaxWidth(),
     ) { Text(label) }
-    if (plan != null) {
-        TextButton({ planner.change(briefing, BriefingAction.Discard(plan.id)) }, enabled = state.canAct) { Text("Discard draft") }
-    }
 }
 
 private fun PlanEditor.submit(

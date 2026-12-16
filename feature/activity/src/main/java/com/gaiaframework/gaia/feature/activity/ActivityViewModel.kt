@@ -203,7 +203,7 @@ class ActivityViewModel
         ) {
             val snapshot = state.value
             if (snapshot.busy) return
-            mutable.value = snapshot.copy(busy = true, issue = null, notice = null)
+            mutable.value = snapshot.copy(busy = true, refreshing = reloading, issue = null, notice = null)
             viewModelScope.launch {
                 val next =
                     try {
@@ -211,7 +211,9 @@ class ActivityViewModel
                     } catch (failure: ActivityFailure) {
                         snapshot.failed(failure.issue)
                     }
-                mutable.update { next.copy(destinations = it.destinations, shared = it.shared, busy = false) }
+                mutable.update { current ->
+                    next.preserveEdits(snapshot, current).copy(destinations = current.destinations, shared = current.shared, busy = false)
+                }
                 openInput()
                 if (pendingRefresh || (!reloading && next.issue == ActivityIssue.Conflict)) {
                     pendingRefresh = false
@@ -237,6 +239,7 @@ private fun ActivityState.failed(reason: ActivityIssue): ActivityState {
         handoff = handoff.takeUnless { revoked },
         page = page.takeUnless { revoked },
         briefing = briefing.takeUnless { revoked },
+        panel = panel.takeUnless { revoked },
         editor = if (revoked) PlanEditor() else editor,
         stale = true,
     )

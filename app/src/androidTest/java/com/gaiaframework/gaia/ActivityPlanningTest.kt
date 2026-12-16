@@ -82,6 +82,37 @@ class ActivityPlanningTest {
     }
 
     @Test
+    fun changingDraftOnAnotherDeviceNeverRebasesUnsavedTextOrStartsWork() {
+        withPlanningFixture { fixture ->
+            click("Plan next steps")
+            type("Objective", "My local edits")
+            back()
+            tap("Cancel")
+            fixture.otherPlan = true
+            compose.onNodeWithContentDescription("Refresh activity").performClick()
+            scroll("Unsaved edits")
+            scroll("Review latest draft")
+            compose.onNodeWithText("Create proposal for review").assertDoesNotExist()
+            capture("changed-plan")
+            click("Review latest draft")
+            tap("Discard edits")
+            scroll("Updated elsewhere")
+            type("Plan title", "My revised title")
+            scroll("My revised title")
+            click("Discard draft")
+            tap("Cancel")
+            fixture.otherPlan = false
+            compose.onNodeWithContentDescription("Refresh activity").performClick()
+            click("Continue as a new draft")
+            scroll("My revised title")
+            back()
+            tap("Discard edits")
+            scroll("Since last check")
+            assertEquals(0, fixture.writes)
+        }
+    }
+
+    @Test
     fun incompleteAndConcurrentBriefingsCannotAdvanceTheCheckpoint() {
         withPlanningFixture { fixture ->
             scroll("Top 3 of 6 updates")
@@ -166,6 +197,7 @@ class ActivityPlanningTest {
         scroll("Evidence kept")
         capture("replan")
         click("Discard draft")
+        tap("Discard")
         waitFor("Draft discarded.")
         back()
         back()
@@ -191,6 +223,7 @@ class ActivityPlanningTest {
         click("Use routine")
         scroll("Create proposal for review")
         click("Discard draft")
+        tap("Discard")
         waitFor("Draft discarded.")
         back()
         click("Objectives")

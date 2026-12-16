@@ -13,6 +13,8 @@ internal class PlanningFixture : Dispatcher() {
 
     @Volatile var offline = false
 
+    @Volatile var otherPlan = false
+
     @Volatile private var asOf = Instant.parse("2027-01-02T23:59:59Z")
 
     @Volatile private var partial = true
@@ -48,8 +50,15 @@ internal class PlanningFixture : Dispatcher() {
                 """{"id":"$it","source":"delegation","sourceId":"$it","title":"$title","detail":"Review this plan",
                 "status":"review","updatedAt":"$asOf","reason":"Waiting for you","needsYou":true}"""
             }
+        val plan =
+            if (otherPlan) {
+                """"plan":{"id":"other","title":"Updated elsewhere","steps":["Check again"],
+                   "explanation":[],"preserved":[],"removed":[],"permission":"track"},"""
+            } else {
+                ""
+            }
         return result(
-            """{"asOf":"$asOf","revision":$writes,"partial":$issues,"total":6,"items":[$rows],"alerts":"inbox",
+            """{$plan"asOf":"$asOf","revision":$writes,"partial":$issues,"total":6,"items":[$rows],"alerts":"inbox",
                 "learning":false,"goals":[],"lessons":[],"routines":[],"suggestions":[]}""",
         )
     }

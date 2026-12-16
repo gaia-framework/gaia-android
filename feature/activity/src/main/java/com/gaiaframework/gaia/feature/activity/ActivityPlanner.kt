@@ -82,7 +82,8 @@ internal val Assignment.reference get() = AssignmentReference(item.sourceId, ite
 
 internal suspend fun ActivityRepository.loadBriefing(state: ActivityState): ActivityState {
     val assignment = state.assignment
-    if (assignment != null && !assignment.canReplan) return state.copy(briefing = null, panel = null)
+    // A paused assignment can resume elsewhere while its follow-up is still being edited.
+    if (assignment != null && !assignment.canReplan && state.panel == null) return state.copy(briefing = null)
     if (assignment == null && state.section != ActivitySection.Now) return state.copy(briefing = null)
     val scope = assignment?.item?.scope ?: state.filter ?: InsightScope()
     return try {
@@ -105,14 +106,36 @@ private fun ActivityState.withoutBriefing(issue: ActivityIssue): ActivityState {
 
 private fun GuidedPlan?.editor() = this?.let { PlanEditor(it.title, it.steps.joinToString("\n"), planId = it.id) } ?: PlanEditor()
 
+internal fun GuidedPlan.sourceChanged(latest: AssignmentReference?) = latest != null && latest.id == sourceId && latest.revision != revision
+
+internal val ActivityState.canEditPlan get() = !busy || refreshing
+
+internal val ActivityState.hasUnsavedEdits: Boolean
+    get() =
+        when (panel) {
+            PlanningPanel.NewObjective -> editor != PlanEditor()
+            PlanningPanel.Plan -> editor != briefing?.plan.editor()
+            else -> false
+        }
+
+internal val ActivityState.planConflict get() = panel == PlanningPanel.Plan && briefing != null && editor.planId != briefing.plan?.id
+
 internal fun ActivityState.withBriefing(next: ActivityBriefing): ActivityState {
-    val changed = panel == PlanningPanel.Plan && editor.planId != next.plan?.id
-    return copy(
-        briefing = next,
-        stale = false,
-        editor = if (changed) next.plan.editor() else editor,
-        notice = if (changed) "Your staged plan changed. Review the latest version." else notice,
-    )
+    val updated = copy(briefing = next, stale = false)
+    if (briefing != null && briefing.scope != next.scope) return updated.copy(panel = null, editor = PlanEditor())
+    if (!updated.planConflict || hasUnsavedEdits) return updated
+    return updated.copy(editor = next.plan.editor(), notice = "Your staged plan changed. Review the latest version.")
+}
+
+// Refreshes can overlap typing. A finished read may carry an older editor, even if it fetched the newest briefing.
+internal fun ActivityState.preserveEdits(
+    snapshot: ActivityState,
+    current: ActivityState,
+): ActivityState {
+    if (!current.refreshing || current.editor == snapshot.editor) return this
+    if (panel == null || panel != current.panel) return this
+    if (briefing != null && briefing.scope != current.briefing?.scope) return this
+    return copy(editor = current.editor)
 }
 
 internal class ActivityPlanner(
@@ -136,7 +159,10 @@ internal class ActivityPlanner(
 
     fun edit(value: PlanEditor) {
         val state = mutable.value
-        if (!state.busy && state.editor.planId == value.planId) mutable.value = state.copy(editor = value, notice = null)
+        if (state.panel != PlanningPanel.Plan && state.panel != PlanningPanel.NewObjective) return
+        if (state.canEditPlan && !state.planConflict && state.editor.planId == value.planId) {
+            mutable.value = state.copy(editor = value, notice = null)
+        }
     }
 
     // The Insights settings slot owns a separate, session-scoped model and only reads this destination.
@@ -149,9 +175,10 @@ internal class ActivityPlanner(
         action: BriefingAction,
     ) {
         val state = mutable.value
-        if (!state.canAct || state.briefing != snapshot) return
+        if (!state.canAct || state.briefing != snapshot || state.planConflict) return
         if (action == BriefingAction.Seen && snapshot.partial.isNotEmpty()) return
-        request(true) { current ->
+        if (action is BriefingAction.Propose && snapshot.plan?.sourceChanged(state.assignment?.reference) == true) return
+        request(false) { current ->
             try {
                 val next = repository.updateBriefing(snapshot, action)
                 current.applied(action, next)

@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.activity
 
 import com.gaiaframework.gaia.core.model.activity.ActivityBriefing
 import com.gaiaframework.gaia.core.model.activity.AssignmentAlerts
+import com.gaiaframework.gaia.core.model.activity.AssignmentReference
 import com.gaiaframework.gaia.core.model.activity.DelegatedPermission
 import com.gaiaframework.gaia.core.model.activity.GuidedPlan
 import com.gaiaframework.gaia.core.model.insights.InsightScope
@@ -15,7 +16,7 @@ import java.time.ZoneId
 
 class ActivityPlannerTest {
     @Test
-    fun refreshPreservesEditsOnlyWhileTheReviewedPlanMatches() {
+    fun refreshKeepsEditsSeparateFromAnotherDevicesPlan() {
         val plan =
             GuidedPlan(
                 "plan",
@@ -48,13 +49,41 @@ class ActivityPlannerTest {
                 plan,
                 null,
             )
+        val replan = plan.copy(sourceId = "source", revision = 2)
+        assertEquals(true, replan.sourceChanged(AssignmentReference("source", 3)))
+        assertEquals(false, replan.sourceChanged(AssignmentReference("source", 2)))
+        assertEquals(false, replan.sourceChanged(AssignmentReference("other", 3)))
         val editor = PlanEditor("Local edit", "Review all", planId = plan.id)
-        val state = ActivityState(panel = PlanningPanel.Plan, editor = editor)
+        val state = ActivityState(panel = PlanningPanel.Plan, editor = editor, briefing = briefing)
         assertEquals(editor, state.withBriefing(briefing).editor)
-        val replaced = state.withBriefing(briefing.copy(plan = plan.copy(id = "next")))
-        assertEquals("next", replaced.editor.planId)
-        assertEquals("Review", replaced.editor.lines)
-        assertNotNull(replaced.notice)
+        val next = briefing.copy(plan = plan.copy(id = "next"))
+        val replaced = state.withBriefing(next)
+        assertEquals(editor, replaced.editor)
+        assertEquals(true, replaced.planConflict)
+        assertEquals(true, replaced.hasUnsavedEdits)
+        assertEquals(true, state.withBriefing(briefing.copy(plan = null)).planConflict)
+        val clean = state.copy(editor = PlanEditor(plan.title, "Review", planId = plan.id))
+        val refreshed = clean.withBriefing(next)
+        assertEquals("next", refreshed.editor.planId)
+        assertEquals(false, refreshed.planConflict)
+        assertNotNull(refreshed.notice)
+        val duringRead = clean.copy(busy = true, refreshing = true, editor = editor)
+        assertEquals(true, refreshed.preserveEdits(clean, duringRead).planConflict)
+        val elsewhere = state.withBriefing(briefing.copy(scope = InsightScope(projectId = "project")))
+        assertEquals(PlanEditor(), elsewhere.preserveEdits(clean, duringRead).editor)
+        assertNull(elsewhere.panel)
+    }
+
+    @Test
+    fun aReadKeepsKeystrokesWhileAWriteOrAccessLossDoesNotRestoreTheOldEditor() {
+        val before = ActivityState(panel = PlanningPanel.NewObjective, editor = PlanEditor("Initial"))
+        val typing = before.copy(busy = true, refreshing = true, editor = PlanEditor("Typed while loading"))
+        assertEquals(true, typing.canEditPlan)
+        assertEquals(typing.editor, before.preserveEdits(before, typing).editor)
+        val writing = typing.copy(refreshing = false)
+        assertEquals(false, writing.canEditPlan)
+        assertEquals(before.editor, before.preserveEdits(before, writing).editor)
+        assertEquals(PlanEditor(), ActivityState().preserveEdits(before, typing).editor)
     }
 
     @Test

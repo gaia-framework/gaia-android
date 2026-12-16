@@ -107,6 +107,14 @@ continue to show the existing feed. Opening a briefing leaves the shared checkpo
 unchanged. **Mark reviewed** submits the exact server timestamp and revision from
 the visible snapshot and is unavailable while a source is missing.
 
+Planning edits live only in the session ViewModel. A refresh preserves typing
+that arrived while the read was in flight. A conflicting draft is displayed
+separately from unsaved edits. The owner must resolve the conflict before
+submitting any changes. If the original assignment changes while its follow-up
+is open, the editor keeps the text and blocks proposal submission. Losing
+access clears the editor. Back navigation asks before dropping local changes.
+Discarding a staged draft requires confirmation across all destinations.
+
 **Assignment alerts** in Activity and **Where updates appear** in Insight settings
 share the same destination preferences. Inbox only is the default. Important adds
 decisions, failures and uncertain results. All also includes completions. Push

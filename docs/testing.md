@@ -72,7 +72,10 @@ on API 26 and API 37. The loopback fixture advances its clock by 48 hours, retur
 a partial briefing, then races the review with a newer decision. The test checks
 that only one mutation reaches the server and that the newer item appears.
 Run `failedRefreshPreservesEditsAndRetriesOnlyTheRead` in the same class
-to check recovery when a refresh fails during editing.
+to check recovery when a refresh fails during editing. Also run
+`changingDraftOnAnotherDeviceNeverRebasesUnsavedTextOrStartsWork` to simulate
+a competing draft and its removal. The editor requires a choice before
+dropping text and makes no write during recovery.
 
 The two `isolated` tests in that class require a disposable owner on an isolated
 development backend. Pass `gaiaPlanningFixture=true` and `gaiaActivityPort` with

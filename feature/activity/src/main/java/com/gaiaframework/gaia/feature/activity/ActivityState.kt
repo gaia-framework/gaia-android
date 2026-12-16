@@ -42,6 +42,7 @@ internal data class ActivityState(
     val briefing: ActivityBriefing? = null,
     val panel: PlanningPanel? = null,
     val editor: PlanEditor = PlanEditor(),
+    val refreshing: Boolean = false,
 ) {
     val canAct: Boolean get() = !busy && !stale
     val canRefresh: Boolean get() = draft == null || selected != null || stale || capabilities == null

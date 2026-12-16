@@ -79,9 +79,10 @@ fun ActivityScreen(
             section = state.section
         }
     }
-    BackHandler(state.canGoBack, model::back)
+    val onBack = planningBackAction(state, model)
+    BackHandler(state.canGoBack, onBack)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-        Header(state, model, pinned, onPin)
+        Header(state, model, pinned, onPin, onBack)
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.issue?.let { Notice(it.explanation()) }
         state.notice?.let { Notice(it) }
@@ -118,13 +119,14 @@ private fun Header(
     model: ActivityViewModel,
     pinned: Boolean,
     onPin: (Boolean) -> Unit,
+    onBack: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (state.canGoBack) {
-            IconButton(onClick = model::back, enabled = !state.busy) {
+            IconButton(onClick = onBack, enabled = !state.busy) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
             }
         }
