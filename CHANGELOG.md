@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.12.0 - 2026-12-16
+
 - Review your top three updates in **Activity**, choose assignment alerts under **Insight settings**, and plan follow-up work from an outcome or a saved routine. Track ongoing objectives, edit dependencies and opt into lessons for the selected destination.
 
 - Create music in the Media Library on supported servers. Start with a prompt or an instrumental, edit eligible songs, and play tracks generated in chat.
