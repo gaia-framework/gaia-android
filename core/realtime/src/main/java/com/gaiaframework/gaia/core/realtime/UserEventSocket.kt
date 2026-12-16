@@ -66,6 +66,8 @@ class UserEventSocket
         private var appState = "foreground"
         private var presenceSequence = 0L
 
+        @Volatile private var lastInteraction: Instant? = null
+
         override val events: Flow<UserEvent> = mutableEvents.asSharedFlow()
         override val connected: Flow<Boolean> = mutableConnected.asStateFlow()
 
@@ -76,17 +78,25 @@ class UserEventSocket
                 sessions.state.collectLatest { state ->
                     if (state is AuthSessionState.SignedIn) {
                         if (ownerSessionId != state.authorizationSessionId || authorization?.negotiated != true) {
+                            if (ownerSessionId != state.authorizationSessionId) lastInteraction = null
                             ownerSessionId = state.authorizationSessionId
                             ownerGeneration++
                             insightCursor = AtomicLong()
                             connect(ownerGeneration)
                         }
                     } else {
+                        ownerSessionId = null
+                        lastInteraction = null
                         ownerGeneration += 1
                         disconnect()
                     }
                 }
             }
+        }
+
+        // A heartbeat reports liveness only. Only actual input advances this timestamp.
+        fun userInteracted() {
+            if (sessions.state.value is AuthSessionState.SignedIn) lastInteraction = Instant.now()
         }
 
         fun updateActiveConversation(conversationId: String?) {
@@ -225,7 +235,7 @@ class UserEventSocket
                         sessionId = socketSessionId,
                         appState = appState,
                         activeConversationId = activeConversationId,
-                        lastInteractionAt = Instant.now().toString(),
+                        lastInteractionAt = lastInteraction?.toString(),
                         sequence = presenceSequence,
                     ),
                 ),

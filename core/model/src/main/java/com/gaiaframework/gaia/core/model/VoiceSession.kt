@@ -73,4 +73,14 @@ data class VoiceSessionState(
     val acceptedText: String? = null,
     val acceptedTextRevision: Long = 0,
     val playbackInterruptions: Int = 0,
+    val trackingReview: TrackingReview? = null,
+)
+
+/** One exact, read-only tracking request for the current realtime connection. */
+data class TrackingReview(
+    val requestId: String,
+    val assignmentId: String,
+    val revision: Int,
+    val command: String,
+    val submitting: Boolean = false,
 )

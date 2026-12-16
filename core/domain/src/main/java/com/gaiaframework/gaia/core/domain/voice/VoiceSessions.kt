@@ -26,6 +26,11 @@ interface VoiceSessions {
 
     fun setRecording(enabled: Boolean)
 
+    fun decideTracking(
+        requestId: String,
+        approve: Boolean,
+    ) = Unit
+
     suspend fun sendText(text: String)
 
     suspend fun sendInput(

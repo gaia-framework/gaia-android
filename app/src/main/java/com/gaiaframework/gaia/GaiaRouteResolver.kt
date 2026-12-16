@@ -6,6 +6,7 @@ private val EXACT_ROUTES =
     mapOf(
         "identity" to GaiaRoute.Identity(),
         "insights" to GaiaRoute.Insights(),
+        "activity" to GaiaRoute.Activity(),
         "insight-settings" to GaiaRoute.Insights(settings = true),
         "home" to GaiaRoute.Home,
         "chats" to GaiaRoute.Chats,
@@ -111,7 +112,7 @@ private fun URI.safeOrigin(): WebOrigin? {
 private fun knownGaiaRoute(request: String): GaiaRoute? {
     val normalized = request.trim().trimStart('/')
     if (normalized.contains("://")) return null
-    return EXACT_ROUTES[normalized] ?: normalized.insightsRoute() ?: detailGaiaRoute(normalized)
+    return EXACT_ROUTES[normalized] ?: normalized.activityRoute() ?: normalized.insightsRoute() ?: detailGaiaRoute(normalized)
 }
 
 private fun detailGaiaRoute(route: String): GaiaRoute? =

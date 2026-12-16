@@ -279,6 +279,7 @@ dependencies {
     implementation(project(":feature:devices"))
     implementation(project(":feature:memory"))
     implementation(project(":feature:insights"))
+    implementation(project(":feature:activity"))
     implementation(project(":feature:account"))
     implementation(project(":feature:settings"))
     implementation(project(":widget"))

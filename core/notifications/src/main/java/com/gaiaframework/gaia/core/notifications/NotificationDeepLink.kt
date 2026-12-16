@@ -19,6 +19,10 @@ private fun Uri.canonicalPath(): Boolean {
 private fun Uri.matchesOrigin(trusted: Uri): Boolean =
     trusted.scheme == "https" && host == trusted.host && effectivePort() == trusted.effectivePort()
 
+fun isActivityLink(uri: Uri): Boolean = uri.isHierarchical && (uri.host == "activity" || uri.pathSegments.firstOrNull() == "activity")
+
+private fun String?.workflowRoutePrefix(): Boolean = this?.trim()?.trimStart('/')?.substringBefore('/') == "workflow-executions"
+
 object NotificationDeepLink {
     fun resolve(
         rawUrl: String?,
@@ -30,6 +34,14 @@ object NotificationDeepLink {
                 // Android Uri can mistake a colon in a relative query value for a scheme separator.
                 Uri.parse(if (url.startsWith("/watchers?")) "$APP_SCHEME:/$url" else url)
             }
+        if (parsed != null && isActivityLink(parsed)) {
+            val target = activityPath(parsed, webOrigin) ?: return resolveNotification(null, notificationId)
+            return Uri
+                .parse("gaia://$target")
+                .buildUpon()
+                .appendQueryParameter(NOTIFICATION_ID, notificationId)
+                .build()
+        }
         if (parsed != null && isInsightLink(parsed)) return resolveInsight(parsed, notificationId, webOrigin)
         return resolveLegacy(parsed, notificationId, webOrigin)
     }
@@ -134,6 +146,20 @@ object NotificationDeepLink {
         return if (index >= 0) pathSegments.getOrNull(index + 1)?.safeIdentifier() else null
     }
 
+    fun activityPath(
+        uri: Uri,
+        webOrigin: String?,
+    ): String? {
+        if (!isActivityLink(uri) || uri.fragment != null || uri.userInfo != null) return null
+        val target =
+            when {
+                uri.scheme == APP_SCHEME && uri.encodedAuthority == "activity" -> "activity" + uri.encodedPath.orEmpty()
+                uri.trustedInsightOrigin(webOrigin) -> uri.encodedPath?.removePrefix("/")
+                else -> null
+            }
+        return target?.takeIf { it.matches(Regex("activity(/[A-Za-z0-9_-]{1,160})?")) }
+    }
+
     fun isInsightLink(uri: Uri): Boolean =
         uri.isHierarchical &&
             (uri.host.isInsightRoutePrefix() || uri.pathSegments.firstOrNull(String::isNotBlank).isInsightRoutePrefix())
@@ -172,8 +198,6 @@ object NotificationDeepLink {
 
     fun isWorkflowLink(uri: Uri): Boolean =
         uri.isHierarchical && (uri.host.workflowRoutePrefix() || uri.pathSegments.firstOrNull().workflowRoutePrefix())
-
-    private fun String?.workflowRoutePrefix(): Boolean = this?.trim()?.trimStart('/')?.substringBefore('/') == "workflow-executions"
 
     fun workflowExecutionId(
         uri: Uri,

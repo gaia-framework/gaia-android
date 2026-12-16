@@ -2,11 +2,17 @@ package com.gaiaframework.gaia
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.produceState
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.gaiaframework.gaia.core.model.insights.InsightScope
+import com.gaiaframework.gaia.feature.activity.ActivityInput
+import com.gaiaframework.gaia.feature.activity.ActivityShortcutModel
+import com.gaiaframework.gaia.feature.insights.DelegationEntry
 import com.gaiaframework.gaia.feature.insights.InsightDestination
 import com.gaiaframework.gaia.feature.insights.InsightsScreen
 import com.gaiaframework.gaia.feature.insights.InsightsViewModel
+import com.gaiaframework.gaia.feature.insights.LocalDelegate
 
 internal fun String.insightsRoute(): GaiaRoute.Insights? {
     val id = substringAfter('/', "").takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,160}")) } ?: return null
@@ -26,8 +32,17 @@ internal fun NativeInsightsScreen(
     SessionContent { owner ->
         val model = hiltViewModel<InsightsViewModel>(viewModelStoreOwner = owner, key = "insights:$route")
         val destination = InsightDestination(InsightScope(route.projectId, route.assistantId), route.id, route.settings)
-        InsightsScreen(model, destination) { target, message ->
-            if (message == null) openRoute(target) else openRoute("chat/${Uri.encode(target)}?messageId=${Uri.encode(message)}")
+        val discovery = hiltViewModel<ActivityShortcutModel>(viewModelStoreOwner = owner)
+        val enabled = produceState(false, discovery) { value = discovery.delegationEnabled() }
+        val launcher = LocalActivityLaunch.current
+        val delegate: (DelegationEntry) -> Unit = { request ->
+            val input = ActivityInput(request.scope, request.objective, request.steps, request.goalId)
+            launcher?.stage(input)?.let { openRoute("activity-request/$it") }
+        }
+        CompositionLocalProvider(LocalDelegate provides delegate.takeIf { enabled.value && launcher != null }) {
+            InsightsScreen(model, destination) { target, message ->
+                if (message == null) openRoute(target) else openRoute("chat/${Uri.encode(target)}?messageId=${Uri.encode(message)}")
+            }
         }
     }
 }
