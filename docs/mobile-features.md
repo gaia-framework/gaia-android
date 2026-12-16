@@ -532,8 +532,11 @@ types and output settings. Upload PNG, JPEG or WebP images up to 20 MB each. You
 each image before saving it and reuse saved media as a reference. A video render continues
 when you navigate within the signed-in app and creates a notification when it finishes.
 
-**Create music** appears when the server advertises a compatible music model. Choose
-**Text** to describe the genre, length, tempo or lyrics. Choose MP3 or WAV when available.
+**Create music** appears when the authenticated `GET /api/v1/music/models` catalog
+advertises a compatible music model. The app selects the configured default when it
+is available. Image and video discovery continue to use `GET /api/v1/models`.
+
+Choose **Text** to describe the genre, length, tempo or lyrics. Choose MP3 or WAV when available.
 For a reference, choose **Audio** and select a saved recording or upload an instrumental
 MP3 or WAV without speech or vocals.
 The app shows the model's size and duration limits before upload. Your reference is saved

@@ -68,7 +68,7 @@ class MusicCreationTest {
     @Test
     fun olderServersKeepTheirImageAndVideoActions() =
         runTest {
-            coEvery { creator.models("music") } throws GaiaServiceException(400, null, "Unknown catalog type")
+            coEvery { creator.models("music") } throws GaiaServiceException(404, null, "Music catalog unavailable")
             coEvery { creator.models("image") } returns listOf(GenerationModel("image"))
             coEvery { creator.models("video") } returns listOf(GenerationModel("video"))
 

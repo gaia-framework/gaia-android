@@ -16,6 +16,7 @@ import retrofit2.http.Query
 @Serializable
 data class GenerationCatalogDto(
     val models: List<GenerationModel>,
+    val defaultModel: String? = null,
 )
 
 @Serializable
@@ -33,6 +34,9 @@ interface MediaCreationApi : ChatUploadApi {
     suspend fun models(
         @Query("type") kind: String,
     ): GenerationCatalogDto
+
+    @GET("music/models")
+    suspend fun listMusicModels(): GenerationCatalogDto
 
     @POST("images")
     suspend fun image(

@@ -7,6 +7,7 @@ import com.gaiaframework.gaia.core.data.chat.ResumableChatUpload
 import com.gaiaframework.gaia.core.domain.features.MediaCreationRepository
 import com.gaiaframework.gaia.core.model.ChatUploadProgress
 import com.gaiaframework.gaia.core.model.ChatUploadSource
+import com.gaiaframework.gaia.core.model.GenerationModel
 import com.gaiaframework.gaia.core.model.GenerationRequest
 import com.gaiaframework.gaia.core.model.LibraryUpload
 import com.gaiaframework.gaia.core.model.MediaItem
@@ -32,7 +33,12 @@ class NetworkMediaCreationRepository
         private val api: MediaCreationApi,
         @ApplicationContext private val context: Context,
     ) : MediaCreationRepository {
-        override suspend fun models(kind: String) = mappedApiCall { api.models(kind) }.models
+        override suspend fun models(kind: String): List<GenerationModel> {
+            if (kind != "music") return mappedApiCall { api.models(kind) }.models
+
+            val catalog = mappedApiCall { api.listMusicModels() }
+            return catalog.models.sortedByDescending { it.id == catalog.defaultModel }
+        }
 
         override suspend fun uploadAudio(
             source: ChatUploadSource,

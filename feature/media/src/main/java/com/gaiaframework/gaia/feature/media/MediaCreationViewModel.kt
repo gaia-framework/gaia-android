@@ -69,7 +69,7 @@ class MediaCreationViewModel
                     val supported = if (kind == "music") models.filter { it.capabilities.musicFormats.isNotEmpty() } else models
                     mutable.update { it.copy(catalogs = it.catalogs + (kind to supported)) }
                 }) { error ->
-                    // Older servers reject the unknown catalog type. Keep their existing toolbar intact.
+                    // Older servers may not have the music catalog endpoint. Keep their existing toolbar intact.
                     if (!unsupportedMusicCatalog(kind, error)) mutable.update { it.copy(catalogFailures = it.catalogFailures + kind) }
                 }
             }
