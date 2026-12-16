@@ -27,7 +27,6 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -38,6 +37,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.content.FileProvider
@@ -314,14 +314,26 @@ class MediaStudioAcceptanceTest {
         musicScreen("library")
         compose.onNodeWithText("Create music").performClick()
         compose.onNodeWithText("Describe the music").performScrollTo().performTextInput("Dawn")
-        compose.onNodeWithText("Generate music").performClick()
-        // An immediate rejection can arrive before the keyboard and dialog finish resizing.
-        // Require the error to become visible on its own without scrolling the form.
+        // Wait for the system keyboard before tapping. Both the button position and
+        // the dialog height change independently of the Compose test clock.
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.waitForIdle(500, 5_000)
+        compose.onNodeWithText("Generate music").assertIsDisplayed().performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, attempts) }
         val failure = compose.onNodeWithText("Generation could not be confirmed.", substring = true)
-        compose.waitUntil(10_000) { failure.isDisplayed() }
+        automation.waitForIdle(500, 5_000)
         failure.assertIsDisplayed()
-        compose.onNodeWithText("Dawn").assertExists()
         musicScreen("generation-failure")
+        val prompt = compose.onNodeWithText("Dawn")
+        prompt.performScrollTo().performTouchInput { click() }
+        automation.waitForIdle(500, 5_000)
+        failure.assertDoesNotExist()
+        prompt.assertIsDisplayed()
+        musicScreen("correcting")
+        prompt.performTextReplacement("Dawn with cello")
+        failure.assertDoesNotExist()
+        compose.onNodeWithText("Dawn with cello").assertIsDisplayed()
+        musicScreen("corrected")
         compose.onNodeWithText("Generate music").performClick()
         compose.onNodeWithText("Generating music…").assertExists()
         musicScreen("generating")
@@ -332,6 +344,7 @@ class MediaStudioAcceptanceTest {
         pending.complete(Unit)
         compose.onNodeWithText("Saved to your library.").assertExists()
         compose.onNodeWithText("Create music").assertIsEnabled()
+        assertEquals("Dawn with cello", fixture.last?.prompt)
         assertEquals(2, attempts)
     }
 

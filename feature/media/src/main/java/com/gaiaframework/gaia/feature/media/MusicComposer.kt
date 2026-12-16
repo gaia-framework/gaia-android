@@ -4,6 +4,8 @@ import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -49,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -65,6 +68,7 @@ import com.gaiaframework.gaia.core.ui.GaiaChoice
 import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
 import com.gaiaframework.gaia.core.ui.MusicPlayback
 import com.gaiaframework.gaia.core.ui.readChatAudioSource
+import kotlinx.coroutines.flow.first
 
 @Composable
 internal fun MusicDialog(
@@ -106,25 +110,33 @@ private fun MusicDialogBody(
     draft: GenerationDraft,
     vm: MediaCreationViewModel,
 ) {
-    val scroll = rememberScrollState()
-    LaunchedEffect(state.message) {
-        if (state.message.isNotBlank()) scroll.scrollTo(0)
-    }
-    Column(
-        Modifier.fillMaxWidth().heightIn(max = 640.dp).verticalScroll(scroll),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // Scroll the heading with the form so a keyboard never pins it above the field.
-        Text(
-            stringResource(if (state.result == null) R.string.music_create else R.string.music_saved),
-            modifier = Modifier.semantics { heading() },
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        when {
-            state.result != null -> MusicPlayer(state.result, vm)
-            state.busy || state.savingUploads -> MusicProgress(state)
-            else -> MusicFields(state, draft, vm)
+    val inProgress = state.busy || state.savingUploads
+    Column(Modifier.fillMaxWidth().heightIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Scroll the heading with the form so a keyboard never pins it above the field.
+            Text(
+                stringResource(if (state.result == null) R.string.music_create else R.string.music_saved),
+                modifier = Modifier.semantics { heading() },
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            when {
+                state.result != null -> MusicPlayer(state.result, vm)
+                inProgress -> MusicProgress(state)
+                else -> MusicFields(state, draft, vm)
+            }
+        }
+        // Keep failures beside the action even while the keyboard scrolls the prompt into view.
+        if (state.result == null && !inProgress && state.message.isNotBlank()) {
+            Text(
+                state.message,
+                Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }
@@ -152,9 +164,11 @@ private fun MusicConfirmButton(
         state.result != null -> Button(onClick = vm::closeComposer) { Text(stringResource(R.string.music_done)) }
         !state.savingUploads -> {
             val focus = LocalFocusManager.current
+            val keyboard = LocalSoftwareKeyboardController.current
             Button(
                 onClick = {
-                    focus.clearFocus()
+                    focus.clearFocus(force = true)
+                    keyboard?.hide()
                     vm.generate()
                 },
                 enabled = draft.request("music") != null,
@@ -211,13 +225,6 @@ private fun MusicFields(
     draft: GenerationDraft,
     vm: MediaCreationViewModel,
 ) {
-    if (state.message.isNotBlank()) {
-        Text(
-            state.message,
-            Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
-            color = MaterialTheme.colorScheme.error,
-        )
-    }
     if (state.catalogs["music"].orEmpty().size == 1) {
         val name = draft.model.displayName.ifBlank { draft.model.id }
         val provider = draft.model.provider.replaceFirstChar { it.uppercase() }
@@ -231,7 +238,7 @@ private fun MusicFields(
     }
     MusicModes(draft, vm::change)
     if (draft.mode != "generate") MusicSource(state, draft, vm)
-    MusicPrompt(draft, vm::change)
+    MusicPrompt(draft, state.message.isNotBlank(), vm::change)
     val formats = draft.caps.musicFormats
     MusicOptions(
         heading = stringResource(R.string.music_format),
@@ -260,8 +267,18 @@ private fun MusicModes(
 @Composable
 private fun MusicPrompt(
     draft: GenerationDraft,
+    hasError: Boolean,
     change: (GenerationDraft) -> Unit,
 ) {
+    val interactions = remember { MutableInteractionSource() }
+    if (hasError) {
+        // Give the field its space back on an intentional tap. Restored system
+        // focus alone must never dismiss an error the user has not seen yet.
+        LaunchedEffect(interactions, draft) {
+            interactions.interactions.first { it is PressInteraction.Release }
+            change(draft)
+        }
+    }
     val hint =
         when (draft.mode) {
             "edit" -> R.string.music_edit_hint
@@ -270,6 +287,7 @@ private fun MusicPrompt(
         }
     OutlinedTextField(
         value = draft.prompt,
+        interactionSource = interactions,
         onValueChange = { change(draft.copy(prompt = it)) },
         label = { Text(stringResource(if (draft.mode == "edit") R.string.music_edit_instructions else R.string.music_prompt)) },
         supportingText = {
