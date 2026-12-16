@@ -27,6 +27,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -314,7 +315,11 @@ class MediaStudioAcceptanceTest {
         compose.onNodeWithText("Create music").performClick()
         compose.onNodeWithText("Describe the music").performScrollTo().performTextInput("Dawn")
         compose.onNodeWithText("Generate music").performClick()
-        compose.onNodeWithText("Generation could not be confirmed.", substring = true).assertIsDisplayed()
+        // An immediate rejection can arrive before the keyboard and dialog finish resizing.
+        // Require the error to become visible on its own without scrolling the form.
+        val failure = compose.onNodeWithText("Generation could not be confirmed.", substring = true)
+        compose.waitUntil(10_000) { failure.isDisplayed() }
+        failure.assertIsDisplayed()
         compose.onNodeWithText("Dawn").assertExists()
         musicScreen("generation-failure")
         compose.onNodeWithText("Generate music").performClick()
