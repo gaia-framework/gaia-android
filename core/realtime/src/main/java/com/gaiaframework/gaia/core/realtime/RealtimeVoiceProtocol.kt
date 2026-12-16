@@ -1,7 +1,9 @@
 package com.gaiaframework.gaia.core.realtime
 
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 internal enum class RealtimeVoiceProtocol {
@@ -17,8 +19,7 @@ internal enum class RealtimeVoiceProtocol {
     Ignored,
 }
 
-internal fun realtimeVoiceEventKind(type: String?): RealtimeVoiceProtocol =
-    REALTIME_EVENT_TYPES[type] ?: RealtimeVoiceProtocol.Ignored
+internal fun realtimeVoiceEventKind(type: String?): RealtimeVoiceProtocol = REALTIME_EVENT_TYPES[type] ?: RealtimeVoiceProtocol.Ignored
 
 internal fun VoiceSessionConfiguration.configureEnvelope(): String =
     if (mode == VoiceSessionMode.Translation) translationEnvelope() else voiceEnvelope()
@@ -31,6 +32,11 @@ private fun VoiceSessionConfiguration.voiceEnvelope(): String =
             instructions.nonBlank()?.let { put("instructions", it) }
             model.nonBlank()?.let { put("model", it) }
             voice.nonBlank()?.let { put("voice", it) }
+            toolNames?.let { selected ->
+                putJsonArray("tools") {
+                    selected.distinct().forEach { name -> addJsonObject { put("name", name) } }
+                }
+            }
         }
     }.toString()
 

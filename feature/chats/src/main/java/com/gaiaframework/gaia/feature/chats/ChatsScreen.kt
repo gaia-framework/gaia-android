@@ -43,6 +43,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
+import com.gaiaframework.gaia.core.ui.voice.TrackingReviewDialog
 import java.io.File
 import java.util.UUID
 
@@ -58,6 +59,7 @@ fun ChatsScreen(
     ChatBackNavigation(state.showConversationList, navigation.onDetailChanged) { viewModel.onAction(ChatsAction.BackToList) }
     val entryPlayback by viewModel.voiceEntryPlayback.collectAsStateWithLifecycle()
     val voiceSession by viewModel.voiceSessionState.collectAsStateWithLifecycle()
+    TrackingReviewDialog(voiceSession, state.selectedConversationId, viewModel.onVoiceControl)
     val voiceReview by viewModel.voiceReviewState.collectAsStateWithLifecycle()
     val historyVisible by viewModel.voiceHistoryVisible.collectAsStateWithLifecycle()
     val canOpenCallHistory =

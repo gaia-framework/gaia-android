@@ -96,6 +96,7 @@ private fun moreActions(): List<FeatureAction> =
             stringResource(R.string.gaia_shell_connected_provider_accounts),
             "integrations",
         ),
+        FeatureAction("Activity", "Work GAIA is doing for you", "activity"),
         FeatureAction("Insights", "Review suggestions, evidence and briefings", "insights"),
         FeatureAction("Computers", "Choose where GAIA works", "computers"),
         FeatureAction(

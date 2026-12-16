@@ -73,12 +73,13 @@ class GaiaFirebaseMessagingService : FirebaseMessagingService() {
         val payload = FcmPayloadParser.parse(data, messageId, notification?.title, notification?.body) ?: return null
         val link = NotificationDeepLink.resolve(payload.url, payload.id, configuration.webBaseUrl)
         if (NotificationDeepLink.isInsightLink(link)) return null
+        val activity = isActivityLink(link)
         val conversationId = payload.conversationId ?: NotificationDeepLink.conversationId(payload.url)
         if (conversationId != null && activeConversation.isVisible(conversationId)) return null
         return NotificationEnvelope(
             id = payload.id,
-            title = payload.title,
-            body = payload.preview,
+            title = if (activity) "GAIA" else payload.title,
+            body = if (activity) "Review your activity" else payload.preview,
             deepLink = link,
         )
     }

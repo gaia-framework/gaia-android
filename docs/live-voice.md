@@ -12,6 +12,23 @@ channel, and Android never connects directly to OpenAI. The app uses a fallback
 route only when the backend advertises one. Other Realtime providers and
 translation keep their existing paths.
 
+### Read-only tracking requests
+
+When a direct Realtime call is attached to a conversation, the voice screen or
+inline chat can show an approval dialog for `control_tracking`. The dialog shows
+the command, assignment ID and revision. Approve sends one decision on the same
+socket. Reject declines that request. Neither choice grants permission to make
+external changes. The server independently checks the account, conversation,
+assignment revision and scope. Fresh chats cannot authorize tracking.
+
+Only a single, complete request for start, pause, resume or stop is eligible.
+Redacted arguments, mixed tool calls and stale connections are ineligible.
+The app clears pending reviews when the call disconnects and never automatically
+replays a decision. Check Activity for the result if the connection drops.
+GPT-Live continues to use its Run approval flow.
+
+### GPT-Live transport
+
 The confirmed server must route WebSocket upgrades on `/live` at the API origin,
 even when the REST API has a prefix such as `/api/v1`. The Android client checks
 the scheme, host, port and exact socket path before sending credentials.

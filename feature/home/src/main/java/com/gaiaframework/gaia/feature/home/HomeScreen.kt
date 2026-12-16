@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.Info
@@ -59,9 +60,10 @@ fun HomeScreen(
     onShortcut: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
+    activityCaption: String? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    HomeContent(state, onShortcut, modifier, viewModel::refresh)
+    HomeContent(state, onShortcut, modifier, viewModel::refresh, activityCaption)
 }
 
 @Composable
@@ -70,6 +72,7 @@ fun HomeContent(
     onShortcut: (String) -> Unit,
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit = {},
+    activityCaption: String? = null,
 ) {
     val shortcuts =
         listOf(
@@ -91,6 +94,11 @@ fun HomeContent(
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             HomeWelcome(state, onRefresh)
+        }
+        if (activityCaption != null) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                ShortcutCard(HomeShortcut("activity", activityCaption, Icons.Outlined.Checklist)) { onShortcut("activity") }
+            }
         }
         items(shortcuts, key = HomeShortcut::route) { shortcut ->
             ShortcutCard(shortcut) { onShortcut(shortcut.route) }

@@ -15,6 +15,11 @@ sealed interface VoiceControlAction {
         val enabled: Boolean,
     ) : VoiceControlAction
 
+    data class TrackingDecision(
+        val requestId: String,
+        val approve: Boolean,
+    ) : VoiceControlAction
+
     data class Text(
         val text: String,
         val images: List<VoiceInputImage> = emptyList(),
@@ -28,6 +33,7 @@ suspend fun VoiceSessions.control(action: VoiceControlAction) {
         is VoiceControlAction.Microphone -> setMuted(action.muted)
         is VoiceControlAction.Output -> setOutputMuted(action.muted)
         is VoiceControlAction.Recording -> setRecording(action.enabled)
+        is VoiceControlAction.TrackingDecision -> decideTracking(action.requestId, action.approve)
         is VoiceControlAction.Text ->
             if (action.text.isNotBlank() || action.images.isNotEmpty()) {
                 sendInput(action.text.trim(), action.images)

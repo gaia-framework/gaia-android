@@ -22,6 +22,7 @@ import com.gaiaframework.gaia.core.data.features.NetworkSystemStatusRepository
 import com.gaiaframework.gaia.core.data.features.NetworkWatcherRepository
 import com.gaiaframework.gaia.core.data.features.NetworkWorkflowRepository
 import com.gaiaframework.gaia.core.data.features.ProtoSettingsRepository
+import com.gaiaframework.gaia.core.data.features.activity.NetworkActivityRepository
 import com.gaiaframework.gaia.core.data.features.insights.NetworkInsightDiscussion
 import com.gaiaframework.gaia.core.data.features.insights.NetworkInsightRepository
 import com.gaiaframework.gaia.core.data.store.ProtoChatDraftStore
@@ -35,6 +36,7 @@ import com.gaiaframework.gaia.core.domain.chat.RunRecoveryStore
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
 import com.gaiaframework.gaia.core.domain.features.AccountRepository
 import com.gaiaframework.gaia.core.domain.features.AccountSecurityRepository
+import com.gaiaframework.gaia.core.domain.features.ActivityRepository
 import com.gaiaframework.gaia.core.domain.features.AssistantRepository
 import com.gaiaframework.gaia.core.domain.features.AuthorizationSessionRepository
 import com.gaiaframework.gaia.core.domain.features.ConnectedDeviceRepository
@@ -78,6 +80,9 @@ abstract class ScheduledTaskDataModule {
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class IdentityDataModule {
+    @Binds
+    abstract fun bindActivityRepository(implementation: NetworkActivityRepository): ActivityRepository
+
     @Binds
     abstract fun bindInsightDiscussion(implementation: NetworkInsightDiscussion): InsightDiscussion
 

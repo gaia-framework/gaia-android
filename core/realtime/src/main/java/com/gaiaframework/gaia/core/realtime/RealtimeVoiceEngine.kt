@@ -74,6 +74,8 @@ class RealtimeVoiceEngine
         private val translationAudio = ZeroingPcmBuffer(MAX_TRANSLATION_AUDIO_BYTES)
         private var requested = VoiceSessionConfiguration("openai", VoiceSessionMode.Call)
         private var socket: WebSocket? = null
+
+        internal val tracking = TrackingChannel(mutableState)
         private var authorization: SocketAuthorization? = null
         private var durationJob: Job? = null
         private var reconnectJob: Job? = null
@@ -119,7 +121,7 @@ class RealtimeVoiceEngine
         var muted: Boolean
             get() = mutableState.value.muted
             set(value) {
-                mutableState.value = mutableState.value.copy(muted = value)
+                mutableState.update { it.copy(muted = value) }
             }
 
         fun stop() {
@@ -133,7 +135,8 @@ class RealtimeVoiceEngine
 
         private suspend fun connect(expectedGeneration: Long) {
             if (expectedGeneration != generation) return
-            mutableState.value = mutableState.value.copy(connection = VoiceConnectionState.CONNECTING, error = null)
+            tracking.close()
+            mutableState.update { it.copy(connection = VoiceConnectionState.CONNECTING, error = null, trackingReview = null) }
 
             val token = sessions.accessToken()
 
@@ -173,6 +176,7 @@ class RealtimeVoiceEngine
                             scope.launch { if (expectedGeneration == generation) stop() }
                         }
                     reconnectAttempt = 0
+                    tracking.open(webSocket, requested)
                     webSocket.send(requested.configureEnvelope())
                 }
 
@@ -187,10 +191,11 @@ class RealtimeVoiceEngine
                     webSocket: WebSocket,
                     text: String,
                 ) {
-                    if (expectedGeneration != generation) return
+                    if (expectedGeneration != generation || webSocket !== socket) return
                     if (authorization?.consume(text) == true) return
 
                     val payload = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return
+                    tracking.receive(webSocket, payload)
                     eventHandlers[realtimeVoiceEventKind(payload.string("type"))]?.invoke(payload)
                 }
 
@@ -199,7 +204,9 @@ class RealtimeVoiceEngine
                     code: Int,
                     reason: String,
                 ) {
-                    if (expectedGeneration == generation && code != NORMAL_CLOSE_CODE) scheduleReconnect(expectedGeneration)
+                    if (expectedGeneration != generation || webSocket !== socket) return
+                    tracking.close()
+                    if (code != NORMAL_CLOSE_CODE) scheduleReconnect(expectedGeneration)
                 }
 
                 override fun onFailure(
@@ -207,8 +214,9 @@ class RealtimeVoiceEngine
                     error: Throwable,
                     response: Response?,
                 ) {
-                    if (expectedGeneration != generation) return
-                    mutableState.value = mutableState.value.copy(connection = VoiceConnectionState.INTERRUPTED)
+                    if (expectedGeneration != generation || webSocket !== socket) return
+                    tracking.close()
+                    mutableState.update { it.copy(connection = VoiceConnectionState.INTERRUPTED) }
                     audio.stop()
                     scheduleReconnect(expectedGeneration)
                 }
@@ -230,13 +238,13 @@ class RealtimeVoiceEngine
                 fail("Another app currently owns audio focus.")
                 return
             }
-            mutableState.value = mutableState.value.copy(connection = VoiceConnectionState.ACTIVE)
+            mutableState.update { it.copy(connection = VoiceConnectionState.ACTIVE) }
             startDurationCounter()
         }
 
         private fun appendCallTranscript(delta: String?) {
             if (delta.isNullOrEmpty()) return
-            mutableState.value = mutableState.value.copy(transcript = mutableState.value.transcript + delta)
+            mutableState.update { it.copy(transcript = it.transcript + delta) }
         }
 
         private fun appendSource(delta: String?) {
@@ -263,6 +271,7 @@ class RealtimeVoiceEngine
         }
 
         private fun fail(message: String) {
+            tracking.close()
             mutableState.value = mutableState.value.copy(connection = VoiceConnectionState.FAILED, error = message.take(300))
             audio.stop()
         }
@@ -298,7 +307,7 @@ class RealtimeVoiceEngine
                 scope.launch {
                     while (isActive) {
                         delay(MILLIS_PER_SECOND)
-                        mutableState.value = mutableState.value.copy(durationSeconds = mutableState.value.durationSeconds + 1)
+                        mutableState.update { it.copy(durationSeconds = it.durationSeconds + 1) }
                     }
                 }
         }
@@ -313,6 +322,7 @@ class RealtimeVoiceEngine
             audio.stop()
             if (closeSocket) socket?.close(NORMAL_CLOSE_CODE, "Session ended")
             socket = null
+            tracking.close()
         }
 
         private companion object {

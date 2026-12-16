@@ -45,6 +45,54 @@ representation. Typed editors own only recognized fields. The connected-device
 API uses explicit JSON nulls for clearing nullable fields; other APIs retain their
 existing serialization policy.
 
+## Activity and delegated work
+
+`feature:activity` presents Now, Monitoring and History. A shortcut on Home uses the
+owner summary when work is active. Only the device's pin preference is stored locally.
+`ActivityRepository` uses the authenticated session client. The server owns the
+assignment, its evidence, its permitted actions and its expected revision. The client
+does not infer permission from a tool response, remembered preference or conversation
+setting. Existing tasks, watchers and executions retain their own controls.
+
+The screen refetches on foreground, reconnection and `activity.changed` hints.
+A decision compares its reviewed snapshot with a fresh read and sends an idempotency
+key and revision. Unknown actions are omitted. Approval requires both the corresponding
+deployment capability and an unfrozen account. A conflict reloads the authoritative
+assignment. An ambiguous response keeps the decision disabled until reconciliation.
+Pressing Back or closing a notification does not stop any work.
+
+With the optional `selectedReminders` capability, **One reminder** appears on new
+Personal plans. It authorizes one specific final reminder after any preceding checks
+or confirmations. Review shows the message, target time and expiry. Only an explicit
+`authorize` command grants this permission. A pause or account freeze invalidates
+the grant, and resuming a plan cannot restore it. Scheduling a reminder and delivering
+its notification are separate events.
+
+**Activity controls** can reduce the server's daily change limit. Clearing an
+override sends explicit JSON null. Freeze-only requests omit both optional controls.
+Turning off selected context disables handoffs and links on all devices under the
+same account. A stale policy revision requires a new decision.
+
+The appointment picker requests seven days of authorized personal calendar events
+only when opened. Choosing one inserts its opaque reference and original start.
+Titles stay in memory until dismissal or backgrounding. Dependency prefixes survive
+plan revision. A verified private patch is available in the authorized detail view,
+with explicit sensitive clipboard copy. Audit and feedback actions require matching
+server actions and the current revision. Follow-up checks are read-only.
+
+The scope picker defaults to Personal. Selecting another destination clears the draft.
+Drafts and reviews stay in the session ViewModel across rotation. Process recreation
+restores the section and opaque assignment reference, then reads the server again.
+Sensitive drafts, pending approvals and handoff codes are deliberately excluded from
+saved state. The only device-local preference is whether to pin Activity on Home.
+
+Explicit GitHub shares accept a canonical pull-request or release URL and strip query
+and fragment data. The client asks before looking up the reference. Link and plan
+selections are single-use and expire in a minute. A preview supplies editable steps
+without inheriting any authorization. Cross-device codes can reopen the assignment,
+never approve it. The Android presence heartbeat reports only the last actual user
+interaction. Chat and voice resolve tools under backend destination and Fresh policy.
+
 ## Text presentation
 
 `core:ui` provides `GaiaMarkdown` for full message, reasoning, progress and expanded

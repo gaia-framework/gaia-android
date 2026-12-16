@@ -5,6 +5,18 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Review or reject a read-only tracking request during a direct voice call with an attached conversation.
+
+- Link release tags, drafts, publication and npm provenance checks to earlier verified merges. Set a change limit for each assignment and review delivery and outcome counts in Activity.
+
+- Review exact GitHub release targets and dependency changes in Activity. On supporting servers, authorize the listed release actions once or approve each change separately.
+
+- Open **Activity** in **More** to review background work, evidence and decisions. Pin it to Home or use the shortcut while work is active.
+- Preview scoped assignments, revise paused plans, control approvals across devices and continue work with a single-use handoff. Choose supported GitHub links and Insights goals or meetings explicitly.
+- Authorize one personal reminder after checks complete. Pause the plan or freeze account changes to require approval again.
+- Pick a personal appointment, review a private dependency patch and schedule read-only follow-up checks. Set a daily limit, disable context handoffs or report inaccurate results from Activity.
+- Record actual device interactions separately from connection heartbeats.
+
 ## v1.11.0 - 2026-12-15
 
 - Set working hours, including overnight shifts, and search for an Insights time zone. Preview how it compares with your device clock before updating your goals, quiet hours and scheduled briefings.
