@@ -41,6 +41,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.content.FileProvider
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.platform.app.InstrumentationRegistry
@@ -192,6 +193,9 @@ class MediaStudioAcceptanceTest {
         compose.onNodeWithContentDescription("Remove selected track").assertDoesNotExist()
         compose.onNodeWithText("What should change?").performScrollTo().performTextInput("Add strings")
         compose.onNodeWithText("Generate music").assertIsNotEnabled()
+        closeSoftKeyboard()
+        compose.onNodeWithText("Close").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("What should change?").assertDoesNotExist()
     }
 
     @Test fun musicDialogUsesASavedInstrumentalAndEditsTheGeneratedSong() {
@@ -221,7 +225,7 @@ class MediaStudioAcceptanceTest {
         compose.onNodeWithText("Create music").performClick()
         compose.onNodeWithText("Describe the music").assertExists()
         musicScreen("music")
-        compose.onNodeWithText("Audio").performScrollTo().performClick()
+        chooseAudioReference()
         musicScreen("references")
         compose.onNodeWithText("Generate music").assertIsNotEnabled()
         compose.onNodeWithText("Upload instrumental").performScrollTo().assertIsEnabled()
@@ -273,7 +277,7 @@ class MediaStudioAcceptanceTest {
             }
 
             compose.onNodeWithText("Create music").performClick()
-            compose.onNodeWithText("Audio").performScrollTo().performClick()
+            chooseAudioReference()
             compose.onNodeWithText("Upload instrumental").performScrollTo().performClick()
             compose.waitUntil(10_000) { compose.onAllNodes(hasText("Uploading audio…")).fetchSemanticsNodes().isNotEmpty() }
             musicScreen("uploading")
@@ -284,6 +288,7 @@ class MediaStudioAcceptanceTest {
             compose.onNodeWithText("Generate music").performClick()
             compose.onNodeWithText("Music saved").assertExists()
             assertEquals("saved", fixture.last?.referenceMediaId)
+            compose.onNodeWithText("Done").performClick()
         } finally {
             file.delete()
         }
@@ -482,6 +487,22 @@ class MediaStudioAcceptanceTest {
         javascript("document.getElementById('x').value='15';document.getElementById('x').dispatchEvent(new Event('change'));")
         if (!roomFixture) compose.waitUntil(5000) { dirty }
         assertEquals("false", javascript("document.getElementById('undo').disabled"))
+    }
+
+    private fun chooseAudioReference() {
+        closeSoftKeyboard()
+        compose
+            .onNodeWithText("Audio")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        // A compact window can put the upload action below the fold.
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Upload instrumental")).fetchSemanticsNodes().isNotEmpty() }
+        compose
+            .onNodeWithText("Upload instrumental")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsEnabled()
     }
 
     private fun removeAndReselectTrack() {
