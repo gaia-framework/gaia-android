@@ -45,6 +45,7 @@ import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.ui.companion.VoiceCompanion
 import com.gaiaframework.gaia.core.ui.voice.LiveVoicePanel
 import com.gaiaframework.gaia.core.ui.voice.LocalVoiceSubagentInspector
+import com.gaiaframework.gaia.core.ui.voice.TrackingReviewDialog
 
 @Composable
 fun VoiceScreen(
@@ -54,6 +55,7 @@ fun VoiceScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val session by viewModel.sessionState.collectAsStateWithLifecycle()
+    TrackingReviewDialog(session, session.conversationId, viewModel::onVoiceControl)
     val review by viewModel.reviewState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var consumedAutoStartGeneration by rememberSaveable { mutableStateOf<Long?>(null) }

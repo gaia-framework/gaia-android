@@ -53,6 +53,13 @@ class VoiceRuntime
             if (usingLive) live.setRecording(value)
         }
 
+        fun decideTracking(
+            requestId: String,
+            approve: Boolean,
+        ) {
+            if (!usingLive) realtime.tracking.decide(requestId, approve)
+        }
+
         suspend fun sendText(
             value: String,
             images: List<VoiceInputImage> = emptyList(),

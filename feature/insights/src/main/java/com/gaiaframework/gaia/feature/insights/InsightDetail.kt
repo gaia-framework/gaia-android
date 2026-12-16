@@ -60,10 +60,7 @@ internal fun InsightDetail(
             Text(entry.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         }
         item { InsightSummary(entry, state, discussion, navigate) }
-        item {
-            SectionTitle("Why now?")
-            Text(entry.why, style = MaterialTheme.typography.bodyMedium)
-        }
+        item { InsightReason(entry) }
         deliverySection(entry, state, dispatch)
         item { InsightTimes(entry) }
         entry.investigation?.let { note ->
@@ -79,6 +76,7 @@ internal fun InsightDetail(
             if (entry.state == "active" && entry.expiresAt.instant()?.isAfter(Instant.now()) != true) {
                 Text("This insight has expired. Refresh to see current updates.", color = MaterialTheme.colorScheme.error)
             }
+            DelegateMeeting(entry)
             InsightControls(entry, state, dispatch)
         }
         if (entry.revisions.isNotEmpty()) item { SectionTitle("Change history") }
@@ -101,6 +99,12 @@ internal fun InsightDetail(
             }
         }
     }
+}
+
+@Composable
+private fun InsightReason(entry: Insight) {
+    SectionTitle("Why now?")
+    Text(entry.why, style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable

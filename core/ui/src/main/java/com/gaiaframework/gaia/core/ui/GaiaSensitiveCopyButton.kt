@@ -17,17 +17,20 @@ import kotlinx.coroutines.launch
 
 /** Explicit copy only; suppress system clipboard previews for credentials. */
 @Composable
-fun GaiaSensitiveCopyButton(value: String) {
+fun GaiaSensitiveCopyButton(
+    value: String,
+    copyLabel: String = stringResource(R.string.gaia_ui_copy_secret),
+    contentLabel: String = stringResource(R.string.gaia_ui_secret),
+) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     var copied by remember(value) { mutableStateOf(false) }
-    val label = stringResource(R.string.gaia_ui_secret)
     TextButton(onClick = {
         scope.launch {
-            val clip = ClipData.newPlainText(label, value)
+            val clip = ClipData.newPlainText(contentLabel, value)
             clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
             clipboard.setClipEntry(ClipEntry(clip))
             copied = true
         }
-    }) { Text(stringResource(if (copied) R.string.gaia_ui_secret_copied else R.string.gaia_ui_copy_secret)) }
+    }) { Text(if (copied) stringResource(R.string.gaia_ui_secret_copied) else copyLabel) }
 }
