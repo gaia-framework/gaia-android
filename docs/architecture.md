@@ -45,6 +45,108 @@ representation. Typed editors own only recognized fields. The connected-device
 API uses explicit JSON nulls for clearing nullable fields; other APIs retain their
 existing serialization policy.
 
+## Activity and delegated work
+
+`feature:activity` presents Now, Monitoring and History. A shortcut on Home uses the
+owner summary when work is active. Only the device's pin preference is stored locally.
+`ActivityRepository` uses the authenticated session client. The server owns the
+assignment, its evidence, its permitted actions and its expected revision. The client
+does not infer permission from a tool response, remembered preference or conversation
+setting. Existing tasks, watchers and executions retain their own controls.
+
+The screen refetches on foreground, reconnection and `activity.changed` hints.
+A decision compares its reviewed snapshot with a fresh read and sends an idempotency
+key and revision. Unknown actions are omitted. Approval requires both the corresponding
+deployment capability and an unfrozen account. A conflict reloads the authoritative
+assignment. An ambiguous response keeps the decision disabled until reconciliation.
+Pressing Back or closing a notification does not stop any work.
+
+With the optional `selectedReminders` capability, **One reminder** appears on new
+Personal plans. It authorizes one specific final reminder after any preceding checks
+or confirmations. Review shows the message, target time and expiry. Only an explicit
+`authorize` command grants this permission. A pause or account freeze invalidates
+the grant, and resuming a plan cannot restore it. Scheduling a reminder and delivering
+its notification are separate events.
+
+**Activity controls** can reduce the server's daily change limit. Clearing an
+override sends explicit JSON null. Freeze-only requests omit both optional controls.
+Turning off selected context disables handoffs and links on all devices under the
+same account. A stale policy revision requires a new decision.
+
+Changing a draft’s permission preserves its change limit, including a zero limit.
+Read-only proposals omit it. Revisions of paused plans start with the unused
+portion of the budget, which the owner can edit before reviewing the new plan.
+
+The appointment picker requests seven days of authorized personal calendar events
+only when opened. Choosing one inserts its opaque reference and original start.
+Titles stay in memory until dismissal or backgrounding. Dependency prefixes survive
+plan revision. A verified private patch is available in the authorized detail view,
+with explicit sensitive clipboard copy. Audit and feedback actions require matching
+server actions and the current revision. Follow-up checks are read-only.
+
+The scope picker defaults to Personal. Selecting another destination clears the draft.
+Drafts and reviews stay in the session ViewModel across rotation. Process recreation
+restores the section and opaque assignment reference, then reads the server again.
+Sensitive drafts, pending approvals and handoff codes are deliberately excluded from
+saved state. The only device-local preference is whether to pin Activity on Home.
+
+Explicit GitHub shares accept a canonical pull-request or release URL and strip query
+and fragment data. The client asks before looking up the reference. Link and plan
+selections are single-use and expire in a minute. A preview supplies editable steps
+without inheriting any authorization. Cross-device codes can reopen the assignment,
+never approve it. The Android presence heartbeat reports only the last actual user
+interaction. Chat and voice resolve tools under backend destination and Fresh policy.
+
+### Briefings and ongoing work
+
+Activity reads `me/activity/continuity` for Personal by default. A destination
+filter or a selected assignment supplies the exact project and assistant, including
+both when applicable. The All destinations filter still applies to the underlying
+Activity feed. A briefing never combines destinations. Servers without the endpoint
+continue to show the existing feed. Opening a briefing leaves the shared checkpoint
+unchanged. **Mark reviewed** submits the exact server timestamp and revision from
+the visible snapshot and is unavailable while a source is missing.
+
+Planning edits live only in the session ViewModel. A refresh preserves typing
+that arrived while the read was in flight. A conflicting draft is displayed
+separately from unsaved edits. The owner must resolve the conflict before
+submitting any changes. If the original assignment changes while its follow-up
+is open, the editor keeps the text and blocks proposal submission. Losing
+access clears the editor. Back navigation asks before dropping local changes.
+Discarding a staged draft requires confirmation across all destinations.
+
+**Assignment alerts** in Activity and **Where updates appear** in Insight settings
+share the same destination preferences. Inbox only is the default. Important adds
+decisions, failures and uncertain results. All also includes completions. Push
+requires the existing Insights delivery permissions. Named assistants are inbox
+only. Project alerts require both source access and project alerts in Insights.
+Spoken briefings require an eligible Personal call with Voice offers and spoken
+briefings enabled. Outcome learning is opt-in
+for future assignments. Turning it off clears learned suggestions and lessons.
+A saved routine is a reusable outline with no authority to act.
+
+Data-only `activity.updated` messages use generic text. Android checks the unread
+row, exact assignment, current scope and delivery preferences before posting
+or following a tap. Each alert is bound to its server and restored OAuth session.
+Assignment alerts are independent of the active chat and never record an Insight
+episode receipt. The signed-in inbox remains available if validation fails.
+
+An ongoing objective keeps milestones across bounded assignments. Optional target
+dates use the end of the chosen local day. Confirming a milestone updates the
+objective only. Planning from a goal, routine or eligible assignment creates a
+staged draft. A replan displays historical evidence separately from removed steps.
+The dependency editor accepts earlier step numbers for read checks and private
+preparations. Manual steps, waits and changes run in sequence. Edited text stays
+in the session ViewModel, with a new staged plan ID invalidating old edits.
+Creating a proposal opens the ordinary assignment review. Only the existing
+explicit decision flow can start work. Ambiguous writes are reconciled by reading
+the current snapshot without replaying the mutation.
+
+Normal chat and direct calls use the server tool catalog and honor the user's
+selected functions. A server may offer `get_briefing`, `plan_next_steps` and
+`use_routine` for eligible contexts. These previews cannot approve a tracking
+request. Translation does not include tools. The server enforces Fresh exclusions.
+
 ## Text presentation
 
 `core:ui` provides `GaiaMarkdown` for full message, reasoning, progress and expanded

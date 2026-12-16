@@ -44,6 +44,7 @@ class InsightNotificationEntryTest {
         app.unregisterActivityLifecycleCallbacks(fixture)
         instrumentation.runOnMainSync { fixture.main?.finish() }
         manager.cancel(ID.hashCode())
+        assignmentPosts().forEach { manager.cancel(it.tag, it.id) }
         server.close()
     }
 
@@ -66,6 +67,51 @@ class InsightNotificationEntryTest {
         post().send()
         expectDetail(3)
         assertSame(activity, fixture.main)
+    }
+
+    private fun assignmentPosts() = manager.activeNotifications.filter { it.id == fixture.assignments.first.hashCode() && it.tag != null }
+
+    @Test fun assignmentsArePrivateIndependentAndBoundToTheRestoredSession() {
+        val assignments = fixture.assignments
+        assignments.active = true
+        val delivery = fixture.delivery()
+        val owner = AuthSessionState.SignedIn(Long.MAX_VALUE, 99, "original-session")
+        val first = assignments.message(assignments.first)
+        assertEquals(assignments.first.hashCode(), assignments.second.hashCode())
+        runBlocking {
+            delivery.deliver(app, first, owner) { true }
+            assignments.alerts = "important"
+            delivery.deliver(app, first, owner) { true }
+            assignments.alerts = "all"
+            delivery.deliver(app, assignments.message(assignments.first, "other"), owner) { true }
+            delivery.deliver(app, first, owner) { false }
+            assertTrue(assignmentPosts().isEmpty())
+            delivery.deliver(app, first, owner) { true }
+        }
+        await("first assignment") { assignmentPosts().size == 1 }
+        val post = assignmentPosts().single()
+        val notification = post.notification
+        assertEquals("GAIA", notification.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("Review your activity", notification.extras.getString(Notification.EXTRA_BIG_TEXT))
+        runBlocking {
+            delivery.deliver(app, first, owner) { true }
+            delivery.deliver(app, assignments.message(assignments.second), owner) { true }
+        }
+        await("two independent assignments") { assignmentPosts().size == 2 }
+        assertEquals(post.postTime, assignmentPosts().single { it.tag == post.tag }.postTime)
+        val pending = requireNotNull(notification.contentIntent)
+        pending.send()
+        await("assignment route") { fixture.routes.get() == 1 && fixture.reads.get() == 1 }
+        assertTrue(device.wait(Until.hasObject(By.text("Assignment ${assignments.targetId}")), 12_000))
+        assertTrue(runCatching { pending.send() }.exceptionOrNull() is PendingIntent.CanceledException)
+        assignments.alerts = "inbox"
+        assignmentPosts()
+            .single { it.tag != post.tag }
+            .notification.contentIntent
+            .send()
+        device.waitForIdle()
+        assertEquals(1, fixture.reads.get())
+        assertEquals(1, fixture.routes.get())
     }
 
     @Test fun differentServerCannotReuseTheSameIds() {

@@ -3,6 +3,7 @@ package com.gaiaframework.gaia
 import android.net.Uri
 import com.gaiaframework.gaia.core.model.NativeExternalFlow
 import com.gaiaframework.gaia.core.notifications.NotificationDeepLink
+import com.gaiaframework.gaia.core.notifications.isActivityLink
 
 internal fun deepLinkRoute(
     uri: Uri?,
@@ -26,15 +27,24 @@ internal fun nativeDeepLinkRoute(
     val destination = nativeGaiaRoute(route)
     return when {
         route == "voice/call" -> GaiaRoute.VoiceCall(generation)
+        destination is GaiaRoute.Activity -> destination.copy(requestGeneration = generation)
         destination is GaiaRoute.Insights -> destination.copy(requestGeneration = generation)
         destination is GaiaRoute.Chat -> destination.copy(requestGeneration = generation)
-        destination is GaiaRoute.Watchers && destination.id != null -> destination.copy(requestGeneration = generation)
-        destination is GaiaRoute.Workflows && destination.executionId != null -> destination.copy(requestGeneration = generation)
-        else -> destination
+        else -> destination.withExecutionGeneration(generation)
     }
 }
 
+private fun GaiaRoute.withExecutionGeneration(generation: Long): GaiaRoute =
+    when {
+        this is GaiaRoute.Watchers && id != null -> copy(requestGeneration = generation)
+        this is GaiaRoute.Workflows && executionId != null -> copy(requestGeneration = generation)
+        else -> this
+    }
+
 private fun Uri.toGaiaRoute(webOrigin: String?): String =
+    if (isActivityLink(this)) NotificationDeepLink.activityPath(this, webOrigin) ?: "notifications" else toLegacyRoute(webOrigin)
+
+private fun Uri.toLegacyRoute(webOrigin: String?): String =
     when {
         isWatcherLink() ->
             getQueryParameter("watcher")?.let { "watchers?watcher=$it" } ?: "watchers"

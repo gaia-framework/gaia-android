@@ -30,7 +30,7 @@ internal data class PresenceSnapshot(
     val sessionId: String,
     val appState: String,
     val activeConversationId: String?,
-    val lastInteractionAt: String,
+    val lastInteractionAt: String?,
     val sequence: Long,
 )
 

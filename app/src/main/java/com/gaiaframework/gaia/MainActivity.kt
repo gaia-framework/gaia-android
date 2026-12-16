@@ -3,6 +3,7 @@ package com.gaiaframework.gaia
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.gaiaframework.gaia.core.auth.SessionManager
@@ -26,6 +28,7 @@ import com.gaiaframework.gaia.core.model.NativeExternalFlow
 import com.gaiaframework.gaia.core.model.NativeExternalReturn
 import com.gaiaframework.gaia.core.notifications.InsightPushDelivery
 import com.gaiaframework.gaia.core.notifications.NotificationDeepLink
+import com.gaiaframework.gaia.core.notifications.isActivityLink
 import com.gaiaframework.gaia.core.realtime.camera.CameraViewerFactory
 import com.gaiaframework.gaia.feature.chats.LocalIntegrationFiles
 import com.gaiaframework.gaia.insights.BriefingBanner
@@ -42,6 +45,8 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var mcp: com.gaiaframework.gaia.core.domain.features.McpRepository
 
     @Inject lateinit var sessions: SessionManager
+
+    @Inject lateinit var events: com.gaiaframework.gaia.core.realtime.UserEventSocket
 
     @Inject lateinit var hostedReturns: com.gaiaframework.gaia.core.auth.HostedAccountReturn
 
@@ -61,9 +66,15 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var cameraViewerFactory: CameraViewerFactory
 
+    private val activityLaunch by lazy { ActivityLaunch(sessions) }
     private val deepLink = MutableStateFlow<DeepLinkRequest?>(null)
     internal val incomingLinks: kotlinx.coroutines.flow.StateFlow<DeepLinkRequest?> get() = deepLink
     private var deepLinkGeneration = 0L
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        events.userInteracted()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -83,10 +94,10 @@ class MainActivity : ComponentActivity() {
         val server = AppServer(configuration, ::parseAccountReturn) { ServerSetupActivity.open(this) }
         voiceOffers.attach(this)
         val initial = intent
-        publishExternalLink(initial?.data)
+        if (initial?.action != Intent.ACTION_SEND) publishExternalLink(initial?.data)
         lifecycleScope.launch {
             sessions.restore()
-            if (intent === initial && !initial.isRestoredInsight(savedInstanceState)) handleIntent(initial)
+            if (intent === initial && !initial.isRestoredPrivateLink(savedInstanceState)) handleIntent(initial)
         }
         setContent {
             GaiaTheme {
@@ -97,6 +108,7 @@ class MainActivity : ComponentActivity() {
                     CompositionLocalProvider(
                         LocalCameraViewerFactory provides cameraViewerFactory,
                         LocalIntegrationFiles provides integrationFiles,
+                        LocalActivityLaunch provides activityLaunch,
                     ) {
                         GaiaApp(
                             sessions = sessions,
@@ -117,9 +129,10 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        publishExternalLink(intent.data)
+        if (intent.action != Intent.ACTION_SEND) publishExternalLink(intent.data)
         lifecycleScope.launch {
-            if (intent.data?.let(NotificationDeepLink::isInsightLink) == true && sessions.state.value == AuthSessionState.Restoring) {
+            val privateInput = intent.action == Intent.ACTION_SEND || intent.data?.let(::privateLink) == true
+            if (privateInput && sessions.state.value == AuthSessionState.Restoring) {
                 sessions.restore()
             }
             if (this@MainActivity.intent === intent) handleIntent(intent)
@@ -127,22 +140,56 @@ class MainActivity : ComponentActivity() {
     }
 
     private suspend fun handleIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND) return receiveActivityShare(intent)
         val callback = intent?.data ?: return
         if (callback.matchesConfiguredCallback(configuration.oauthCallbackUrl)) {
             runCatching { sessions.completeAuthorization(callback.toString()) }
             return
         }
-        if (NotificationDeepLink.isInsightLink(callback)) {
-            handleInsightLink(intent, callback)
+        if (privateLink(callback)) {
+            if (isActivityLink(callback)) handleActivityLink(intent, callback) else handleInsightLink(intent, callback)
             return
         }
-        val notificationId = callback.notificationReadId() ?: return
-        if (sessions.state.value is AuthSessionState.SignedIn) runCatching { notifications.setRead(notificationId, true) }
+        val notificationId = callback.notificationReadId()
+        if (notificationId != null && sessions.state.value is AuthSessionState.SignedIn) {
+            runCatching { notifications.setRead(notificationId, true) }
+        }
+    }
+
+    private fun receiveActivityShare(source: Intent) {
+        val current = sessions.state.value as? AuthSessionState.SignedIn ?: return
+        if (!source.hasExtra(Intent.EXTRA_TEXT)) return
+        val input = source.sharedActivityInput()
+        source.removeExtra(Intent.EXTRA_TEXT)
+        if (input == null) {
+            Toast.makeText(this, "Share a GitHub pull request or release link to Activity.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val generation = activityLaunch.stage(input) ?: return
+        deepLink.value = DeepLinkRequest(generation, "gaia://activity".toUri(), sessionGeneration = current.sessionGeneration)
     }
 
     private fun publishExternalLink(uri: Uri?) {
         // Defer private notification links until the initiating session has been restored.
-        publishDeepLink(uri?.takeUnless(NotificationDeepLink::isInsightLink))
+        publishDeepLink(uri?.takeUnless(::privateLink))
+    }
+
+    private suspend fun handleActivityLink(
+        source: Intent,
+        callback: Uri,
+    ) {
+        val owner = sessions.state.value as? AuthSessionState.SignedIn ?: return
+        val target = NotificationDeepLink.activityPath(callback, configuration.webBaseUrl) ?: return
+        val id = callback.notificationReadId()
+        if (callback.getQueryParameters("notificationId").isNotEmpty()) {
+            if (id == null) return
+            val current = runCatching { insightPush.isCurrentTap(source, owner, id, target) }.getOrDefault(false)
+            if (!current) return
+        }
+        if (intent === source && sessions.state.value.sameOwner(owner)) {
+            publishDeepLink(callback, owner.sessionGeneration)
+            if (id != null) runCatching { notifications.setRead(id, true) }
+        }
     }
 
     private suspend fun handleInsightLink(
@@ -218,10 +265,12 @@ data class DeepLinkRequest(
     val sessionGeneration: Long? = null,
 )
 
-private fun Intent?.isRestoredInsight(saved: Bundle?): Boolean =
+private fun privateLink(uri: Uri): Boolean = NotificationDeepLink.isInsightLink(uri) || isActivityLink(uri)
+
+private fun Intent?.isRestoredPrivateLink(saved: Bundle?): Boolean =
     this != null &&
         (saved != null || flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) &&
-        data?.let(NotificationDeepLink::isInsightLink) == true
+        data?.let(::privateLink) == true
 
 private fun AuthSessionState.sameOwner(owner: AuthSessionState.SignedIn) =
     this is AuthSessionState.SignedIn &&

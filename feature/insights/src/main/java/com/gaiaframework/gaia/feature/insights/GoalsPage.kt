@@ -196,6 +196,7 @@ private fun GoalCard(
             }
             InsightLinks(goal.matches, goal.title, state, dispatch)
             GoalActions(draft, !state.busy, save) { edit(draft) }
+            DelegateGoal(goal, state)
         }
     }
 }

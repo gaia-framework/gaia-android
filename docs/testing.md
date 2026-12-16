@@ -59,6 +59,42 @@ fonts, TalkBack, keyboard insets, rotation and widget actions.
 The fixture acknowledges cancellation, then reports a terminal status through the HTTP API.
 The chat must reopen the composer and keep the partial response without sending a second cancellation.
 
+### Activity planning
+
+Run `InsightNotificationEntryTest` with permission to post notifications in a
+disposable emulator. Its assignment test injects data-only FCM messages locally,
+including a duplicate and distinct IDs with colliding hashes. Verify generic
+text, separate posts, one-shot routing and one read under the restored account.
+It does not contact Firebase or register a device.
+
+Run `ActivityPlanningTest#incompleteAndConcurrentBriefingsCannotAdvanceTheCheckpoint`
+on API 26 and API 37. The loopback fixture advances its clock by 48 hours, returns
+a partial briefing, then races the review with a newer decision. The test checks
+that only one mutation reaches the server and that the newer item appears.
+Run `failedRefreshPreservesEditsAndRetriesOnlyTheRead` in the same class
+to check recovery when a refresh fails during editing. Also run
+`changingDraftOnAnotherDeviceNeverRebasesUnsavedTextOrStartsWork` to simulate
+a competing draft and its removal. The editor requires a choice before
+dropping text and makes no write during recovery.
+
+The two `isolated` tests in that class require a disposable owner on an isolated
+development backend. Pass `gaiaPlanningFixture=true` and `gaiaActivityPort` with
+an explicitly selected emulator and an adb-reversed, loopback-only gateway.
+The gateway attaches the disposable session on the host. It must permit the
+Activity, project, assistant and delegation reads, the continuity mutations,
+and starting and manually confirming only proposals created by the test.
+The test edits a dependency and replaces that check with a manual step before
+starting, then verifies a saved routine, lesson and ongoing objective. Use a
+clean owner without an existing staged plan.
+
+`ActivityVoicePreviewTest` additionally requires an opt-in realtime host bridge
+on `gaiaPreviewVoicePort`. The bridge serves a disposable conversation and tool
+name at `/scenario`, synthetic PCM at `/synthetic`, and a websocket at `/voice`.
+The bridge configures only the selected preview tool and forwards provider frames
+and binary reply audio. The test checks tool completion, received audio, absence
+of tracking authority and the unchanged shared checkpoint and staged plan.
+This checks synthetic speech transport without using a microphone or speaker.
+
 ## Presentation fixtures
 
 ### Insights
@@ -242,6 +278,51 @@ single-flight mutations and preservation of unknown server data.
 - Tests that need a predictable keyboard select `DockedTestInputMethodService`, a
   docked IME declared only in the test APK. The test rule restores the original IME
   afterward. It doesn't stand in for checking a physical keyboard.
+
+## Activity acceptance
+
+Run `ActivityReviewTest` on an isolated emulator to exercise freeze and unfreeze,
+review controls, concurrent revision changes and both themes. Synthetic cases
+check a personal appointment, private patch review, feedback, daily audits,
+daily limit reset and the handoff preference. Set
+`-e gaiaActivityScreenshots true` to save the synthetic views in the debug app cache.
+`ActivityAcceptanceTest` checks trusted notification routing without a server.
+
+The optional live case uses a disposable test account with delegation, explicit
+context and reviewed actions enabled. Use the local authenticated acceptance
+gateway with `adb reverse`. Set `-e gaiaActivityPort <port>` to its loopback port.
+Never pass a session token in runner arguments. The gateway must authorize only the
+test owner, Activity, assignments created in this run, project and assistant lists,
+Insights continuity and, when reminders are enabled, the scheduled fixture tasks.
+This test creates local assignment history, rejects duplicate and stale decisions,
+checks a handoff, consumes or revokes one-time selections, replaces a paused plan
+and cancels the temporary reminders. When `selectedReminders` is enabled, it also
+verifies one-time preauthorization and duplicate request handling. It cannot
+establish physical notification delivery.
+
+To check an existing private patch in the local test account, pass the opaque
+fixture assignment ID with the gaiaPreparedAssignment instrumentation argument.
+The gateway must also allow GET for that exact ID. This read-only test opens the
+patch viewer and verifies the copy control without touching the device clipboard.
+
+For a release review without any GitHub writes, run `ActivityReviewTest` with the device-local fixture. It includes a private patch, a proposed publication, a single authorization and a stale-decision check. Check the full target, workflow risk and diff before authorizing any change on a connected server. The **Ask first** permission retains separate approval for each change. The optional **Authorize this release plan** permission applies once to the exact set of server-enabled actions. Pausing or freezing requires a new decision for subsequent changes. A verified patch in a completed assignment offers **Use in new plan** where supported. Check the linked assignment, step, destination and editable branch name. This starts an **Ask first** draft. If enabled, add a draft PR step by typing a target branch. The choice is optional and has no default target. Dependency preparation pins exact versions and can send package names and versions to the public npm registry. Review the server's capabilities before using private package names.
+
+### Linked release steps and handoffs
+
+In **Activity → Delegate**, choose an available permission and **Add release step**. Inspect the exact line before adding it to the draft. A merge in step 1 can supply the commit for a tag and draft release in steps 2 and 3. Use `@1` for the commit and `@3` for that draft when publishing. Each repository needs its own matching merge. Verify npm provenance with the package name, exact version, distribution tag and commit. Test a different repository and confirm the editor rejects the reference.
+
+The per-assignment change limit accepts 0–16. Leaving it empty uses the number of planned writes. A smaller cap pauses before a change that would exceed it, even if the daily account limit allows more. Activity controls show owner-level delivery and outcome counts when supported.
+
+`ActivityReviewTest.continueTrackingFromAnotherDevice` is opt-in through `gaiaActivityHandoffPort`. Use only a disposable local owner. Its loopback adapter exposes `GET /api/v1/test/handoff` with `disposable: true`, the tracking assignment’s `id`, `title` and one-use `code`. Restrict writes to claiming that code and stopping the exact personal tracking assignment. Keep codes and credentials out of logs and screenshots. Remove the port forward after testing.
+
+### Local release router rehearsal
+
+Use an isolated test server with simulated external operations and a disposable owner. Bind the fixture to loopback, forward only the Android emulator's selected test port and pass `gaiaSimulatedReleasePort` to `ActivityReviewTest`. These two optional tests approve changes in that fixture. Keep production credentials and real integrations out of the process.
+
+- The fixture endpoint `GET /api/v1/test/release` must return `{"simulated":true,"pending":"<id>","release":"<id>"}`. This route belongs to the test adapter and must stay outside production servers. The adapter should forward only the local Activity API and reject commands outside the two fixture assignments.
+- The pending assignment for `demo/consumer` uses **Ask first** with a prepared patch followed by a draft PR. The test reviews the private diff, approves each change separately and checks both results.
+- The release assignment for the same fixture contains a merge, workflow dispatch and publication. The test authorizes the listed operations once and checks that all three finish with verified receipts.
+- Use fresh fixture IDs on subsequent runs. Remove the port forward when finished.
 
 ## Opt-in live tests
 

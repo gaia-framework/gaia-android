@@ -283,7 +283,7 @@ internal fun SignedInShell(
 private fun NavKey.canShowInsightAlerts() =
     when (this) {
         is GaiaRoute.Chat, GaiaRoute.Chats, GaiaRoute.Voice, is GaiaRoute.VoiceCall,
-        is GaiaRoute.Insights, GaiaRoute.Notifications,
+        is GaiaRoute.Insights, is GaiaRoute.Activity, GaiaRoute.Notifications,
         -> false
         else -> true
     }
@@ -326,7 +326,8 @@ private fun GaiaRoute.contentWidth() =
         GaiaRoute.Voice, is GaiaRoute.VoiceCall, is GaiaRoute.Cameras, is GaiaRoute.Insights -> 1120.dp
         GaiaRoute.Speech, GaiaRoute.Transcription,
         GaiaRoute.Notifications, is GaiaRoute.Integrations, GaiaRoute.Memory, is GaiaRoute.Identity, is GaiaRoute.Account,
-        GaiaRoute.ApiKeys, GaiaRoute.Tasks, is GaiaRoute.Watchers, is GaiaRoute.Workflows, GaiaRoute.Projects, GaiaRoute.Computers,
+        GaiaRoute.ApiKeys, GaiaRoute.Tasks, is GaiaRoute.Activity,
+        is GaiaRoute.Watchers, is GaiaRoute.Workflows, GaiaRoute.Projects, GaiaRoute.Computers,
         -> 840.dp
         is GaiaRoute.ComputerDesktop -> 1600.dp
     }
@@ -393,7 +394,7 @@ private fun TopLevelRouteContent(
             onOpenIdentity = { id, project -> openRoute(identityPath(id, project)) },
         )
     when (route) {
-        GaiaRoute.Home -> HomeScreen(openRoute)
+        GaiaRoute.Home -> NativeHomeScreen(openRoute)
         GaiaRoute.Chats -> ChatsScreen(navigation = chatNavigation)
         is GaiaRoute.Chat ->
             ChatsScreen(
@@ -444,7 +445,7 @@ private fun MoreRouteContent(
     when (route) {
         GaiaRoute.More -> MoreHubScreen(openRoute, onSignOut)
         GaiaRoute.ApiKeys, is GaiaRoute.Cameras, GaiaRoute.Tasks, is GaiaRoute.Watchers, is GaiaRoute.Workflows, GaiaRoute.Projects,
-        GaiaRoute.Computers, is GaiaRoute.ComputerDesktop, is GaiaRoute.Identity, is GaiaRoute.Insights,
+        GaiaRoute.Computers, is GaiaRoute.ComputerDesktop, is GaiaRoute.Identity, is GaiaRoute.Insights, is GaiaRoute.Activity,
         -> PrivateMoreRouteContent(route, openRoute)
         GaiaRoute.Notifications -> NotificationsScreen(openRoute)
         is GaiaRoute.Integrations -> IntegrationsScreen(route.externalReturn)

@@ -56,6 +56,13 @@ class VoiceSessionController
             engine.setRecording(enabled)
         }
 
+        override fun decideTracking(
+            requestId: String,
+            approve: Boolean,
+        ) {
+            engine.decideTracking(requestId, approve)
+        }
+
         override suspend fun sendText(text: String) {
             engine.sendText(text)
         }

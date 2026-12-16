@@ -8,6 +8,17 @@ import org.junit.Test
 
 class GaiaNavigationTest {
     @Test
+    fun activityPreservesExactInsightScopeWithoutAddingAnExternalLink() {
+        val request = "activity-insights/work/atlas/item/note"
+        val detail = GaiaRoute.Insights(id = "note", projectId = "work", assistantId = "atlas")
+        assertEquals(detail, nativeActionRoute(request))
+        assertEquals(detail.copy(id = null), nativeActionRoute("activity-insights/work/atlas/home"))
+        assertEquals(GaiaRoute.Insights(settings = true), nativeActionRoute("activity-insights///settings"))
+        assertEquals(GaiaRoute.More, nativeActionRoute("activity-insights/work/atlas/item/a%2Fb"))
+        assertEquals(GaiaRoute.More, nativeGaiaRoute(request))
+    }
+
+    @Test
     fun identityNavigationPreservesActorAndProject() {
         assertEquals(GaiaRoute.Identity(), nativeActionRoute(identityPath(null, null)))
         assertEquals(GaiaRoute.Identity("atlas"), nativeActionRoute(identityPath("atlas", null)))
@@ -157,6 +168,7 @@ class GaiaNavigationTest {
         assertEquals(GaiaRoute.Integrations(), trustedGaiaWebRoute("$base#settings/integrations", base))
         assertEquals(GaiaRoute.Settings, trustedGaiaWebRoute("${base}settings?section=profile", base))
         assertEquals(GaiaRoute.Media, trustedGaiaWebRoute("${base}library?sort=newest", base))
+        assertEquals(GaiaRoute.MediaItem("music-1"), trustedGaiaWebRoute(base + "library?music=music-1", base))
         assertEquals(GaiaRoute.MediaItem("v-123"), trustedGaiaWebRoute(base + "library?video=v-123", base))
         assertEquals(GaiaRoute.Voice, trustedGaiaWebRoute("${base}translation", base))
         assertEquals(

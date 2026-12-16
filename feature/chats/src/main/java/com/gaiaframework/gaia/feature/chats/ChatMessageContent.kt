@@ -33,12 +33,14 @@ import com.gaiaframework.gaia.core.model.ImageResultProjection
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.RunContentReconciliation
 import com.gaiaframework.gaia.core.model.SavedImageReference
+import com.gaiaframework.gaia.core.model.generatedMusicIds
 import com.gaiaframework.gaia.core.model.generatedVideoIds
 import com.gaiaframework.gaia.core.ui.ChatAudioAttachment
 import com.gaiaframework.gaia.core.ui.ChatVideoAttachment
 import com.gaiaframework.gaia.core.ui.GaiaCopyButton
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
 import com.gaiaframework.gaia.core.ui.GaiaMarkdown
+import com.gaiaframework.gaia.core.ui.GeneratedMusicCard
 import com.gaiaframework.gaia.core.ui.GeneratedVideoCard
 import com.gaiaframework.gaia.core.ui.InlineProgressText
 import com.gaiaframework.gaia.core.ui.LocalGeneratedImageTools
@@ -234,6 +236,7 @@ private fun ToolContentItem(
 ) {
     if (visible) ToolInvocationDetails(item)
 
+    item.generatedMusicIds().forEach { mediaId -> key(mediaId) { GeneratedMusicCard(mediaId) } }
     item.generatedVideoIds().forEach { mediaId -> key(mediaId) { GeneratedVideoCard(mediaId) } }
     val images = ImageResultProjection.images(item)
 

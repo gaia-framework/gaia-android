@@ -55,6 +55,10 @@ data class MediaItem(
     val generationModel: String? = null,
     val mimeType: String? = null,
     val urlExpiresAt: String? = null,
+    val music: Boolean = false,
+    val songText: String? = null,
+    val songTitle: String? = null,
+    val editable: Boolean = false,
 )
 
 data class MediaExport(

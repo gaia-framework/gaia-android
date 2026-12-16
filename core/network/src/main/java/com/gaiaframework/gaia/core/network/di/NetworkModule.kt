@@ -6,6 +6,7 @@ import com.gaiaframework.gaia.core.model.AuthSessionState
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
 import com.gaiaframework.gaia.core.network.AccountAccessApi
 import com.gaiaframework.gaia.core.network.AccountApi
+import com.gaiaframework.gaia.core.network.ActivityApi
 import com.gaiaframework.gaia.core.network.ApiKeysApi
 import com.gaiaframework.gaia.core.network.AssistantApi
 import com.gaiaframework.gaia.core.network.ConnectedDeviceApi
@@ -280,6 +281,13 @@ object ProjectsApiProviders {
 @Module
 @InstallIn(SingletonComponent::class)
 object InsightApiProvider {
+    @Provides
+    fun activityApi(
+        retrofit: Retrofit,
+        @AuthenticatedHttpClient client: OkHttpClient,
+        sessions: SessionManager,
+    ): ActivityApi = sessionRetrofit(retrofit, client, sessions).create(ActivityApi::class.java)
+
     @Provides
     @SessionChatApi
     fun sessionChatApi(

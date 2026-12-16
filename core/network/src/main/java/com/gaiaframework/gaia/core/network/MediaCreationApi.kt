@@ -16,6 +16,7 @@ import retrofit2.http.Query
 @Serializable
 data class GenerationCatalogDto(
     val models: List<GenerationModel>,
+    val defaultModel: String? = null,
 )
 
 @Serializable
@@ -28,14 +29,22 @@ data class LayerDocumentDto(
     val svg: String,
 )
 
-interface MediaCreationApi {
+interface MediaCreationApi : ChatUploadApi {
     @GET("models")
     suspend fun models(
         @Query("type") kind: String,
     ): GenerationCatalogDto
 
+    @GET("music/models")
+    suspend fun listMusicModels(): GenerationCatalogDto
+
     @POST("images")
     suspend fun image(
+        @Body body: GenerationRequest,
+    ): GeneratedMediaDto
+
+    @POST("music?delivery=library")
+    suspend fun music(
         @Body body: GenerationRequest,
     ): GeneratedMediaDto
 

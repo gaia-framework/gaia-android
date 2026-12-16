@@ -99,6 +99,12 @@ internal sealed interface GaiaRoute : NavKey {
     data object Memory : GaiaRoute
 
     @Serializable
+    data class Activity(
+        val id: String? = null,
+        val requestGeneration: Long = 0,
+    ) : GaiaRoute
+
+    @Serializable
     data class Insights(
         val id: String? = null,
         val projectId: String? = null,
@@ -155,6 +161,7 @@ internal fun GaiaRoute.topLevelDestination(): TopLevelDestination =
         GaiaRoute.Memory,
         is GaiaRoute.Identity,
         is GaiaRoute.Insights,
+        is GaiaRoute.Activity,
         is GaiaRoute.Account,
         GaiaRoute.Settings,
         GaiaRoute.Computers,
@@ -172,6 +179,12 @@ internal fun nativeActionRoute(
     requested: String,
     generation: Long = System.nanoTime(),
 ): GaiaRoute {
+    if (requested.startsWith("activity-request/")) {
+        requested.substringAfter('/').toLongOrNull()?.let { return GaiaRoute.Activity(requestGeneration = it) }
+    }
+    if (requested.startsWith("activity-insights/")) {
+        requested.activityInsightRoute()?.let { return it }
+    }
     val destination = nativeGaiaRoute(requested)
     return if (destination is GaiaRoute.Chat && requested.substringBefore('?') == "chat/new") {
         destination.copy(requestGeneration = generation)

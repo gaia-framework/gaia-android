@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Devices
@@ -108,6 +109,7 @@ private val featureIcons =
         "projects" to Icons.Outlined.FolderOpen,
         "computers" to Icons.Outlined.Computer,
         "tasks" to Icons.Outlined.EventAvailable,
+        "activity" to Icons.Outlined.Checklist,
         "watchers" to Icons.Outlined.Visibility,
         "workflows" to Icons.Outlined.AccountTree,
         "transcription" to Icons.Outlined.GraphicEq,
