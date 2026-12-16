@@ -28,7 +28,7 @@ internal fun ChangeBudget(
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         label = { Text("Change limit for this plan") },
-        placeholder = { Text("Planned changes only") },
+        placeholder = { Text(if (draft.replaces == null) "Planned changes only" else "Keep previous limit") },
         modifier = Modifier.fillMaxWidth(),
         isError = draft.changeLimit != null && draft.changeLimit !in 0..16,
         supportingText = {
