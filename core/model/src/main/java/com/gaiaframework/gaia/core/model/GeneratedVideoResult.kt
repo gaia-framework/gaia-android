@@ -5,21 +5,32 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** A generated video uses its saved media ID, so playback can refresh its delivery URL. */
-fun RunContent.generatedVideoIds(): List<String> {
-    if (status != "completed" || functionName != "generate_video") return emptyList()
+/** Generated media uses its saved ID so playback can refresh the delivery URL. */
+fun RunContent.generatedVideoIds(): List<String> = savedMediaIds("generate_video", "videos", "video")
+
+fun RunContent.generatedMusicIds(): List<String> = savedMediaIds("generate_music", "audio", "audio")
+
+private fun RunContent.savedMediaIds(
+    tool: String,
+    field: String,
+    kind: String,
+): List<String> {
+    if (status != "completed" || functionName != tool) return emptyList()
     val outer = displayResult as? JsonObject ?: return emptyList()
     val result = outer["value"] as? JsonObject ?: outer
-    return (result["videos"] as? JsonArray)
+    return (result[field] as? JsonArray)
         .orEmpty()
-        .mapNotNull(::savedVideoId)
+        .mapNotNull { savedMediaId(it, kind) }
         .distinct()
 }
 
-private fun savedVideoId(entry: JsonElement): String? {
-    val video = entry as? JsonObject ?: return null
+private fun savedMediaId(
+    entry: JsonElement,
+    kind: String,
+): String? {
+    val media = entry as? JsonObject ?: return null
 
-    fun field(name: String) = (video[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
-    if (field("type")?.let { it != "video" } == true || field("mimeType")?.startsWith("video/") == false) return null
+    fun field(name: String) = (media[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    if (field("type")?.let { it != kind } == true || field("mimeType")?.startsWith("$kind/") == false) return null
     return field("mediaId")?.takeIf(String::isNotBlank)
 }

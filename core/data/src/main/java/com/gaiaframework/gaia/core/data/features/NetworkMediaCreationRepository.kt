@@ -3,7 +3,11 @@ package com.gaiaframework.gaia.core.data.features
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.gaiaframework.gaia.core.data.chat.ResumableChatUpload
 import com.gaiaframework.gaia.core.domain.features.MediaCreationRepository
+import com.gaiaframework.gaia.core.model.ChatUploadProgress
+import com.gaiaframework.gaia.core.model.ChatUploadSource
+import com.gaiaframework.gaia.core.model.GenerationModel
 import com.gaiaframework.gaia.core.model.GenerationRequest
 import com.gaiaframework.gaia.core.model.LibraryUpload
 import com.gaiaframework.gaia.core.model.MediaItem
@@ -29,7 +33,23 @@ class NetworkMediaCreationRepository
         private val api: MediaCreationApi,
         @ApplicationContext private val context: Context,
     ) : MediaCreationRepository {
-        override suspend fun models(kind: String) = api.models(kind).models
+        override suspend fun models(kind: String): List<GenerationModel> {
+            if (kind != "music") return mappedApiCall { api.models(kind) }.models
+
+            val catalog = mappedApiCall { api.listMusicModels() }
+            return catalog.models.sortedByDescending { it.id == catalog.defaultModel }
+        }
+
+        override suspend fun uploadAudio(
+            source: ChatUploadSource,
+            maxBytes: Long,
+            partBytes: Int,
+            progress: (ChatUploadProgress) -> Unit,
+        ): MediaItem =
+            withContext(Dispatchers.IO) {
+                require(source.mimeType == "audio/mpeg" || source.mimeType == "audio/wav")
+                mapMedia(ResumableChatUpload(api, source, maxBytes, partBytes, progress).saveMedia())
+            }
 
         override suspend fun generate(
             kind: String,
@@ -37,6 +57,8 @@ class NetworkMediaCreationRepository
         ): List<MediaItem> {
             val response =
                 when (kind) {
+                    "music" ->
+                        mappedApiCall { api.music(request) }
                     "video" ->
                         mappedApiCall { api.video(request) }
                     "image" ->
@@ -44,7 +66,7 @@ class NetworkMediaCreationRepository
                     else -> error("Unknown media type.")
                 }
             return response.media
-                .filter { it.type == kind }
+                .filter { it.type == (if (kind == "music") "audio" else kind) }
                 .map { mapMedia(it) }
                 .also { check(it.isNotEmpty()) }
         }

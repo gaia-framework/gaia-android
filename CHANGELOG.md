@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Create music in the Media Library on supported servers. Start with a prompt or an instrumental, edit eligible songs, and play tracks generated in chat.
+
 - Review or reject a read-only tracking request during a direct voice call with an attached conversation.
 
 - Link release tags, drafts, publication and npm provenance checks to earlier verified merges. Set a change limit for each assignment and review delivery and outcome counts in Activity.

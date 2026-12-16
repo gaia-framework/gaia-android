@@ -11,18 +11,22 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -73,10 +77,11 @@ fun ChatAudioPlayback(
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun InlineAudioPlayer(
+internal fun InlineAudioPlayer(
     mediaId: String?,
     pickedUri: Uri?,
     source: () -> String?,
+    controls: @Composable (Player) -> Unit = { DefaultAudioControls(it) },
 ) {
     val repository = LocalVideoMediaRepository.current
     val context = LocalContext.current
@@ -103,13 +108,17 @@ private fun InlineAudioPlayer(
         }
     }
     LifecycleResumeEffect(player) { onPauseOrDispose { player.pause() } }
-    LaunchedEffect(mediaId, pickedUri, repository) {
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(mediaId, pickedUri, repository, attempt) {
         try {
             val fallback = withContext(Dispatchers.Default) { source() }
             val uri = pickedUri?.takeIf { it.scheme == "content" } ?: resolveChatMediaUri(repository, mediaId, fallback, "audio")
-            player.setMediaItem(MediaItem.fromUri(uri))
-            player.prepare()
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) player.play()
+            // URI lookup can resume off the main looper. Media3 requires its application thread.
+            withContext(Dispatchers.Main.immediate) {
+                player.setMediaItem(MediaItem.fromUri(uri))
+                player.prepare()
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) player.play()
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -117,20 +126,34 @@ private fun InlineAudioPlayer(
         }
     }
     if (failed) {
-        Text(stringResource(R.string.gaia_ui_audio_error))
-    } else {
-        AndroidView(
-            factory = {
-                PlayerView(it).apply {
-                    this.player = player
-                    artworkDisplayMode = PlayerView.ARTWORK_DISPLAY_MODE_OFF
-                    controllerShowTimeoutMs = 0
-                    controllerHideOnTouch = false
-                    showController()
-                }
-            },
-            modifier = Modifier.widthIn(min = 220.dp, max = 320.dp).fillMaxWidth().height(96.dp),
-            onRelease = { it.player = null },
+        Text(
+            stringResource(R.string.gaia_ui_audio_error),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.colorScheme.error,
         )
+        TextButton(onClick = {
+            failed = false
+            attempt++
+        }) { Text(stringResource(R.string.gaia_ui_retry_audio)) }
+    } else {
+        controls(player)
     }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun DefaultAudioControls(player: Player) {
+    AndroidView(
+        factory = {
+            PlayerView(it).apply {
+                this.player = player
+                artworkDisplayMode = PlayerView.ARTWORK_DISPLAY_MODE_OFF
+                controllerShowTimeoutMs = 0
+                controllerHideOnTouch = false
+                showController()
+            }
+        },
+        modifier = Modifier.widthIn(min = 220.dp, max = 320.dp).fillMaxWidth().height(96.dp),
+        onRelease = { it.player = null },
+    )
 }

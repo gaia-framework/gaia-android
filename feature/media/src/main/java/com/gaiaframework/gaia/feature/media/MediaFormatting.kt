@@ -19,7 +19,7 @@ private val generatedFilename = Regex("[0-9a-fA-F-]{24,}")
 
 internal fun MediaItem.libraryTitle(): String {
     val generatedName = generatedFilename.matches(name.substringBeforeLast('.'))
-    if (type != "video" && !generatedName) return name
+    if (type != "video" && !music && !generatedName) return name
     val fallback =
         if (generatedName) {
             listOfNotNull(
@@ -29,6 +29,7 @@ internal fun MediaItem.libraryTitle(): String {
         } else {
             name
         }
-    val title = prompt?.trim()?.takeIf(String::isNotEmpty) ?: return fallback
+    val track = songTitle?.trim()?.takeIf { music && it.isNotEmpty() }
+    val title = track ?: prompt?.trim()?.takeIf(String::isNotEmpty) ?: return fallback
     return if (title.length > LIBRARY_TITLE_LIMIT) title.take(LIBRARY_TITLE_LIMIT).trimEnd() + "…" else title
 }

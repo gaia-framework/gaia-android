@@ -149,7 +149,7 @@ internal fun identityPath(
 private fun String.libraryRoute(): GaiaRoute =
     substringAfter('?')
         .split('&')
-        .firstOrNull { it.startsWith("video=") }
+        .firstOrNull { it.startsWith("video=") || it.startsWith("music=") }
         ?.substringAfter('=')
         ?.nativeItemId()
         ?.let { GaiaRoute.MediaItem(it) }

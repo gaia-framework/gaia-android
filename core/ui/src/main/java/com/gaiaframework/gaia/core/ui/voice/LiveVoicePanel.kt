@@ -56,8 +56,10 @@ import com.gaiaframework.gaia.core.model.RunContentReconciliation
 import com.gaiaframework.gaia.core.model.RunRecovery
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionState
+import com.gaiaframework.gaia.core.model.generatedMusicIds
 import com.gaiaframework.gaia.core.model.generatedVideoIds
 import com.gaiaframework.gaia.core.ui.GaiaMarkdown
+import com.gaiaframework.gaia.core.ui.GeneratedMusicCard
 import com.gaiaframework.gaia.core.ui.GeneratedVideoCard
 import com.gaiaframework.gaia.core.ui.InlineProgressText
 import com.gaiaframework.gaia.core.ui.MessageSourcesMenu
@@ -413,6 +415,7 @@ private fun VoiceTaskText(content: RunContent) {
 @Composable
 private fun VoiceTaskTool(content: RunContent) {
     ToolInvocationDetails(content)
+    content.generatedMusicIds().forEach { mediaId -> key(mediaId) { GeneratedMusicCard(mediaId) } }
     content.generatedVideoIds().forEach { mediaId -> key(mediaId) { GeneratedVideoCard(mediaId) } }
     ImageResultProjection.images(content).forEach { image -> SavedImageCard(image) }
 }

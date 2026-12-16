@@ -39,6 +39,13 @@ data class GenerationCapabilities(
     val aspectRatios: List<String> = emptyList(),
     val renderModes: List<String> = emptyList(),
     val outputAudio: Boolean = false,
+    val formats: List<String> = emptyList(),
+    val audioReference: Boolean = false,
+    val editing: Boolean = false,
+    val minReferenceSeconds: Int? = null,
+    val maxReferenceSeconds: Int? = null,
+    val maxReferenceBytes: Long? = null,
+    val uploadPartBytes: Int? = null,
 ) {
     val singleFrame get() = startFrameOnly || (imageToVideo && !referenceImages && !firstLastFrames)
 }
@@ -83,6 +90,9 @@ data class GenerationRequest(
     val aspectRatio: String? = null,
     val resolution: String? = null,
     val references: List<VideoReference>? = null,
+    val format: String? = null,
+    val referenceMediaId: String? = null,
+    val editMediaId: String? = null,
 )
 
 data class LibraryUpload(

@@ -1,5 +1,7 @@
 package com.gaiaframework.gaia.core.domain.features
 
+import com.gaiaframework.gaia.core.model.ChatUploadProgress
+import com.gaiaframework.gaia.core.model.ChatUploadSource
 import com.gaiaframework.gaia.core.model.GenerationModel
 import com.gaiaframework.gaia.core.model.GenerationRequest
 import com.gaiaframework.gaia.core.model.LibraryUpload
@@ -12,6 +14,13 @@ interface MediaCreationRepository {
         kind: String,
         request: GenerationRequest,
     ): List<MediaItem>
+
+    suspend fun uploadAudio(
+        source: ChatUploadSource,
+        maxBytes: Long,
+        partBytes: Int,
+        progress: (ChatUploadProgress) -> Unit,
+    ): MediaItem
 
     suspend fun describe(uri: String): LibraryUpload
 

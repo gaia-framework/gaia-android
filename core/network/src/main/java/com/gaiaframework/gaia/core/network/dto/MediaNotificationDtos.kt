@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.core.network.dto
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class MediaResolutionDto(
@@ -26,6 +27,7 @@ data class MediaDto(
     val updatedAt: String,
     val prompt: String? = null,
     val generationModel: String? = null,
+    val metadata: JsonElement? = null,
 )
 
 @Serializable

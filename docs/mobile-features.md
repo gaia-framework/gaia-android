@@ -526,11 +526,29 @@ Under saved memories, enter a search and tap the magnifying glass or the keyboar
 
 ## Media Library creation
 
-The Media Library discovers image and video generation models from the connected server.
+The Media Library discovers image, video and music generation models from the connected server.
 Choose a provider and model to see its supported source operations, frame roles, reference
 types and output settings. Upload PNG, JPEG or WebP images up to 20 MB each. You can name
 each image before saving it and reuse saved media as a reference. A video render continues
 when you navigate within the signed-in app and creates a notification when it finishes.
+
+**Create music** appears when the authenticated `GET /api/v1/music/models` catalog
+advertises a compatible music model. The app selects the configured default when it
+is available. Image and video discovery continue to use `GET /api/v1/models`.
+
+Choose **Text** to describe the genre, length, tempo or lyrics. Choose MP3 or WAV when available.
+For a reference, choose **Audio** and select a saved recording or upload an instrumental
+MP3 or WAV without speech or vocals.
+The app shows the model's size and duration limits before upload. Your reference is saved
+to the library. Tell the model whether to use its style or arrangement.
+
+Open **Music details** to play a song, view its prompt and any returned song text, or share
+the file. Use **Edit song** on eligible tracks to request changes, including a timestamp
+or extension. Each edit saves a separate track. Choose **Continue in library** to watch
+progress while browsing. If generation cannot be confirmed, check the library before
+submitting again. Chat and Live Voice show an audio player and a details link for a
+completed song. **Retry playback** reloads the saved track without generating new music.
+Sending an audio attachment in chat still requires an audio-capable chat model.
 
 On phones, use **Filters and sort** beside the search field to narrow the library or change its order.
 Videos show a play icon. For generated media with storage filenames, cards show the prompt or the media type and date.

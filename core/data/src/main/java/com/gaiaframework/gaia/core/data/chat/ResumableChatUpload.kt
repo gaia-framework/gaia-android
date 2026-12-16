@@ -6,6 +6,7 @@ import com.gaiaframework.gaia.core.model.ChatUploadSource
 import com.gaiaframework.gaia.core.network.ChatUploadApi
 import com.gaiaframework.gaia.core.network.dto.ChatUploadManifestDto
 import com.gaiaframework.gaia.core.network.dto.ChatUploadSessionDto
+import com.gaiaframework.gaia.core.network.dto.MediaDto
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonObject
@@ -22,7 +23,11 @@ internal class ResumableChatUpload(
     private val partBytes: Int,
     private val progress: (ChatUploadProgress) -> Unit,
 ) {
-    suspend fun save(): ChatUploadReceipt {
+    suspend fun save(): ChatUploadReceipt = upload { receipt, bytes -> ChatUploadReceipt(receipt.id, bytes) }
+
+    suspend fun saveMedia(): MediaDto = upload { receipt, _ -> receipt }
+
+    private suspend fun <T> upload(result: (MediaDto, Long) -> T): T {
         require(partBytes in 1..MAX_PART_BYTES)
         require((source.sizeBytes ?: 1L) in 1..maxBytes)
         val buffer = ByteArray(partBytes)
@@ -34,7 +39,7 @@ internal class ResumableChatUpload(
         currentCoroutineContext().ensureActive()
         val receipt = api.completeUpload(session.uploadId, JsonObject(emptyMap()))
         check(receipt.id.isNotBlank() && receipt.type == source.mimeType.substringBefore('/'))
-        return ChatUploadReceipt(receipt.id, manifest.size)
+        return result(receipt, manifest.size)
     }
 
     private suspend fun manifest(buffer: ByteArray): ChatUploadManifestDto {

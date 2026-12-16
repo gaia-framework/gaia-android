@@ -117,9 +117,15 @@
     <string name="gaia_ui_record_audio">Record audio</string>
     <string name="gaia_ui_play_audio">Play audio</string>
     <string name="gaia_ui_close_audio">Close audio player</string>
+    <string name="gaia_ui_retry_audio">Retry playback</string>
     <string name="gaia_ui_audio_error">This audio could not be played.</string>
     <string name="gaia_ui_recording_title">Recording audio</string>
     <string name="gaia_ui_recording_timer">Microphone active · %1$d:%2$02d · %3$d s limit</string>
     <string name="gaia_ui_attach_recording">Attach recording</string>
     <string name="gaia_ui_discard_recording">Discard</string>
+    <string name="gaia_ui_generated_music">Generated music</string>
+    <string name="gaia_ui_music_details">Music details</string>
+    <string name="gaia_ui_pause_audio">Pause audio</string>
+    <string name="gaia_ui_audio_position">Track position</string>
+    <string name="gaia_ui_audio_time">%1$s / %2$s</string>
 </resources>
