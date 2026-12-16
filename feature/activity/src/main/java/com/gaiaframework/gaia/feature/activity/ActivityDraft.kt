@@ -36,7 +36,11 @@ internal fun DraftScreen(
     model: ActivityViewModel,
     scroll: LazyListState,
 ) {
-    val capabilities = state.capabilities ?: return
+    val capabilities = state.capabilities
+    if (capabilities == null) {
+        Supporting("Could not load permissions. Refresh Activity to continue editing your draft.")
+        return
+    }
     val invalid = draft.validation(capabilities.maxSteps)
     if (draft.scope == InsightScope()) AppointmentDialog(model.appointments, draft)
     LazyColumn(
@@ -143,7 +147,7 @@ internal fun Draft.validation(max: Int): String? =
         else -> null
     }
 
-private fun Draft.validBudget() = changeLimit == null || changeLimit in 0..16
+private fun Draft.validBudget() = proposalLimit?.let { it in 0..16 } ?: true
 
 private fun Draft.selectedReminder() =
     steps.isNotEmpty() && steps.last().startsWith("remind ") && steps.dropLast(1).none { it.startsWith("remind ") }
@@ -264,7 +268,7 @@ private fun PermissionOptions(
             }.forEach { permission ->
                 FilterChip(
                     selected = permission == draft.permission,
-                    onClick = { model.edit(draft.copy(permission = permission, changeLimit = null)) },
+                    onClick = { model.edit(draft.copy(permission = permission)) },
                     enabled = !state.busy,
                     label = { Text(permission.title) },
                 )

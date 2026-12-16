@@ -40,6 +40,7 @@ internal data class ActivityState(
     val notice: String? = null,
 ) {
     val canAct: Boolean get() = !busy && !stale
+    val canRefresh: Boolean get() = draft == null || selected != null || stale || capabilities == null
 
     fun permits(command: AssignmentCommand?): Boolean {
         val policy = capabilities ?: return command != null && command !in setOf(AssignmentCommand.Authorize, AssignmentCommand.Approve)
@@ -181,6 +182,9 @@ internal data class Draft(
             checks = goal.steps.filterNot { it.done }.joinToString("\n") { it.label },
         )
 
+    // Keep the user’s cap while editing even when the current permission has no changes.
+    val proposalLimit get() = changeLimit.takeIf { permission.canMakeChanges }
+
     fun toDraft(now: Instant) =
         AssignmentDraft(
             objective.trim(),
@@ -191,9 +195,11 @@ internal data class Draft(
             scope.assistantId,
             goalId,
             replaces,
-            changeLimit,
+            proposalLimit,
         )
 }
+
+internal val DelegatedPermission.canMakeChanges get() = this != DelegatedPermission.Track && this != DelegatedPermission.Prepare
 
 // A confirmation is always about the snapshot that was on screen when review opened.
 internal data class Review(

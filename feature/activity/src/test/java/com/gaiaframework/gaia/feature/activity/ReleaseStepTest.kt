@@ -1,8 +1,12 @@
 package com.gaiaframework.gaia.feature.activity
 
+import com.gaiaframework.gaia.core.domain.features.ActivityRepository
 import com.gaiaframework.gaia.core.model.activity.DelegatedPermission
 import com.gaiaframework.gaia.core.model.activity.DelegationCapabilities
 import com.gaiaframework.gaia.core.model.insights.InsightScope
+import io.mockk.coEvery
+import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -48,10 +52,34 @@ class ReleaseStepTest {
     }
 
     @Test
+    fun missingCapabilitiesCanBeRefreshedWithoutDiscardingOrSubmittingDraft() =
+        runTest {
+            val repository = mockk<ActivityRepository>()
+            coEvery { repository.capabilities() } returns policy
+            val draft = Draft(InsightScope(), "Prepare SDK", permission = DelegatedPermission.Release, changeLimit = 0)
+            val unavailable = ActivityState(draft = draft, stale = false)
+            assertEquals(true, unavailable.canRefresh)
+            val refreshed = repository.reload(unavailable, more = false)
+            assertEquals(draft, refreshed.draft)
+            assertEquals(policy, refreshed.capabilities)
+            assertEquals(false, refreshed.canRefresh)
+        }
+
+    @Test
     fun budgetRespectsZeroAndAllowsDefault() {
         val plan = Draft(InsightScope(), permission = DelegatedPermission.Review)
         assertNull(plan.toDraft(Instant.EPOCH).changeLimit)
         assertEquals(0, plan.copy(changeLimit = 0).toDraft(Instant.EPOCH).changeLimit)
         assertNotNull(plan.copy(changeLimit = 17).validation(16))
+    }
+
+    @Test
+    fun editingPermissionsPreservesZeroWithoutSendingLimitsForReadOnlySteps() {
+        val plan = Draft(InsightScope(), permission = DelegatedPermission.Review, changeLimit = 0)
+        val monitor = plan.copy(permission = DelegatedPermission.Track)
+        val prepare = monitor.copy(permission = DelegatedPermission.Prepare)
+        assertNull(monitor.toDraft(Instant.EPOCH).changeLimit)
+        assertNull(prepare.toDraft(Instant.EPOCH).changeLimit)
+        assertEquals(0, prepare.copy(permission = DelegatedPermission.Release).toDraft(Instant.EPOCH).changeLimit)
     }
 }

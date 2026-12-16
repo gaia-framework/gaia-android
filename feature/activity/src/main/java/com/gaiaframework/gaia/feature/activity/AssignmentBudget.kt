@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import com.gaiaframework.gaia.core.model.activity.Assignment
-import com.gaiaframework.gaia.core.model.activity.DelegatedPermission
 import com.gaiaframework.gaia.core.model.activity.DelegationMetrics
 
 @Composable
@@ -17,7 +16,7 @@ internal fun ChangeBudget(
     enabled: Boolean,
     edit: (Draft) -> Unit,
 ) {
-    if (draft.permission in setOf(DelegatedPermission.Track, DelegatedPermission.Prepare)) return
+    if (!draft.permission.canMakeChanges) return
     OutlinedTextField(
         value = draft.changeLimit?.toString().orEmpty(),
         onValueChange = { value ->

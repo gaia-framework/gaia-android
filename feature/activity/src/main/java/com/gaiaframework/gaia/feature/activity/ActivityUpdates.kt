@@ -20,6 +20,10 @@ internal suspend fun ActivityRepository.reload(
     state: ActivityState,
     more: Boolean,
 ): ActivityState {
+    if (state.draft != null && state.selected == null) {
+        // A failed policy read must be recoverable without discarding or resubmitting the draft.
+        return state.copy(capabilities = capabilities(), stale = false)
+    }
     val capabilities =
         try {
             capabilities()

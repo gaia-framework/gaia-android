@@ -20,6 +20,7 @@ internal class TrackingChannel(
         close()
         val conversation = config.conversationId?.takeIf(String::isNotBlank) ?: return
         if (config.mode == VoiceSessionMode.Translation || config.runtime == "live") return
+        if (config.toolNames?.contains("control_tracking") == false) return
         socket = connection
         session =
             RealtimeTracking(conversation, connection::send) { review ->

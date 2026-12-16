@@ -26,6 +26,7 @@ class RealtimeTracking(
 
     @Synchronized
     fun receive(envelope: JsonObject) {
+        if (envelope.containsKey("conversationId") && envelope.text("conversationId") != conversationId) return
         val data = envelope["data"] as? JsonObject
         val frame = data?.takeIf { it.text("type") == UPDATED } ?: envelope
         when (frame.text("type")) {

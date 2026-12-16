@@ -52,6 +52,7 @@ internal fun Assignment.revised() =
         checks = steps.joinToString("\n") { it.line },
         goalId = goalId,
         replaces = AssignmentReference(item.sourceId, item.revision),
+        changeLimit = item.changeLimit?.let { (it - (item.changesUsed ?: 0)).coerceAtLeast(0) },
     )
 
 internal class ActivityContext(
@@ -100,9 +101,10 @@ internal class ActivityContext(
             scope.launch {
                 try {
                     val result = repository.resolve(selected)
-                    val base = screen.value.draft ?: Draft(selected.scope)
-                    if (base.scope != selected.scope) {
-                        mutable.value = SelectionState(error = "The destination changed. Verify the source again.")
+                    val current = screen.value
+                    val base = current.draft ?: Draft(selected.scope)
+                    if (!current.canAct || current.capabilities?.context != true || base.scope != selected.scope) {
+                        mutable.value = SelectionState(error = "Activity changed. Verify the source again.")
                         return@launch
                     }
                     mutable.value = SelectionState()

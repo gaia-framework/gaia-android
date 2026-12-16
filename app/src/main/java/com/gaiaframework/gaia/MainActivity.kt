@@ -131,7 +131,8 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         if (intent.action != Intent.ACTION_SEND) publishExternalLink(intent.data)
         lifecycleScope.launch {
-            if (intent.data?.let(::privateLink) == true && sessions.state.value == AuthSessionState.Restoring) {
+            val privateInput = intent.action == Intent.ACTION_SEND || intent.data?.let(::privateLink) == true
+            if (privateInput && sessions.state.value == AuthSessionState.Restoring) {
                 sessions.restore()
             }
             if (this@MainActivity.intent === intent) handleIntent(intent)

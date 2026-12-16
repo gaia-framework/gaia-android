@@ -97,6 +97,7 @@ class RealtimeTrackingTest {
             frame.replace("pause", "publish"),
             frame.replace("control_tracking", "other_tool"),
             frame.replace("chat", "other"),
+            """{"conversationId":"other","data":$frame}""",
             frame.replace("[$call]", "[$call,$call]"),
             frame.replace(""""redactions":[]""", """"redactions":[{}]"""),
             frame.replace(""""collapsed":[]""", """"collapsed":[{}]"""),
@@ -138,6 +139,8 @@ class RealtimeTrackingTest {
             listOf(
                 config.copy(conversationId = null),
                 config.copy(runtime = "live"),
+                config.copy(toolNames = emptyList()),
+                config.copy(toolNames = listOf("list_activity")),
                 config.copy(mode = VoiceSessionMode.Translation),
             )
         for (excluded in unavailable) {

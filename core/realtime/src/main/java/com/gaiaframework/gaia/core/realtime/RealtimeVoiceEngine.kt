@@ -73,13 +73,15 @@ class RealtimeVoiceEngine
             )
         private val translationAudio = ZeroingPcmBuffer(MAX_TRANSLATION_AUDIO_BYTES)
         private var requested = VoiceSessionConfiguration("openai", VoiceSessionMode.Call)
-        private var socket: WebSocket? = null
+
+        @Volatile private var socket: WebSocket? = null
 
         internal val tracking = TrackingChannel(mutableState)
         private var authorization: SocketAuthorization? = null
         private var durationJob: Job? = null
         private var reconnectJob: Job? = null
-        private var generation = 0L
+
+        @Volatile private var generation = 0L
         private var reconnectAttempt = 0
         private val eventHandlers: Map<RealtimeVoiceProtocol, (JsonObject) -> Unit> by lazy {
             mapOf(
@@ -139,6 +141,7 @@ class RealtimeVoiceEngine
             mutableState.update { it.copy(connection = VoiceConnectionState.CONNECTING, error = null, trackingReview = null) }
 
             val token = sessions.accessToken()
+            if (expectedGeneration != generation) return
 
             if (token == null) {
                 mutableState.value = VoiceSessionState(VoiceConnectionState.FAILED, error = "Sign in to use realtime voice.")
@@ -166,7 +169,7 @@ class RealtimeVoiceEngine
                     webSocket: WebSocket,
                     response: Response,
                 ) {
-                    if (expectedGeneration != generation) {
+                    if (expectedGeneration != generation || webSocket !== socket) {
                         webSocket.cancel()
                         return
                     }
@@ -184,7 +187,7 @@ class RealtimeVoiceEngine
                     webSocket: WebSocket,
                     bytes: ByteString,
                 ) {
-                    if (expectedGeneration == generation) handleOutputAudio(bytes.toByteArray())
+                    if (expectedGeneration == generation && webSocket === socket) handleOutputAudio(bytes.toByteArray())
                 }
 
                 override fun onMessage(
@@ -278,9 +281,11 @@ class RealtimeVoiceEngine
 
         private fun acknowledgeAfterPlayback(continuationId: String?) {
             if (continuationId.isNullOrBlank()) return
+            val connection = socket ?: return
             scope.launch {
                 delay(audio.remainingPlaybackDelay())
-                socket?.send(
+                if (connection !== socket) return@launch
+                connection.send(
                     buildJsonObject {
                         put("type", "realtime.response.continuation.playback_completed")
                         put("continuationId", continuationId)

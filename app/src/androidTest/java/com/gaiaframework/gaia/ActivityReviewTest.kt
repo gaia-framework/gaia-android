@@ -253,6 +253,11 @@ class ActivityReviewTest {
             scroll("Change limit for this plan")
             compose.onNodeWithText("Change limit for this plan").performTextReplacement("2")
             capture("activity-budget")
+            click("Authorize this release plan")
+            click("Track only")
+            click("Ask first")
+            scroll("Change limit for this plan")
+            compose.onNode(hasText("Change limit for this plan") and hasText("2")).assertExists()
             assertTrue(fixture.commands.isEmpty())
             assertEquals(0, fixture.proposals)
         }

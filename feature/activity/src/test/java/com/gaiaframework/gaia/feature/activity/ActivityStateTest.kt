@@ -91,6 +91,8 @@ class ActivityStateTest {
         assertFalse(assignment.replaceable)
         val paused = assignment.copy(item = item.copy(status = "paused"))
         assertTrue(paused.replaceable)
+        val limited = paused.copy(item = paused.item.copy(changeLimit = 2, changesUsed = 2))
+        assertEquals(0, limited.revised().copy(permission = DelegatedPermission.Review).proposalLimit)
         assertFalse(paused.copy(steps = listOf(step.copy(authorizedAt = now.toString()))).replaceable)
         assertEquals(DelegatedPermission.Track, paused.revised().permission)
         assertEquals(item.revision, paused.revised().replaces?.revision)

@@ -73,6 +73,10 @@ override sends explicit JSON null. Freeze-only requests omit both optional contr
 Turning off selected context disables handoffs and links on all devices under the
 same account. A stale policy revision requires a new decision.
 
+Changing a draft’s permission preserves its change limit, including a zero limit.
+Read-only proposals omit it. Revisions of paused plans start with the unused
+portion of the budget, which the owner can edit before reviewing the new plan.
+
 The appointment picker requests seven days of authorized personal calendar events
 only when opened. Choosing one inserts its opaque reference and original start.
 Titles stay in memory until dismissal or backgrounding. Dependency prefixes survive

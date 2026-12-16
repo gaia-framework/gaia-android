@@ -56,8 +56,8 @@ class ActivityViewModel
             val current = mutable.value
             if (current.busy) {
                 pendingRefresh = true
-            } else if (current.selected != null || current.draft == null) {
-                request { repository.reload(it, more) }
+            } else if (current.canRefresh) {
+                request(reloading = true) { repository.reload(it, more) }
             }
         }
 
@@ -191,7 +191,10 @@ class ActivityViewModel
             mutable.update { it.copy(shared = source.sharedUrl) }
         }
 
-        private fun request(block: suspend (ActivityState) -> ActivityState) {
+        private fun request(
+            reloading: Boolean = false,
+            block: suspend (ActivityState) -> ActivityState,
+        ) {
             val snapshot = state.value
             if (snapshot.busy) return
             mutable.value = snapshot.copy(busy = true, issue = null, notice = null)
@@ -204,9 +207,9 @@ class ActivityViewModel
                     }
                 mutable.update { next.copy(destinations = it.destinations, shared = it.shared, busy = false) }
                 openInput()
-                if (pendingRefresh || next.issue == ActivityIssue.Conflict) {
+                if (pendingRefresh || (!reloading && next.issue == ActivityIssue.Conflict)) {
                     pendingRefresh = false
-                    if (next.issue != ActivityIssue.Conflict || snapshot.review != null || next.selected == null) refresh()
+                    refresh()
                 }
             }
         }

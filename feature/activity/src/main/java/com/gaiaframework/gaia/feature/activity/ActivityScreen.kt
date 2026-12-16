@@ -136,7 +136,7 @@ private fun Header(
                 Icon(Icons.Outlined.PushPin, if (pinned) "Unpin Activity from Home" else "Pin Activity to Home")
             }
         }
-        if (state.draft == null || state.selected != null) {
+        if (state.canRefresh) {
             IconButton(onClick = { model.refresh() }, enabled = !state.busy) {
                 Icon(Icons.Outlined.Refresh, "Refresh activity")
             }
