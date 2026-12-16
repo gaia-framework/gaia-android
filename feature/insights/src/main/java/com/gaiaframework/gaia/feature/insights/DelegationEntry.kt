@@ -16,6 +16,7 @@ class DelegationEntry(
 )
 
 val LocalDelegate = staticCompositionLocalOf<((DelegationEntry) -> Unit)?> { null }
+val LocalAssignmentDelivery = staticCompositionLocalOf<@Composable (InsightScope) -> Unit> { {} }
 
 @Composable
 internal fun DelegateGoal(

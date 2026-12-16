@@ -101,6 +101,7 @@ private fun ActivityBody(
     val form = rememberLazyListState()
     LaunchedEffect(state.section, state.filter) { feed.scrollToItem(0) }
     when {
+        state.panel != null -> PlanningScreen(state, model, navigate)
         state.review != null -> DecisionScreen(state, state.review, model)
         state.selected != null ->
             key(state.selected) {
@@ -146,6 +147,7 @@ private fun Header(
 
 private fun ActivityState.heading(): String =
     when {
+        panel != null -> panel.heading
         review != null -> "Review decision"
         assignment?.item?.status == "proposed" -> "Review plan"
         selected != null -> "Assignment"
@@ -181,7 +183,7 @@ private fun Notice(label: String) {
     }
 }
 
-private fun ActivityIssue.explanation(): String =
+internal fun ActivityIssue.explanation(): String =
     when (this) {
         ActivityIssue.Unsupported -> "This server does not support this version of Activity."
         ActivityIssue.Conflict -> "This changed on another device. Refresh and review the latest version."

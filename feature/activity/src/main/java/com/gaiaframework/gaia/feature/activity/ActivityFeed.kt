@@ -42,6 +42,7 @@ internal fun ActivityFeed(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { FeedControls(state, model) }
+        state.briefing?.let { item { BriefingCard(it, state, model, navigate) } }
         item { ActivityPolicy(state, model) }
         val page = state.page ?: return@LazyColumn
         if (page.partial.isNotEmpty()) {
@@ -162,6 +163,7 @@ private fun ActivityState.emptyLabel() =
         filter != null -> "No matching work on this page"
         section == ActivitySection.History -> "No recent work"
         section == ActivitySection.Monitoring -> "No monitors yet"
+        !briefing?.items.isNullOrEmpty() -> "No other work to show"
         else -> "Nothing needs you right now"
     }
 
@@ -184,9 +186,9 @@ internal fun ActivityState.groups(): Map<String, List<ActivityItem>> {
 
 internal fun String.label(): String = replace('_', ' ').replaceFirstChar { it.titlecase() }
 
-internal fun String.localTime(): String =
+internal fun String.localTime(fallback: String = "Time unavailable"): String =
     runCatching {
         DateTimeFormatter
             .ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
             .format(Instant.parse(this).atZone(ZoneId.systemDefault()))
-    }.getOrDefault("Time unavailable")
+    }.getOrDefault(fallback)

@@ -1,10 +1,12 @@
 package com.gaiaframework.gaia.core.network
 
+import com.gaiaframework.gaia.core.network.dto.activity.ActivityBriefingDto
 import com.gaiaframework.gaia.core.network.dto.activity.ActivityCountsDto
 import com.gaiaframework.gaia.core.network.dto.activity.ActivityItemDto
 import com.gaiaframework.gaia.core.network.dto.activity.ActivityPageDto
 import com.gaiaframework.gaia.core.network.dto.activity.AppointmentChoicesDto
 import com.gaiaframework.gaia.core.network.dto.activity.AssignmentCommandDto
+import com.gaiaframework.gaia.core.network.dto.activity.BriefingChangeDto
 import com.gaiaframework.gaia.core.network.dto.activity.ClearSelectionDto
 import com.gaiaframework.gaia.core.network.dto.activity.CreateHandoffDto
 import com.gaiaframework.gaia.core.network.dto.activity.DelegationCapabilitiesDto
@@ -25,6 +27,17 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface ActivityApi {
+    @GET("me/activity/continuity")
+    suspend fun briefing(
+        @Query("projectId") projectId: String?,
+        @Query("assistantId") assistantId: String?,
+    ): ActivityBriefingDto
+
+    @POST("me/activity/continuity")
+    suspend fun updateBriefing(
+        @Body change: BriefingChangeDto,
+    ): ActivityBriefingDto
+
     @GET("me/delegations/capabilities")
     suspend fun capabilities(): DelegationCapabilitiesDto
 

@@ -8,6 +8,17 @@ import org.junit.Test
 
 class GaiaNavigationTest {
     @Test
+    fun activityPreservesExactInsightScopeWithoutAddingAnExternalLink() {
+        val request = "activity-insights/work/atlas/item/note"
+        val detail = GaiaRoute.Insights(id = "note", projectId = "work", assistantId = "atlas")
+        assertEquals(detail, nativeActionRoute(request))
+        assertEquals(detail.copy(id = null), nativeActionRoute("activity-insights/work/atlas/home"))
+        assertEquals(GaiaRoute.Insights(settings = true), nativeActionRoute("activity-insights///settings"))
+        assertEquals(GaiaRoute.More, nativeActionRoute("activity-insights/work/atlas/item/a%2Fb"))
+        assertEquals(GaiaRoute.More, nativeGaiaRoute(request))
+    }
+
+    @Test
     fun identityNavigationPreservesActorAndProject() {
         assertEquals(GaiaRoute.Identity(), nativeActionRoute(identityPath(null, null)))
         assertEquals(GaiaRoute.Identity("atlas"), nativeActionRoute(identityPath("atlas", null)))

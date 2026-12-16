@@ -7,8 +7,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.data.features.NetworkNotificationRepository
+import com.gaiaframework.gaia.core.data.features.activity.NetworkActivityRepository
 import com.gaiaframework.gaia.core.data.features.insights.NetworkInsightRepository
 import com.gaiaframework.gaia.core.model.AuthSessionState
+import com.gaiaframework.gaia.core.network.ActivityApi
 import com.gaiaframework.gaia.core.network.InsightApi
 import com.gaiaframework.gaia.core.network.NotificationApi
 import com.gaiaframework.gaia.core.notifications.InsightPushDelivery
@@ -147,6 +149,7 @@ class InsightPushDeliveryTest {
                 serverGeneration = "test-server",
                 apiBaseUrl = api.baseUrl().toString(),
             ),
+            { NetworkActivityRepository(api.create(ActivityApi::class.java)) },
         )
     }
 }

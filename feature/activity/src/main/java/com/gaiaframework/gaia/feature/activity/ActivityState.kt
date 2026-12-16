@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.feature.activity
 
 import com.gaiaframework.gaia.core.domain.features.ActivityIssue
+import com.gaiaframework.gaia.core.model.activity.ActivityBriefing
 import com.gaiaframework.gaia.core.model.activity.ActivityHandoff
 import com.gaiaframework.gaia.core.model.activity.ActivityItem
 import com.gaiaframework.gaia.core.model.activity.ActivityPage
@@ -38,6 +39,9 @@ internal data class ActivityState(
     val stale: Boolean = true,
     val issue: ActivityIssue? = null,
     val notice: String? = null,
+    val briefing: ActivityBriefing? = null,
+    val panel: PlanningPanel? = null,
+    val editor: PlanEditor = PlanEditor(),
 ) {
     val canAct: Boolean get() = !busy && !stale
     val canRefresh: Boolean get() = draft == null || selected != null || stale || capabilities == null
@@ -54,10 +58,10 @@ internal data class ActivityState(
 
     val canDelegate: Boolean get() = !capabilities?.permissions.isNullOrEmpty()
     val visibleItems get() = page?.items.orEmpty().filter { filter == null || filter == it.scope }
-    val canGoBack get() = review != null || draft != null || selected != null || handoff != null
+    val canGoBack get() = review != null || draft != null || selected != null || handoff != null || panel != null
 }
 
-private val checks =
+internal val checks =
     setOf(
         "manual",
         "appointment",
@@ -214,7 +218,8 @@ internal val ActivityItem.route: String?
         if (!sourceId.matches(safeId)) return null
         return when (source) {
             "task" -> "tasks"
-            "goal" -> scope.insightRoute()
+            "goal" -> scope.activityInsightRoute("home")
+            "insight" -> scope.activityInsightRoute("item/$sourceId")
             "workflow" -> "workflow-executions/$sourceId"
             "watcher" -> "watchers?watcher=$sourceId"
             "run" -> conversationId?.takeIf(safeId::matches)?.let { "chat/$it" }
@@ -222,12 +227,5 @@ internal val ActivityItem.route: String?
         }
     }
 
-private fun InsightScope.insightRoute(): String {
-    val project = projectId
-    val assistant = assistantId
-    return when {
-        project != null -> "insights-project/$project"
-        assistant != null -> "insights-assistant/$assistant"
-        else -> "insights"
-    }
-}
+internal fun InsightScope.activityInsightRoute(destination: String = "settings"): String =
+    "activity-insights/${projectId.orEmpty()}/${assistantId.orEmpty()}/$destination"

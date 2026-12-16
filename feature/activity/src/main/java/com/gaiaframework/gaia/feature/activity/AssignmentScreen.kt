@@ -38,6 +38,9 @@ internal fun AssignmentScreen(
     ) {
         item { ActivityCard { ActivitySummary(assignment.item, state.destinations) } }
         assignment.result?.let { result -> item { AssignmentOutcome(result) } }
+        if (assignment.canReplan && state.briefing != null) {
+            item { FollowUpActions(assignment, state, model.planner) }
+        }
         item { PlanAuthority(assignment) }
         item {
             ApprovalStatus(state)

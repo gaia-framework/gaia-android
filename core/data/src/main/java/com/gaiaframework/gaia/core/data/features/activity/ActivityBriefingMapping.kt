@@ -1,0 +1,108 @@
+package com.gaiaframework.gaia.core.data.features.activity
+
+import com.gaiaframework.gaia.core.domain.features.ActivityFailure
+import com.gaiaframework.gaia.core.domain.features.ActivityIssue
+import com.gaiaframework.gaia.core.model.activity.ActivityBriefing
+import com.gaiaframework.gaia.core.model.activity.ActivityItem
+import com.gaiaframework.gaia.core.model.activity.AssignmentAlerts
+import com.gaiaframework.gaia.core.model.activity.AssignmentRoutine
+import com.gaiaframework.gaia.core.model.activity.BriefingAction
+import com.gaiaframework.gaia.core.model.activity.BriefingItem
+import com.gaiaframework.gaia.core.model.activity.DelegatedPermission
+import com.gaiaframework.gaia.core.model.activity.GuidedPlan
+import com.gaiaframework.gaia.core.model.activity.OngoingObjective
+import com.gaiaframework.gaia.core.model.activity.OutcomeLesson
+import com.gaiaframework.gaia.core.model.activity.PlanSource
+import com.gaiaframework.gaia.core.model.activity.RoutineSuggestion
+import com.gaiaframework.gaia.core.model.insights.InsightScope
+import com.gaiaframework.gaia.core.network.dto.activity.ActivityBriefingDto
+import com.gaiaframework.gaia.core.network.dto.activity.BriefingChangeDto
+import com.gaiaframework.gaia.core.network.dto.activity.BriefingItemDto
+import com.gaiaframework.gaia.core.network.dto.activity.GuidedPlanDto
+
+internal fun ActivityBriefingDto.toBriefing(scope: InsightScope): ActivityBriefing {
+    if (revision < 0) throw ActivityFailure(ActivityIssue.Unsupported)
+    return ActivityBriefing(
+        scope,
+        revision,
+        asOf,
+        since,
+        partial,
+        total,
+        items.take(3).map { it.toItem(scope) },
+        AssignmentAlerts.entries.singleOrNull { it.name.lowercase() == alerts } ?: throw ActivityFailure(ActivityIssue.Unsupported),
+        learning,
+        goals.map { OngoingObjective(it.id, it.title, it.milestones, it.completed, it.targetAt, it.status, it.assignmentIds, it.next) },
+        routines.map { AssignmentRoutine(it.id, it.title, it.steps, it.uses) },
+        lessons.map { OutcomeLesson(it.id, it.title, it.detail, it.assignmentId, it.createdAt) },
+        suggestions.map { RoutineSuggestion(it.title, it.detail, it.assignmentId) },
+        plan?.toPlan(),
+        proposalId,
+    )
+}
+
+private fun BriefingItemDto.toItem(scope: InsightScope): BriefingItem {
+    // A briefing link is a read-only hint. Fetch the full assignment to get its actionable revision.
+    val item =
+        ActivityItem(
+            id,
+            source,
+            sourceId,
+            title,
+            status,
+            detail,
+            updatedAt,
+            0,
+            needsYou,
+            conversationId,
+            scope.projectId,
+            scope.assistantId,
+        )
+    return BriefingItem(item, reason)
+}
+
+private fun GuidedPlanDto.toPlan(): GuidedPlan {
+    val allowed = listOf(DelegatedPermission.Track, DelegatedPermission.Prepare, DelegatedPermission.Review)
+    val level = allowed.singleOrNull { it.name.lowercase() == permission } ?: throw ActivityFailure(ActivityIssue.Unsupported)
+    return GuidedPlan(id, title, steps, explanation, preserved, removed, level, goalId, sourceId, revision, changeLimit)
+}
+
+internal fun ActivityBriefing.change(action: BriefingAction): BriefingChangeDto =
+    when (action) {
+        BriefingAction.Seen -> seen()
+        is BriefingAction.Settings -> change("settings").copy(alerts = action.alerts.name.lowercase(), learning = action.learning)
+        is BriefingAction.Objective ->
+            change("objective").copy(title = action.title, milestones = action.milestones, targetAt = action.targetAt)
+        is BriefingAction.UpdateObjective -> change(action.operation.wire).copy(goalId = action.goalId)
+        is BriefingAction.SaveRoutine ->
+            change("routine").copy(
+                title = action.title,
+                assignmentId = action.assignment.id,
+                assignmentRevision = action.assignment.revision,
+            )
+        is BriefingAction.DeleteRoutine -> change("deleteRoutine").copy(routineId = action.id)
+        is BriefingAction.Forget -> change("forget").copy(lessonId = action.id)
+        is BriefingAction.PlanChange -> changePlan(action)
+    }
+
+private fun ActivityBriefing.changePlan(action: BriefingAction.PlanChange) =
+    when (action) {
+        is BriefingAction.Plan -> change("plan").from(action.source)
+        is BriefingAction.Propose -> change("propose").copy(planId = action.planId, title = action.title, steps = action.steps)
+        is BriefingAction.Discard -> change("discard").copy(planId = action.planId)
+    }
+
+private fun ActivityBriefing.seen(): BriefingChangeDto {
+    if (partial.isNotEmpty()) throw ActivityFailure(ActivityIssue.Rejected)
+    return change("seen").copy(asOf = asOf)
+}
+
+private fun ActivityBriefing.change(name: String) = BriefingChangeDto(name, revision, scope.projectId, scope.assistantId)
+
+private fun BriefingChangeDto.from(source: PlanSource) =
+    when (source) {
+        is PlanSource.Text -> copy(objective = source.objective, milestones = source.milestones.ifEmpty { null })
+        is PlanSource.Goal -> copy(goalId = source.id)
+        is PlanSource.Routine -> copy(routineId = source.id)
+        is PlanSource.Replan -> copy(assignmentId = source.assignment.id, assignmentRevision = source.assignment.revision)
+    }

@@ -5,6 +5,29 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FcmPayloadParserTest {
+    @Test fun assignmentUpdatesAreIndependentOfConversationAndAlwaysPrivate() {
+        val data =
+            mapOf(
+                "schemaVersion" to "1",
+                "type" to "activity.updated",
+                "notificationId" to "notice",
+                "category" to "insights",
+                "title" to "Private",
+                "preview" to "Evidence",
+                "conversationId" to "other",
+                "url" to "/activity/assignment",
+            )
+        val parsed = FcmPayloadParser.parse(data, null, "Fallback", "Private fallback")
+        assertEquals(
+            FcmNotificationPayload("notice", "activity.updated", "GAIA", "Review your activity", "/activity/assignment", null),
+            parsed,
+        )
+        assertNull(FcmPayloadParser.parse(data - "notificationId", "other", null, null))
+        for (url in listOf("/activity", "/activity/x/approve", "/activity/x?q=1", "/activity/x%2Fy", "https://other.test/activity/x")) {
+            assertNull(FcmPayloadParser.parse(data + ("url" to url), null, null, null))
+        }
+    }
+
     @Test fun insightPushNeverIncludesEvidenceOrConversationTargets() {
         val payload =
             FcmPayloadParser.parse(

@@ -327,6 +327,7 @@ private fun DeliveryPanel(
     Toggle("Voice offers", prefs.voice, allowed(speak, prefs.voice), settings.voiceHint()) {
         save(prefs.copy(voice = it))
     }
+    LocalAssignmentDelivery.current(state.scope)
     TextButton({ navigate("notifications", null) }) { Text("Manage notifications") }
     AvailabilityControls(settings, !state.busy, save)
     if (notify) {

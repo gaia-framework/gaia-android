@@ -302,12 +302,17 @@ internal fun activityModel(
     return ActivityViewModel(repository, choices, updates)
 }
 
-private fun localServer(): Retrofit {
+internal fun localServer(): Retrofit {
     val args = InstrumentationRegistry.getArguments()
     val port = args.getString("gaiaActivityPort")?.toIntOrNull()
     assumeTrue(port != null && port in 1..65535)
     // All authenticated live tests use the isolated acceptance gateway on adb reverse.
-    val client = OkHttpClient.Builder().followRedirects(false).build()
+    val client =
+        OkHttpClient
+            .Builder()
+            .followRedirects(false)
+            .retryOnConnectionFailure(false)
+            .build()
     val json =
         Json {
             ignoreUnknownKeys = true

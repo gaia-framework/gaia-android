@@ -97,6 +97,48 @@ without inheriting any authorization. Cross-device codes can reopen the assignme
 never approve it. The Android presence heartbeat reports only the last actual user
 interaction. Chat and voice resolve tools under backend destination and Fresh policy.
 
+### Briefings and ongoing work
+
+Activity reads `me/activity/continuity` for Personal by default. A destination
+filter or a selected assignment supplies the exact project and assistant, including
+both when applicable. The All destinations filter still applies to the underlying
+Activity feed. A briefing never combines destinations. Servers without the endpoint
+continue to show the existing feed. Opening a briefing leaves the shared checkpoint
+unchanged. **Mark reviewed** submits the exact server timestamp and revision from
+the visible snapshot and is unavailable while a source is missing.
+
+**Assignment alerts** in Activity and **Where updates appear** in Insight settings
+share the same destination preferences. Inbox only is the default. Important adds
+decisions, failures and uncertain results. All also includes completions. Push
+requires the existing Insights delivery permissions. Named assistants are inbox
+only. Project alerts require both source access and project alerts in Insights.
+Spoken briefings require an eligible Personal call with Voice offers and spoken
+briefings enabled. Outcome learning is opt-in
+for future assignments. Turning it off clears learned suggestions and lessons.
+A saved routine is a reusable outline with no authority to act.
+
+Data-only `activity.updated` messages use generic text. Android checks the unread
+row, exact assignment, current scope and delivery preferences before posting
+or following a tap. Each alert is bound to its server and restored OAuth session.
+Assignment alerts are independent of the active chat and never record an Insight
+episode receipt. The signed-in inbox remains available if validation fails.
+
+An ongoing objective keeps milestones across bounded assignments. Optional target
+dates use the end of the chosen local day. Confirming a milestone updates the
+objective only. Planning from a goal, routine or eligible assignment creates a
+staged draft. A replan displays historical evidence separately from removed steps.
+The dependency editor accepts earlier step numbers for read checks and private
+preparations. Manual steps, waits and changes run in sequence. Edited text stays
+in the session ViewModel, with a new staged plan ID invalidating old edits.
+Creating a proposal opens the ordinary assignment review. Only the existing
+explicit decision flow can start work. Ambiguous writes are reconciled by reading
+the current snapshot without replaying the mutation.
+
+Normal chat and direct calls use the server tool catalog and honor the user's
+selected functions. A server may offer `get_briefing`, `plan_next_steps` and
+`use_routine` for eligible contexts. These previews cannot approve a tracking
+request. Translation does not include tools. The server enforces Fresh exclusions.
+
 ## Text presentation
 
 `core:ui` provides `GaiaMarkdown` for full message, reasoning, progress and expanded

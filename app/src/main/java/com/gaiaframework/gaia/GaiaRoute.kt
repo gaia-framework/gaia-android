@@ -182,6 +182,9 @@ internal fun nativeActionRoute(
     if (requested.startsWith("activity-request/")) {
         requested.substringAfter('/').toLongOrNull()?.let { return GaiaRoute.Activity(requestGeneration = it) }
     }
+    if (requested.startsWith("activity-insights/")) {
+        requested.activityInsightRoute()?.let { return it }
+    }
     val destination = nativeGaiaRoute(requested)
     return if (destination is GaiaRoute.Chat && requested.substringBefore('?') == "chat/new") {
         destination.copy(requestGeneration = generation)

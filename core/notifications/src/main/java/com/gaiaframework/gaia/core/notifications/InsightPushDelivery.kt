@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.core.notifications
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import com.gaiaframework.gaia.core.domain.features.ActivityRepository
 import com.gaiaframework.gaia.core.domain.features.InsightAlert
 import com.gaiaframework.gaia.core.domain.features.InsightRepository
 import com.gaiaframework.gaia.core.domain.features.NotificationRepository
@@ -25,6 +26,7 @@ class InsightPushDelivery
         // The singleton can be created before restore. Bind each operation to its restored session.
         private val repositories: Provider<InsightRepository>,
         private val configuration: EnvironmentConfiguration,
+        private val activities: Provider<ActivityRepository>,
     ) {
         private val seen = linkedSetOf<String>()
 
@@ -46,7 +48,7 @@ class InsightPushDelivery
             current: suspend () -> Boolean,
             payload: FcmNotificationPayload,
         ) {
-            val path = payload.insightPath() ?: return
+            val path = payload.privatePath() ?: return
             val link = NotificationDeepLink.resolve(path, payload.id)
             val binding = configuration.insightTapBinding(owner, link.toString()) ?: return
             val insights = repositories.get()
@@ -69,10 +71,17 @@ class InsightPushDelivery
         ): Boolean {
             val link = intent.dataString ?: return false
             val expected = configuration.insightTapBinding(owner, link) ?: return false
-            return intent.getStringExtra(INSIGHT_TAP_BINDING) == expected && repositories.get().authorized(id, target) != null
+            val canonical = NotificationDeepLink.resolve("/$target", id).toString()
+            if (canonical != link || intent.getStringExtra(INSIGHT_TAP_BINDING) != expected) return false
+            return repositories.get().authorized(id, target) != null
         }
 
-        private fun FcmNotificationPayload.insightPath() = url?.takeIf { type == "insight.available" && it.matches(INSIGHT_PATH) }
+        private fun FcmNotificationPayload.privatePath() =
+            when (type) {
+                ACTIVITY_UPDATE -> url
+                "insight.available" -> url?.takeIf { it.matches(INSIGHT_PATH) }
+                else -> null
+            }
 
         private fun Context.notificationsEnabled() = getSystemService(NotificationManager::class.java)?.canPostGaiaUpdates() == true
 
@@ -82,6 +91,9 @@ class InsightPushDelivery
         ): InsightAlert? {
             val row = notifications.notifications(false).firstOrNull { it.id == id } ?: return null
             if (row.read || row.archived || row.href != target) return null
+            if (target.startsWith("activity/")) {
+                return currentAssignmentAlert(activities.get(), row, target.substringAfter('/'))
+            }
             return currentAlert(target, id, push = true)
         }
 
