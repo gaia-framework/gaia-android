@@ -11,6 +11,8 @@ internal data class FcmNotificationPayload(
     val conversationId: String?,
 )
 
+internal const val ACTIVITY_UPDATE = "activity.updated"
+
 internal object FcmPayloadParser {
     fun parse(
         data: Map<String, String>,
@@ -19,9 +21,10 @@ internal object FcmPayloadParser {
         fallbackBody: String?,
     ): FcmNotificationPayload? {
         if (!data.hasSupportedSchema()) return null
+        if (data["type"] == ACTIVITY_UPDATE) return activity(data)
         val id = notificationId(data, fallbackMessageId) ?: return null
-        if (data.isInsight()) {
-            return FcmNotificationPayload(
+        return if (data.isInsight()) {
+            FcmNotificationPayload(
                 id = id,
                 type = "insight.available",
                 title = "GAIA",
@@ -29,8 +32,18 @@ internal object FcmPayloadParser {
                 url = data.insightUrl(),
                 conversationId = null,
             )
+        } else {
+            genericPayload(data, id, fallbackTitle, fallbackBody)
         }
-        return FcmNotificationPayload(
+    }
+
+    private fun genericPayload(
+        data: Map<String, String>,
+        id: String,
+        fallbackTitle: String?,
+        fallbackBody: String?,
+    ): FcmNotificationPayload =
+        FcmNotificationPayload(
             id = id,
             type = data["type"]?.safeIdentifier(),
             title = (data["title"] ?: fallbackTitle ?: "GAIA").safeText(MAX_TITLE),
@@ -38,7 +51,14 @@ internal object FcmPayloadParser {
             url = data["url"]?.takeIf { it.length <= MAX_URL_LENGTH },
             conversationId = data["conversationId"]?.safeIdentifier(),
         )
+
+    private fun activity(data: Map<String, String>): FcmNotificationPayload? {
+        val id = data["notificationId"]?.safeIdentifier() ?: return null
+        val path = data["url"]?.takeIf { it.matches(ACTIVITY_PATH) } ?: return null
+        return FcmNotificationPayload(id, ACTIVITY_UPDATE, "GAIA", "Review your activity", path, null)
     }
+
+    private val ACTIVITY_PATH = Regex("/activity/[A-Za-z0-9_-]{1,160}")
 
     private fun Map<String, String>.isInsight() = get("type") == "insight.available" || get("category") == "insights"
 

@@ -181,8 +181,9 @@ class MainActivity : ComponentActivity() {
         val owner = sessions.state.value as? AuthSessionState.SignedIn ?: return
         val target = NotificationDeepLink.activityPath(callback, configuration.webBaseUrl) ?: return
         val id = callback.notificationReadId()
-        if (id != null) {
-            val current = runCatching { notifications.notifications().any { it.id == id && it.href == target } }.getOrDefault(false)
+        if (callback.getQueryParameters("notificationId").isNotEmpty()) {
+            if (id == null) return
+            val current = runCatching { insightPush.isCurrentTap(source, owner, id, target) }.getOrDefault(false)
             if (!current) return
         }
         if (intent === source && sessions.state.value.sameOwner(owner)) {

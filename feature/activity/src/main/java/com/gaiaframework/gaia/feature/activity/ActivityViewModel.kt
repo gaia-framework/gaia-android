@@ -29,6 +29,7 @@ class ActivityViewModel
     ) : ViewModel() {
         private val mutable = MutableStateFlow(ActivityState())
         internal val state = mutable.asStateFlow()
+        internal val planner = ActivityPlanner(repository, mutable, ::request)
         internal val context = ActivityContext(repository, viewModelScope, mutable, ::begin)
         internal val appointments = AppointmentPicker(repository, viewModelScope, state, ::edit)
         private var input: ActivityInput? = null
@@ -57,7 +58,10 @@ class ActivityViewModel
             if (current.busy) {
                 pendingRefresh = true
             } else if (current.canRefresh) {
-                request(reloading = true) { repository.reload(it, more) }
+                request(reloading = true) {
+                    val next = repository.reload(it, more)
+                    if (more || next.draft != null || next.review != null) next else repository.loadBriefing(next)
+                }
             }
         }
 
@@ -74,7 +78,7 @@ class ActivityViewModel
         internal fun open(id: String) {
             val current = state.value
             if (current.busy) return
-            mutable.value = current.copy(selected = id, assignment = null, stale = true, notice = null)
+            mutable.value = current.copy(selected = id, assignment = null, stale = true, notice = null, panel = null, briefing = null)
             refresh()
         }
 
@@ -82,6 +86,7 @@ class ActivityViewModel
             val current = mutable.value
             if (current.busy) return
             when {
+                current.panel != null -> planner.close()
                 current.handoff != null -> mutable.value = current.copy(handoff = null)
                 current.review != null -> mutable.value = current.copy(review = null)
                 current.selected != null && current.draft != null ->
@@ -159,7 +164,8 @@ class ActivityViewModel
                         null -> repository.start(decision.snapshot, decision.requestId)
                         else -> repository.command(decision.snapshot, command, decision.requestId)
                     }
-                previous.display(changed)
+                val next = previous.display(changed)
+                if (changed.canReplan) repository.loadBriefing(next) else next
             }
         }
 
@@ -197,7 +203,7 @@ class ActivityViewModel
         ) {
             val snapshot = state.value
             if (snapshot.busy) return
-            mutable.value = snapshot.copy(busy = true, issue = null, notice = null)
+            mutable.value = snapshot.copy(busy = true, refreshing = reloading, issue = null, notice = null)
             viewModelScope.launch {
                 val next =
                     try {
@@ -205,7 +211,9 @@ class ActivityViewModel
                     } catch (failure: ActivityFailure) {
                         snapshot.failed(failure.issue)
                     }
-                mutable.update { next.copy(destinations = it.destinations, shared = it.shared, busy = false) }
+                mutable.update { current ->
+                    next.preserveEdits(snapshot, current).copy(destinations = current.destinations, shared = current.shared, busy = false)
+                }
                 openInput()
                 if (pendingRefresh || (!reloading && next.issue == ActivityIssue.Conflict)) {
                     pendingRefresh = false
@@ -230,6 +238,9 @@ private fun ActivityState.failed(reason: ActivityIssue): ActivityState {
         assignment = assignment.takeUnless { revoked },
         handoff = handoff.takeUnless { revoked },
         page = page.takeUnless { revoked },
+        briefing = briefing.takeUnless { revoked },
+        panel = panel.takeUnless { revoked },
+        editor = if (revoked) PlanEditor() else editor,
         stale = true,
     )
 }

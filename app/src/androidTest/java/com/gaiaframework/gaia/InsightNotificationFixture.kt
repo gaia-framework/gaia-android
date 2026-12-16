@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.gaiaframework.gaia.core.auth.SessionManager
 import com.gaiaframework.gaia.core.data.features.NetworkNotificationRepository
+import com.gaiaframework.gaia.core.data.features.activity.NetworkActivityRepository
 import com.gaiaframework.gaia.core.data.features.insights.NetworkInsightRepository
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
 import com.gaiaframework.gaia.core.domain.auth.SecureSessionStore
@@ -17,6 +18,7 @@ import com.gaiaframework.gaia.core.model.AuthSessionState
 import com.gaiaframework.gaia.core.model.StoredPendingAuthorization
 import com.gaiaframework.gaia.core.model.StoredRefreshCredential
 import com.gaiaframework.gaia.core.model.insights.InsightScope
+import com.gaiaframework.gaia.core.network.ActivityApi
 import com.gaiaframework.gaia.core.network.InsightApi
 import com.gaiaframework.gaia.core.network.NotificationApi
 import com.gaiaframework.gaia.core.network.auth.AccessTokenInterceptor
@@ -60,6 +62,7 @@ internal class InsightNotificationFixture(
     val reads = AtomicInteger()
     val resumed = AtomicInteger()
     val fixture = InsightFixture(pushEnabled = true)
+    val assignments = AssignmentNotificationFixture()
 
     @Volatile var main: MainActivity? = null
 
@@ -81,12 +84,15 @@ internal class InsightNotificationFixture(
                             reads.incrementAndGet()
                             MockResponse().setResponseCode(204)
                         }
-                        else -> fixture.dispatch(request)
+                        else -> assignments.response(request, reads) ?: fixture.dispatch(request)
                     }
             }
     }
 
-    fun delivery() = InsightPushDelivery(notifications, { insights }, configuration)
+    fun delivery() =
+        InsightPushDelivery(notifications, { insights }, configuration) {
+            NetworkActivityRepository(api.create(ActivityApi::class.java))
+        }
 
     override fun onActivityCreated(
         activity: Activity,
@@ -104,6 +110,7 @@ internal class InsightNotificationFixture(
                 notifications,
                 { NetworkInsightRepository(InsightApiProvider.insightApi(api, client, sessions)) },
                 profile,
+                { NetworkActivityRepository(InsightApiProvider.activityApi(api, client, sessions)) },
             )
     }
 
@@ -124,7 +131,7 @@ internal class InsightNotificationFixture(
                             val model = remember(route) { insightModel(configuration.apiBaseUrl) }
                             InsightsScreen(model, InsightDestination(InsightScope(), route.id, false)) { _, _ -> }
                         } else {
-                            Text("Fixture home")
+                            Text(if (route is GaiaRoute.Activity) "Assignment ${route.id}" else "Fixture home")
                         }
                     }
                 }

@@ -79,9 +79,10 @@ fun ActivityScreen(
             section = state.section
         }
     }
-    BackHandler(state.canGoBack, model::back)
+    val onBack = planningBackAction(state, model)
+    BackHandler(state.canGoBack, onBack)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-        Header(state, model, pinned, onPin)
+        Header(state, model, pinned, onPin, onBack)
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.issue?.let { Notice(it.explanation()) }
         state.notice?.let { Notice(it) }
@@ -101,6 +102,7 @@ private fun ActivityBody(
     val form = rememberLazyListState()
     LaunchedEffect(state.section, state.filter) { feed.scrollToItem(0) }
     when {
+        state.panel != null -> PlanningScreen(state, model, navigate)
         state.review != null -> DecisionScreen(state, state.review, model)
         state.selected != null ->
             key(state.selected) {
@@ -117,13 +119,14 @@ private fun Header(
     model: ActivityViewModel,
     pinned: Boolean,
     onPin: (Boolean) -> Unit,
+    onBack: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (state.canGoBack) {
-            IconButton(onClick = model::back, enabled = !state.busy) {
+            IconButton(onClick = onBack, enabled = !state.busy) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
             }
         }
@@ -146,6 +149,7 @@ private fun Header(
 
 private fun ActivityState.heading(): String =
     when {
+        panel != null -> panel.heading
         review != null -> "Review decision"
         assignment?.item?.status == "proposed" -> "Review plan"
         selected != null -> "Assignment"
@@ -181,7 +185,7 @@ private fun Notice(label: String) {
     }
 }
 
-private fun ActivityIssue.explanation(): String =
+internal fun ActivityIssue.explanation(): String =
     when (this) {
         ActivityIssue.Unsupported -> "This server does not support this version of Activity."
         ActivityIssue.Conflict -> "This changed on another device. Refresh and review the latest version."

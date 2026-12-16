@@ -59,6 +59,42 @@ fonts, TalkBack, keyboard insets, rotation and widget actions.
 The fixture acknowledges cancellation, then reports a terminal status through the HTTP API.
 The chat must reopen the composer and keep the partial response without sending a second cancellation.
 
+### Activity planning
+
+Run `InsightNotificationEntryTest` with permission to post notifications in a
+disposable emulator. Its assignment test injects data-only FCM messages locally,
+including a duplicate and distinct IDs with colliding hashes. Verify generic
+text, separate posts, one-shot routing and one read under the restored account.
+It does not contact Firebase or register a device.
+
+Run `ActivityPlanningTest#incompleteAndConcurrentBriefingsCannotAdvanceTheCheckpoint`
+on API 26 and API 37. The loopback fixture advances its clock by 48 hours, returns
+a partial briefing, then races the review with a newer decision. The test checks
+that only one mutation reaches the server and that the newer item appears.
+Run `failedRefreshPreservesEditsAndRetriesOnlyTheRead` in the same class
+to check recovery when a refresh fails during editing. Also run
+`changingDraftOnAnotherDeviceNeverRebasesUnsavedTextOrStartsWork` to simulate
+a competing draft and its removal. The editor requires a choice before
+dropping text and makes no write during recovery.
+
+The two `isolated` tests in that class require a disposable owner on an isolated
+development backend. Pass `gaiaPlanningFixture=true` and `gaiaActivityPort` with
+an explicitly selected emulator and an adb-reversed, loopback-only gateway.
+The gateway attaches the disposable session on the host. It must permit the
+Activity, project, assistant and delegation reads, the continuity mutations,
+and starting and manually confirming only proposals created by the test.
+The test edits a dependency and replaces that check with a manual step before
+starting, then verifies a saved routine, lesson and ongoing objective. Use a
+clean owner without an existing staged plan.
+
+`ActivityVoicePreviewTest` additionally requires an opt-in realtime host bridge
+on `gaiaPreviewVoicePort`. The bridge serves a disposable conversation and tool
+name at `/scenario`, synthetic PCM at `/synthetic`, and a websocket at `/voice`.
+The bridge configures only the selected preview tool and forwards provider frames
+and binary reply audio. The test checks tool completion, received audio, absence
+of tracking authority and the unchanged shared checkpoint and staged plan.
+This checks synthetic speech transport without using a microphone or speaker.
+
 ## Presentation fixtures
 
 ### Insights

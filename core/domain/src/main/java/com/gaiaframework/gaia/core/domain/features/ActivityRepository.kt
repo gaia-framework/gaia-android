@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.core.domain.features
 
+import com.gaiaframework.gaia.core.model.activity.ActivityBriefing
 import com.gaiaframework.gaia.core.model.activity.ActivityCounts
 import com.gaiaframework.gaia.core.model.activity.ActivityHandoff
 import com.gaiaframework.gaia.core.model.activity.ActivityPage
@@ -9,11 +10,22 @@ import com.gaiaframework.gaia.core.model.activity.AppointmentChoices
 import com.gaiaframework.gaia.core.model.activity.Assignment
 import com.gaiaframework.gaia.core.model.activity.AssignmentCommand
 import com.gaiaframework.gaia.core.model.activity.AssignmentDraft
+import com.gaiaframework.gaia.core.model.activity.BriefingAction
 import com.gaiaframework.gaia.core.model.activity.DelegationCapabilities
 import com.gaiaframework.gaia.core.model.activity.SelectedPlan
 import com.gaiaframework.gaia.core.model.activity.SelectionSignal
+import com.gaiaframework.gaia.core.model.insights.InsightScope
 
-interface ActivityRepository {
+interface BriefingRepository {
+    suspend fun briefing(scope: InsightScope): ActivityBriefing
+
+    suspend fun updateBriefing(
+        snapshot: ActivityBriefing,
+        action: BriefingAction,
+    ): ActivityBriefing
+}
+
+interface ActivityRepository : BriefingRepository {
     suspend fun capabilities(): DelegationCapabilities
 
     suspend fun policy(

@@ -48,6 +48,7 @@ fun Context.postGaiaNotification(
             launchIntent,
             policy or PendingIntent.FLAG_IMMUTABLE,
         )
+    val activityTag = insightBinding?.takeIf { isActivityLink(deepLink) }
     val notification =
         NotificationCompat
             .Builder(this, CHANNEL_ID)
@@ -56,10 +57,12 @@ fun Context.postGaiaNotification(
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
+            .setOnlyAlertOnce(activityTag != null)
             .setContentIntent(pendingIntent)
             .build()
     return try {
-        manager.notify(id.hashCode(), notification)
+        // String hashes may collide. Distinct bound assignment alerts need distinct system identities.
+        manager.notify(activityTag, id.hashCode(), notification)
         true
     } catch (_: SecurityException) {
         // Android can revoke notification permission while the network checks are running.

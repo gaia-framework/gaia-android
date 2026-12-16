@@ -167,6 +167,23 @@ class RealtimeTrackingTest {
     }
 
     @Test
+    fun `continuity tools never enable tracking decisions and never enter translation calls`() {
+        val tools = listOf("get_briefing", "plan_next_steps", "use_routine")
+        val config = VoiceSessionConfiguration("openai", VoiceSessionMode.Call, conversationId = "chat", toolNames = tools)
+        val direct = read(config.configureEnvelope()).getValue("payload").jsonObject
+        assertEquals("""[{"name":"get_briefing"},{"name":"plan_next_steps"},{"name":"use_routine"}]""", direct["tools"].toString())
+        val translated = read(config.copy(mode = VoiceSessionMode.Translation).configureEnvelope())
+        assertNull(translated.getValue("payload").jsonObject["tools"])
+        val state = MutableStateFlow(VoiceSessionState(VoiceConnectionState.ACTIVE))
+        val channel = TrackingChannel(state)
+        val socket = Socket()
+        channel.open(socket, config)
+        channel.receive(socket, read(frame))
+        assertNull(state.value.trackingReview)
+        channel.close()
+    }
+
+    @Test
     fun `explicit tools are sent as references only on direct calls`() {
         val selected = VoiceSessionConfiguration("openai", VoiceSessionMode.Call, toolNames = listOf("control_tracking"))
         val payload = read(selected.configureEnvelope()).getValue("payload").jsonObject

@@ -3,6 +3,8 @@ package com.gaiaframework.gaia.core.data.features.activity
 import com.gaiaframework.gaia.core.domain.features.ActivityFailure
 import com.gaiaframework.gaia.core.domain.features.ActivityIssue
 import com.gaiaframework.gaia.core.domain.features.ActivityRepository
+import com.gaiaframework.gaia.core.domain.features.BriefingRepository
+import com.gaiaframework.gaia.core.model.activity.ActivityBriefing
 import com.gaiaframework.gaia.core.model.activity.ActivityCounts
 import com.gaiaframework.gaia.core.model.activity.ActivityHandoff
 import com.gaiaframework.gaia.core.model.activity.ActivitySection
@@ -10,10 +12,12 @@ import com.gaiaframework.gaia.core.model.activity.ActivitySelection
 import com.gaiaframework.gaia.core.model.activity.Assignment
 import com.gaiaframework.gaia.core.model.activity.AssignmentCommand
 import com.gaiaframework.gaia.core.model.activity.AssignmentDraft
+import com.gaiaframework.gaia.core.model.activity.BriefingAction
 import com.gaiaframework.gaia.core.model.activity.DelegationCapabilities
 import com.gaiaframework.gaia.core.model.activity.DelegationMetrics
 import com.gaiaframework.gaia.core.model.activity.SelectedPlan
 import com.gaiaframework.gaia.core.model.activity.SelectionSignal
+import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.network.ActivityApi
 import com.gaiaframework.gaia.core.network.dto.activity.AssignmentCommandDto
 import com.gaiaframework.gaia.core.network.dto.activity.CreateHandoffDto
@@ -36,7 +40,8 @@ class NetworkActivityRepository
     @Inject
     constructor(
         private val api: ActivityApi,
-    ) : ActivityRepository {
+    ) : ActivityRepository,
+        BriefingRepository by NetworkBriefingRepository(api) {
         override suspend fun capabilities() =
             request(discovery = true) {
                 api.capabilities().toCapabilities()
@@ -161,6 +166,20 @@ class NetworkActivityRepository
 
         override suspend fun revoke(code: String) = request { api.revoke(HandoffCodeDto(code)).revoked }
     }
+
+private class NetworkBriefingRepository(
+    private val api: ActivityApi,
+) : BriefingRepository {
+    override suspend fun briefing(scope: InsightScope) =
+        request(discovery = true) {
+            api.briefing(scope.projectId, scope.assistantId).toBriefing(scope)
+        }
+
+    override suspend fun updateBriefing(
+        snapshot: ActivityBriefing,
+        action: BriefingAction,
+    ) = request { api.updateBriefing(snapshot.change(action)).toBriefing(snapshot.scope) }
+}
 
 private fun DelegationCapabilitiesDto.toCapabilities() =
     DelegationCapabilities(
