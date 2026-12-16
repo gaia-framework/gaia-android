@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.text.format.DateUtils
 import android.widget.VideoView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -108,16 +110,21 @@ internal fun MediaPreview(
 ) {
     if (item.type == "image") {
         SavedImageCard(item.imageReference(), modifier, showActions = false, gallery = null)
-    } else if (item.type == "video") {
+    } else if (item.type == "video" || item.music) {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(
-                    Icons.Filled.PlayArrow,
+                    if (item.music) Icons.Outlined.MusicNote else Icons.Filled.PlayArrow,
                     contentDescription = null,
                     modifier = Modifier.size(48.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape).padding(9.dp),
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
-                Text(stringResource(R.string.media_video_kind), style = MaterialTheme.typography.labelMedium)
+                val kind = stringResource(if (item.music) R.string.media_music_kind else R.string.media_video_kind)
+                val seconds = item.durationSeconds?.takeIf { item.music && it > 0 }?.toLong()
+                Text(
+                    if (seconds == null) kind else kind + " · " + DateUtils.formatElapsedTime(seconds),
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
         }
     } else {
@@ -141,14 +148,19 @@ private fun MediaDetail(
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = { onAction(MediaAction.CloseDetail) },
-        modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(0.94f),
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier =
+            Modifier
+                .safeDrawingPadding()
+                .padding(vertical = 8.dp)
+                .widthIn(max = 680.dp)
+                .fillMaxWidth(0.94f),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         title = {
             Text(
                 when (item.type) {
                     "video" -> stringResource(R.string.media_video_details)
                     "image" -> stringResource(R.string.media_image_details)
-                    else -> item.name
+                    else -> if (item.music) stringResource(R.string.media_music_details) else item.name
                 },
             )
         },
@@ -176,9 +188,13 @@ private fun MediaDetailBody(
     GaiaDialogContent {
         ItemFailure(state.itemFailure, onAction)
         state.previewError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        MediaDetailPreview(item, state.items, { measured = it }) {
-            onAction(MediaAction.CloseDetail)
-            useForEdit(item.imageReference())
+        if (item.music) {
+            MusicPlayer(item, creation) { onAction(MediaAction.CloseDetail) }
+        } else {
+            MediaDetailPreview(item, state.items, { measured = it }) {
+                onAction(MediaAction.CloseDetail)
+                useForEdit(item.imageReference())
+            }
         }
         if (item.type == "video") {
             OutlinedButton(onClick = { onAction(MediaAction.ToggleFullscreen) }) {
@@ -234,7 +250,7 @@ private fun MediaDetailTools(
             TextButton(onClick = { creation.openEditor(item) }) { Text("Edit layers") }
         }
     }
-    if (item.type == "video" || item.type == "image") {
+    if (item.type == "video" || item.type == "image" || item.music) {
         SectionHeading(stringResource(R.string.media_filename_heading))
         Text(item.name, style = MaterialTheme.typography.bodyMedium)
         item.createdAt?.let { Text(mediaDisplayTime(it), style = MaterialTheme.typography.bodySmall) }

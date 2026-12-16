@@ -5,6 +5,7 @@ import com.gaiaframework.gaia.core.model.ImageResultProjection
 import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.RunStatus
+import com.gaiaframework.gaia.core.model.generatedMusicIds
 import com.gaiaframework.gaia.core.model.generatedVideoIds
 import java.time.Instant
 import java.time.format.DateTimeParseException
@@ -135,4 +136,5 @@ private fun RunContent.visible(settings: ChatsUiState): Boolean =
         else -> true
     }
 
-private fun RunContent.hasGeneratedMedia() = ImageResultProjection.images(this).isNotEmpty() || generatedVideoIds().isNotEmpty()
+private fun RunContent.hasGeneratedMedia() =
+    ImageResultProjection.images(this).isNotEmpty() || generatedVideoIds().isNotEmpty() || generatedMusicIds().isNotEmpty()

@@ -92,7 +92,12 @@ internal data class GenerationDraft(
     fun request(kind: String): GenerationRequest? {
         if (prompt.isBlank() && !imageOperation) return null
         val request = GenerationRequest(model.id, if (mode == "upscale") "Upscale image" else prompt.trim())
-        return if (kind == "image") imageRequest(request) else videoRequest(request)
+        return when (kind) {
+            "image" -> imageRequest(request)
+            "video" -> videoRequest(request)
+            "music" -> musicRequest(request)
+            else -> null
+        }
     }
 
     private fun imageRequest(request: GenerationRequest): GenerationRequest? {

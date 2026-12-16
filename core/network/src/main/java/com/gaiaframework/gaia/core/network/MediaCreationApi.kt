@@ -28,7 +28,7 @@ data class LayerDocumentDto(
     val svg: String,
 )
 
-interface MediaCreationApi {
+interface MediaCreationApi : ChatUploadApi {
     @GET("models")
     suspend fun models(
         @Query("type") kind: String,
@@ -36,6 +36,11 @@ interface MediaCreationApi {
 
     @POST("images")
     suspend fun image(
+        @Body body: GenerationRequest,
+    ): GeneratedMediaDto
+
+    @POST("music?delivery=library")
+    suspend fun music(
         @Body body: GenerationRequest,
     ): GeneratedMediaDto
 

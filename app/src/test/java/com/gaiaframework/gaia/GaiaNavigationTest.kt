@@ -157,6 +157,7 @@ class GaiaNavigationTest {
         assertEquals(GaiaRoute.Integrations(), trustedGaiaWebRoute("$base#settings/integrations", base))
         assertEquals(GaiaRoute.Settings, trustedGaiaWebRoute("${base}settings?section=profile", base))
         assertEquals(GaiaRoute.Media, trustedGaiaWebRoute("${base}library?sort=newest", base))
+        assertEquals(GaiaRoute.MediaItem("music-1"), trustedGaiaWebRoute(base + "library?music=music-1", base))
         assertEquals(GaiaRoute.MediaItem("v-123"), trustedGaiaWebRoute(base + "library?video=v-123", base))
         assertEquals(GaiaRoute.Voice, trustedGaiaWebRoute("${base}translation", base))
         assertEquals(

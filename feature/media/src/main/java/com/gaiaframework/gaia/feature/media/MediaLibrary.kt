@@ -162,7 +162,12 @@ private fun MediaSearch(
         state.query,
         { onAction(MediaAction.Search(it)) },
         singleLine = true,
-        leadingIcon = { Icon(Icons.Outlined.Search, null) },
+        leadingIcon =
+            if (LocalDensity.current.fontScale <= 1.1f) {
+                { Icon(Icons.Outlined.Search, null) }
+            } else {
+                null
+            },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         trailingIcon = {
@@ -175,7 +180,7 @@ private fun MediaSearch(
             }
         },
         modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.media_search)) },
+        label = { Text(stringResource(R.string.media_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
     )
 }
 
@@ -244,7 +249,8 @@ private fun MediaTile(
     onAction: (MediaAction) -> Unit,
 ) {
     GaiaCard(modifier = Modifier.clickable { onAction(MediaAction.Select(item)) }) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+        val preview = if (item.music) Modifier.heightIn(max = 192.dp) else Modifier
+        Box(preview.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
             MediaPreview(item, if (item.type == "image") Modifier.fillMaxWidth() else Modifier.matchParentSize())
         }
         Text(

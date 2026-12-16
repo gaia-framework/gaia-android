@@ -4,17 +4,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gaiaframework.gaia.core.domain.features.MediaCreationRepository
 import com.gaiaframework.gaia.core.domain.features.MediaRepository
+import com.gaiaframework.gaia.core.model.ChatUploadSource
 import com.gaiaframework.gaia.core.model.GaiaServiceException
 import com.gaiaframework.gaia.core.model.GenerationModel
 import com.gaiaframework.gaia.core.model.LibraryUpload
 import com.gaiaframework.gaia.core.model.MediaItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 internal data class CreationState(
@@ -25,6 +28,8 @@ internal data class CreationState(
     val library: List<MediaItem> = emptyList(),
     val more: String? = null,
     val loadingLibrary: Boolean = false,
+    val libraryFailed: Boolean = false,
+    val audioProgress: Float? = null,
     val busy: Boolean = false,
     val uploads: List<LibraryUpload> = emptyList(),
     val uploadAsReference: Boolean = false,
@@ -50,37 +55,38 @@ class MediaCreationViewModel
         private var listing: Job? = null
         private var preparation: Job? = null
         private var rendering: Job? = null
+        private var uploadingAudio: Job? = null
         private val drafts = mutableMapOf<String, Pair<String, String>>()
 
         init {
-            listOf("image", "video").forEach(::discover)
+            generationKinds.forEach(::discover)
         }
 
         internal fun discover(kind: String) {
             mutable.update { it.copy(catalogFailures = it.catalogFailures - kind) }
             viewModelScope.launch {
-                attempt({ creation.models(kind) }, { models -> mutable.update { it.copy(catalogs = it.catalogs + (kind to models)) } }) {
-                    mutable.update { it.copy(catalogFailures = it.catalogFailures + kind) }
+                attempt({ creation.models(kind) }, { models ->
+                    val supported = if (kind == "music") models.filter { it.capabilities.musicFormats.isNotEmpty() } else models
+                    mutable.update { it.copy(catalogs = it.catalogs + (kind to supported)) }
+                }) { error ->
+                    // Older servers reject the unknown catalog type. Keep their existing toolbar intact.
+                    if (!unsupportedMusicCatalog(kind, error)) mutable.update { it.copy(catalogFailures = it.catalogFailures + kind) }
                 }
             }
         }
 
-        internal fun open(kind: String) {
-            val models = mutable.value.catalogs[kind].orEmpty()
-            val model =
-                if (kind ==
-                    "video"
-                ) {
-                    models.firstOrNull { it.capabilities.referenceImages } ?: models.firstOrNull()
-                } else {
-                    models.firstOrNull()
-                }
-            if (model == null || mutable.value.busy) return
+        internal fun open(
+            kind: String,
+            edit: MediaItem? = null,
+        ) {
+            val current = mutable.value
+            val draft = current.draftFor(kind, edit) ?: return
+            if (current.busy || current.savingUploads) return
             mutable.update {
                 it.copy(
                     kind = kind,
                     result = null,
-                    draft = GenerationDraft(model),
+                    draft = draft,
                     library = emptyList(),
                     more = null,
                     message = "",
@@ -89,13 +95,59 @@ class MediaCreationViewModel
             loadLibrary()
         }
 
+        internal fun uploadInstrumental(read: () -> ChatUploadSource) {
+            val current = mutable.value
+            val draft = current.draft ?: return
+            if (current.kind != "music" || current.busy || current.savingUploads) return
+            if (draft.mode != "reference" || !draft.caps.canUploadMusic) return
+            mutable.update { it.copy(savingUploads = true, audioProgress = null, message = "Checking audio…") }
+            uploadingAudio =
+                viewModelScope.launch {
+                    attempt({
+                        val source = withContext(Dispatchers.IO) { read() }
+                        require(draft.caps.acceptsUpload(source))
+                        creation.uploadAudio(
+                            source,
+                            checkNotNull(draft.caps.maxReferenceBytes),
+                            checkNotNull(draft.caps.uploadPartBytes),
+                        ) { progress ->
+                            mutable.update { it.withMusicProgress(progress) }
+                        }
+                    }, { item ->
+                        val usable = draft.model.acceptsTrack("reference", item)
+                        mutable.update {
+                            it.copy(
+                                revision = it.revision + 1,
+                                library = (listOf(item) + it.library).distinctBy(MediaItem::id),
+                                draft = if (usable) draft.withTrack(item) else draft,
+                                message = if (usable) "" else "This recording does not meet the reference limits.",
+                                savingUploads = false,
+                            )
+                        }
+                    }) {
+                        mutable.update { state ->
+                            state.copy(
+                                message = "Could not upload audio. Check the format, length, size and connection.",
+                                savingUploads = false,
+                            )
+                        }
+                    }
+                }
+        }
+
         internal fun loadLibrary(more: Boolean = false) {
             val cursor = if (more) mutable.value.more ?: return else null
             listing?.cancel()
-            mutable.update { it.copy(loadingLibrary = true) }
+            mutable.update { it.copy(loadingLibrary = true, libraryFailed = false) }
             listing =
                 viewModelScope.launch {
-                    attempt({ media.mediaPage(type = "image".takeIf { mutable.value.kind == "image" }, cursor = cursor) }, { page ->
+                    val type =
+                        when (mutable.value.kind) {
+                            "music" -> "audio"
+                            "image" -> "image"
+                            else -> null
+                        }
+                    attempt({ media.mediaPage(type = type, cursor = cursor) }, { page ->
                         mutable.update {
                             it.copy(
                                 library = (it.library + page.items).distinctBy(MediaItem::id),
@@ -103,16 +155,35 @@ class MediaCreationViewModel
                                 loadingLibrary = false,
                             )
                         }
-                    }) { mutable.update { it.copy(message = "Could not load saved media.", loadingLibrary = false) } }
+                    }) {
+                        mutable.update { state ->
+                            state.copy(
+                                loadingLibrary = false,
+                                libraryFailed = true,
+                                message = if (state.kind == "music") state.message else "Could not load saved media.",
+                            )
+                        }
+                    }
                 }
         }
 
         internal fun change(draft: GenerationDraft) {
-            if (!mutable.value.busy && !mutable.value.savingUploads) mutable.update { it.copy(draft = draft) }
+            if (!mutable.value.busy && !mutable.value.savingUploads) {
+                mutable.update {
+                    val clearMessage = it.result != null || it.kind == "music"
+                    it.copy(draft = draft, result = null, message = if (clearMessage) "" else it.message)
+                }
+            }
         }
 
         internal fun closeComposer() {
-            if (mutable.value.savingUploads) return
+            if (mutable.value.savingUploads) {
+                if (mutable.value.kind == "music") {
+                    uploadingAudio?.cancel()
+                    mutable.update { it.copy(savingUploads = false, message = "") }
+                }
+                return
+            }
             listing?.cancel()
             mutable.update { it.copy(kind = null, draft = null, result = null, uploads = emptyList()) }
         }
@@ -127,7 +198,7 @@ class MediaCreationViewModel
                 viewModelScope.launch {
                     attempt({ creation.generate(kind, request) }, { saved ->
                         mutable.update { state ->
-                            val preview = saved.firstOrNull()?.takeIf { kind == "video" && state.kind == kind }
+                            val preview = saved.firstOrNull()?.takeIf { kind != "image" && state.kind == kind }
                             state.copy(
                                 busy = false,
                                 kind = state.kind.takeIf { preview != null },
@@ -140,7 +211,7 @@ class MediaCreationViewModel
                         }
                         if (kind == "video") notify(saved.first().id, request.prompt)
                     }) { error ->
-                        val failed = generationFailure(error)
+                        val failed = generationFailure(error, kind)
                         mutable.update { it.copy(busy = false, message = failed) }
                         if (kind == "video") notify(null, failed)
                     }
@@ -150,10 +221,6 @@ class MediaCreationViewModel
         internal fun stopWaiting() {
             rendering?.cancel()
             mutable.update { it.copy(busy = false, message = "Stopped waiting. A submitted render may still finish at the provider.") }
-        }
-
-        internal fun createAnother() {
-            mutable.update { it.copy(result = null, message = "") }
         }
 
         private val notify: suspend (String?, String) -> Unit = { id, preview ->
@@ -308,10 +375,34 @@ private suspend fun <T> attempt(
     success(result)
 }
 
-private fun generationFailure(error: Exception): String =
+internal val generationKinds = listOf("image", "video", "music")
+
+private fun unsupportedMusicCatalog(
+    kind: String,
+    error: Exception,
+) = kind == "music" && error is GaiaServiceException && error.statusCode in setOf(400, 403, 404, 422)
+
+private fun CreationState.draftFor(
+    kind: String,
+    edit: MediaItem?,
+): GenerationDraft? {
+    if (edit != null) {
+        if (kind != "music") return null
+        return editModel(edit)?.let { GenerationDraft(it, mode = "edit").withTrack(edit) }
+    }
+    val models = catalogs[kind].orEmpty()
+    val preferred = models.firstOrNull { kind == "video" && it.capabilities.referenceImages }
+    return (preferred ?: models.firstOrNull())?.let { GenerationDraft(it) }
+}
+
+private fun generationFailure(
+    error: Exception,
+    kind: String,
+): String =
     when {
         error !is GaiaServiceException ->
             "Generation could not be confirmed. Check your library before trying again."
+        kind == "music" -> musicFailure(error)
         error.statusCode == 401 && error.errorCode == "video_provider_rejected" ->
             "The video provider rejected its credential. Choose another provider."
         error.statusCode == 401 -> "Your session expired. Sign in again."

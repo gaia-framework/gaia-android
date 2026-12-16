@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.core.data.chat
 import com.gaiaframework.gaia.core.model.ChatUploadSource
 import com.gaiaframework.gaia.core.network.ChatUploadApi
 import com.gaiaframework.gaia.core.network.dto.ChatUploadSessionDto
+import com.gaiaframework.gaia.core.network.dto.MediaDto
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -15,6 +16,34 @@ import org.junit.Test
 class ResumableChatUploadTest {
     private val api = mockk<ChatUploadApi>()
     private val uploads = NetworkChatMediaUploads(api)
+
+    @Test fun musicReferenceResumesMissingPartsAndKeepsTheServerMediaRecord() =
+        runTest {
+            val source = ChatUploadSource("trio.wav", 6, "audio/wav") { "abcdef".byteInputStream() }
+            val saved =
+                MediaDto(
+                    "instrumental",
+                    "audio",
+                    "audio/wav",
+                    "trio.wav",
+                    "",
+                    "",
+                    fileSize = 6,
+                    origin = "uploaded",
+                    status = "ready",
+                    createdAt = "now",
+                    updatedAt = "now",
+                )
+            coEvery {
+                api.beginUpload(match { it.mimeType == "audio/wav" && it.size == 6L && it.partHashes.size == 2 })
+            } returns ChatUploadSessionDto("upload", listOf(1))
+            coEvery { api.uploadPart("upload", 1, any()) } returns Unit
+            coEvery { api.completeUpload("upload", any()) } returns saved
+            val receipt = ResumableChatUpload(api, source, 6, 3) {}.saveMedia()
+            assertEquals(saved, receipt)
+            coVerify(exactly = 0) { api.uploadPart("upload", 0, any()) }
+            coVerify(exactly = 1) { api.completeUpload(any(), any()) }
+        }
 
     @Test fun aMalformedManifestOrChangingSourceNeverCompletes() =
         runTest {

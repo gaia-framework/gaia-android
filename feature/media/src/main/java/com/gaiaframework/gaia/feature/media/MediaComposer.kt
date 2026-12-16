@@ -4,8 +4,10 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
@@ -20,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -33,8 +37,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,26 +59,65 @@ import com.gaiaframework.gaia.core.ui.PasteMediaImages
 internal fun CreationToolbar(vm: MediaCreationViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val upload = uploadPicker { vm.chooseUploads(it, false) }
+    val idle = !state.savingUploads && !state.busy
     Column {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (kind in listOf("image", "video")) {
-                if (kind in state.catalogFailures) {
-                    TextButton(onClick = { vm.discover(kind) }) { Text("Retry " + kind + " models") }
-                } else if (!state.catalogs[kind].isNullOrEmpty()) {
-                    FilledTonalButton(onClick = { vm.open(kind) }, enabled = !state.busy && !state.savingUploads) {
-                        Icon(if (kind == "image") Icons.Outlined.PhotoLibrary else Icons.Outlined.Videocam, null, Modifier.size(18.dp))
-                        Text("Create " + kind, Modifier.padding(start = 7.dp))
-                    }
-                }
-            }
+        val available = generationKinds.filter { !state.catalogs[it].isNullOrEmpty() }
+        if (available.isNotEmpty()) CreationActions(available, idle) { vm.open(it) }
+        for (kind in state.catalogFailures) {
+            TextButton(onClick = { vm.discover(kind) }) { Text("Retry " + kind + " models") }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = upload, enabled = !state.savingUploads) { Text("Upload images") }
             PasteMediaImages(!state.savingUploads) { vm.chooseUploads(it, false) }
         }
-        if (state.message.isNotEmpty()) Text(state.message)
+        if (state.draft == null && state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.draft == null && state.message.isNotEmpty()) {
+            Text(state.message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
     }
 }
+
+@Composable
+private fun CreationActions(
+    kinds: List<String>,
+    enabled: Boolean,
+    open: (String) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = maxWidth < (42.dp + 88.dp * LocalDensity.current.fontScale) * kinds.size
+        Row(
+            modifier = Modifier.widthIn(max = 170.dp * kinds.size),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            kinds.forEach { kind ->
+                FilledTonalButton(
+                    onClick = { open(kind) },
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f),
+                    shape = if (stacked) MaterialTheme.shapes.large else MaterialTheme.shapes.extraLarge,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                ) {
+                    if (stacked) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(creationIcon(kind), null, Modifier.size(20.dp))
+                            Text("Create " + kind, textAlign = TextAlign.Center)
+                        }
+                    } else {
+                        Icon(creationIcon(kind), null, Modifier.size(18.dp))
+                        Text("Create " + kind, Modifier.padding(start = 6.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun creationIcon(kind: String) =
+    when (kind) {
+        "image" -> Icons.Outlined.PhotoLibrary
+        "music" -> Icons.Outlined.MusicNote
+        else -> Icons.Outlined.Videocam
+    }
 
 @Composable
 private fun uploadPicker(onPick: (List<String>) -> Unit): () -> Unit {
@@ -87,7 +135,9 @@ internal fun CreationDialogs(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.revision) { if (state.revision > 0) refresh() }
-    state.draft?.let { draft -> CreationDialog(state, draft, vm) }
+    state.draft?.let { draft ->
+        if (state.kind == "music") MusicDialog(state, draft, vm) else CreationDialog(state, draft, vm)
+    }
     if (state.uploads.isNotEmpty()) UploadDialog(state, vm)
     if (state.editor != null) LayerDialog(state, vm)
 }
@@ -154,7 +204,7 @@ private fun GenerationButton(
     vm: MediaCreationViewModel,
 ) {
     if (state.result != null) {
-        Button(onClick = vm::createAnother) { Text("Create another") }
+        Button(onClick = { vm.change(draft) }) { Text("Create another") }
     } else if (state.busy) {
         TextButton(onClick = vm::stopWaiting) { Text("Stop waiting") }
     } else {
@@ -165,7 +215,7 @@ private fun GenerationButton(
 }
 
 @Composable
-private fun ModelPicker(
+internal fun ModelPicker(
     kind: String,
     state: CreationState,
     draft: GenerationDraft,
@@ -181,7 +231,7 @@ private fun ModelPicker(
     }
     val choices = models.filter { kind != "video" || it.provider == draft.model.provider }
     GaiaChoicePicker("Model", draft.model.id, choices.map { GaiaChoice(it.id, it.displayName.ifBlank { it.id }, it.provider) }) { id ->
-        vm.change(GenerationDraft(choices.first { it.id == id }, prompt = draft.prompt))
+        if (id != draft.model.id) vm.change(GenerationDraft(choices.first { it.id == id }, prompt = draft.prompt))
     }
 }
 

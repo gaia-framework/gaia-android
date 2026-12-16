@@ -2,46 +2,81 @@ package com.gaiaframework.gaia
 
 import android.content.ClipboardManager
 import android.graphics.Bitmap
+import android.util.Base64
 import android.view.View
 import android.webkit.WebView
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.core.app.ActivityOptionsCompat
+import androidx.core.content.FileProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.platform.app.InstrumentationRegistry
+import com.gaiaframework.gaia.core.designsystem.GaiaTheme
 import com.gaiaframework.gaia.core.domain.features.ImageMediaRepository
 import com.gaiaframework.gaia.core.domain.features.MediaCreationRepository
 import com.gaiaframework.gaia.core.domain.features.MediaRepository
 import com.gaiaframework.gaia.core.domain.features.OriginalImage
+import com.gaiaframework.gaia.core.model.ChatUploadProgress
+import com.gaiaframework.gaia.core.model.ChatUploadSource
+import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.GenerationCapabilities
 import com.gaiaframework.gaia.core.model.GenerationModel
 import com.gaiaframework.gaia.core.model.GenerationRequest
 import com.gaiaframework.gaia.core.model.LibraryUpload
 import com.gaiaframework.gaia.core.model.MediaItem
 import com.gaiaframework.gaia.core.model.MediaPage
+import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.ui.LayerCanvas
 import com.gaiaframework.gaia.core.ui.LayerInput
 import com.gaiaframework.gaia.core.ui.LocalImageMediaRepository
+import com.gaiaframework.gaia.core.ui.LocalOpenSavedMedia
+import com.gaiaframework.gaia.core.ui.LocalVideoMediaRepository
 import com.gaiaframework.gaia.core.ui.supportsLayerEditor
+import com.gaiaframework.gaia.feature.chats.ChatsUiState
+import com.gaiaframework.gaia.feature.chats.ConversationTimeline
 import com.gaiaframework.gaia.feature.media.MediaCreationViewModel
 import com.gaiaframework.gaia.feature.media.MediaScreen
 import com.gaiaframework.gaia.feature.media.MediaViewModel
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -68,11 +103,238 @@ class MediaStudioAcceptanceTest {
             override suspend fun clearPrivateState() = Unit
         }
 
+    @Test
+    fun musicToolPlaysFromTheLibraryWhenToolDetailsAreHidden() {
+        var queries = 0
+        val media =
+            object : MediaRepository by library {
+                override suspend fun media(id: String): MediaItem {
+                    assertEquals("track", id)
+                    if (++queries == 1) error("Transient playback failure")
+                    return item.copy(id = id, type = "audio", mimeType = "audio/wav", previewUrl = silentWave())
+                }
+            }
+        val tool =
+            RunContent(
+                "tool_invocation",
+                functionName = "generate_music",
+                status = "completed",
+                displayResult = Json.parseToJsonElement("""{"audio":[{"type":"audio","mediaId":"track"}]}"""),
+            )
+        val state =
+            ChatsUiState(
+                selectedConversationId = "fixture",
+                showToolInvocations = false,
+                messages = listOf(ConversationMessage("a", 1, "assistant", "GAIA", listOf(tool), null, "fixture")),
+            )
+        var opened: String? = null
+        compose.setContent {
+            CompositionLocalProvider(LocalVideoMediaRepository provides media, LocalOpenSavedMedia provides { opened = it }) {
+                MusicTestHost { ConversationTimeline(state, 0, {}, {}) }
+            }
+        }
+        compose.onNodeWithText("Generated music").assertExists()
+        musicScreen("chat-ready")
+        compose.onNodeWithText("Play audio").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Retry playback")).fetchSemanticsNodes().isNotEmpty() }
+        musicScreen("chat-failure")
+        compose.onNodeWithText("Retry playback").performClick()
+        waitForTrackPosition(100f)
+        compose.onNodeWithContentDescription("Pause audio").performClick()
+        compose.onNodeWithContentDescription("Track position").performSemanticsAction(SemanticsActions.SetProgress) { it(7_000f) }
+        waitForTrackPosition(7_000f)
+        musicScreen("music-chat")
+        compose.onNodeWithContentDescription("Play audio").performClick()
+        waitForTrackPosition(7_100f)
+        compose.onNodeWithContentDescription("Close audio player").performClick()
+        compose.onNodeWithText("Music details").performClick()
+        assertEquals("track", opened)
+        assertEquals(2, queries)
+    }
+
+    @Test
+    fun musicNotificationOpensSongDetailsAndKeepsTheOriginalPrompt() {
+        val track =
+            item.copy(
+                id = "song",
+                type = "audio",
+                name = "recording.wav",
+                mimeType = "audio/wav",
+                format = "wav",
+                durationSeconds = 65.0,
+                fileSize = 6_298_625,
+                generationModel = "fixture/music",
+                music = true,
+                editable = true,
+                songTitle = "Amber Sky",
+                songText = "Hello dawn",
+                prompt = "A quiet acoustic waltz with a classical guitar and mellow keys.",
+            )
+        val media =
+            object : MediaRepository by library {
+                override suspend fun media(id: String) = track.also { assertEquals(it.id, id) }
+            }
+        val base = "https://gaia.example/"
+        val route = trustedGaiaWebRoute(base + "library?music=song", base) as GaiaRoute.MediaItem
+        val model = compose.runOnIdle { MediaViewModel(media) }
+        val studio = compose.runOnIdle { MediaCreationViewModel(MusicFixture(track), media) }
+        compose.setContent { MusicTestHost { MediaScreen(model, route.id, studio) } }
+
+        compose.onNodeWithText("Music details").assertExists()
+        compose.onNodeWithText("Amber Sky").assertExists()
+        compose.onNodeWithText(checkNotNull(track.prompt)).assertExists()
+        musicScreen("music-details")
+        compose.onNodeWithText("Edit song").performScrollTo().performClick()
+        compose.onNodeWithText("What should change?").assertExists()
+        compose.onNodeWithText("Generate music").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Remove selected track").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithContentDescription("Remove selected track").assertDoesNotExist()
+        compose.onNodeWithText("What should change?").performScrollTo().performTextInput("Add strings")
+        compose.onNodeWithText("Generate music").assertIsNotEnabled()
+    }
+
+    @Test fun musicDialogUsesASavedInstrumentalAndEditsTheGeneratedSong() {
+        val reference =
+            item.copy(
+                id = "recording",
+                name = "Piano.wav",
+                type = "audio",
+                mimeType = "audio/wav",
+                format = "wav",
+                durationSeconds = 57.0,
+                fileSize = 2_895_664,
+            )
+        val media =
+            object : MediaRepository by library {
+                override suspend fun mediaPage(
+                    query: String?,
+                    type: String?,
+                    cursor: String?,
+                    oldestFirst: Boolean,
+                ) = MediaPage(if (type == "audio") listOf(reference) else emptyList())
+            }
+        val fixture = MusicFixture(reference)
+        val model = compose.runOnIdle { MediaViewModel(media) }
+        val studio = compose.runOnIdle { MediaCreationViewModel(fixture, media) }
+        compose.setContent { MusicTestHost { MediaScreen(model, creation = studio) } }
+        compose.onNodeWithText("Create music").performClick()
+        compose.onNodeWithText("Describe the music").assertExists()
+        musicScreen("music")
+        compose.onNodeWithText("Audio").performScrollTo().performClick()
+        musicScreen("references")
+        compose.onNodeWithText("Generate music").assertIsNotEnabled()
+        compose.onNodeWithText("Upload instrumental").performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag("choice-picker-Saved instrumental").performScrollTo().performClick()
+        compose.onNodeWithText("Piano.wav").performClick()
+        musicScreen("selected")
+        compose.onNodeWithText("WAV").performScrollTo().performClick()
+        compose
+            .onNodeWithText("Describe the music")
+            .performScrollTo()
+            .performClick()
+            .performTextInput("Sunrise")
+        compose.onNodeWithText("Generate music").assertIsEnabled()
+        removeAndReselectTrack()
+        compose.onNodeWithText("Generate music").assertIsEnabled().performClick()
+        compose.onNodeWithText("Music saved").assertExists()
+        compose.onNodeWithText("Amber Sky").assertExists()
+        compose.onNodeWithText("Play audio").assertExists()
+        compose.onNodeWithText("Show song text").performScrollTo().performClick()
+        compose.onNodeWithText("Hello dawn").assertExists()
+        musicScreen("result")
+        assertEquals(GenerationRequest("fixture/music", "Sunrise", format = "wav", referenceMediaId = "recording"), fixture.last)
+        compose.onNodeWithText("Edit song").performScrollTo().performClick()
+        musicScreen("edit")
+        compose.onNodeWithText("What should change?").performScrollTo().performTextInput("Softer")
+        compose.onNodeWithText("Generate music").assertIsEnabled().performClick()
+        compose.onNodeWithText("Done").performClick()
+        assertEquals(GenerationRequest("fixture/music", "Softer", format = "mp3", editMediaId = "track"), fixture.last)
+    }
+
+    @Test
+    fun musicUploadChecksThePickedWaveAndUsesItsSavedReference() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(context.cacheDir, "media_exports").also { it.mkdirs() }
+        val file = File.createTempFile("piano", ".wav", directory)
+        try {
+            file.writeBytes(Base64.decode(silentWave().substringAfter(','), Base64.DEFAULT))
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+            val pending = CompletableDeferred<MediaItem>()
+            val saved = item.copy(id = "saved", name = "Intro.wav", type = "audio", mimeType = "audio/wav", durationSeconds = 12.0)
+            val fixture = MusicFixture(saved, uploadResult = pending)
+            val model = compose.runOnIdle { MediaViewModel(library) }
+            val studio = compose.runOnIdle { MediaCreationViewModel(fixture, library) }
+            val picker = InstrumentalPicker(uri)
+            compose.setContent {
+                CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
+                    MusicTestHost { MediaScreen(model, creation = studio) }
+                }
+            }
+
+            compose.onNodeWithText("Create music").performClick()
+            compose.onNodeWithText("Audio").performScrollTo().performClick()
+            compose.onNodeWithText("Upload instrumental").performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText("Uploading audio…")).fetchSemanticsNodes().isNotEmpty() }
+            musicScreen("uploading")
+            pending.complete(saved)
+            compose.onNodeWithText("Intro.wav").performScrollTo().assertIsDisplayed()
+            musicScreen("uploaded")
+            compose.onNodeWithText("Describe the music").performScrollTo().performTextInput("Guitar variation")
+            compose.onNodeWithText("Generate music").performClick()
+            compose.onNodeWithText("Music saved").assertExists()
+            assertEquals("saved", fixture.last?.referenceMediaId)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun musicKeepsThePromptOnFailureAndReportsBackgroundProgress() {
+        val song = item.copy(id = "song", type = "audio", music = true, songTitle = "Amber Sky", durationSeconds = 65.0)
+        val media =
+            object : MediaRepository by library {
+                override suspend fun mediaPage(
+                    query: String?,
+                    type: String?,
+                    cursor: String?,
+                    oldestFirst: Boolean,
+                ) = MediaPage(listOf(song))
+            }
+        val pending = CompletableDeferred<Unit>()
+        var attempts = 0
+        val fixture =
+            MusicFixture(song, includeOtherModels = true) {
+                if (++attempts == 1) error("Interrupted")
+                pending.await()
+            }
+        val model = compose.runOnIdle { MediaViewModel(media) }
+        val studio = compose.runOnIdle { MediaCreationViewModel(fixture, media) }
+        compose.setContent { MusicTestHost { MediaScreen(model, creation = studio) } }
+        musicScreen("library")
+        compose.onNodeWithText("Create music").performClick()
+        compose.onNodeWithText("Describe the music").performScrollTo().performTextInput("Dawn")
+        compose.onNodeWithText("Generate music").performClick()
+        compose.onNodeWithText("Generation could not be confirmed.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Dawn").assertExists()
+        musicScreen("generation-failure")
+        compose.onNodeWithText("Generate music").performClick()
+        compose.onNodeWithText("Generating music…").assertExists()
+        musicScreen("generating")
+        compose.onNodeWithText("Continue in library").performClick()
+        compose.onNodeWithText("Create music").assertIsNotEnabled()
+        compose.onNodeWithText("Generating music…").assertExists()
+        musicScreen("background")
+        pending.complete(Unit)
+        compose.onNodeWithText("Saved to your library.").assertExists()
+        compose.onNodeWithText("Create music").assertIsEnabled()
+        assertEquals(2, attempts)
+    }
+
     @Test fun videoDialogSubmitsTheCatalogModelAndCreatesANotification() {
         var submitted: GenerationRequest? = null
         var notified: String? = null
         val fixture =
-            object : MediaCreationRepository {
+            object : StudioFixture() {
                 override suspend fun models(kind: String) =
                     listOf(GenerationModel("fixture/" + kind, "Fixture model", "Fixture", GenerationCapabilities()))
 
@@ -204,7 +466,42 @@ class MediaStudioAcceptanceTest {
         assertEquals("false", javascript("document.getElementById('undo').disabled"))
     }
 
-    private fun captureRoomScreen(
+    private fun removeAndReselectTrack() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        // The system keyboard animates outside the Compose clock. Let it finish before locating the target.
+        automation.waitForIdle(500, 5_000)
+        val remove = compose.onNodeWithContentDescription("Remove selected track")
+        remove.performScrollTo().assertIsDisplayed()
+        musicScreen("remove")
+        remove.performTouchInput { click() }
+        remove.assertDoesNotExist()
+        compose.onNodeWithText("Generate music").assertIsNotEnabled()
+        compose.onNodeWithText("Sunrise").assertExists()
+        compose.onNodeWithTag("choice-picker-Saved instrumental").performScrollTo().performClick()
+        compose.onNodeWithText("Piano.wav").performClick()
+    }
+
+    private fun waitForTrackPosition(milliseconds: Float) {
+        compose.waitUntil(15_000) {
+            val track =
+                compose
+                    .onAllNodes(hasContentDescription("Track position"))
+                    .fetchSemanticsNodes()
+                    .firstOrNull()
+            val position = track?.config?.get(SemanticsProperties.ProgressBarRangeInfo)?.current
+            position != null && position >= milliseconds
+        }
+    }
+
+    private fun musicScreen(name: String) {
+        if (InstrumentationRegistry.getArguments().getString("musicFixture") == "true") {
+            compose.waitForIdle()
+            InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(500, 5000)
+            captureStudioScreen("qa-$name.png")
+        }
+    }
+
+    private fun captureStudioScreen(
         name: String,
         waitForThumbnail: Boolean = false,
     ) {
@@ -266,7 +563,7 @@ class MediaStudioAcceptanceTest {
                 ) = MediaPage(listOf(source))
             }
         val creator =
-            object : MediaCreationRepository {
+            object : StudioFixture() {
                 override suspend fun models(kind: String) =
                     if (kind == "image") {
                         listOf(GenerationModel("fixture/room", capabilities = GenerationCapabilities(supportsLayerEditor = true)))
@@ -301,7 +598,7 @@ class MediaStudioAcceptanceTest {
             compose.waitUntil(10_000) {
                 compose.onAllNodes(hasContentDescription(source.name)).fetchSemanticsNodes().isNotEmpty()
             }
-            captureRoomScreen("qa-library.png", waitForThumbnail = true)
+            captureStudioScreen("qa-library.png", waitForThumbnail = true)
         }
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Room.png"))
         compose.onNodeWithText("View details").performClick()
@@ -322,9 +619,138 @@ class MediaStudioAcceptanceTest {
                     ?.toString(),
             )
             compose.onNodeWithText("Copy filename").performScrollTo()
-            captureRoomScreen("qa-image-detail.png")
+            captureStudioScreen("qa-image-detail.png")
         }
         compose.onNodeWithText("Edit layers").performScrollTo().performClick()
         compose.onNodeWithText("Prepare layers").performClick()
     }
+}
+
+@Composable
+private fun MusicTestHost(content: @Composable () -> Unit) {
+    GaiaTheme {
+        Surface(Modifier.fillMaxSize()) {
+            Box(Modifier.safeDrawingPadding()) { content() }
+        }
+    }
+}
+
+private abstract class StudioFixture : MediaCreationRepository {
+    override suspend fun uploadAudio(
+        source: ChatUploadSource,
+        maxBytes: Long,
+        partBytes: Int,
+        progress: (ChatUploadProgress) -> Unit,
+    ): MediaItem = error("No audio upload expected")
+}
+
+private class InstrumentalPicker(
+    private val file: android.net.Uri,
+) : ActivityResultRegistryOwner {
+    override val activityResultRegistry =
+        object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(
+                requestCode: Int,
+                contract: ActivityResultContract<I, O>,
+                input: I,
+                options: ActivityOptionsCompat?,
+            ) {
+                check(contract is ActivityResultContracts.OpenDocument)
+                check(input is Array<*> && "audio/wav" in input)
+                dispatchResult(requestCode, file)
+            }
+        }
+}
+
+private class MusicFixture(
+    private val item: MediaItem,
+    private val includeOtherModels: Boolean = false,
+    private val uploadResult: CompletableDeferred<MediaItem>? = null,
+    private val beforeGenerate: suspend () -> Unit = {},
+) : StudioFixture() {
+    var last: GenerationRequest? = null
+    private val capabilities =
+        GenerationCapabilities(
+            formats = listOf("mp3", "wav"),
+            audioReference = true,
+            editing = true,
+            minReferenceSeconds = 3,
+            maxReferenceSeconds = 307,
+            maxReferenceBytes = 67_108_864,
+            uploadPartBytes = 8_388_608,
+        )
+
+    override suspend fun models(kind: String): List<GenerationModel> =
+        when {
+            kind == "music" -> listOf(GenerationModel("fixture/music", "Lyria 4", "Google", capabilities))
+            includeOtherModels -> listOf(GenerationModel("fixture/$kind"))
+            else -> emptyList()
+        }
+
+    override suspend fun generate(
+        kind: String,
+        request: GenerationRequest,
+    ): List<MediaItem> {
+        assertEquals("music", kind)
+        beforeGenerate()
+        last = request
+        return listOf(
+            item.copy(
+                id = "track",
+                generationModel = request.model,
+                prompt = request.prompt,
+                music = true,
+                editable = true,
+                songTitle = "Amber Sky",
+                songText = "Hello dawn",
+            ),
+        )
+    }
+
+    override suspend fun uploadAudio(
+        source: ChatUploadSource,
+        maxBytes: Long,
+        partBytes: Int,
+        progress: (ChatUploadProgress) -> Unit,
+    ): MediaItem {
+        assertEquals(12_000_000L, source.audioDurationUs)
+        assertEquals(67_108_864L, maxBytes)
+        assertEquals(8_388_608, partBytes)
+        val size = checkNotNull(source.sizeBytes)
+        progress(ChatUploadProgress(size / 2, size, false))
+        return checkNotNull(uploadResult).await()
+    }
+
+    override suspend fun notifyVideo(
+        mediaId: String?,
+        preview: String,
+    ) = error("Do not duplicate server notifications")
+
+    override suspend fun describe(uri: String): LibraryUpload = error("No selection expected")
+
+    override suspend fun upload(file: LibraryUpload): MediaItem = error("No upload expected")
+
+    override suspend fun layerDocument(sourceMediaId: String): String = error("No document expected")
+}
+
+private fun silentWave(): String {
+    val samples = ByteArray(32_000 * 12)
+    val wave =
+        ByteBuffer
+            .allocate(44 + samples.size)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .put("RIFF".toByteArray())
+            .putInt(36 + samples.size)
+            .put("WAVEfmt ".toByteArray())
+            .putInt(16)
+            .putShort(1)
+            .putShort(1)
+            .putInt(16_000)
+            .putInt(32_000)
+            .putShort(2)
+            .putShort(16)
+            .put("data".toByteArray())
+            .putInt(samples.size)
+            .put(samples)
+    return "data:audio/wav;base64," + Base64.encodeToString(wave.array(), Base64.NO_WRAP)
 }
