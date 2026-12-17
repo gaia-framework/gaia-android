@@ -104,7 +104,7 @@ class InsightSituationTest {
         fixture.horizon = true
         screen {
             click("Edit goal")
-            val fields = compose.onNode(hasScrollAction() and hasAnyAncestor(isDialog()))
+            val fields = editorList()
             fields.performScrollToNode(hasText("Set a target"))
             compose.onNodeWithText("Set a target").performScrollTo().performClick()
             fields.performScrollToNode(hasText("Milestone 1 · minutes"))
@@ -232,14 +232,17 @@ class InsightSituationTest {
         // Verify the value in Working hours after that dialog regains its window.
         compose.waitUntil(5_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().size == 1 }
         val inEditor = hasAnyAncestor(isDialog())
-        compose.onNode(hasScrollAction() and inEditor).performScrollToNode(value)
+        editorList().performScrollToNode(value)
         val field = compose.onNode(value and inEditor).performScrollTo()
         compose.waitUntil(5_000) { field.isDisplayed() }
         field.assertIsDisplayed()
     }
 
+    // On narrow screens a long text field also exposes horizontal scrolling.
+    private fun editorList() = compose.onNode(hasScrollAction() and !hasSetTextAction() and hasAnyAncestor(isDialog()))
+
     private fun dialogScroll(label: String) {
-        compose.onNode(hasScrollAction() and hasAnyAncestor(isDialog())).performScrollToNode(hasText(label))
+        editorList().performScrollToNode(hasText(label))
     }
 
     private fun setDraftHours() {
@@ -290,6 +293,24 @@ class InsightSituationTest {
 
     private fun assertZone(zone: String) {
         ready { it.continuity?.timeZone == zone && it.settings?.preferences?.timeZone == zone }
+    }
+
+    @Test fun reviewChangedEvidenceBindsTheNewRevision() {
+        fixture.changedEvidence = true
+        screen {
+            click("Situations")
+            scroll("Previous relationship · Supports goal")
+            click("Review changed link")
+            compose.onNodeWithText("Blocks goal").performScrollTo().performClick()
+            capture("relationship", dialog = true)
+            compose.onNodeWithText("Confirm again").performClick()
+            revision(3)
+            scroll("Blocks goal")
+            val command = fixture.writes.single()
+            assertEquals("blocks", command.getString("relation"))
+            assertEquals(7, command.getInt("itemRevision"))
+            assertEquals("confirm", command.getString("decision"))
+        }
     }
 
     @Test fun inspectConfirmExcludeAndRestoreLink() =
@@ -352,7 +373,13 @@ class InsightSituationTest {
         val original = requireNotNull(model.state.value.continuity)
         val link = requireNotNull(original.situations).single().links.single()
         if (link.relationship == SituationRelationship.Available) click("Manage links")
-        click(if (link.relationship == SituationRelationship.Available) "Link insight" else "Confirm link")
+        if (link.itemRevision != null) {
+            click("Link to goal")
+            compose.onNodeWithText("Supports goal").performScrollTo().performClick()
+            compose.onNodeWithText("Save relationship").performClick()
+        } else {
+            click(if (link.relationship == SituationRelationship.Available) "Link insight" else "Confirm link")
+        }
         relationship(SituationRelationship.Confirmed)
         click("Review insight")
         ready { it.detail?.id == link.itemId }

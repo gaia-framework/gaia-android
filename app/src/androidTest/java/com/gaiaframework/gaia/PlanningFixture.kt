@@ -15,6 +15,10 @@ internal class PlanningFixture : Dispatcher() {
 
     @Volatile var otherPlan = false
 
+    @Volatile var routineVersion = 0
+
+    @Volatile var openedExecution = false
+
     @Volatile private var asOf = Instant.parse("2027-01-02T23:59:59Z")
 
     @Volatile private var partial = true
@@ -36,6 +40,10 @@ internal class PlanningFixture : Dispatcher() {
             "me/delegations/capabilities" -> result("""{"enabled":true,"mode":"observe","maxSteps":16,"context":false}""")
             "me/activity" -> result("""{"items":[],"active":0,"needsYou":0,"asOf":"$asOf"}""")
             "me/activity/continuity" -> if (request.method == "GET") briefing() else conflict(request)
+            "me/delegations/previous" -> {
+                openedExecution = true
+                MockResponse().setResponseCode(404)
+            }
             else -> MockResponse().setResponseCode(404)
         }
 
@@ -58,9 +66,24 @@ internal class PlanningFixture : Dispatcher() {
                 ""
             }
         return result(
-            """{$plan"asOf":"$asOf","revision":$writes,"partial":$issues,"total":6,"items":[$rows],"alerts":"inbox",
-                "learning":false,"goals":[],"lessons":[],"routines":[],"suggestions":[]}""",
+            """{$plan"planning":{"suggestPlans":true,"autoReplan":true,"suggestRoutines":false,"maxReplans":1,"limit":2},
+                "reliability":{"verified":56,"confirmed":19,"uncertain":8,"failed":5,"corrected":2,"reversed":1},
+                "asOf":"$asOf","revision":$writes,"partial":$issues,"total":6,"items":[$rows],"alerts":"inbox",
+                "learning":false,"goals":[],"lessons":[],"routines":${routines()},"suggestions":[]}""",
         )
+    }
+
+    private fun routines(): String {
+        if (routineVersion == 0) return "[]"
+        return """[{
+            "id":"r","title":"Release review","uses":4,"version":$routineVersion,"enabled":true,
+            "steps":["Check the source","Review the checklist"],
+            "parameters":[{"key":"p1","kind":"repository","label":"Repository","value":"example/current"}],
+            "history":[{"version":1,"title":"Original","enabled":false,
+            "parameters":[{"key":"p1","kind":"repository","label":"Repository","value":"example/previous"}]}],
+            "executions":[{"assignmentId":"previous","version":1,"title":"Release checks",
+            "status":"completed","updatedAt":"$asOf"}]
+        }]"""
     }
 
     private fun conflict(request: RecordedRequest): MockResponse {

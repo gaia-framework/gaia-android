@@ -7,8 +7,10 @@ import com.gaiaframework.gaia.core.model.activity.ActivityBriefing
 import com.gaiaframework.gaia.core.model.activity.ActivitySection
 import com.gaiaframework.gaia.core.model.activity.Assignment
 import com.gaiaframework.gaia.core.model.activity.AssignmentReference
+import com.gaiaframework.gaia.core.model.activity.AssignmentRoutine
 import com.gaiaframework.gaia.core.model.activity.BriefingAction
 import com.gaiaframework.gaia.core.model.activity.GuidedPlan
+import com.gaiaframework.gaia.core.model.activity.PlanningOptions
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.LocalDate
@@ -21,14 +23,25 @@ internal enum class PlanningPanel(
     Objectives("Ongoing objectives"),
     NewObjective("New objective"),
     Routines("Routines & learning"),
+    Options("Planning preferences"),
+    EditRoutine("Edit routine"),
+    UseRoutine("Use routine"),
     Alerts("Assignment alerts"),
 }
+
+internal data class PreferenceChanges(
+    val initial: PlanningOptions,
+    val value: PlanningOptions,
+)
 
 internal data class PlanEditor(
     val title: String = "",
     val lines: String = "",
     val target: LocalDate? = null,
     val planId: String? = null,
+    val insightGoalId: String? = null,
+    val routine: RoutineDraft? = null,
+    val preferences: PreferenceChanges? = null,
 ) {
     val steps get() =
         lines
@@ -113,6 +126,8 @@ internal val ActivityState.canEditPlan get() = !busy || refreshing
 internal val ActivityState.hasUnsavedEdits: Boolean
     get() =
         when (panel) {
+            PlanningPanel.EditRoutine, PlanningPanel.UseRoutine -> editor.routine?.dirty == true
+            PlanningPanel.Options -> editor.preferences?.let { it.initial != it.value } == true
             PlanningPanel.NewObjective -> editor != PlanEditor()
             PlanningPanel.Plan -> editor != briefing?.plan.editor()
             else -> false
@@ -150,16 +165,31 @@ internal class ActivityPlanner(
         mutable.value = state.copy(panel = panel, editor = editor, notice = null, issue = null)
     }
 
+    fun openRoutine(
+        routine: AssignmentRoutine,
+        use: Boolean,
+    ) {
+        val state = mutable.value
+        if (!state.canAct || state.briefing?.routines?.contains(routine) != true || routine.version == null) return
+        val panel = if (use) PlanningPanel.UseRoutine else PlanningPanel.EditRoutine
+        mutable.value = state.copy(panel = panel, editor = PlanEditor(routine = RoutineDraft(routine)), notice = null)
+    }
+
     fun close() {
         val state = mutable.value
         if (state.busy) return
-        val panel = PlanningPanel.Objectives.takeIf { state.panel == PlanningPanel.NewObjective }
+        val panel =
+            when (state.panel) {
+                PlanningPanel.NewObjective -> PlanningPanel.Objectives
+                PlanningPanel.EditRoutine, PlanningPanel.UseRoutine -> PlanningPanel.Routines
+                else -> null
+            }
         mutable.value = state.copy(panel = panel, editor = PlanEditor(), notice = null)
     }
 
     fun edit(value: PlanEditor) {
         val state = mutable.value
-        if (state.panel != PlanningPanel.Plan && state.panel != PlanningPanel.NewObjective) return
+        if (state.panel == null) return
         if (state.canEditPlan && !state.planConflict && state.editor.planId == value.planId) {
             mutable.value = state.copy(editor = value, notice = null)
         }
@@ -228,12 +258,20 @@ internal class ActivityPlanner(
                     editor = PlanEditor(),
                     notice = "Objective added.",
                 )
-            is BriefingAction.SaveRoutine -> updated.copy(notice = "Routine saved. Each use needs a new review.")
+            is BriefingAction.RoutineChange -> updated.routineChanged(action)
             is BriefingAction.Settings -> updated.copy(notice = "Preferences updated.")
             BriefingAction.Seen -> updated.copy(notice = "Briefing reviewed. Unresolved decisions will stay visible.")
-            else -> updated.copy(notice = "Changes saved.")
+            else -> updated.copy(editor = PlanEditor(), notice = "Changes saved.")
         }
     }
+
+    private fun ActivityState.routineChanged(action: BriefingAction.RoutineChange) =
+        when (action) {
+            is BriefingAction.EditRoutine -> copy(panel = PlanningPanel.Routines, editor = PlanEditor(), notice = "Version saved.")
+            is BriefingAction.SaveRoutine -> copy(notice = "Routine saved. Each use needs a new review.")
+            is BriefingAction.RestoreRoutine -> copy(notice = "Version restored.")
+            is BriefingAction.DeleteRoutine -> copy(notice = "Routine deleted.")
+        }
 
     private suspend fun ActivityState.openProposal(id: String?): ActivityState {
         if (id == null) return copy(stale = true, issue = ActivityIssue.Unsupported)

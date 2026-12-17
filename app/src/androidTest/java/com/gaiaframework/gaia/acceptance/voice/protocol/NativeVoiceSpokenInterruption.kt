@@ -97,6 +97,14 @@ internal class NativeVoiceSpokenInterruption(
     }
 
     @Synchronized
+    fun startUserTurn() {
+        check(captureSyntheticRtc)
+        arm()
+        armed = false
+        offset = 0
+    }
+
+    @Synchronized
     fun observeOutput(
         bytes: ByteArray,
         sampleRate: Int = 24_000,

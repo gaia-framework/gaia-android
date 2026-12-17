@@ -37,6 +37,16 @@ internal fun AssignmentScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { ActivityCard { ActivitySummary(assignment.item, state.destinations) } }
+        val reviewAction = assignment.nextDecision()
+        if (reviewAction != null) {
+            item {
+                Button(
+                    onClick = { model.review(reviewAction) },
+                    enabled = state.canAct && state.permits(reviewAction),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(reviewAction.label(assignment.item.status)) }
+            }
+        }
         assignment.result?.let { result -> item { AssignmentOutcome(result) } }
         if (assignment.canReplan && state.briefing != null) {
             item { FollowUpActions(assignment, state, model.planner) }
@@ -44,7 +54,7 @@ internal fun AssignmentScreen(
         item { PlanAuthority(assignment) }
         item {
             ApprovalStatus(state)
-            AssignmentActions(assignment, state, model)
+            AssignmentActions(assignment, state, model, reviewAction)
         }
         checks(assignment, !state.stale, navigate) { index ->
             assignment.patchDraft(index, state.capabilities)?.let { draft ->
@@ -62,12 +72,17 @@ internal fun AssignmentScreen(
                 }
             }
         }
-        if (assignment.events.isNotEmpty()) item { SectionTitle("Changes") }
-        items(assignment.events) { event ->
-            ActivityCard {
-                Supporting(event.at.localTime())
-                Text(event.message)
-            }
+        changeLog(assignment)
+    }
+}
+
+private fun LazyListScope.changeLog(assignment: Assignment) {
+    if (assignment.events.isEmpty()) return
+    item { SectionTitle("Changes") }
+    items(assignment.events) { event ->
+        ActivityCard {
+            Supporting(event.at.localTime())
+            Text(event.message)
         }
     }
 }
@@ -146,11 +161,17 @@ private fun ExecutionLink(
     }
 }
 
+private fun Assignment.nextDecision() = actions.firstOrNull { it == AssignmentCommand.Approve || it == AssignmentCommand.Confirm }
+
+private fun Assignment.labelFor(command: AssignmentCommand) =
+    if (command == AssignmentCommand.Authorize && permission == "release") "Review release plan" else command.label(item.status)
+
 @Composable
 private fun AssignmentActions(
     assignment: Assignment,
     state: ActivityState,
     model: ActivityViewModel,
+    reviewAction: AssignmentCommand?,
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (assignment.canStart) {
@@ -159,10 +180,9 @@ private fun AssignmentActions(
         if (state.draft != null && assignment.item.status == "proposed") {
             TextButton(onClick = model::back, enabled = !state.busy) { Text("Edit draft") }
         }
-        assignment.actions.filter { it.feedbackLabel == null }.forEach { command ->
+        assignment.actions.filter { it.feedbackLabel == null && it != reviewAction }.forEach { command ->
             OutlinedButton(onClick = { model.review(command) }, enabled = state.canAct && state.permits(command)) {
-                val release = command == AssignmentCommand.Authorize && assignment.permission == "release"
-                Text(if (release) "Review release plan" else command.label(assignment.item.status))
+                Text(assignment.labelFor(command))
             }
         }
         PlanShortcuts(assignment, state, model)

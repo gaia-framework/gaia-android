@@ -108,6 +108,7 @@ internal class NativeVoiceLiveFixture private constructor(
         suspend fun create(
             context: Context,
             bridge: String,
+            selectedTools: List<String> = emptyList(),
         ): NativeVoiceLiveFixture {
             val connection = NativeAcceptanceConnection.create(bridge)
             val pcm =
@@ -164,7 +165,8 @@ internal class NativeVoiceLiveFixture private constructor(
                 )
             val settings =
                 object : SettingsRepository {
-                    override val settings = MutableStateFlow(AppSettings(model = "openai/gpt-6-astra"))
+                    override val settings =
+                        MutableStateFlow(AppSettings(model = "openai/gpt-6-astra", selectedToolFunctions = selectedTools))
 
                     override suspend fun update(settings: AppSettings) {
                         this.settings.value = settings

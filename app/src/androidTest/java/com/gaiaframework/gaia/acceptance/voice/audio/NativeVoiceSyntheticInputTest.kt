@@ -161,6 +161,7 @@ class NativeVoiceSyntheticInputTest {
                             }
                     },
                 captureClockNanos = { scheduler.currentTime * 1_000_000 },
+                captureDispatcher = dispatcher,
             )
         val audio =
             factory.create(

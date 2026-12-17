@@ -6,29 +6,40 @@ internal class NativeVoiceSyntheticCapturePacing(
 ) {
     private var sequence = 0L
     private var previousStartNs: Long? = null
+    private var earliestNextStartNs = startedNs
     private var minimumIntervalNs: Long? = null
     private var maximumLagNs = 0L
 
     fun delayBeforeCaptureMs(nowNs: Long): Long {
-        val deadline = maxOf(startedNs + sequence * FRAME_NS, previousStartNs?.plus(MINIMUM_INTERVAL_NS) ?: startedNs)
+        val deadline = maxOf(startedNs + sequence * FRAME_NS, earliestNextStartNs)
 
         return ((deadline - nowNs).coerceAtLeast(0) + MILLION - 1) / MILLION
     }
 
+    fun needsClockCorrection(): Boolean {
+        val previous = previousStartNs ?: return false
+
+        return previous - (startedNs + (sequence - 1) * FRAME_NS) >= FRAME_NS / 4
+    }
+
     fun captureStarted(nowNs: Long) {
-        check(nowNs - (startedNs + sequence * FRAME_NS) < MAXIMUM_LAG_NS) {
+        maximumLagNs = maxOf(maximumLagNs, nowNs - (startedNs + sequence * FRAME_NS))
+        check(maximumLagNs < MAXIMUM_LAG_NS) {
             "Emulator cannot sustain real-time fixture pacing; ${summary()}"
         }
+        check(nowNs >= earliestNextStartNs) { "Synthetic input cadence compressed" }
         previousStartNs?.let { previous ->
             val interval = nowNs - previous
 
-            check(interval >= MINIMUM_INTERVAL_NS) { "Synthetic input cadence compressed" }
             minimumIntervalNs = minOf(minimumIntervalNs ?: interval, interval)
         }
         previousStartNs = nowNs
     }
 
     fun captureCompleted(nowNs: Long) {
+        // A callback can be descheduled before sending its frame. Start-to-start spacing alone
+        // could then release two frames too close together when the dispatcher resumes.
+        earliestNextStartNs = nowNs + MINIMUM_INTERVAL_NS
         sequence++
         val lag = nowNs - (startedNs + sequence * FRAME_NS)
         maximumLagNs = maxOf(maximumLagNs, lag)

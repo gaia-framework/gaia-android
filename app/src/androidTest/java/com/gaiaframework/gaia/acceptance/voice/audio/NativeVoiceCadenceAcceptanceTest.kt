@@ -86,7 +86,8 @@ class NativeVoiceCadenceAcceptanceTest {
                 val sendTimes = synchronized(times) { times.toList() }
                 val maximumAgeNs = sendTimes.mapIndexed { index, time -> time - factory.inputStarted - index * FRAME_NS }.max()
                 assertTrue("Absolute capture age must remain below the unchanged guard", maximumAgeNs < 200_000_000)
-                assertTrue(sendTimes.zipWithNext().all { (first, next) -> next - first >= 37_000_000 })
+                val minimumIntervalNs = sendTimes.zipWithNext().minOf { (first, next) -> next - first }
+                assertTrue("Synthetic capture interval compressed to $minimumIntervalNs ns", minimumIntervalNs >= 37_000_000)
                 val maximumFramesInWindow = sendTimes.maxOf { first -> sendTimes.count { it in first until first + FRAME_NS } }
                 assertTrue(maximumFramesInWindow <= 2)
                 assertTrue(factory.outputBytes.get() >= pcm.size)
@@ -111,7 +112,7 @@ class NativeVoiceCadenceAcceptanceTest {
                         .put("capturedFrames", stoppedFrames)
                         .put("tailPaddingBytes", sourceFrames * FRAME_BYTES - pcm.size)
                         .put("maximumCaptureAgeUs", maximumAgeNs / 1_000)
-                        .put("minimumIntervalUs", sendTimes.zipWithNext().minOf { (first, next) -> next - first } / 1_000)
+                        .put("minimumIntervalUs", minimumIntervalNs / 1_000)
                         .put("maximumFramesIn40ms", maximumFramesInWindow)
                         .put("sourceExactOnce", true)
                         .put("trailingSilence", true)

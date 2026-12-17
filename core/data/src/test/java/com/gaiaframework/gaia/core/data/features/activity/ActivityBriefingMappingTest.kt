@@ -28,6 +28,71 @@ class ActivityBriefingMappingTest {
     private val briefing = dto.toBriefing(InsightScope("p", "a"))
 
     @Test
+    fun planningUsesExplicitSettingsAndVersionedRoutineInputs() {
+        val extended =
+            """
+            ${sample.dropLast(1)},
+            "planning":{"autoReplan":true,"maxReplans":1,"limit":3,"suggestPlans":false,"suggestRoutines":true},
+            "recommendations":[{"assignmentId":"test","assignmentRevision":7,"title":"Update","reason":"Changed"}],
+            "linkableGoals":[{"id":"g","title":"Review"}],
+            "reliability":{"verified":3,"confirmed":1,"uncertain":2,"failed":1,"corrected":0,"reversed":0}}
+            """.trimIndent()
+        val current = json.decodeFromString<ActivityBriefingDto>(extended).toBriefing(InsightScope("project", "assistant"))
+        assertEquals(2, current.reliability?.uncertain)
+        assertEquals(7L, current.recommendations.single().assignmentRevision)
+        val settings = current.body(BriefingAction.Planning(requireNotNull(current.planning)))
+        assertEquals("true", settings["autoReplan"].toString())
+        assertFalse(settings.containsKey("limit"))
+        val goal = current.body(BriefingAction.Objective("Review", listOf("Verify"), null, current.linkableGoals.single().id))
+        assertEquals("\"g\"", goal["insightGoalId"].toString())
+        val edit = current.body(BriefingAction.EditRoutine("r", 2, "Checks", emptyMap(), false))
+        assertEquals("{}", edit["defaults"].toString())
+        assertEquals("false", edit["enabled"].toString())
+        val restore = current.body(BriefingAction.RestoreRoutine("r", 3, 1))
+        assertEquals("3", restore["version"].toString())
+        assertEquals("1", restore["restoreVersion"].toString())
+        val run = current.body(BriefingAction.Plan(PlanSource.Routine("r", mapOf("p1" to "test/demo"))))
+        assertEquals("{\"p1\":\"test/demo\"}", run["inputs"].toString())
+        assertFalse(run.containsKey("enabled"))
+    }
+
+    @Test
+    fun routinesExposeOnlyProvidedVersionsAndExecutionReferences() {
+        val routines =
+            """
+            [{
+              "id":"r","title":"Use checks","version":2,"enabled":true,"uses":1,"steps":["Review"],
+              "history":[{"version":1,"title":"Previous","enabled":false,
+              "parameters":[{"key":"p1","label":"Source","kind":"repository","value":"sample/fork"}]}],
+              "executions":[{"assignmentId":"a","version":1,"title":"Check",
+              "status":"waiting","updatedAt":"2027-03-12T17:12:34Z"}]
+            },{"id":"original","title":"Original","uses":2,"steps":["Review"]}]
+            """.trimIndent()
+        val payload = sample.replace("\"routines\":[]", "\"routines\":$routines")
+        val saved = json.decodeFromString<ActivityBriefingDto>(payload).toBriefing(InsightScope()).routines
+        val previous = saved.first().history.single()
+        assertEquals(false, previous.enabled)
+        assertEquals("sample/fork", previous.parameters?.single()?.value)
+        assertEquals(
+            "a",
+            saved
+                .first()
+                .executions
+                .single()
+                .assignmentId,
+        )
+        assertEquals(
+            1L,
+            saved
+                .first()
+                .executions
+                .single()
+                .version,
+        )
+        assertEquals(emptyList<Any>(), saved.last().executions)
+    }
+
+    @Test
     fun reviewSendsExactCheckpointAndScopeOnlyOnCompleteReads() {
         val body = briefing.body(BriefingAction.Seen)
         assertEquals(setOf("action", "asOf", "revision", "projectId", "assistantId"), body.keys)

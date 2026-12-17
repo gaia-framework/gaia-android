@@ -251,11 +251,11 @@ class NativeVoiceSpokenInterruptionTest {
             await(20_000) { !model.state.value.loading }
             val live =
                 model.state.value.models
-                    .single { it.isLive }
+                    .acceptanceLiveModel()
             assertTrue(live.appTransports?.preferred in setOf("websocket", "webrtc"))
             stage = "connect"
             instrumentation.runOnMainSync {
-                model.onAction(VoiceAction.SelectModel(live.providerModel))
+                model.selectAcceptanceLive(live)
                 model.onAction(VoiceAction.Start(VoiceSessionMode.Call))
             }
             await(30_000) { model.sessionState.value.connection == VoiceConnectionState.ACTIVE }

@@ -19,6 +19,7 @@ import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
 import com.gaiaframework.gaia.core.model.voiceModels
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -209,15 +210,23 @@ class VoiceViewModel
                 mutableState.update { it.copy(loading = true, error = null) }
                 runCatching {
                     coroutineScope {
-                        val providers = async { repository.providers() }
                         val settings = async { settings.settings.first() }
                         val models = async { voiceRepository?.models() }
-                        Triple(providers.await(), settings.await(), models.await())
+                        val providers = optionalProviders { models.await() }
+                        Triple(providers, settings.await(), models.await())
                     }
                 }.onSuccess { (providers, saved, models) -> applyLoaded(providers, saved, models) }
                     .onFailure { error -> mutableState.update { it.copy(loading = false, error = error.message) } }
             }
         }
+
+        private suspend fun optionalProviders(models: suspend () -> List<VoiceModel>?): List<RealtimeProvider> =
+            runCatching { repository.providers() }.getOrElse { failure ->
+                if (failure !is Exception || failure is CancellationException) throw failure
+                // Legacy defaults and translation support are optional when the call catalog can stand alone.
+                if (models().orEmpty().none { it.configured && it.compatible }) throw failure
+                emptyList()
+            }
 
         private fun applyLoaded(
             providers: List<RealtimeProvider>,
@@ -226,20 +235,18 @@ class VoiceViewModel
         ) {
             persistedSettings = saved
             val models = (catalog ?: providers.flatMap { it.voiceModels() }).filter { it.configured && it.compatible }
-            val provider =
-                providers.firstOrNull { it.enabled && it.name == saved.realtimeProvider }
-                    ?: providers.firstOrNull { it.enabled }
-                    ?: providers.firstOrNull { provider -> models.any { it.provider == provider.name } }
-            val savedProviderIsActive = provider?.name == saved.realtimeProvider
+            val name = initialVoiceProvider(models, providers, saved.realtimeProvider)
+            val provider = providers.firstOrNull { it.name == name }
+            val savedProviderIsActive = name == saved.realtimeProvider
             mutableState.value =
                 VoiceUiState(
                     providers = providers,
                     models = models,
-                    selectedProvider = provider?.name.orEmpty(),
+                    selectedProvider = name,
                     selectedModel =
                         selectSavedValue(
                             saved.realtimeModel,
-                            models.filter { it.provider == provider?.name }.map { it.providerModel },
+                            models.filter { it.provider == name }.map { it.providerModel },
                             provider?.defaultModel,
                             savedProviderIsActive,
                         ),
@@ -307,16 +314,7 @@ class VoiceViewModel
                 return
             }
 
-            val sessionProvider =
-                if (mode == VoiceSessionMode.Translation) {
-                    state.providers.firstOrNull { it.enabled && it.name == TRANSLATION_PROVIDER }?.name
-                } else {
-                    state.selectedProvider
-                }
-            if (sessionProvider == null) {
-                mutableState.update { it.copy(error = "OpenAI realtime translation is unavailable.") }
-                return
-            }
+            val sessionProvider = if (mode == VoiceSessionMode.Translation) TRANSLATION_PROVIDER else state.selectedProvider
             mutableState.update { it.copy(completedTranslation = null) }
             persistSelection(state)
             sessions.start(
@@ -353,6 +351,18 @@ class VoiceViewModel
         }
     }
 
+private fun initialVoiceProvider(
+    models: List<VoiceModel>,
+    providers: List<RealtimeProvider>,
+    saved: String,
+): String {
+    val available = models.map { it.provider }.toSet()
+    return saved.takeIf { it in available }
+        ?: providers.firstOrNull { it.enabled && it.name in available }?.name
+        ?: models.firstOrNull()?.provider
+        ?: providers.firstOrNull { it.enabled }?.name.orEmpty()
+}
+
 private fun VoiceUiState.toConfiguration(
     mode: VoiceSessionMode,
     provider: String,
@@ -376,12 +386,22 @@ private fun VoiceUiState.withModel(name: String): VoiceUiState {
     return copy(selectedModel = name, selectedVoice = selection?.defaultVoice ?: selectedVoice)
 }
 
-private fun VoiceUiState.startError(mode: VoiceSessionMode): String? =
+internal fun VoiceUiState.startError(mode: VoiceSessionMode): String? =
     when {
+        mode == VoiceSessionMode.Translation -> translationError()
         selectedProvider.isBlank() -> "No realtime provider is available."
-        mode != VoiceSessionMode.Translation && model == null -> "Choose an available voice model."
+        model == null -> "Choose an available voice model."
         mode == VoiceSessionMode.Inline && conversationId.isBlank() -> "Choose a conversation for an inline call."
-        mode == VoiceSessionMode.Translation && targetLanguage.isBlank() -> "Choose a target language."
+        else -> null
+    }
+
+internal val VoiceUiState.hasTranslationProvider: Boolean
+    get() = providers.any { it.enabled && it.name == TRANSLATION_PROVIDER }
+
+private fun VoiceUiState.translationError(): String? =
+    when {
+        !hasTranslationProvider -> "OpenAI realtime translation is unavailable."
+        targetLanguage.isBlank() -> "Choose a target language."
         else -> null
     }
 

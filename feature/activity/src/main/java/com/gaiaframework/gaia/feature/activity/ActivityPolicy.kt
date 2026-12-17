@@ -19,7 +19,7 @@ internal fun ActivityPolicy(
 ) {
     val policy = state.capabilities ?: return
     val revision = policy.policyRevision ?: return
-    ActivityLimits(policy, state.canAct, model)
+    ActivityLimits(policy, state, model)
     if (policy.mode != "execute") return
     val freeze = !policy.frozen
     val title = if (freeze) "Freeze changes" else "Allow approvals"

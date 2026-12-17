@@ -65,7 +65,7 @@ fun VoiceScreen(
 
         if (generation != null && generation != consumedAutoStartGeneration && !state.loading) {
             consumedAutoStartGeneration = generation
-            start(VoiceSessionMode.Call)
+            if (state.startError(VoiceSessionMode.Call) == null) start(VoiceSessionMode.Call)
         }
     }
     LaunchedEffect(state.export) {

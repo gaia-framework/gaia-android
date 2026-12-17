@@ -12,10 +12,12 @@
     <string name="gaia_voice_call">Call</string>
     <string name="gaia_voice_translate">Translate</string>
     <string name="gaia_voice_call_in_a_conversation">Call in a conversation</string>
+    <string name="gaia_voice_inline_call_hint">Start a call from a chat, or enter its ID under Advanced call options.</string>
     <string name="gaia_voice_call_settings">Call settings</string>
     <string name="gaia_voice_realtime_instructions">Realtime instructions</string>
     <string name="gaia_voice_conversation_id_for_inline_call">Conversation ID for inline call</string>
     <string name="gaia_voice_live_translation">Live translation</string>
+    <string name="gaia_voice_translation_unavailable">Live translation needs OpenAI Realtime. Check with your server administrator to enable it.</string>
     <string name="gaia_voice_translate_a_conversation_with_openai">Translate a conversation with OpenAI.</string>
     <string name="gaia_voice_start_voice_call">Start voice call</string>
     <string name="gaia_voice_hide_advanced_call_options">Hide advanced call options</string>

@@ -3,9 +3,17 @@ package com.gaiaframework.gaia.feature.activity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,6 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.activity.ActivityBriefing
 import com.gaiaframework.gaia.core.model.activity.Assignment
@@ -31,7 +42,7 @@ internal fun LazyListScope.routines(
         SectionTitle("Saved routines")
         if (briefing.routines.isEmpty()) Supporting("Open a completed assignment and choose Save as routine.")
     }
-    items(briefing.routines, key = { it.id }) { routine -> RoutineCard(routine, briefing, state, model.planner) }
+    items(briefing.routines, key = { it.id }) { routine -> RoutineCard(routine, briefing, state, model) }
     if (briefing.learning) {
         if (briefing.suggestions.isNotEmpty()) item { SectionTitle("Suggested routines") }
         items(briefing.suggestions) { offer ->
@@ -66,16 +77,23 @@ private fun RoutineCard(
     routine: AssignmentRoutine,
     briefing: ActivityBriefing,
     state: ActivityState,
-    planner: ActivityPlanner,
+    model: ActivityViewModel,
 ) {
+    val planner = model.planner
+    var expanded by remember(routine.id, routine.version) { mutableStateOf(false) }
     var remove by remember(briefing.revision) { mutableStateOf(false) }
     ActivityCard {
         SectionTitle(routine.title)
-        Supporting("Uses · ${routine.uses}")
-        routine.steps.forEachIndexed { index, step -> Text("${index + 1}. $step") }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StageButton("Use routine", PlanSource.Routine(routine.id), state, planner)
-            TextButton({ remove = true }, enabled = state.canAct) { Text("Delete routine") }
+        Supporting(routine.summary())
+        if (!routine.enabled) Supporting("Disabled. Edit this routine to enable it again.")
+        if (routine.version != null) VersionedRoutine(routine, briefing, state, planner)
+        if (routine.version == null && routine.enabled) {
+            StageButton("Use routine", PlanSource.Routine(routine.id), state, planner, primary = true)
+        }
+        RoutineDetailsToggle(expanded) { expanded = !expanded }
+        if (expanded) {
+            RoutineDetails(routine, state, model)
+            TextButton({ remove = true }, enabled = state.canAct) { Text("Delete routine", color = MaterialTheme.colorScheme.error) }
         }
     }
     if (remove) {
@@ -83,6 +101,27 @@ private fun RoutineCard(
             planner.change(briefing, BriefingAction.DeleteRoutine(routine.id))
         }
     }
+}
+
+@Composable
+private fun RoutineDetailsToggle(
+    expanded: Boolean,
+    toggle: () -> Unit,
+) {
+    TextButton(
+        toggle,
+        modifier = Modifier.fillMaxWidth().semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
+    ) {
+        Text(if (expanded) "Hide details" else "Routine details", Modifier.weight(1f))
+        Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+    }
+}
+
+private fun AssignmentRoutine.summary(): String {
+    val versionLabel = version?.let { " · Version $it" }.orEmpty()
+    val usage = if (uses == 1) "1 use" else "$uses uses"
+    val size = if (steps.size == 1) "1 step" else "${steps.size} steps"
+    return "$usage · $size$versionLabel"
 }
 
 @Composable
@@ -106,7 +145,7 @@ internal fun FollowUpActions(
             onDismissRequest = { save = false },
             title = { Text("Save as routine") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Supporting("Save a reusable outline in this destination. Each use needs fresh targets and permissions.")
                     OutlinedTextField(title, { title = it }, label = { Text("Routine name") }, singleLine = true)
                 }

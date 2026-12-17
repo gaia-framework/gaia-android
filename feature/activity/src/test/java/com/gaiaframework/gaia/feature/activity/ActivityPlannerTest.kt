@@ -3,8 +3,11 @@ package com.gaiaframework.gaia.feature.activity
 import com.gaiaframework.gaia.core.model.activity.ActivityBriefing
 import com.gaiaframework.gaia.core.model.activity.AssignmentAlerts
 import com.gaiaframework.gaia.core.model.activity.AssignmentReference
+import com.gaiaframework.gaia.core.model.activity.AssignmentRoutine
 import com.gaiaframework.gaia.core.model.activity.DelegatedPermission
 import com.gaiaframework.gaia.core.model.activity.GuidedPlan
+import com.gaiaframework.gaia.core.model.activity.PlanningOptions
+import com.gaiaframework.gaia.core.model.activity.RoutineParameter
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -15,6 +18,60 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 class ActivityPlannerTest {
+    @Test
+    fun routineEditsStayBoundToTheirVersionAndManualInputsDoNotInheritClearedDefaults() {
+        val field = RoutineParameter("p1", "Repository", "repository", "example/project")
+        val source = AssignmentRoutine("a", "Checks", listOf("Check"), 0, version = 3, parameters = listOf(field))
+        val form = RoutineDraft(source)
+        assertEquals(mapOf("p1" to "example/project"), form.values)
+        assertEquals(false, form.dirty)
+        val cleared = form.copy(values = mapOf("p1" to ""))
+        assertEquals(true, cleared.dirty)
+        assertEquals(false, cleared.matches(listOf(source.copy(version = 4))))
+        assertEquals(false, cleared.matches(listOf(source.copy(id = "different"))))
+        assertEquals(true, cleared.matches(listOf(source.copy(uses = 1))))
+        assertEquals(3L, cleared.editAction().version)
+        assertEquals(emptyMap<String, String>(), cleared.editAction().defaults)
+        val edited = ActivityState(panel = PlanningPanel.UseRoutine, editor = PlanEditor(routine = cleared))
+        assertEquals(true, edited.hasUnsavedEdits)
+    }
+
+    @Test
+    fun routineFieldsKeepLargeKeysAndRejectInvalidOverridesBeforeStaging() {
+        val fields =
+            listOf(
+                RoutineParameter("p100", "When", "date"),
+                RoutineParameter("p999", "Repository", "repository", "example/project"),
+            )
+        val source = AssignmentRoutine("a", "Checks", listOf("Check"), 0, version = 3, parameters = fields)
+        val form = RoutineDraft(source)
+        assertEquals(emptyMap<String, String>(), form.errors)
+        assertEquals(setOf("p100", "p999"), form.values.keys)
+        val bad = form.copy(values = mapOf("p100" to "2027-02-29T10:30:00Z", "p999" to "x".repeat(161)))
+        assertEquals(setOf("p100", "p999"), bad.errors.keys)
+        val fixed = bad.copy(values = mapOf("p100" to "2028-02-29T10:30:00.999-05:00", "p999" to "demo/repo"))
+        assertEquals(emptyMap<String, String>(), fixed.errors)
+        assertEquals(fixed.values, fixed.editAction().defaults)
+        assertNotNull(routineInputError("date", "2027-02-10T10:30Z"))
+        assertNotNull(routineInputError("date", "2027-02-10T10:30:00"))
+        assertNotNull(routineInputError("date", "2027-03-01T24:00:00Z"))
+        assertNull(routineInputError("date", "2027-03-01T10:30:00Z"))
+        assertNull(routineInputError("date", ""))
+        assertNotNull(routineInputError("repository", "wrong"))
+        assertNotNull(routineInputError("message", "two\nlines"))
+        assertNull(routineInputError("message", "x".repeat(160)))
+    }
+
+    @Test
+    fun preferencesRequireConfirmationToDiscardOnlyWhenChanged() {
+        val initial = PlanningOptions(true, true, false, 2, 3)
+
+        fun edited(next: PlanningOptions) =
+            ActivityState(panel = PlanningPanel.Options, editor = PlanEditor(preferences = PreferenceChanges(initial, next)))
+        assertEquals(false, edited(initial).hasUnsavedEdits)
+        assertEquals(true, edited(initial.copy(maxReplans = 1)).hasUnsavedEdits)
+    }
+
     @Test
     fun refreshKeepsEditsSeparateFromAnotherDevicesPlan() {
         val plan =

@@ -34,7 +34,11 @@ private fun VoiceSessionConfiguration.voiceEnvelope(): String =
             voice.nonBlank()?.let { put("voice", it) }
             toolNames?.let { selected ->
                 putJsonArray("tools") {
-                    selected.distinct().forEach { name -> addJsonObject { put("name", name) } }
+                    // A routine proposal needs the managed Run review path. Don't let an
+                    // empty explicit selection turn into the server's default tool set.
+                    selected.distinct().filterNot { it == "propose_routine" }.forEach { name ->
+                        addJsonObject { put("name", name) }
+                    }
                 }
             }
         }

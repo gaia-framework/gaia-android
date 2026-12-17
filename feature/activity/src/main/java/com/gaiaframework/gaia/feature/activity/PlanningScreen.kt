@@ -53,6 +53,8 @@ internal fun PlanningScreen(
             PlanningPanel.Plan, PlanningPanel.NewObjective -> editor(briefing, state, model.planner, panel, discard)
             PlanningPanel.Objectives -> objectives(briefing, state, model)
             PlanningPanel.Routines -> routines(briefing, state, model)
+            PlanningPanel.EditRoutine, PlanningPanel.UseRoutine -> routineForm(briefing, state, model.planner)
+            PlanningPanel.Options -> planningOptions(briefing, state, model.planner)
             PlanningPanel.Alerts ->
                 item {
                     ActivityCard {
@@ -102,7 +104,10 @@ private fun LazyListScope.editor(
             supportingText = { Text(invalid ?: "One per line. Plain text needs your confirmation.") },
         )
     }
-    if (ongoing) item { TargetDate(value, state.canEditPlan, planner::edit) }
+    if (ongoing) {
+        item { TargetDate(value, state.canEditPlan, planner::edit) }
+        item { LinkedInsight(briefing, value, state.canEditPlan, planner::edit) }
+    }
     if (plan != null) item { StepDependencies(value, state.canEditPlan, planner::edit) }
     item {
         EditorActions(briefing, state, planner, ongoing, invalid == null)
@@ -162,6 +167,10 @@ private fun EditorActions(
         Supporting("The original assignment changed. Copy any edits you need and return to the assignment to review its latest status.")
         return
     }
+    if (!briefing.hasGoal(value.insightGoalId)) {
+        Supporting("That Insights goal is unavailable. Clear the link or choose another goal.")
+        return
+    }
     val complete = value.title.isNotBlank() && valid && (change is BriefingAction.Plan || value.steps.isNotEmpty())
     Button(
         onClick = {
@@ -173,11 +182,13 @@ private fun EditorActions(
     ) { Text(label) }
 }
 
+private fun ActivityBriefing.hasGoal(selected: String?) = selected == null || linkableGoals.any { it.id == selected }
+
 private fun PlanEditor.submit(
     ongoing: Boolean,
     plan: GuidedPlan?,
 ) = when {
-    ongoing -> "Add objective" to BriefingAction.Objective(title.trim(), steps, targetAt)
+    ongoing -> "Add objective" to BriefingAction.Objective(title.trim(), steps, targetAt, insightGoalId)
     plan != null -> "Create proposal for review" to BriefingAction.Propose(plan.id, title.trim(), steps)
     else -> "Generate draft" to BriefingAction.Plan(PlanSource.Text(title.trim(), steps))
 }
@@ -188,13 +199,24 @@ internal fun StageButton(
     source: PlanSource,
     state: ActivityState,
     planner: ActivityPlanner,
+    primary: Boolean = false,
 ) {
     val briefing = state.briefing ?: return
     if (!state.canDelegate) return
+    val draft = state.editor.routine
+    val enabled = state.canAct && draft?.errors.isNullOrEmpty()
     var confirm by remember(briefing.revision, source) { mutableStateOf(false) }
 
     fun stage() = planner.change(briefing, BriefingAction.Plan(source))
-    OutlinedButton({ if (briefing.plan == null) stage() else confirm = true }, enabled = state.canAct) { Text(label) }
+
+    fun requestStage() {
+        if (briefing.plan == null) stage() else confirm = true
+    }
+    if (primary) {
+        Button(::requestStage, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(label) }
+    } else {
+        OutlinedButton(::requestStage, enabled = enabled) { Text(label) }
+    }
     if (confirm) {
         ConfirmPlanningAction(
             "Replace the staged plan?",
