@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.activity
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -81,12 +83,14 @@ fun ActivityScreen(
     }
     val onBack = planningBackAction(state, model)
     BackHandler(state.canGoBack, onBack)
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-        Header(state, model, pinned, onPin, onBack)
-        if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        state.issue?.let { Notice(it.explanation()) }
-        state.notice?.let { Notice(it) }
-        ActivityBody(state, model, navigate)
+    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
+            Header(state, model, pinned, onPin, onBack)
+            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            state.issue?.let { Notice(it.explanation()) }
+            state.notice?.let { Notice(it) }
+            ActivityBody(state, model, navigate)
+        }
     }
     ActivitySelectionDialog(model.context)
     state.handoff?.let { HandoffDialog(it, state, model) }

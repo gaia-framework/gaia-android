@@ -19,7 +19,6 @@ import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.network.auth.WebSocketRenewalApi
 import com.gaiaframework.gaia.core.realtime.SocketAuthorizationFactory
 import com.gaiaframework.gaia.core.realtime.UserEventSocket
-import com.gaiaframework.gaia.feature.voice.VoiceAction
 import com.gaiaframework.gaia.feature.voice.VoiceScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -77,16 +76,11 @@ class NativeVoiceRenewalAcceptanceTest {
             activity.onActivity { it.setContent { MaterialTheme { VoiceScreen(viewModel = model) } } }
             awaitCondition(20_000) { !model.state.value.loading }
             // Catalog selection has a separate UI journey; this cohort measures renewal.
-            instrumentation.runOnMainSync {
-                model.onAction(
-                    VoiceAction.SelectModel(
-                        model.state.value.models
-                            .single { it.isLive }
-                            .providerModel,
-                    ),
-                )
-            }
-            clickText(device, "  Start voice call")
+            val live =
+                model.state.value.models
+                    .acceptanceLiveModel()
+            instrumentation.runOnMainSync { model.selectAcceptanceLive(live) }
+            clickText(device, "Start voice call")
             awaitCondition(30_000) { model.sessionState.value.connection == VoiceConnectionState.ACTIVE }
 
             val sustainedStarted = SystemClock.elapsedRealtime()
@@ -98,19 +92,9 @@ class NativeVoiceRenewalAcceptanceTest {
             assertEquals(1, connection.socketStarts["/session"]?.get())
 
             val capture = fixture.audio.inputStarted
-            val rtc =
-                model.state.value.models
-                    .single { it.isLive }
-                    .appTransports
-                    ?.preferred == "webrtc"
+            val rtc = live.appTransports?.preferred == "webrtc"
             if (rtc) {
-                assertEquals(
-                    false,
-                    model.state.value.models
-                        .single { it.isLive }
-                        .appTransports
-                        ?.websocketFallbackEnabled,
-                )
+                assertEquals(false, live.appTransports?.websocketFallbackEnabled)
                 clickText(device, "Mute mic")
                 awaitCondition(5_000) { model.sessionState.value.muted }
                 runBlocking { fixture.runtime.sendText("Please say: the blue robot has seven green books.") }
@@ -226,8 +210,8 @@ class NativeVoiceRenewalAcceptanceTest {
             awaitCondition(20_000) { !model.state.value.loading }
             val live =
                 model.state.value.models
-                    .single { it.isLive }
-            instrumentation.runOnMainSync { model.onAction(VoiceAction.SelectModel(live.providerModel)) }
+                    .acceptanceLiveModel()
+            instrumentation.runOnMainSync { model.selectAcceptanceLive(live) }
             val rtc = live.appTransports?.preferred == "webrtc"
 
             if (rtc) assertEquals(false, live.appTransports?.websocketFallbackEnabled)
@@ -235,7 +219,7 @@ class NativeVoiceRenewalAcceptanceTest {
                 fixture.audio.beginLogicalCall()
 
                 val outputBefore = fixture.audio.outputBytes.get()
-                clickText(device, "  Start voice call")
+                clickText(device, "Start voice call")
                 awaitCondition(30_000) { model.sessionState.value.connection == VoiceConnectionState.ACTIVE }
                 val id = checkNotNull(model.sessionState.value.sessionId)
 

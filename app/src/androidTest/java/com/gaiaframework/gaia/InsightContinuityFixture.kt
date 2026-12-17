@@ -17,6 +17,7 @@ internal class InsightContinuityFixture : Dispatcher() {
     var restore = false
     var effect: String? = null
     var horizon = false
+    var changedEvidence = false
     var voiceEnabled = true
     var timeZone: String? = null
     private val state =
@@ -44,6 +45,15 @@ internal class InsightContinuityFixture : Dispatcher() {
                         "relationship":"suggested"}]}]
             """.trimIndent()
         state.put("situations", JSONArray(page))
+        if (changedEvidence) {
+            val link =
+                state
+                    .getJSONArray("situations")
+                    .getJSONObject(0)
+                    .getJSONArray("links")
+                    .getJSONObject(0)
+            link.put("needsReview", true).put("itemRevision", 7).put("relation", "supports")
+        }
         if (horizon) includeHorizon()
     }
 
@@ -142,7 +152,7 @@ internal class InsightContinuityFixture : Dispatcher() {
 
     private fun apply(command: JSONObject) {
         when (command.getString("action")) {
-            "situation_link" -> updateLink(command.getString("decision"))
+            "situation_link" -> updateLink(command)
             "accept_suggestion", "dismiss_suggestion" -> {
                 suggest = false
                 state.put("suggestions", JSONArray())
@@ -157,7 +167,8 @@ internal class InsightContinuityFixture : Dispatcher() {
         }
     }
 
-    private fun updateLink(decision: String) {
+    private fun updateLink(command: JSONObject) {
+        val decision = command.getString("decision")
         val situation = state.getJSONArray("situations").getJSONObject(0)
         val link = situation.getJSONArray("links").getJSONObject(0)
         val relationship =
@@ -167,7 +178,8 @@ internal class InsightContinuityFixture : Dispatcher() {
                 "restore" -> "suggested"
                 else -> error("Unknown link decision")
             }
-        link.put("relationship", relationship)
+        link.put("relationship", relationship).put("needsReview", false)
+        if (command.has("relation")) link.put("relation", command.getString("relation"))
     }
 
     private fun response(value: JSONObject) = MockResponse().setHeader("Content-Type", "application/json").setBody(value.toString())

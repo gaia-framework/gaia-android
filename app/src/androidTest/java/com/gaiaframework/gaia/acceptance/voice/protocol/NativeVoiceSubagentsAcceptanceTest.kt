@@ -350,9 +350,9 @@ class NativeVoiceSubagentsAcceptanceTest {
             compose.waitUntil(20_000) { !fixture.viewModel.state.value.loading }
             val model =
                 fixture.viewModel.state.value.models
-                    .single { it.isLive }
+                    .acceptanceLiveModel()
             instrumentation.runOnMainSync {
-                fixture.viewModel.onAction(VoiceAction.SelectModel(model.providerModel))
+                fixture.viewModel.selectAcceptanceLive(model)
                 fixture.viewModel.onAction(VoiceAction.ConversationChanged(checkNotNull(conversation)))
             }
             val deadline = NativeVoiceAcceptanceDeadline()

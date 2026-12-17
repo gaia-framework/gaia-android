@@ -1,7 +1,6 @@
 package com.gaiaframework.gaia.feature.voice
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,12 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +36,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
+import com.gaiaframework.gaia.core.ui.GaiaChoice
+import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
 import com.gaiaframework.gaia.core.ui.GaiaExpandableTextField
 
 /** Setup choices are presentation state; starting a session still uses the call owner's permission flow. */
@@ -105,7 +103,7 @@ private fun CallSetup(
         state.models
             .map { it.provider }
             .distinct()
-            .map { it to it },
+            .map { it to providerLabel(it) },
     ) {
         onAction(VoiceAction.SelectProvider(it))
     }
@@ -152,6 +150,15 @@ private fun CallSetup(
     }
 }
 
+private fun providerLabel(provider: String): String =
+    when (provider) {
+        "azure" -> "Azure"
+        "openai" -> "OpenAI"
+        "xai" -> "xAI"
+        "google" -> "Google"
+        else -> provider
+    }
+
 @Composable
 private fun TranslationSetup(
     state: VoiceUiState,
@@ -175,27 +182,12 @@ private fun VoiceChoice(
     choices: List<Pair<String, String>>,
     onSelect: (String) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
-        Box {
-            OutlinedButton(onClick = { expanded = true }, enabled = choices.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    choices.firstOrNull { it.first == selected }?.second ?: selected.ifBlank { "No options reported" },
-                    Modifier.weight(1f),
-                )
-                Icon(Icons.Outlined.ArrowDropDown, null)
-            }
-            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-                choices.forEach { (id, title) ->
-                    DropdownMenuItem(text = { Text(title) }, onClick = {
-                        expanded = false
-                        onSelect(id)
-                    })
-                }
-            }
-        }
-    }
+    GaiaChoicePicker(
+        label,
+        selected,
+        choices.distinctBy { it.first }.map { (id, title) -> GaiaChoice(id, title) },
+        onSelect = onSelect,
+    )
 }
 
 @Composable

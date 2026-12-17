@@ -982,6 +982,26 @@ private data class ChatInitialization(
     val requestGeneration: Long,
 )
 
+// The backend enforces Fresh independently, including for calls configured with its default tools.
+private val retainedWorkTools =
+    setOf(
+        "delegation",
+        "get_briefing",
+        "plan_next_steps",
+        "use_routine",
+        "list_activity",
+        "find_work",
+        "control_tracking",
+        "get_delegation",
+        "propose_delegation",
+        "propose_routine",
+        "explain_outcome",
+        "request_delegation_change",
+    )
+
+private fun ChatsUiState.inlineVoiceTools() =
+    selectedToolFunctions.takeIf { it.isNotEmpty() }?.filterNot { fresh == true && it in retainedWorkTools }
+
 internal fun VoiceSessions.startInlineVoice(
     snapshot: ChatsUiState,
     supportsSubagents: Boolean = false,
@@ -1000,7 +1020,7 @@ internal fun VoiceSessions.startInlineVoice(
             instructions = snapshot.instructions.takeIf(String::isNotBlank),
             catalogModelId = model?.id.takeIf { model?.isLive == true },
             runtime = model?.runtime ?: "realtime",
-            toolNames = snapshot.selectedToolFunctions.takeIf { it.isNotEmpty() },
+            toolNames = snapshot.inlineVoiceTools(),
             supportsSubagents = supportsSubagents,
         ),
     )

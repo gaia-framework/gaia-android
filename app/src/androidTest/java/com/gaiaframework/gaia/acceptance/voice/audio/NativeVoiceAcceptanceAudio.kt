@@ -8,11 +8,16 @@ import com.gaiaframework.gaia.core.realtime.live.LivePlaybackPosition
 import com.gaiaframework.gaia.core.realtime.live.LiveVoiceAudio
 import com.gaiaframework.gaia.core.realtime.live.LiveVoiceAudioFactory
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 
 /** Real AudioRecord (locally muted) and AudioTrack; only upstream speech is deterministic synthetic PCM. */
@@ -23,6 +28,7 @@ internal class NativeVoiceAcceptanceAudio(
     private val spokenInterruption: NativeVoiceSpokenInterruption? = null,
     private val deviceFactory: LiveVoiceAudioFactory = AndroidLiveVoiceAudioFactory(context),
     private val captureClockNanos: () -> Long = System::nanoTime,
+    private val captureDispatcher: CoroutineDispatcher? = null,
 ) : LiveVoiceAudioFactory {
     private var inputOffset = 0
     private var inputFailed = false
@@ -92,6 +98,36 @@ internal class NativeVoiceAcceptanceAudio(
 
     @Volatile var inputStarted = 0L
 
+    private fun CoroutineScope.launchCapture(block: suspend CoroutineScope.() -> Unit): Job {
+        captureDispatcher?.let { return launch(it, block = block) }
+
+        // Do not compete with socket IO or playback for a shared dispatcher while pacing test audio.
+        val timer =
+            Executors
+                .newSingleThreadScheduledExecutor { runnable ->
+                    Thread(runnable, "GAIA synthetic capture")
+                }.asCoroutineDispatcher()
+
+        return launch(timer, block = block).also { it.invokeOnCompletion { timer.close() } }
+    }
+
+    private suspend fun awaitFrame(pacing: NativeVoiceSyntheticCapturePacing) {
+        val now = captureClockNanos()
+        if (captureDispatcher != null || !pacing.needsClockCorrection()) {
+            delay(pacing.delayBeforeCaptureMs(now))
+            return
+        }
+
+        // Coarse emulator timers can oversleep every frame. Wake early only while recovering,
+        // then yield on the dedicated thread until the full interval has elapsed.
+        delay((pacing.delayBeforeCaptureMs(now) - EARLY_WAKE_MS).coerceAtLeast(0))
+        while (pacing.delayBeforeCaptureMs(captureClockNanos()) > 0) {
+            currentCoroutineContext().ensureActive()
+            Thread.yield()
+        }
+        currentCoroutineContext().ensureActive()
+    }
+
     override fun create(
         scope: CoroutineScope,
         onCapture: suspend (ByteArray) -> Boolean,
@@ -120,19 +156,19 @@ internal class NativeVoiceAcceptanceAudio(
                 resultGeneration.incrementAndGet()
                 inputStarted = captureClockNanos()
                 capture =
-                    scope.launch {
+                    scope.launchCapture {
                         try {
                             val pacing = NativeVoiceSyntheticCapturePacing(inputStarted)
 
                             while (isActive) {
-                                delay(pacing.delayBeforeCaptureMs(captureClockNanos()))
-                                pacing.captureStarted(captureClockNanos())
+                                awaitFrame(pacing)
                                 val chunk =
                                     if (spokenInterruption == null) {
                                         nextSyntheticChunk(muted)
                                     } else {
                                         ByteArray(1_920).also { if (!muted) spokenInterruption.capture(it) }
                                     }
+                                pacing.captureStarted(captureClockNanos())
                                 check(onCapture(chunk)) { "Synthetic input was rejected; ${pacing.summary()};${socketDiagnostic()}" }
                                 pacing.captureCompleted(captureClockNanos())
                             }
@@ -201,5 +237,9 @@ internal class NativeVoiceAcceptanceAudio(
                 position()
             }
         }
+    }
+
+    private companion object {
+        const val EARLY_WAKE_MS = 8L
     }
 }

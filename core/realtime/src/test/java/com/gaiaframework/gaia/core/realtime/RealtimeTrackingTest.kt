@@ -168,10 +168,11 @@ class RealtimeTrackingTest {
 
     @Test
     fun `continuity tools never enable tracking decisions and never enter translation calls`() {
-        val tools = listOf("get_briefing", "plan_next_steps", "use_routine")
+        val tools = listOf("get_briefing", "plan_next_steps", "use_routine", "find_work")
         val config = VoiceSessionConfiguration("openai", VoiceSessionMode.Call, conversationId = "chat", toolNames = tools)
         val direct = read(config.configureEnvelope()).getValue("payload").jsonObject
-        assertEquals("""[{"name":"get_briefing"},{"name":"plan_next_steps"},{"name":"use_routine"}]""", direct["tools"].toString())
+        val expected = """[{"name":"get_briefing"},{"name":"plan_next_steps"},{"name":"use_routine"},{"name":"find_work"}]"""
+        assertEquals(expected, direct["tools"].toString())
         val translated = read(config.copy(mode = VoiceSessionMode.Translation).configureEnvelope())
         assertNull(translated.getValue("payload").jsonObject["tools"])
         val state = MutableStateFlow(VoiceSessionState(VoiceConnectionState.ACTIVE))
@@ -181,6 +182,16 @@ class RealtimeTrackingTest {
         channel.receive(socket, read(frame))
         assertNull(state.value.trackingReview)
         channel.close()
+    }
+
+    @Test
+    fun `direct voice keeps a selected empty list when a managed proposal is the only tool`() {
+        val selected = VoiceSessionConfiguration("openai", VoiceSessionMode.Call, toolNames = listOf("propose_routine"))
+        val payload = read(selected.configureEnvelope()).getValue("payload").jsonObject
+        assertEquals("[]", payload["tools"].toString())
+        val mixed = selected.copy(toolNames = listOf("find_work", "propose_routine"))
+        val allowed = read(mixed.configureEnvelope()).getValue("payload").jsonObject
+        assertEquals("""[{"name":"find_work"}]""", allowed["tools"].toString())
     }
 
     @Test

@@ -76,11 +76,41 @@ class NativeVoiceSyntheticCapturePacingTest {
     }
 
     @Test
+    fun stalledCallbackStillLeavesRoomBeforeTheNextSend() {
+        val pacing = NativeVoiceSyntheticCapturePacing(0)
+        pacing.captureStarted(0)
+        pacing.captureCompleted(16 * MILLION)
+        assertEquals(37L, pacing.delayBeforeCaptureMs(16 * MILLION))
+        assertTrue(runCatching { pacing.captureStarted(40 * MILLION) }.exceptionOrNull() is IllegalStateException)
+        pacing.captureStarted(53 * MILLION)
+        pacing.captureCompleted(53 * MILLION)
+        assertEquals(37L, pacing.delayBeforeCaptureMs(53 * MILLION))
+    }
+
+    @Test
+    fun coarseClockRecoveryEndsWhenTheNextFrameIsBackOnTime() {
+        val pacing = NativeVoiceSyntheticCapturePacing(0)
+        assertTrue(!pacing.needsClockCorrection())
+        pacing.captureStarted(0)
+        pacing.captureCompleted(0)
+        assertTrue(!pacing.needsClockCorrection())
+        pacing.captureStarted(51 * MILLION)
+        pacing.captureCompleted(51 * MILLION)
+        assertTrue(pacing.needsClockCorrection())
+        assertEquals(37L, pacing.delayBeforeCaptureMs(51 * MILLION))
+        pacing.captureStarted(89 * MILLION)
+        pacing.captureCompleted(89 * MILLION)
+        assertTrue(!pacing.needsClockCorrection())
+    }
+
+    @Test
     fun overdueDispatcherFailsBeforeReleasingAStaleFrame() {
         val pacing = NativeVoiceSyntheticCapturePacing(0)
         pacing.captureStarted(0)
         pacing.captureCompleted(0)
-        assertTrue(runCatching { pacing.captureStarted(241 * MILLION) }.exceptionOrNull() is IllegalStateException)
+        val failure = runCatching { pacing.captureStarted(241 * MILLION) }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().contains("maxCaptureLagUs=201000"))
     }
 
     private companion object {

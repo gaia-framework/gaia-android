@@ -4,6 +4,7 @@ import com.gaiaframework.gaia.core.domain.features.RealtimeRepository
 import com.gaiaframework.gaia.core.domain.voice.VoiceNavigation
 import com.gaiaframework.gaia.core.domain.voice.VoiceRepository
 import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
+import com.gaiaframework.gaia.core.model.ChatDraft
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.RealtimeProvider
 import com.gaiaframework.gaia.core.model.RealtimeVoice
@@ -40,6 +41,22 @@ class ChatVoiceDefaultsTest {
         navigation.minimizedControlsAvailable = true
         coordinator.beforeNavigation(ChatsAction.BackToList, state)
         verify(exactly = 1) { sessions.stop() }
+    }
+
+    @Test fun freshInlineCallsOmitRetainedWorkWithoutExpandingAnExplicitSelection() {
+        val sessions = mockk<VoiceSessions>(relaxed = true)
+        val tools = listOf("propose_routine", "find_work")
+        val state =
+            ChatsUiState(
+                selectedConversationId = "conversation",
+                selectedToolFunctions = tools,
+                voiceModels = listOf(model("chosen", "voice").copy(runtime = "live", protocolVersion = 1, websocketRoute = "/live")),
+                realtimeModel = "chosen",
+            )
+        sessions.startInlineVoice(state.copy(fresh = true))
+        verify { sessions.start(match { it.toolNames == emptyList<String>() }) }
+        sessions.startInlineVoice(state.copy(fresh = false))
+        verify { sessions.start(match { it.toolNames == tools && it.runtime == "live" }) }
     }
 
     @Test fun inlineSubagentCapabilityDefaultsOffAndUsesTheReviewedStartConfiguration() {
@@ -113,6 +130,16 @@ class ChatVoiceDefaultsTest {
             )
         assertTrue(sessions.startInlineVoice(state))
         verify { sessions.start(match { it.model == "chosen" && it.voice == "chosen-voice" }) }
+    }
+
+    @Test fun managedAzureKeepsTheExactProviderWhenTwoCatalogEntriesShareAModelName() {
+        val sessions = mockk<VoiceSessions>(relaxed = true)
+        val openai = model("gpt-live-1.1", "marin").copy(runtime = "live", protocolVersion = 1, websocketRoute = "/live")
+        val azure = openai.copy(id = "azure:gpt-live-1.1", provider = "azure")
+        val previous = ChatsUiState(selectedConversationId = "conversation", voiceModels = listOf(openai, azure))
+        val state = ChatActionReducer.reduce(previous, ChatsAction.SelectVoiceModel(azure.id), ChatDraft(null, "")).state
+        assertTrue(sessions.startInlineVoice(state))
+        verify { sessions.start(match { it.provider == "azure" && it.catalogModelId == azure.id && it.runtime == "live" }) }
     }
 
     @Test fun unavailableDefaultMetadataKeepsTheAvailableCallModels() =

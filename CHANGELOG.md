@@ -5,6 +5,12 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Search voice providers, models and voices in the same picker used in chat. Live captions now distinguish each speaker.
+- Navigate Activity with labeled rows and review routine versions, draft inputs and limits on revised plans before applying changes.
+- Keep configured Live voice models available even when legacy Realtime provider defaults are missing.
+- Review planning preferences, suggested revisions and outcome evidence in Activity. Link an objective to an Insights goal, inspect recent assignments, preview defaults before restoring a version and review routine inputs before staging a draft.
+- Label how an update relates to an Insights goal and review changed evidence before using it again.
+
 ## v1.12.0 - 2026-12-16
 
 - Review your top three updates in **Activity**, choose assignment alerts under **Insight settings**, and plan follow-up work from an outcome or a saved routine. Track ongoing objectives, edit dependencies and opt into lessons for the selected destination.

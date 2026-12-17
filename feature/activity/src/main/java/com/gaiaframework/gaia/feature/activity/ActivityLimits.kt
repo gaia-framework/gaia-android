@@ -29,16 +29,23 @@ import com.gaiaframework.gaia.core.model.activity.DelegationCapabilities
 @Composable
 internal fun ActivityLimits(
     policy: DelegationCapabilities,
-    enabled: Boolean,
+    state: ActivityState,
     model: ActivityViewModel,
 ) {
+    val enabled = state.canAct
     val revision = policy.policyRevision ?: return
     val maximum = policy.dailyChangeLimit?.takeIf { policy.mode == "execute" }
     if (maximum == null && policy.contextAvailable != true && policy.metrics == null) return
     var open by remember(revision) { mutableStateOf(false) }
     TextButton({ open = true }, enabled = enabled) { Text("Activity controls") }
     if (!open) return
-    LimitsDialog(policy, maximum, enabled, { open = false }) { value, allow ->
+
+    fun plan() {
+        open = false
+        model.planner.open(PlanningPanel.Options)
+    }
+    val planning = if (state.briefing?.planning == null) null else ::plan
+    LimitsDialog(policy, enabled, planning, { open = false }) { value, allow ->
         open = false
         model.controls(ActivityControlChange.Limits(revision, value, allow))
     }
@@ -47,15 +54,16 @@ internal fun ActivityLimits(
 @Composable
 private fun LimitsDialog(
     policy: DelegationCapabilities,
-    maximum: Int?,
     enabled: Boolean,
+    planning: (() -> Unit)?,
     dismiss: () -> Unit,
     save: (Int?, Boolean?) -> Unit,
 ) {
+    val maximum = policy.dailyChangeLimit.takeIf { policy.mode == "execute" }
     var limit by remember { mutableStateOf(policy.ownerDailyLimit?.toString().orEmpty()) }
     var allow by remember { mutableStateOf(policy.contextAllowed) }
     val invalid = invalidLimit(maximum, limit)
-    val changed = limit.toIntOrNull() != policy.ownerDailyLimit || allow != policy.contextAllowed
+    val changed = policy.limitsChanged(limit, allow)
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text("Activity controls") },
@@ -77,6 +85,9 @@ private fun LimitsDialog(
                     Supporting("Allow one-time links and continue on another signed-in device.")
                 }
                 Supporting("Saving changes cancels pending reminder and release permissions.")
+                if (planning != null) {
+                    PlanningShortcut(planning, enabled, changed)
+                }
                 policy.metrics?.let { ActivityMetrics(it) }
             }
         },
@@ -86,6 +97,20 @@ private fun LimitsDialog(
         dismissButton = { TextButton(dismiss) { Text("Cancel") } },
     )
 }
+
+@Composable
+private fun PlanningShortcut(
+    open: () -> Unit,
+    enabled: Boolean,
+    changed: Boolean,
+) {
+    TextButton(onClick = open, enabled = enabled && !changed) { Text("Planning preferences") }
+}
+
+private fun DelegationCapabilities.limitsChanged(
+    limit: String,
+    allow: Boolean?,
+) = limit.toIntOrNull() != ownerDailyLimit || allow != contextAllowed
 
 private fun invalidLimit(
     maximum: Int?,

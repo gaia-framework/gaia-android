@@ -56,6 +56,24 @@ class VoiceSetupPresentationTest {
     @Test fun darkLargeTextSetupKeepsLaunchAndChoicesReachable() = setupChoices(true, 2f)
 
     @Test
+    fun providerSearchSelectsTheDeploymentEvenWhenModelNamesMatch() {
+        val azure = VoiceModel("azure:live", "GPT Live", "azure", "live")
+        state.value = state.value.copy(models = state.value.models + azure)
+        compose.setContent {
+            GaiaTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    VoiceSetup(state.value, actions::add, starts::add)
+                }
+            }
+        }
+        compose.onNodeWithText("OpenAI").performScrollTo().performClick()
+        compose.onNodeWithText("Search Provider").performTextReplacement("azur")
+        compose.onNodeWithTag("choice-azure").performClick()
+        assertEquals(listOf(VoiceAction.SelectProvider("azure")), actions)
+        assertTrue(starts.isEmpty())
+    }
+
+    @Test
     fun completedTranscriptCopiesAndRequiresConfirmationToClear() {
         val text = mutableStateOf<TranslationText?>(TranslationText("First line", "Translated line"))
         compose.setContent { GaiaTheme { text.value?.let { TranslationTranscript(it) { text.value = null } } } }
@@ -108,7 +126,8 @@ class VoiceSetupPresentationTest {
         compose.onNodeWithText("Translate").performScrollTo().performClick()
         compose.onNodeWithText("Call settings").assertDoesNotExist()
         compose.onNodeWithText("Spanish").performScrollTo().performClick()
-        compose.onNodeWithText("French").performClick()
+        compose.onNodeWithText("Search Translation target language").performTextReplacement("french")
+        compose.onNodeWithTag("choice-fr").performClick()
         assertEquals(VoiceAction.TargetLanguageChanged("fr"), actions.last())
         compose.onNodeWithText("Play translated audio").performScrollTo().performClick()
         assertEquals(VoiceAction.PlayTranslationChanged(false), actions.last())

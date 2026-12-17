@@ -31,6 +31,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -138,6 +139,33 @@ class VoiceActivityUiTest {
         compose.onNodeWithText("End call").assertIsDisplayed().performClick()
 
         assertEquals(listOf(VoiceControlAction.End), controls)
+    }
+
+    @Test
+    fun streamingTextKeepsTheEndOfTheCurrentCaptionInView() {
+        var reply by mutableStateOf("Checking…")
+        val previous = (1..8).map { VoiceCaption("caption-$it", "message-$it", "user", "Caption $it", 1, 0, 1) }
+        compose.setContent {
+            val call =
+                VoiceSessionState(
+                    connection = VoiceConnectionState.ACTIVE,
+                    live = true,
+                    sessionId = "call",
+                    captions = previous + VoiceCaption("answer", "reply", "assistant", reply, 1, 0, 1),
+                )
+            MaterialTheme {
+                Column(Modifier.width(320.dp).height(620.dp)) {
+                    LiveVoicePanel(call, VoiceReviewState(), {}, {}, Modifier.fillMaxSize(), scrollContent = true)
+                }
+            }
+        }
+        compose.onNodeWithText("Checking…").assertIsDisplayed()
+        val result = "The release needs your confirmation. Review step one of three to continue."
+        compose.runOnIdle { reply = result }
+        val caption = compose.onNodeWithText(result).assertIsDisplayed()
+        val viewport = compose.onNode(hasScrollToIndexAction()).getUnclippedBoundsInRoot()
+        assertTrue(caption.getUnclippedBoundsInRoot().bottom <= viewport.bottom)
+        compose.onNodeWithText("End call").assertIsDisplayed()
     }
 
     @Test
