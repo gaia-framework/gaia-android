@@ -96,6 +96,21 @@ class ActivityPlanningTest {
     }
 
     @Test
+    fun invalidPasteNeverStagesThePreviousRoutineTarget() {
+        withPlanningFixture(routineVersion = 2) { fixture ->
+            click("Routines & learning")
+            click("Use routine")
+            type("Repository", "example/" + "x".repeat(160))
+            scroll("Use 160 characters or fewer.")
+            scroll("Stage draft")
+            compose.onNodeWithText("Stage draft").assertIsNotEnabled()
+            type("Repository", "example/local")
+            compose.onNodeWithText("Use 160 characters or fewer.").assertDoesNotExist()
+            assertEquals(0, fixture.writes)
+        }
+    }
+
+    @Test
     fun reviewsRoutineHistoryAndNeverAppliesStaleInputs() {
         withPlanningFixture(routineVersion = 2) { fixture ->
             click("Routines & learning")

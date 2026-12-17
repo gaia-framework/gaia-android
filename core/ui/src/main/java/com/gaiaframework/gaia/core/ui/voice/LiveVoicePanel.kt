@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.core.ui.voice
 
 import android.media.AudioManager
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -300,6 +301,11 @@ private fun VoiceCaptions(
 
         if (!position.canScrollForward || lastVisible >= rows.lastIndex - 1) {
             position.scrollToItem(rows.lastIndex)
+            // A single reply can grow taller than the viewport, especially at large text sizes.
+            val layout = position.layoutInfo
+            val last = layout.visibleItemsInfo.lastOrNull() ?: return@LaunchedEffect
+            val overflow = last.offset + last.size - layout.viewportEndOffset
+            if (overflow > 0) position.scrollBy(overflow.toFloat())
         }
     }
 

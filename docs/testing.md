@@ -124,6 +124,8 @@ On servers supporting **Activity → Planning preferences**, save a change in on
 
 In **Routines & learning**, save a completed assignment, edit its name and defaults, disable and re-enable it, then restore an earlier version. Override a value for a single use. Confirm the saved version stays unchanged and missing parameters fall back to manual review. No permission should carry over to the proposal. With an older server, check that the original **Use routine** flow remains available.
 
+Run `ActivityPlanningTest#invalidPasteNeverStagesThePreviousRoutineTarget` to verify that an oversized replacement stays visible and disables staging. In a routine with a date input, check a valid leap day with seconds and an explicit offset such as `2028-02-29T13:00:00-05:00`. The editor should reject an invalid calendar date, missing seconds or a missing offset, and leave blank inputs available for manual review.
+
 Run `ActivityPlanningTest#planningLimitsAndOutcomesAreIndependentOfPermissions` on a narrow phone with enlarged text. Check the planning limit, separate confirmation and verification counts, and discarding edits without a write. In `ActivityReviewTest`, the prominent review button should open a decision page with the same scope, revision and separate final authorization.
 
 Run `InsightSituationTest#reviewChangedEvidenceBindsTheNewRevision` on the selected emulators. The test changes the relationship label and verifies the evidence revision in the request. Run `inspectConfirmExcludeAndRestoreLink` for the legacy server path. The live `isolatedOwnerPlansAndReviewsThenReusesAnOutcome` case also verifies planning settings and routine revision restoration when available.

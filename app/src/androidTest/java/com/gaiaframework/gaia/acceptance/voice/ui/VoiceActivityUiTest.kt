@@ -160,7 +160,7 @@ class VoiceActivityUiTest {
             }
         }
         compose.onNodeWithText("Checking…").assertIsDisplayed()
-        val result = "The release needs your confirmation. Review step one of three to continue."
+        val result = "The release needs your confirmation. ".repeat(35) + "Review step one of three to continue."
         compose.runOnIdle { reply = result }
         val caption = compose.onNodeWithText(result).assertIsDisplayed()
         val viewport = compose.onNode(hasScrollToIndexAction()).getUnclippedBoundsInRoot()

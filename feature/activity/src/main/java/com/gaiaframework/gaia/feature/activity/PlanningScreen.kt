@@ -203,16 +203,19 @@ internal fun StageButton(
 ) {
     val briefing = state.briefing ?: return
     if (!state.canDelegate) return
+    val draft = state.editor.routine
+    val enabled = state.canAct && draft?.errors.isNullOrEmpty()
     var confirm by remember(briefing.revision, source) { mutableStateOf(false) }
 
     fun stage() = planner.change(briefing, BriefingAction.Plan(source))
+
     fun requestStage() {
         if (briefing.plan == null) stage() else confirm = true
     }
     if (primary) {
-        Button(::requestStage, enabled = state.canAct, modifier = Modifier.fillMaxWidth()) { Text(label) }
+        Button(::requestStage, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(label) }
     } else {
-        OutlinedButton(::requestStage, enabled = state.canAct) { Text(label) }
+        OutlinedButton(::requestStage, enabled = enabled) { Text(label) }
     }
     if (confirm) {
         ConfirmPlanningAction(

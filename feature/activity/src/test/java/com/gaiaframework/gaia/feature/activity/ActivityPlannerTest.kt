@@ -37,6 +37,32 @@ class ActivityPlannerTest {
     }
 
     @Test
+    fun routineFieldsKeepLargeKeysAndRejectInvalidOverridesBeforeStaging() {
+        val fields =
+            listOf(
+                RoutineParameter("p100", "When", "date"),
+                RoutineParameter("p999", "Repository", "repository", "example/project"),
+            )
+        val source = AssignmentRoutine("a", "Checks", listOf("Check"), 0, version = 3, parameters = fields)
+        val form = RoutineDraft(source)
+        assertEquals(emptyMap<String, String>(), form.errors)
+        assertEquals(setOf("p100", "p999"), form.values.keys)
+        val bad = form.copy(values = mapOf("p100" to "2027-02-29T10:30:00Z", "p999" to "x".repeat(161)))
+        assertEquals(setOf("p100", "p999"), bad.errors.keys)
+        val fixed = bad.copy(values = mapOf("p100" to "2028-02-29T10:30:00.999-05:00", "p999" to "demo/repo"))
+        assertEquals(emptyMap<String, String>(), fixed.errors)
+        assertEquals(fixed.values, fixed.editAction().defaults)
+        assertNotNull(routineInputError("date", "2027-02-10T10:30Z"))
+        assertNotNull(routineInputError("date", "2027-02-10T10:30:00"))
+        assertNotNull(routineInputError("date", "2027-03-01T24:00:00Z"))
+        assertNull(routineInputError("date", "2027-03-01T10:30:00Z"))
+        assertNull(routineInputError("date", ""))
+        assertNotNull(routineInputError("repository", "wrong"))
+        assertNotNull(routineInputError("message", "two\nlines"))
+        assertNull(routineInputError("message", "x".repeat(160)))
+    }
+
+    @Test
     fun preferencesRequireConfirmationToDiscardOnlyWhenChanged() {
         val initial = PlanningOptions(true, true, false, 2, 3)
 
