@@ -67,6 +67,7 @@ class InsightContinuityTest {
             compose.onNodeWithText("Find a next step").performScrollTo().performClick()
             ready { it.planningReview != null }
             compose.onNodeWithText("Review Android notes").performScrollTo().assertIsDisplayed()
+            compose.onNode(hasText("As of ", substring = true) and hasText("(UTC)", substring = true)).assertExists()
             capture("next", dialog = true)
             assertEquals(15, fixture.planningRequests.single().getInt("availableMinutes"))
             compose.onNodeWithText("Close").performScrollTo().performClick()
@@ -75,6 +76,7 @@ class InsightContinuityTest {
             compose.onNodeWithText("Compare forecasts").performScrollTo().performClick()
             ready { it.planningReview != null }
             compose.onNodeWithText("Current · At risk\nWith this change · Behind").performScrollTo().assertIsDisplayed()
+            compose.onNode(hasText("As of ", substring = true) and hasText("(UTC)", substring = true)).assertExists()
             capture("comparison", dialog = true)
             compose.onNodeWithText("Forecast · At risk").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Forecast · Behind").performScrollTo().assertIsDisplayed()

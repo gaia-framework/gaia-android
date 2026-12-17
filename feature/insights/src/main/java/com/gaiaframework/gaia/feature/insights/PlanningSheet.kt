@@ -40,6 +40,7 @@ import com.gaiaframework.gaia.core.model.insights.InsightGoal
 import com.gaiaframework.gaia.core.model.insights.PlanningReview
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -75,6 +76,7 @@ internal fun PlanningSheet(
                 ) {
                     TextButton(back) { Text("Try another change") }
                     Comparison(state, result)
+                    Limitations(result, form.zone)
                     Button(close) { Text("Done") }
                 }
             }
@@ -92,6 +94,7 @@ internal fun PlanningSheet(
                 ) {
                     if (result is PlanningReview.Next) {
                         NextResult(result, dispatch)
+                        Limitations(result, form.zone)
                         OutlinedButton({ dispatch(InsightsAction.Plan(form)) }) { Text("Try another time") }
                     } else {
                         PlanningInputs(state, form, dispatch)
@@ -170,16 +173,6 @@ private fun WindowInputs(
         WindowChoice.Preset -> Unit
     }
 }
-
-private fun InsightGoal.availableChanges(other: List<InsightGoal>) =
-    ScenarioChoice.entries.filter { choice ->
-        when (choice) {
-            ScenarioChoice.Prioritize -> other.isNotEmpty()
-            ScenarioChoice.Effort -> steps.any { !it.done }
-            ScenarioChoice.Dependency -> steps.any { it.automatic && !it.done } && steps.any { !it.automatic && !it.done }
-            else -> true
-        }
-    }
 
 @Composable
 private fun DependencyRequirement(form: PlanningForm) {
@@ -294,7 +287,6 @@ private fun NextResult(
             }) { Text("View insight") }
         }
     }
-    Limitations(result)
 }
 
 @Composable
@@ -327,14 +319,17 @@ private fun Comparison(
         Text(goal.title)
         Text(goal.before.titleCase() + " → " + goal.after.titleCase())
     }
-    Limitations(result)
 }
 
 @Composable
-private fun Limitations(review: PlanningReview) {
+private fun Limitations(
+    review: PlanningReview,
+    zone: ZoneId,
+) {
     if (review.limitations.isNotEmpty()) SectionTitle("Limitations")
     review.limitations.forEach { Text(it) }
-    Text("As of " + review.asOf.readableTime(), style = MaterialTheme.typography.bodySmall)
+    val time = review.asOf.instant()?.let { "${it.inZone(zone)} ($zone)" } ?: "Unknown time"
+    Text("As of $time", style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

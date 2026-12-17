@@ -17,6 +17,18 @@ import java.time.temporal.ChronoUnit
 internal val InsightGoal.availableForPlanning: Boolean
     get() = state == "active" && steps.any { !it.done }
 
+private fun List<InsightGoal>.allowsSelection(id: String?) = id == null || any { it.id == id }
+
+internal fun InsightGoal.availableChanges(other: List<InsightGoal>) =
+    ScenarioChoice.entries.filter { choice ->
+        when (choice) {
+            ScenarioChoice.Prioritize -> other.isNotEmpty()
+            ScenarioChoice.Effort -> steps.any { !it.done }
+            ScenarioChoice.Dependency -> steps.any { it.automatic && !it.done } && steps.any { !it.automatic && !it.done }
+            else -> true
+        }
+    }
+
 enum class ScenarioChoice(
     val label: String,
 ) {
@@ -56,16 +68,25 @@ data class PlanningForm(
 
     fun validFor(state: InsightsUiState): Boolean {
         val snapshot = state.continuity ?: return false
-        val supported =
-            listOfNotNull(goalId, focusGoalId, before).all { id ->
-                snapshot.goals.any { it.id == id && it.availableForPlanning }
-            }
         return state.scope == scope &&
             snapshot.revision == revision &&
             state.zoneName == zoneName &&
             snapshot.contextualPlanning &&
-            supported &&
+            supportsSelection(snapshot.goals.filter { it.availableForPlanning }) &&
             state.collecting
+    }
+
+    // Automatic progress can change without changing the owner's settings revision.
+    private fun supportsSelection(goals: List<InsightGoal>): Boolean {
+        if (goalId == null) return goals.allowsSelection(focusGoalId)
+        val goal = goals.find { it.id == goalId } ?: return false
+        val other = goals.filter { it.id != goalId }
+        if (scenario !in goal.availableChanges(other)) return false
+        return when (scenario) {
+            ScenarioChoice.Effort -> step == null || goal.steps.getOrNull(step - 1)?.done == false
+            ScenarioChoice.Prioritize -> other.allowsSelection(before)
+            else -> true
+        }
     }
 
     fun horizon(now: Instant): Instant = now.plus(if (goalId == null) 1 else 42, ChronoUnit.DAYS)

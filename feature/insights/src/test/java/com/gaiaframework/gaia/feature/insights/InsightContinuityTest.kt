@@ -149,6 +149,42 @@ class InsightContinuityTest {
             coVerify(exactly = 1) { repo.evaluate(any(), any(), any()) }
         }
 
+    @Test fun refreshedMilestoneProofInvalidatesPendingComparisonsEvenAtTheSameRevision() =
+        runTest(main.dispatcher) {
+            val vm = model()
+            val tracker = GoalStep("pr river/app#42")
+            val manual = GoalStep("Review release notes")
+            val goal = InsightGoal("g", "Ship", "active", listOf(tracker, manual), emptyList())
+            val initial = original.copy(contextualPlanning = true, goals = listOf(goal))
+            coEvery { repo.continuity(workspace) } returns initial
+            vm.resume(InsightDestination(scope = workspace))
+            advanceUntilIdle()
+            vm.onAction(open)
+            advanceUntilIdle()
+            val dependency =
+                vm.state.value
+                    .beginPlan(goal.id)
+                    .copy(scenario = ScenarioChoice.Dependency)
+            val effort = dependency.copy(scenario = ScenarioChoice.Effort, step = 1)
+            vm.onAction(InsightsAction.Plan(dependency))
+            assertEquals(dependency, vm.state.value.planningForm)
+            val automaticOnly = goal.copy(steps = listOf(tracker, manual.copy(done = true)))
+            assertFalse(dependency.validFor(vm.state.value.copy(continuity = initial.copy(goals = listOf(automaticOnly)))))
+            val completed = goal.copy(steps = listOf(tracker.copy(done = true), manual))
+            coEvery { repo.continuity(workspace) } returns initial.copy(goals = listOf(completed))
+            vm.refreshVisible()
+            advanceUntilIdle()
+            assertNull(vm.state.value.planningForm)
+            for (outdated in listOf(dependency, effort)) {
+                vm.onAction(InsightsAction.Plan(outdated))
+                vm.onAction(InsightsAction.Evaluate(outdated))
+                advanceUntilIdle()
+                assertNull(vm.state.value.planningForm)
+            }
+            coVerify(exactly = 0) { repo.evaluate(any(), any(), any()) }
+            assertTrue(effort.copy(step = 2).validFor(vm.state.value))
+        }
+
     private fun model(): InsightsViewModel {
         val events =
             mockk<UserEventRepository> {

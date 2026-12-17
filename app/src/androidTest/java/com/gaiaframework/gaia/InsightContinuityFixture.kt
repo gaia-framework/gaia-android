@@ -95,7 +95,7 @@ internal class InsightContinuityFixture : Dispatcher() {
             if (request.method != "POST") return MockResponse().setResponseCode(405)
             val body = JSONObject(request.body.readUtf8())
             planningRequests.add(body)
-            val reply = JSONObject().put("revision", 2).put("asOf", "2027-01-01T17:00:00Z").put("limitations", JSONArray())
+            val reply = JSONObject().put("revision", 2).put("asOf", "2026-12-16T11:00:00Z").put("limitations", JSONArray())
             if (path == "planning/next") {
                 reply.put("availableMinutes", 12).put("status", "recommended").put(
                     "recommendation",
@@ -106,10 +106,17 @@ internal class InsightContinuityFixture : Dispatcher() {
                 )
             } else {
                 val outlook = state.getJSONArray("situations").getJSONObject(0).getJSONObject("outlook")
+                val proposed =
+                    JSONObject(outlook.toString())
+                        .put("status", "behind")
+                        .put("summary", "The remaining steps no longer fit before the target.")
+                        .put("next", "Move the target or review the remaining steps.")
+                        .put("milestones", JSONArray("""[{"label":"Test app","minutes":240}]"""))
+                proposed.remove("startBy")
                 reply
-                    .put("assumption", "Later start")
+                    .put("assumption", "Work starts after the last available opening.")
                     .put("current", outlook)
-                    .put("proposed", JSONObject(outlook.toString()).put("status", "behind"))
+                    .put("proposed", proposed)
                     .put("affected", JSONArray())
             }
             return response(reply)
