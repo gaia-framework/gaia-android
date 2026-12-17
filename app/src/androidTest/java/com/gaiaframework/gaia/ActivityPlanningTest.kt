@@ -285,7 +285,10 @@ class ActivityPlanningTest {
         val before = runBlocking { repository.assignment(requireNotNull(id)) }
         val model = activityModel(repository, api)
         compose.setContent {
-            GaiaTheme(darkTheme = args.getString("gaiaDark") == "true") {
+            GaiaTheme(
+                darkTheme = args.getString("gaiaDark") == "true",
+                dynamicColor = args.getString("gaiaActivityFixedColors") != "true",
+            ) {
                 Surface(Modifier.fillMaxSize()) { ActivityScreen(model, ActivityEntry(id), false, {}, {}) }
             }
         }
@@ -428,7 +431,10 @@ class ActivityPlanningTest {
     private fun render(api: Retrofit) {
         val model = activityModel(NetworkActivityRepository(api.create(ActivityApi::class.java)), api)
         compose.setContent {
-            GaiaTheme(darkTheme = args.getString("gaiaDark") == "true") {
+            GaiaTheme(
+                darkTheme = args.getString("gaiaDark") == "true",
+                dynamicColor = args.getString("gaiaActivityFixedColors") != "true",
+            ) {
                 Surface(Modifier.fillMaxSize()) { ActivityScreen(model, ActivityEntry(), false, {}, {}) }
             }
         }

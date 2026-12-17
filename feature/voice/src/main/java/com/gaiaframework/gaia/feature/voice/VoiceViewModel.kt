@@ -314,16 +314,7 @@ class VoiceViewModel
                 return
             }
 
-            val sessionProvider =
-                if (mode == VoiceSessionMode.Translation) {
-                    state.providers.firstOrNull { it.enabled && it.name == TRANSLATION_PROVIDER }?.name
-                } else {
-                    state.selectedProvider
-                }
-            if (sessionProvider == null) {
-                mutableState.update { it.copy(error = "OpenAI realtime translation is unavailable.") }
-                return
-            }
+            val sessionProvider = if (mode == VoiceSessionMode.Translation) TRANSLATION_PROVIDER else state.selectedProvider
             mutableState.update { it.copy(completedTranslation = null) }
             persistSelection(state)
             sessions.start(
@@ -395,12 +386,22 @@ private fun VoiceUiState.withModel(name: String): VoiceUiState {
     return copy(selectedModel = name, selectedVoice = selection?.defaultVoice ?: selectedVoice)
 }
 
-private fun VoiceUiState.startError(mode: VoiceSessionMode): String? =
+internal fun VoiceUiState.startError(mode: VoiceSessionMode): String? =
     when {
+        mode == VoiceSessionMode.Translation -> translationError()
         selectedProvider.isBlank() -> "No realtime provider is available."
-        mode != VoiceSessionMode.Translation && model == null -> "Choose an available voice model."
+        model == null -> "Choose an available voice model."
         mode == VoiceSessionMode.Inline && conversationId.isBlank() -> "Choose a conversation for an inline call."
-        mode == VoiceSessionMode.Translation && targetLanguage.isBlank() -> "Choose a target language."
+        else -> null
+    }
+
+internal val VoiceUiState.hasTranslationProvider: Boolean
+    get() = providers.any { it.enabled && it.name == TRANSLATION_PROVIDER }
+
+private fun VoiceUiState.translationError(): String? =
+    when {
+        !hasTranslationProvider -> "OpenAI realtime translation is unavailable."
+        targetLanguage.isBlank() -> "Choose a target language."
         else -> null
     }
 

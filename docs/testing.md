@@ -61,6 +61,8 @@ The chat must reopen the composer and keep the partial response without sending 
 
 ### Managed voice models
 
+Run `VoiceSetupPresentationTest` with normal and enlarged text. With only an Azure Live catalog, verify that a regular call is available while translation explains that OpenAI Realtime is unavailable. Without a model, no call should request microphone access. In **Advanced call options**, enter a conversation ID to enable the inline call. Clearing the ID should disable it again. Add `-e gaiaVoiceScreenshots true` to save synthetic setup captures in the debug cache.
+
 The native Live acceptance tests default to `openai:gpt-live-1.1`. To exercise Azure,
 pass `-e nativeVoiceModelId azure:gpt-live-1.1` alongside the existing disposable
 fixture arguments. The test requires that exact configured catalog entry and stops
@@ -371,7 +373,7 @@ Run `ActivityReviewTest` on an isolated emulator to exercise freeze and unfreeze
 review controls, concurrent revision changes and both themes. Synthetic cases
 check a personal appointment, private patch review, feedback, daily audits,
 daily limit reset and the handoff preference. Set
-`-e gaiaActivityScreenshots true` to save the synthetic views in the debug app cache.
+`-e gaiaActivityScreenshots true` to save the synthetic views in the debug app cache. For Activity planning fixtures, add `-e gaiaActivityFixedColors true` to inspect the GAIA fallback palette separately from Android dynamic colors.
 `ActivityAcceptanceTest` checks trusted notification routing without a server.
 
 The optional live case uses a disposable test account with delegation, explicit

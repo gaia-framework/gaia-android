@@ -62,29 +62,48 @@ fun VoiceSetup(
                 }
             }
         }
-        Button(
-            onClick = { start(if (translation) VoiceSessionMode.Translation else VoiceSessionMode.Call) },
-            enabled = !state.loading,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(if (translation) Icons.Outlined.Translate else Icons.Outlined.Call, null)
-            Spacer(Modifier.width(8.dp))
-            Text(
-                if (translation) {
-                    stringResource(
-                        R.string.gaia_voice_live_translation,
-                    )
-                } else {
-                    stringResource(R.string.gaia_voice_start_voice_call)
-                },
-            )
+        if (!translation || state.hasTranslationProvider) LaunchControls(state, translation, start)
+    }
+}
+
+@Composable
+private fun LaunchControls(
+    state: VoiceUiState,
+    translation: Boolean,
+    start: (VoiceSessionMode) -> Unit,
+) {
+    val mode = if (translation) VoiceSessionMode.Translation else VoiceSessionMode.Call
+    val problem = state.startError(mode)
+    val ready = !state.loading && problem == null
+    if (!state.loading && problem != null && problem != state.error) {
+        Text(problem, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Button(onClick = { start(mode) }, enabled = ready, modifier = Modifier.fillMaxWidth()) {
+        Icon(if (translation) Icons.Outlined.Translate else Icons.Outlined.Call, null)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(if (translation) R.string.gaia_voice_live_translation else R.string.gaia_voice_start_voice_call))
+    }
+    if (!translation) {
+        InlineCallButton(ready, state.conversationId.isNotBlank()) { start(VoiceSessionMode.Inline) }
+    }
+}
+
+@Composable
+private fun InlineCallButton(
+    ready: Boolean,
+    hasConversation: Boolean,
+    start: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedButton(onClick = start, enabled = ready && hasConversation, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.gaia_voice_call_in_a_conversation))
         }
-        if (!translation) {
-            OutlinedButton(
-                onClick = { start(VoiceSessionMode.Inline) },
-                enabled = !state.loading,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.gaia_voice_call_in_a_conversation)) }
+        if (ready && !hasConversation) {
+            Text(
+                stringResource(R.string.gaia_voice_inline_call_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -166,6 +185,12 @@ private fun TranslationSetup(
     state.completedTranslation?.let { text -> TranslationTranscript(text) { onAction(VoiceAction.ClearTranslation) } }
 
     Text(stringResource(R.string.gaia_voice_live_translation), style = MaterialTheme.typography.titleMedium)
+    if (!state.hasTranslationProvider) {
+        if (!state.loading) {
+            Text(stringResource(R.string.gaia_voice_translation_unavailable), style = MaterialTheme.typography.bodyMedium)
+        }
+        return
+    }
     Text(stringResource(R.string.gaia_voice_translate_a_conversation_with_openai), style = MaterialTheme.typography.bodyMedium)
     VoiceChoice("Translation target language", state.targetLanguage, translationLanguages) {
         onAction(VoiceAction.TargetLanguageChanged(it))

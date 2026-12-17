@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Explain unavailable voice modes before asking for microphone access. Keep regular calls available when translation is unavailable.
+
 - Keep invalid routine inputs visible for correction before saving or staging.
 - Search voice providers, models and voices in the same picker used in chat. Live captions now distinguish each speaker.
 - Navigate Activity with labeled rows and review routine versions, draft inputs and limits on revised plans before applying changes.

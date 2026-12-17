@@ -1,14 +1,21 @@
 package com.gaiaframework.gaia
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -17,6 +24,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -24,7 +32,10 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso.closeSoftKeyboard
+import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
+import com.gaiaframework.gaia.core.model.RealtimeProvider
+import com.gaiaframework.gaia.core.model.RealtimeVoice
 import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
 import com.gaiaframework.gaia.feature.voice.TranslationText
@@ -45,6 +56,7 @@ class VoiceSetupPresentationTest {
         mutableStateOf(
             VoiceUiState(
                 loading = false,
+                providers = listOf(RealtimeProvider("openai", true, null, emptyList(), null, emptyList())),
                 selectedProvider = "openai",
                 selectedModel = "live",
                 models = listOf(VoiceModel("live", "GPT Live", "openai", "live"), VoiceModel("realtime", "Realtime", "openai", "realtime")),
@@ -77,10 +89,7 @@ class VoiceSetupPresentationTest {
     fun completedTranscriptCopiesAndRequiresConfirmationToClear() {
         val text = mutableStateOf<TranslationText?>(TranslationText("First line", "Translated line"))
         compose.setContent { GaiaTheme { text.value?.let { TranslationTranscript(it) { text.value = null } } } }
-        val context =
-            androidx.test.platform.app.InstrumentationRegistry
-                .getInstrumentation()
-                .targetContext
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val clipboard = compose.runOnIdle { context.getSystemService(android.content.ClipboardManager::class.java) }
         compose.onNodeWithContentDescription("Copy Original").performClick()
         compose.waitUntil(5000) {
@@ -122,7 +131,7 @@ class VoiceSetupPresentationTest {
         compose.onNodeWithText("Realtime").performClick()
         assertEquals(VoiceAction.SelectModel("realtime"), actions.last())
         compose.onNodeWithText("Start voice call").performScrollTo().performClick()
-        compose.onNodeWithText("Call in a conversation").performScrollTo().performClick()
+        compose.onNodeWithText("Call in a conversation").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Translate").performScrollTo().performClick()
         compose.onNodeWithText("Call settings").assertDoesNotExist()
         compose.onNodeWithText("Spanish").performScrollTo().performClick()
@@ -141,7 +150,9 @@ class VoiceSetupPresentationTest {
         compose.onNodeWithText("Advanced call options").performScrollTo().performClick()
         compose.onNodeWithText("Conversation ID for inline call").performScrollTo().performTextInput("conversation")
         assertEquals(VoiceAction.ConversationChanged("conversation"), actions.last())
-        assertEquals(listOf(VoiceSessionMode.Call, VoiceSessionMode.Inline, VoiceSessionMode.Translation), starts)
+        compose.runOnIdle { state.value = state.value.copy(conversationId = "conversation") }
+        compose.onNodeWithText("Call in a conversation").performScrollTo().performClick()
+        assertEquals(listOf(VoiceSessionMode.Call, VoiceSessionMode.Translation, VoiceSessionMode.Inline), starts)
     }
 
     @Test fun expandedInstructionsEditTheCallDraftWithoutLaunchingAudio() {
@@ -163,6 +174,49 @@ class VoiceSetupPresentationTest {
         compose.runOnIdle {
             assertEquals("Answer concisely.\nRespect interruptions.", state.value.instructions)
             assertTrue(starts.isEmpty())
+        }
+    }
+
+    @Test
+    fun catalogOnlyCallsStayAvailableWithoutRequestingAudioForUnsupportedModes() {
+        val voice = RealtimeVoice("alloy", "Alloy", type = null, tone = null, description = null)
+        val model = VoiceModel("azure:live", "GPT Live", "azure", "live", voices = listOf(voice), configured = true)
+        state.value =
+            state.value.copy(
+                selectedProvider = model.provider,
+                selectedVoice = voice.id,
+                models = listOf(model),
+                providers = emptyList(),
+            )
+        compose.setContent {
+            GaiaTheme(dynamicColor = false) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
+                        VoiceSetup(state.value, actions::add, starts::add)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Start voice call").performScrollTo().assertIsEnabled()
+        capture("call")
+        compose.onNodeWithText("Call in a conversation").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Translate").performScrollTo().performClick()
+        compose.onNode(hasText("Live translation") and hasClickAction()).assertDoesNotExist()
+        compose.onNodeWithText("Translation target language").assertDoesNotExist()
+        compose.onNodeWithText("Live translation needs OpenAI Realtime.", substring = true).performScrollTo().assertExists()
+        capture("translation")
+        compose.runOnIdle { state.value = state.value.copy(models = emptyList()) }
+        compose.onNodeWithText("Call").performScrollTo().performClick()
+        compose.onNodeWithText("Start voice call").performScrollTo().assertIsNotEnabled()
+        assertTrue(starts.isEmpty())
+    }
+
+    private fun capture(label: String) {
+        if (InstrumentationRegistry.getArguments().getString("gaiaVoiceScreenshots") != "true") return
+        val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        cache.resolve("voice-setup-$label.png").outputStream().use {
+            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
     }
 

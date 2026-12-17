@@ -10,6 +10,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,8 +53,10 @@ internal fun RelationChooser(
         title = { Text("Relationship to goal") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
-                Text(link.title)
-                Text("Choose how this update relates to the goal. A link never completes a goal.")
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(link.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Choose how this update relates to the goal. A link never completes a goal.")
+                }
                 GoalRelation.entries.forEach { relation ->
                     Row(
                         Modifier
