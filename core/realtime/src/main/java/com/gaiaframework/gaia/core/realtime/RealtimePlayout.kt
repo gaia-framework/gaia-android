@@ -92,7 +92,8 @@ internal class RealtimePlayout(
             response = id
             awaitingResponse = false
             interrupted = false
-            target = null
+            // The device may still be playing the previous response when a tool-only turn starts.
+            // Keep its sample target until playback drains or an interruption clears it.
         }
         return true
     }

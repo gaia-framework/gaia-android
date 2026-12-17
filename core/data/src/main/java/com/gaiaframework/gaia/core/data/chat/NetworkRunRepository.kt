@@ -69,7 +69,7 @@ class NetworkRunRepository
                         content = request.content.map { it.toDto() },
                         model = request.model,
                         instructions = request.instructions,
-                        tools = request.tools.takeIf(List<String>::isNotEmpty)?.map(::ToolReferenceDto),
+                        tools = request.tools?.map(::ToolReferenceDto),
                         providerStreamingEnabled = request.providerStreamingEnabled,
                         computerId = request.computerId,
                         workspaceIds = request.workspaceIds,

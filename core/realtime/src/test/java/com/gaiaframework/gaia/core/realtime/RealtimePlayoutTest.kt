@@ -33,6 +33,46 @@ class RealtimePlayoutTest {
             assertEquals(2, receipts.size)
         }
 
+    @Test fun toolOnlyTurnWaitsForEarlierAudioToDrain() =
+        runTest {
+            val gate = RealtimePlayout(this, { position }, { clears++ }) { testScheduler.currentTime }
+            gate.startToolTurnDuringPlayback()
+            val toolWait = event("""{"continuationId":"tool","playbackCancellation":true}""")
+            gate.await(toolWait, receipts::add)
+            advanceTimeBy(100)
+            assertTrue(receipts.isEmpty())
+            position = LivePlaybackPosition(24_100, 0, 0)
+            advanceUntilIdle()
+            gate.await(toolWait, receipts::add)
+            assertTrue(receipts.single().contains("playback_completed"))
+            assertEquals(0, clears)
+        }
+
+    @Test fun interruptedOrDiscardedPlaybackCannotCompleteTheFollowingToolTurn() =
+        runTest {
+            val gate = RealtimePlayout(this, { position }, { clears++ }) { testScheduler.currentTime }
+            val toolWait = event("""{"continuationId":"tool","responseId":"two","playbackCancellation":true}""")
+            gate.startToolTurnDuringPlayback()
+            gate.await(toolWait, receipts::add)
+            gate.interrupt()
+            advanceUntilIdle()
+            assertTrue(receipts.single().contains("playback_cancelled"))
+            gate.reset()
+            gate.startToolTurnDuringPlayback()
+            gate.await(toolWait, receipts::add)
+            position = LivePlaybackPosition(100, 0, 24_000)
+            advanceUntilIdle()
+            assertEquals(2, receipts.size)
+            assertTrue(receipts.last().contains("playback_cancelled"))
+        }
+
+    private fun RealtimePlayout.startToolTurnDuringPlayback() {
+        assertTrue(admit(first))
+        assertTrue(audio { true })
+        admit(event("""{"type":"response.done","response":{"id":"one","status":"completed"}}"""))
+        assertTrue(admit(event("""{"type":"response.created","response":{"id":"two"}}""")))
+    }
+
     @Test fun onlyActualDeviceDrainCompletesOnce() =
         runTest {
             val gate = RealtimePlayout(this, { position }, { clears++ }) { testScheduler.currentTime }

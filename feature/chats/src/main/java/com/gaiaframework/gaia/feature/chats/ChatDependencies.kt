@@ -76,12 +76,14 @@ class ChatRunStarter
                         settings = configured.reasoningSettings(conversation),
                         providerStreamingEnabled = configured.composerDefaults.providerStreamingEnabled,
                         tools =
-                            ImageToolPolicy.tools(
-                                configured.imageCatalog,
-                                configured.selectedModel,
-                                configured.selectedToolFunctions.allowedChatTools(conversation.fresh),
-                                conversation.assistantId != null,
-                            ),
+                            ImageToolPolicy
+                                .tools(
+                                    configured.imageCatalog,
+                                    configured.selectedModel,
+                                    configured.selectedToolFunctions,
+                                    conversation.assistantId != null,
+                                ).takeIf { it.isNotEmpty() }
+                                ?.allowedChatTools(conversation.fresh),
                     ),
                 )
             val display =
