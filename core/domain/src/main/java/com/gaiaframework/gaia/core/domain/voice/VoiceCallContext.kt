@@ -8,11 +8,13 @@ import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceRecording
 import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
 import com.gaiaframework.gaia.core.model.VoiceSessionSnapshot
+import com.gaiaframework.gaia.core.model.allowedChatTools
 import kotlinx.coroutines.flow.first
 
 data class PreparedVoiceCall(
     val model: VoiceModel,
     val conversationId: String,
+    val toolNames: List<String>? = null,
 )
 
 data class SavedVoiceCall(
@@ -38,7 +40,8 @@ class VoiceCallContext(
 
         val conversation = configuration.conversationId?.let { conversations.conversation(it) } ?: createConversation(configuration)
 
-        return PreparedVoiceCall(model, conversation.id)
+        require(configuration.conversationId == null || conversation.id == configuration.conversationId)
+        return PreparedVoiceCall(model, conversation.id, configuration.toolNames?.allowedChatTools(conversation.fresh))
     }
 
     private suspend fun createConversation(configuration: VoiceSessionConfiguration) =

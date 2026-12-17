@@ -17,6 +17,7 @@ import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
 import com.gaiaframework.gaia.core.model.insights.InsightStatus
 import com.gaiaframework.gaia.core.model.insights.InsightVoiceOffer
+import com.gaiaframework.gaia.core.model.insights.PlanningQuery
 import com.gaiaframework.gaia.core.network.InsightApi
 import com.gaiaframework.gaia.core.network.dto.insights.ExecuteRequestDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightFeedbackDto
@@ -182,6 +183,12 @@ private class NetworkInsightReviews(
         }
         result
     }
+
+    override suspend fun evaluate(
+        scope: InsightScope,
+        revision: Long,
+        query: PlanningQuery,
+    ) = request(discovery = true) { api.evaluate(scope, revision, query) }
 
     override suspend fun continuity(scope: InsightScope) =
         request {

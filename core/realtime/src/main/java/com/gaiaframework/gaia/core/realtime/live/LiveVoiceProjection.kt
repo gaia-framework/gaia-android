@@ -27,7 +27,12 @@ internal class LiveVoiceProjection(
             "message.persisted" -> typedInput(event.payload, state)
             "voice.recording.updated" -> recording(event.payload, state)
             "voice.task.event" -> task(event.payload, state)
-            "voice.playback.clear" -> state.copy(playbackInterruptions = state.playbackInterruptions + 1, outputLevel = 0f)
+            "voice.playback.clear" ->
+                state.copy(
+                    playbackInterruptions = state.playbackInterruptions + 1,
+                    outputLevel = 0f,
+                    interruptedCaptionId = state.captions.lastOrNull { it.speaker == "assistant" }?.id,
+                )
             else -> state
         }
 
@@ -58,7 +63,7 @@ internal class LiveVoiceProjection(
                 } else {
                     state.recordingStatus
                 },
-            captions = merge(state.captions, saved.snapshot.captions),
+            captions = merge(state, saved.snapshot.captions),
             taskRunIds = (state.taskRunIds + saved.snapshot.tasks.mapNotNull { it.runId }).distinct(),
         )
 
@@ -117,17 +122,29 @@ internal class LiveVoiceProjection(
         val value =
             VoiceCaption(entry.id, entry.messageId, entry.speaker, entry.text, entry.revision, entry.index, entry.epoch, entry.partial)
 
-        return state.copy(captions = merge(state.captions, listOf(value)))
+        val prior = state.captions.firstOrNull { it.id == value.id }
+        if (prior != null && !value.canRevise(prior)) return state
+        if (prior == null && value.epoch < (state.captions.lastOrNull()?.epoch ?: 0)) return state
+        return state.copy(captions = merge(state, listOf(value)))
     }
 
+    private fun VoiceCaption.canRevise(old: VoiceCaption): Boolean =
+        id == old.id &&
+            messageId == old.messageId &&
+            speaker == old.speaker &&
+            index == old.index &&
+            epoch == old.epoch &&
+            revision > old.revision &&
+            (old.partial || !partial)
+
     private fun merge(
-        existing: List<VoiceCaption>,
+        state: VoiceSessionState,
         added: List<VoiceCaption>,
     ): List<VoiceCaption> =
-        (existing + added)
+        (state.captions + added.filterNot { it.partial && it.id == state.interruptedCaptionId })
             .groupBy { it.id }
             .values
-            .map { entries -> entries.maxBy { it.revision } }
+            .map { entries -> entries.reduce { prior, next -> if (next.canRevise(prior)) next else prior } }
             .sortedBy { it.index }
 }
 

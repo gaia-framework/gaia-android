@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.core.network
 
 import com.gaiaframework.gaia.core.network.dto.insights.ClearReceiptDto
+import com.gaiaframework.gaia.core.network.dto.insights.ComparisonDto
 import com.gaiaframework.gaia.core.network.dto.insights.ExecuteRequestDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightCatchUpDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightContinuityDto
@@ -20,8 +21,11 @@ import com.gaiaframework.gaia.core.network.dto.insights.InsightReviewReceiptDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightReviewRequestDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightSourceListDto
 import com.gaiaframework.gaia.core.network.dto.insights.InsightStatusDto
+import com.gaiaframework.gaia.core.network.dto.insights.NextRequestDto
+import com.gaiaframework.gaia.core.network.dto.insights.NextReviewDto
 import com.gaiaframework.gaia.core.network.dto.insights.PreviewRequestDto
 import com.gaiaframework.gaia.core.network.dto.insights.RefreshReceiptDto
+import com.gaiaframework.gaia.core.network.dto.insights.ScenarioRequestDto
 import com.gaiaframework.gaia.core.network.dto.insights.VoiceOfferDto
 import com.gaiaframework.gaia.core.network.dto.insights.VoiceRequestDto
 import kotlinx.serialization.json.JsonObject
@@ -37,6 +41,16 @@ import retrofit2.http.QueryMap
 private const val ROOT = "me/insights"
 
 interface InsightContinuityApi {
+    @POST("$ROOT/planning/next")
+    suspend fun next(
+        @Body request: NextRequestDto,
+    ): NextReviewDto
+
+    @POST("$ROOT/planning/scenario")
+    suspend fun scenario(
+        @Body request: ScenarioRequestDto,
+    ): ComparisonDto
+
     @POST("$ROOT/{id}/response")
     suspend fun respond(
         @Path("id") id: String,

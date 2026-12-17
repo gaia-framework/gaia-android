@@ -5,6 +5,7 @@ import com.gaiaframework.gaia.core.domain.features.ActivityIssue
 import com.gaiaframework.gaia.core.domain.features.ActivityRepository
 import com.gaiaframework.gaia.core.model.activity.ActivityBriefing
 import com.gaiaframework.gaia.core.model.activity.ActivitySection
+import com.gaiaframework.gaia.core.model.activity.AdviceSource
 import com.gaiaframework.gaia.core.model.activity.Assignment
 import com.gaiaframework.gaia.core.model.activity.AssignmentReference
 import com.gaiaframework.gaia.core.model.activity.AssignmentRoutine
@@ -158,11 +159,32 @@ internal class ActivityPlanner(
     private val mutable: MutableStateFlow<ActivityState>,
     private val request: (Boolean, suspend (ActivityState) -> ActivityState) -> Unit,
 ) {
+    fun askForAdvice(
+        viewed: ActivityState,
+        source: AdviceSource,
+        exampleId: String? = null,
+    ) {
+        val briefing = viewed.briefing ?: return
+        if (mutable.value != viewed || !viewed.canAsk(source)) return
+        val previous = viewed.advice?.takeIf { it.source == source }?.result
+        if (exampleId != null && previous?.examples?.any { it.assignmentId == exampleId } != true) return
+        request(false) { current ->
+            val review = AdviceReview(source, repository.advice(briefing, source))
+            val details = if (review.result?.id == previous?.id) exampleId else null
+            current.copy(advice = repository.loadEvidence(briefing, review, details))
+        }
+    }
+
+    fun addCheck(viewed: ActivityState) {
+        if (mutable.value != viewed || !viewed.canAct) return
+        viewed.withSuggestedCheck()?.let(::edit)
+    }
+
     fun open(panel: PlanningPanel) {
         val state = mutable.value
         if (!state.canAct || state.briefing == null) return
         val editor = if (panel == PlanningPanel.Plan) state.briefing.plan.editor() else PlanEditor()
-        mutable.value = state.copy(panel = panel, editor = editor, notice = null, issue = null)
+        mutable.value = state.copy(advice = null, panel = panel, editor = editor, notice = null, issue = null)
     }
 
     fun openRoutine(
@@ -172,7 +194,7 @@ internal class ActivityPlanner(
         val state = mutable.value
         if (!state.canAct || state.briefing?.routines?.contains(routine) != true || routine.version == null) return
         val panel = if (use) PlanningPanel.UseRoutine else PlanningPanel.EditRoutine
-        mutable.value = state.copy(panel = panel, editor = PlanEditor(routine = RoutineDraft(routine)), notice = null)
+        mutable.value = state.copy(advice = null, panel = panel, editor = PlanEditor(routine = RoutineDraft(routine)), notice = null)
     }
 
     fun close() {
@@ -184,14 +206,14 @@ internal class ActivityPlanner(
                 PlanningPanel.EditRoutine, PlanningPanel.UseRoutine -> PlanningPanel.Routines
                 else -> null
             }
-        mutable.value = state.copy(panel = panel, editor = PlanEditor(), notice = null)
+        mutable.value = state.copy(advice = null, panel = panel, editor = PlanEditor(), notice = null)
     }
 
     fun edit(value: PlanEditor) {
         val state = mutable.value
         if (state.panel == null) return
         if (state.canEditPlan && !state.planConflict && state.editor.planId == value.planId) {
-            mutable.value = state.copy(editor = value, notice = null)
+            mutable.value = state.copy(advice = null, editor = value, notice = null)
         }
     }
 
@@ -205,9 +227,7 @@ internal class ActivityPlanner(
         action: BriefingAction,
     ) {
         val state = mutable.value
-        if (!state.canAct || state.briefing != snapshot || state.planConflict) return
-        if (action == BriefingAction.Seen && snapshot.partial.isNotEmpty()) return
-        if (action is BriefingAction.Propose && snapshot.plan?.sourceChanged(state.assignment?.reference) == true) return
+        if (!state.permitsChange(action, snapshot)) return
         request(false) { current ->
             try {
                 val next = repository.updateBriefing(snapshot, action)
@@ -259,9 +279,7 @@ internal class ActivityPlanner(
                     notice = "Objective added.",
                 )
             is BriefingAction.RoutineChange -> updated.routineChanged(action)
-            is BriefingAction.Settings -> updated.copy(notice = "Preferences updated.")
-            BriefingAction.Seen -> updated.copy(notice = "Briefing reviewed. Unresolved decisions will stay visible.")
-            else -> updated.copy(editor = PlanEditor(), notice = "Changes saved.")
+            else -> updated.afterPreferenceChange(action)
         }
     }
 

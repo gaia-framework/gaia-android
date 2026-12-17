@@ -358,7 +358,12 @@ interface ConnectedDeviceApi {
     )
 }
 
-interface MemoryApi {
+interface ChatDefaultsApi {
+    @GET("memories/chat-default")
+    suspend fun chatDefault(): com.gaiaframework.gaia.core.network.dto.FreshChatDto
+}
+
+interface MemoryApi : ChatDefaultsApi {
     @GET("conversations/recall/preferences")
     suspend fun recallPreference(): com.gaiaframework.gaia.core.network.dto.ConversationRecallPreferenceDto
 
@@ -366,9 +371,6 @@ interface MemoryApi {
     suspend fun setRecallPreference(
         @Body body: com.gaiaframework.gaia.core.network.dto.SetConversationRecallDto,
     ): com.gaiaframework.gaia.core.network.dto.ConversationRecallPreferenceDto
-
-    @GET("memories/chat-default")
-    suspend fun chatDefault(): com.gaiaframework.gaia.core.network.dto.FreshChatDto
 
     @PUT("memories/chat-default")
     suspend fun setChatDefault(

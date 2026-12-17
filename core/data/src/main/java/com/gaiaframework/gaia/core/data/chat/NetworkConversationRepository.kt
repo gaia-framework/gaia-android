@@ -1,9 +1,11 @@
 package com.gaiaframework.gaia.core.data.chat
 
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
+import com.gaiaframework.gaia.core.model.ChatDefaults
 import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.NewConversation
+import com.gaiaframework.gaia.core.model.WorkUpdates
 import com.gaiaframework.gaia.core.network.AssistantApi
 import com.gaiaframework.gaia.core.network.GaiaApi
 import com.gaiaframework.gaia.core.network.dto.ConversationDto
@@ -13,6 +15,7 @@ import com.gaiaframework.gaia.core.network.dto.ReadConversationDto
 import com.gaiaframework.gaia.core.network.dto.RenameConversationDto
 import com.gaiaframework.gaia.core.network.dto.UpdateDelegationDto
 import com.gaiaframework.gaia.core.network.dto.UpdateInstructionsDto
+import com.gaiaframework.gaia.core.network.dto.WorkUpdatesDto
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
@@ -61,6 +64,7 @@ class NetworkConversationRepository
                         request.settings,
                         request.delegationEnabled?.let(::DelegationDto),
                         fresh = request.fresh,
+                        workUpdates = request.workUpdates?.wire,
                     ),
                 ).toModel()
 
@@ -89,6 +93,13 @@ class NetworkConversationRepository
                 .FreshChatDto(fresh),
         )
 
+        override suspend fun chatDefaults() = api.chatDefault().let { ChatDefaults(it.fresh, it.workUpdatesSupported == true) }
+
+        override suspend fun updateWorkUpdates(
+            id: String,
+            value: WorkUpdates,
+        ) = api.updateWorkUpdates(id, WorkUpdatesDto(value.wire))
+
         override suspend fun updateDelegation(
             id: String,
             enabled: Boolean,
@@ -114,6 +125,7 @@ class NetworkConversationRepository
                 instructions = instructions,
                 assistantId = assistantId,
                 fresh = fresh,
+                workUpdates = WorkUpdates.entries.firstOrNull { it.wire == workUpdates },
                 projectId = projectId,
                 delegationEnabled = delegation?.enabled == true,
                 reasoningEffort = (settings?.get("reasoningEffort") as? JsonPrimitive)?.contentOrNull,

@@ -99,6 +99,18 @@ private val repository = Regex("[A-Za-z0-9_-]{1,100}/[A-Za-z0-9_][A-Za-z0-9_.-]{
 private val refName = Regex("[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}")
 private val coordinate = Regex("""(?:@[a-z0-9._-]+/)?[a-z0-9._-]+@[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?""")
 
+private fun Char.invalidInCheck() = isISOControl() || this == '\uFEFF' || isWhitespace() && this != ' '
+
+private fun String.validCheckName() = isNotBlank() && this == trim() && "  " !in this
+
+internal fun String.isPinnedBuildCheck(): Boolean {
+    if (length > 240 || any { it.invalidInCheck() }) return false
+    val parts = split(' ', limit = 4)
+    if (parts.size != 4 || parts[0] != "build") return false
+    if (!repository.matches(parts[1]) || ".." in parts[1] || !commit.matches(parts[2])) return false
+    return parts[3].validCheckName()
+}
+
 private fun ReleaseField.valid(
     values: Map<ReleaseField, String>,
     steps: List<String>,

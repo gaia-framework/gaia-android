@@ -19,6 +19,7 @@ import com.gaiaframework.gaia.core.model.insights.InsightReminder
 import com.gaiaframework.gaia.core.model.insights.InsightResponse
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
+import com.gaiaframework.gaia.core.model.insights.PlanningReview
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -54,6 +55,9 @@ data class InsightsUiState(
     val reviewPage: InsightReviewPage? = null,
     val updates: InsightCatchUp? = null,
     val continuity: InsightContinuity? = null,
+    val planningForm: PlanningForm? = null,
+    val planningReview: PlanningReview? = null,
+    val planningError: String? = null,
     val briefingGroups: List<InsightGroup> = emptyList(),
     val report: InsightQuietReport? = null,
     val simulation: InsightQuietOptions? = null,
@@ -82,6 +86,14 @@ data class InsightsUiState(
 }
 
 sealed interface InsightsAction {
+    data class Plan(
+        val form: PlanningForm?,
+    ) : InsightsAction
+
+    data class Evaluate(
+        val form: PlanningForm,
+    ) : InsightsAction
+
     data object Reload : InsightsAction
 
     data object CheckNow : InsightsAction

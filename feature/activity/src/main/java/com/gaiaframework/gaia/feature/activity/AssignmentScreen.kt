@@ -133,7 +133,7 @@ private fun LazyListScope.checks(
 }
 
 @Composable
-private fun StepTitle(step: AssignmentStep) {
+internal fun StepTitle(step: AssignmentStep) {
     val action = step.kind.actionTitle()
     if (action != null) {
         Text(action, style = MaterialTheme.typography.titleSmall)

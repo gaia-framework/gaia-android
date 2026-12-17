@@ -58,10 +58,17 @@ class ActivityPlanningTest {
 
     private fun withPlanningFixture(
         routineVersion: Int = 0,
+        advice: Boolean = false,
+        savedPlan: Boolean = false,
         check: (PlanningFixture) -> Unit,
     ) {
         MockWebServer().use { server ->
-            val fixture = PlanningFixture().also { it.routineVersion = routineVersion }
+            val fixture =
+                PlanningFixture().also {
+                    it.routineVersion = routineVersion
+                    it.adviceEnabled = advice
+                    it.otherPlan = savedPlan
+                }
             server.dispatcher = fixture
             server.start(InetAddress.getByName("127.0.0.1"), 0)
             val api =
@@ -72,6 +79,66 @@ class ActivityPlanningTest {
                     .build()
             render(api)
             check(fixture)
+        }
+    }
+
+    @Test fun adviceOnlyEditsTheReviewedDraft() {
+        withPlanningFixture(advice = true) { fixture ->
+            click("Plan next steps")
+            type("Objective", "Review my release")
+            type("Steps", SYNC_STEP)
+            assertEquals(null, fixture.adviceTarget)
+            click("Check past outcomes")
+            click("Review evidence")
+            click("Prior release")
+            scroll("Compatibility verified.")
+            assertTrue(fixture.adviceTarget?.has("planId") == false)
+            assertEquals(SYNC_STEP, fixture.adviceTarget?.getJSONArray("steps")?.getString(0))
+            capture("advice")
+            click("Add check to draft")
+            scroll("$SYNC_STEP\n$BUILD_CHECK")
+            assertEquals(0, fixture.writes)
+        }
+    }
+
+    @Test fun hiddenExampleDoesNotLeakOrDiscardTheDraft() {
+        withPlanningFixture(advice = true) { fixture ->
+            click("Plan next steps")
+            type("Objective", "Review my release")
+            type("Steps", SYNC_STEP)
+            click("Check past outcomes")
+            fixture.otherScope = true
+            click("Review evidence")
+            click("Prior release")
+            scroll("That example is no longer available.")
+            compose.onNodeWithText("Compatibility verified.").assertDoesNotExist()
+            scroll(SYNC_STEP)
+            assertEquals(0, fixture.writes)
+        }
+    }
+
+    @Test fun savedDraftIdentifiesTheReviewedPlan() {
+        withPlanningFixture(advice = true, savedPlan = true) { fixture ->
+            click("Review staged plan")
+            scroll("Updated elsewhere")
+            click("Check past outcomes")
+            scroll("Check compatibility")
+            assertEquals("other", fixture.adviceTarget?.getString("planId"))
+            assertEquals("Check again", fixture.adviceTarget?.getJSONArray("steps")?.getString(0))
+            compose.onNodeWithText("Add check to draft").assertDoesNotExist()
+            assertEquals(0, fixture.writes)
+        }
+    }
+
+    @Test fun routineAdviceCanBeDismissedWithoutSavingTheRoutine() {
+        withPlanningFixture(routineVersion = 2, advice = true) { fixture ->
+            click("Routines & learning")
+            click("Edit routine")
+            click("Check past outcomes")
+            click("Dismiss")
+            compose.waitUntil(10_000) { fixture.dismissed }
+            assertEquals("r", fixture.adviceTarget?.getString("routineId"))
+            assertEquals(1, fixture.writes)
         }
     }
 

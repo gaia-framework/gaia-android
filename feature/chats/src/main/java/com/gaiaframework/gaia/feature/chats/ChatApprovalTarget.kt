@@ -40,7 +40,8 @@ private fun ChatsUiState.recoveredDelegation(conversationId: String?): Boolean? 
 
 internal val ChatsUiState.runWriteBlocked: Boolean
     get() =
-        delegationSaving ||
+        (savingFreshId != null && savingFreshId == selectedConversationId) ||
+            delegationSaving ||
             delegationRecoveryRequired ||
             assistantPolicyUnresolved ||
             isSending ||

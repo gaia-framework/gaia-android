@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.model.ChatDraft
 import com.gaiaframework.gaia.core.model.SavedImageReference
+import com.gaiaframework.gaia.core.model.WorkUpdates
 import com.gaiaframework.gaia.core.ui.companion.CompanionSubmission
 
 internal data class ChatReduction(
@@ -39,6 +40,8 @@ internal sealed interface ChatCommand {
 
         data object RefreshConversations : Remote
 
+        data object RefreshChatDefaults : Remote
+
         data object LoadImageCatalog : Remote
 
         data class ReviewVoiceSession(
@@ -57,10 +60,19 @@ internal sealed interface ChatCommand {
             val companion: CompanionSubmission?,
         ) : Remote
 
+        sealed interface Policy : Remote {
+            val id: String
+        }
+
+        data class SetWorkUpdates(
+            override val id: String,
+            val value: WorkUpdates,
+        ) : Policy
+
         data class SetFresh(
-            val id: String,
+            override val id: String,
             val fresh: Boolean,
-        ) : Remote
+        ) : Policy
 
         data class SetDelegation(
             val enabled: Boolean,
@@ -101,7 +113,9 @@ internal object ChatActionReducer {
         when (action) {
             is ChatsAction.Navigation -> reduceNavigation(state, action, restoredDraft)
             is ChatsAction.Composer -> reduceComposer(state, action)
+            ChatsAction.RefreshChatDefaults -> ChatReduction(state.copy(chatDefaults = null), ChatCommand.Remote.RefreshChatDefaults)
             is ChatsAction.FreshChanged -> reduceChatFresh(state, action.fresh)
+            is ChatsAction.WorkUpdatesChanged -> reduceChatWork(state, action.value)
             is ChatsAction.Run -> reduceRun(state, action)
             is ChatsAction.Conversation -> reduceConversation(state, action)
         }
@@ -123,6 +137,7 @@ internal object ChatActionReducer {
             assistantDelegationEnabled = null,
             assistantPolicyLoading = launch.assistantId != null,
             fresh = null,
+            workUpdates = null,
             delegationEnabled = null,
             delegationSaving = false,
             delegationRecoveryRequired = false,

@@ -17,6 +17,7 @@ import com.gaiaframework.gaia.core.network.dto.UpdateDelegationDto
 import com.gaiaframework.gaia.core.network.dto.UpdateInstructionsDto
 import com.gaiaframework.gaia.core.network.dto.VoiceClarificationAcknowledgmentDto
 import com.gaiaframework.gaia.core.network.dto.VoiceClarificationAnswerDto
+import com.gaiaframework.gaia.core.network.dto.WorkUpdatesDto
 import kotlinx.serialization.json.JsonElement
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -26,7 +27,22 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+interface ChatPolicyApi : ChatDefaultsApi {
+    @PUT("conversations/{id}")
+    suspend fun updateFresh(
+        @Path("id") id: String,
+        @Body request: com.gaiaframework.gaia.core.network.dto.FreshChatDto,
+    )
+
+    @PUT("conversations/{id}")
+    suspend fun updateWorkUpdates(
+        @Path("id") id: String,
+        @Body request: WorkUpdatesDto,
+    )
+}
+
 interface GaiaApi :
+    ChatPolicyApi,
     ChatUploadApi,
     ComputerApi,
     RunExecutionApi {
@@ -59,12 +75,6 @@ interface GaiaApi :
     suspend fun updateConversationInstructions(
         @Path("id") id: String,
         @Body request: UpdateInstructionsDto,
-    )
-
-    @PUT("conversations/{id}")
-    suspend fun updateFresh(
-        @Path("id") id: String,
-        @Body request: com.gaiaframework.gaia.core.network.dto.FreshChatDto,
     )
 
     @PUT("conversations/{id}")

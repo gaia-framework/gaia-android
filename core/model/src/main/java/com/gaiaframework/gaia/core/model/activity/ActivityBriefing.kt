@@ -24,6 +24,7 @@ data class ActivityBriefing(
     val reliability: OutcomeSummary? = null,
     val linkableGoals: List<InsightGoalRef> = emptyList(),
     val recommendations: List<PlanRecommendation> = emptyList(),
+    val contextualAdvice: Boolean = false,
 )
 
 data class BriefingItem(
@@ -145,6 +146,12 @@ enum class ObjectiveAction(
 }
 
 sealed interface BriefingAction {
+    sealed interface LearningChange : BriefingAction
+
+    data class DismissAdvice(
+        val id: String,
+    ) : LearningChange
+
     data object Seen : BriefingAction
 
     data class Settings(
@@ -195,7 +202,7 @@ sealed interface BriefingAction {
 
     data class Forget(
         val id: String,
-    ) : BriefingAction
+    ) : LearningChange
 
     sealed interface PlanChange : BriefingAction
 

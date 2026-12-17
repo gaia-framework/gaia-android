@@ -9,16 +9,20 @@ import com.gaiaframework.gaia.core.model.activity.ActivityCounts
 import com.gaiaframework.gaia.core.model.activity.ActivityHandoff
 import com.gaiaframework.gaia.core.model.activity.ActivitySection
 import com.gaiaframework.gaia.core.model.activity.ActivitySelection
+import com.gaiaframework.gaia.core.model.activity.AdviceExample
+import com.gaiaframework.gaia.core.model.activity.AdviceSource
 import com.gaiaframework.gaia.core.model.activity.Assignment
 import com.gaiaframework.gaia.core.model.activity.AssignmentCommand
 import com.gaiaframework.gaia.core.model.activity.AssignmentDraft
 import com.gaiaframework.gaia.core.model.activity.BriefingAction
 import com.gaiaframework.gaia.core.model.activity.DelegationCapabilities
 import com.gaiaframework.gaia.core.model.activity.DelegationMetrics
+import com.gaiaframework.gaia.core.model.activity.OutcomeAdvice
 import com.gaiaframework.gaia.core.model.activity.SelectedPlan
 import com.gaiaframework.gaia.core.model.activity.SelectionSignal
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.network.ActivityApi
+import com.gaiaframework.gaia.core.network.dto.activity.AdviceRequestDto
 import com.gaiaframework.gaia.core.network.dto.activity.AssignmentCommandDto
 import com.gaiaframework.gaia.core.network.dto.activity.CreateHandoffDto
 import com.gaiaframework.gaia.core.network.dto.activity.DelegationCapabilitiesDto
@@ -170,6 +174,26 @@ class NetworkActivityRepository
 private class NetworkBriefingRepository(
     private val api: ActivityApi,
 ) : BriefingRepository {
+    override suspend fun advice(
+        snapshot: ActivityBriefing,
+        source: AdviceSource,
+    ): OutcomeAdvice? =
+        request(discovery = true) {
+            if (!snapshot.contextualAdvice || !snapshot.learning) throw ActivityFailure(ActivityIssue.Unsupported)
+            val body = AdviceRequestDto(snapshot.revision, snapshot.scope.projectId, snapshot.scope.assistantId)
+            val query =
+                when (source) {
+                    is AdviceSource.Assignment -> body.copy(assignmentId = source.id)
+                    is AdviceSource.Routine -> body.copy(routineId = source.id)
+                    is AdviceSource.Draft -> body.copy(steps = source.steps, planId = snapshot.plan?.id)
+                }
+            val result = api.advice(query)
+            if (result.revision != snapshot.revision) throw ActivityFailure(ActivityIssue.Conflict)
+            result.advice?.let { item ->
+                OutcomeAdvice(item.id, item.title, item.detail, item.examples.map { AdviceExample(it.assignmentId, it.title) }, item.check)
+            }
+        }
+
     override suspend fun briefing(scope: InsightScope) =
         request(discovery = true) {
             api.briefing(scope.projectId, scope.assistantId).toBriefing(scope)

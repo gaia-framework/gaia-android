@@ -5,6 +5,10 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Choose **Only when I ask** in Chat options to keep memory available without unsolicited work updates. Fresh takes precedence.
+- Ask what fits a time window in Insights, compare a temporary change to a goal, and review past outcomes when drafting plans or using routines.
+- Stop interrupted Realtime audio promptly and confirm playback only after the device finishes the queued audio.
+
 ## v1.13.0 - 2026-12-17
 
 - Explain unavailable voice modes before asking for microphone access. Keep regular calls available when translation is unavailable.

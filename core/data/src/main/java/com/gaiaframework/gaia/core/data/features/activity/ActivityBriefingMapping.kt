@@ -63,6 +63,7 @@ internal fun ActivityBriefingDto.toBriefing(scope: InsightScope): ActivityBriefi
         reliability?.let { OutcomeSummary(it.verified, it.confirmed, it.uncertain, it.failed, it.corrected, it.reversed) },
         linkableGoals.map { InsightGoalRef(it.id, it.title) },
         recommendations.map { PlanRecommendation(it.assignmentId, it.assignmentRevision, it.title, it.reason) },
+        contextualAdvice == true && learning,
     )
 }
 
@@ -129,8 +130,14 @@ internal fun ActivityBriefing.change(action: BriefingAction): BriefingChangeDto 
                 suggestRoutines = action.options.suggestRoutines,
                 maxReplans = action.options.maxReplans,
             )
-        is BriefingAction.Forget -> change("forget").copy(lessonId = action.id)
+        is BriefingAction.LearningChange -> changeLearning(action)
         is BriefingAction.PlanChange -> changePlan(action)
+    }
+
+private fun ActivityBriefing.changeLearning(action: BriefingAction.LearningChange) =
+    when (action) {
+        is BriefingAction.Forget -> change("forget").copy(lessonId = action.id)
+        is BriefingAction.DismissAdvice -> change("dismissAdvice").copy(adviceId = action.id)
     }
 
 private fun ActivityBriefing.changeRoutine(action: BriefingAction.RoutineChange) =

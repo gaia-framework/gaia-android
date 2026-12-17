@@ -147,6 +147,41 @@ selected functions. A server may offer `get_briefing`, `plan_next_steps` and
 `use_routine` for eligible contexts. These previews cannot approve a tracking
 request. Translation does not include tools. The server enforces Fresh exclusions.
 
+### Chat policy and planning
+
+Opening Chat options for a new conversation refreshes the account Fresh default
+and the optional work-update capability from `memories/chat-default`. Existing
+chats use their returned `fresh` and `workUpdates` values. **Only when I ask**
+preserves explicitly requested work lookups. Fresh disables this choice.
+When policy is unknown, explicit selections omit
+tools for retained work, memory, identity and cross-chat recall. The server
+owns the effective defaults and enforces scope and current permissions for
+every chat and call.
+
+On servers advertising `contextualPlanning`, **Goals & learning** has time-window
+suggestions. Goal pickers include active goals with unfinished steps.
+**Explore a change** offers a later start, changed target, busy
+interval, step estimate, dependency date or ordering against another active goal.
+A dependency date requires an unresolved automatically tracked milestone.
+Times use the planning zone, or labeled UTC on devices without that zone.
+A skipped or repeated local time must be changed before comparison. The existing
+outlook view shows both estimates and evidence. Comparisons have no apply action.
+Use the normal goal editor for a real change.
+
+With outcome learning and `contextualAdvice` enabled, **Check past outcomes**
+requests advice for an eligible assignment, routine or the current draft steps.
+Saved drafts include the reviewed `planId`. New drafts omit it.
+Examples can be expanded. **Add check to draft** requires a single build check
+with a repository, 40-character lowercase commit ID and check name. It rejects
+control characters, line separators and checks for a different or ambiguous commit
+before updating the draft locally. **Dismiss** sends only the advice identifier
+and the reviewed destination and revision through Activity continuity.
+Review, permissions and execution still require their normal decisions.
+
+These requests run on demand. The session ViewModels hold selections across rotation,
+clear stale results on refresh and discard incompatible state on scope or revision
+changes. There is no new background polling, device content cache or model call.
+
 ## Text presentation
 
 `core:ui` provides `GaiaMarkdown` for full message, reasoning, progress and expanded

@@ -84,6 +84,10 @@ internal fun ConversationDetailPane(
 ) {
     var latestRequest by rememberSaveable(state.selectedConversationId) { mutableStateOf(0) }
     val voiceSession = voice.session
+    val callActive =
+        state.selectedConversationId != null &&
+            voiceSession.conversationId == state.selectedConversationId &&
+            voiceSession.connection !in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
     var showConfiguration by rememberSaveable { mutableStateOf(false) }
     var showVoiceConfiguration by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
@@ -103,18 +107,23 @@ internal fun ConversationDetailPane(
             onAction,
             Modifier.weight(1f),
         )
-        val live =
-            voiceSession.live &&
-                voiceSession.conversationId == state.selectedConversationId &&
-                voiceSession.connection !in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
-        ChatComposer(state, attachments, onOpenDesktop, live) { action ->
+        ChatComposer(state, attachments, onOpenDesktop, callActive && voiceSession.live) { action ->
             if (action is ChatsAction.Send) latestRequest++
             onAction(action)
         }
     }
 
     if (showConfiguration) {
-        ChatConfigurationDialog(state, onDismiss = { showConfiguration = false }, onAction = onAction, onOpenIdentity = onOpenIdentity)
+        LaunchedEffect(state.selectedConversationId) {
+            if (state.selectedConversationId == null) onAction(ChatsAction.RefreshChatDefaults)
+        }
+        ChatConfigurationDialog(
+            state,
+            onDismiss = { showConfiguration = false },
+            onAction = onAction,
+            onOpenIdentity = onOpenIdentity,
+            callActive = callActive,
+        )
     }
 
     if (showVoiceConfiguration) {
@@ -466,6 +475,7 @@ private fun ChatError(
 internal fun ChatConfigurationDialog(
     state: ChatsUiState,
     onDismiss: () -> Unit,
+    callActive: Boolean = false,
     onOpenIdentity: ((String?, String?) -> Unit)? = null,
     onAction: (ChatsAction) -> Unit,
 ) {
@@ -491,20 +501,11 @@ internal fun ChatConfigurationDialog(
                     onValueChange = { onAction(ChatsAction.InstructionsChanged(it)) },
                     label = stringResource(R.string.gaia_chats_instructions),
                 )
-                Text("Assistant", style = MaterialTheme.typography.labelLarge)
-                if (onOpenIdentity != null) IdentityShortcut(state, onDismiss, onOpenIdentity)
-                Text("Memory", style = MaterialTheme.typography.labelLarge)
-                for ((label, value) in listOf("Use account default" to null, "Fresh chat" to true, "Use memory" to false)) {
-                    if (value != null || state.selectedConversationId == null) {
-                        androidx.compose.material3.FilterChip(
-                            selected = state.fresh == value,
-                            enabled = state.savingFreshId == null,
-                            onClick = { onAction(ChatsAction.FreshChanged(value)) },
-                            label = { Text(label) },
-                        )
-                    }
+                if (onOpenIdentity != null) {
+                    Text("Assistant", style = MaterialTheme.typography.labelLarge)
+                    IdentityShortcut(state, onDismiss, onOpenIdentity)
                 }
-                Text("Fresh keeps this chat out of recall and learning. Turning Fresh off lets recall index its transcript again.")
+                ChatMemoryOptions(state, callActive, onAction)
                 ChatDelegationOption(state, onAction)
                 Text(
                     "GAIA may delegate work to child tasks. Each child keeps its own history and approvals.",

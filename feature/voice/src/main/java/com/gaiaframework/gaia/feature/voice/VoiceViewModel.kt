@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.voice
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.features.RealtimeRepository
 import com.gaiaframework.gaia.core.domain.features.SettingsRepository
 import com.gaiaframework.gaia.core.domain.voice.VoiceCallReview
@@ -17,16 +18,21 @@ import com.gaiaframework.gaia.core.model.RealtimeProvider
 import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
+import com.gaiaframework.gaia.core.model.allowedChatTools
 import com.gaiaframework.gaia.core.model.voiceModels
+import com.gaiaframework.gaia.core.model.voiceTools
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 data class VoiceUiState(
@@ -134,12 +140,14 @@ class VoiceViewModel
         private val sessions: VoiceSessions,
         private val voiceRepository: VoiceRepository? = null,
         private val review: VoiceCallReview? = null,
+        private val conversations: ConversationRepository? = null,
     ) : ViewModel() {
         private val mutableState = MutableStateFlow(VoiceUiState())
         val state = mutableState.asStateFlow()
         val sessionState = sessions.state
         val reviewState = review?.state ?: MutableStateFlow(VoiceReviewState()).asStateFlow()
         private var persistedSettings = AppSettings()
+        private var starting: Job? = null
 
         init {
             refresh()
@@ -193,10 +201,12 @@ class VoiceViewModel
         }
 
         private fun leaveScreen() {
+            starting?.cancel()
             if (sessions.navigation?.retain(sessions.state.value) != true) stopSession()
         }
 
         private fun stopSession() {
+            starting?.cancel()
             val session = sessions.state.value
             if (session.mode == VoiceSessionMode.Translation) {
                 val text = TranslationText(session.sourceTranscript, session.translatedTranscript)
@@ -308,6 +318,7 @@ class VoiceViewModel
         ) {
             val state = mutableState.value
             val invalid = state.startError(mode)
+            starting?.cancel()
 
             if (invalid != null) {
                 mutableState.update { it.copy(error = invalid) }
@@ -317,13 +328,36 @@ class VoiceViewModel
             val sessionProvider = if (mode == VoiceSessionMode.Translation) TRANSLATION_PROVIDER else state.selectedProvider
             mutableState.update { it.copy(completedTranslation = null) }
             persistSelection(state)
-            sessions.start(
-                state.toConfiguration(mode, sessionProvider).copy(
-                    toolNames = persistedSettings.selectedToolFunctions.takeIf { it.isNotEmpty() },
-                    supportsSubagents = mode != VoiceSessionMode.Translation && supportsSubagents && review?.supportsSubagents == true,
-                ),
-            )
+            val configuration = state.toConfiguration(mode, sessionProvider)
+            val selection = persistedSettings.selectedToolFunctions
+            starting =
+                viewModelScope.launch {
+                    val policy =
+                        if (selection == selection.allowedChatTools(null) ||
+                            mode == VoiceSessionMode.Translation
+                        ) {
+                            null
+                        } else {
+                            resolveFresh(configuration.conversationId)
+                        }
+                    ensureActive()
+                    if (mutableState.value.conversationId != state.conversationId) return@launch
+                    sessions.start(
+                        configuration.copy(
+                            toolNames = selection.voiceTools(policy),
+                            supportsSubagents =
+                                mode != VoiceSessionMode.Translation && supportsSubagents && review?.supportsSubagents == true,
+                        ),
+                    )
+                }
         }
+
+        private suspend fun resolveFresh(id: String?): Boolean? =
+            withTimeoutOrNull(2_000L) {
+                runCatching {
+                    if (id == null) conversations?.chatDefaults()?.fresh else conversations?.conversation(id)?.takeIf { it.id == id }?.fresh
+                }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            }
 
         private fun exportTranslation() {
             viewModelScope.launch {

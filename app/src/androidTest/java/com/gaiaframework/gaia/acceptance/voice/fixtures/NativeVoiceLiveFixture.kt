@@ -146,8 +146,8 @@ internal class NativeVoiceLiveFixture private constructor(
                     override suspend fun session(id: String): com.gaiaframework.gaia.core.network.dto.VoiceSessionSnapshotDto =
                         observeVoice("snapshot") { originalVoiceApi.session(id) }
 
-                    override suspend fun recordings(sessionId: String): com.gaiaframework.gaia.core.network.dto.VoiceRecordingsDto =
-                        observeVoice("recordings") { originalVoiceApi.recordings(sessionId) }
+                    override suspend fun recordings(id: String): com.gaiaframework.gaia.core.network.dto.VoiceRecordingsDto =
+                        observeVoice("recordings") { originalVoiceApi.recordings(id) }
 
                     override suspend fun exportRecordings(
                         id: String,
@@ -312,6 +312,7 @@ internal class NativeVoiceLiveFixture private constructor(
                         sessions,
                         voices,
                         VoiceCallReview(runs, media, conversations, NativeVoiceApprovalDecisions(), voices, subagents),
+                        conversations,
                     )
                 }
             val chatVoice =

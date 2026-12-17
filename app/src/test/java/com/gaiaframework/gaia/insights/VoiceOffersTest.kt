@@ -24,6 +24,7 @@ class VoiceOffersTest {
         listOf(
             state.copy(muted = true),
             state.copy(outputMuted = true),
+            state.copy(interruptedCaptionId = response.id),
             state.copy(live = false),
             state.copy(connection = VoiceConnectionState.INTERRUPTED),
             state.copy(sessionId = null),

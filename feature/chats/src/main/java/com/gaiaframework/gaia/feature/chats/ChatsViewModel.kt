@@ -12,6 +12,7 @@ import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
 import com.gaiaframework.gaia.core.domain.voice.control
 import com.gaiaframework.gaia.core.model.AppSettings
 import com.gaiaframework.gaia.core.model.Assistant
+import com.gaiaframework.gaia.core.model.ChatDefaults
 import com.gaiaframework.gaia.core.model.ChatDraft
 import com.gaiaframework.gaia.core.model.ChatUploadProgress
 import com.gaiaframework.gaia.core.model.ChatUploadSource
@@ -29,8 +30,10 @@ import com.gaiaframework.gaia.core.model.SavedImageReference
 import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
+import com.gaiaframework.gaia.core.model.WorkUpdates
 import com.gaiaframework.gaia.core.model.deletedConversationId
 import com.gaiaframework.gaia.core.model.resolveVoiceModel
+import com.gaiaframework.gaia.core.model.voiceTools
 import com.gaiaframework.gaia.core.notifications.ActiveConversationTracker
 import com.gaiaframework.gaia.core.ui.companion.CompanionSubmission
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -73,6 +76,8 @@ data class ChatsUiState(
     val assistantDelegationEnabled: Boolean? = null,
     val assistantPolicyLoading: Boolean = false,
     val fresh: Boolean? = null,
+    val chatDefaults: ChatDefaults? = null,
+    val workUpdates: WorkUpdates? = null,
     val savingFreshId: String? = null,
     val delegationEnabled: Boolean? = null,
     val delegationSaving: Boolean = false,
@@ -179,6 +184,8 @@ sealed interface ChatsAction {
 
     data object RefreshConversations : Navigation
 
+    data object RefreshChatDefaults : ChatsAction
+
     data class ReviewVoiceSession(
         val sessionId: String,
     ) : Navigation
@@ -268,6 +275,10 @@ sealed interface ChatsAction {
     data class InstructionsChanged(
         val value: String,
     ) : Composer
+
+    data class WorkUpdatesChanged(
+        val value: WorkUpdates,
+    ) : ChatsAction
 
     data class FreshChanged(
         val fresh: Boolean?,
@@ -364,6 +375,7 @@ class ChatsViewModel
         }
         private var restoredDraft = ChatDraft(null, "")
         private var draftWriteJob: Job? = null
+        private var chatDefaultsJob: Job? = null
         private val submission = ChatSubmission(mutableState, dependencies, runStarter)
 
         @Volatile
@@ -519,6 +531,10 @@ class ChatsViewModel
 
         private val executeRemote: (ChatCommand.Remote) -> Unit = { command ->
             when (command) {
+                ChatCommand.Remote.RefreshChatDefaults -> {
+                    chatDefaultsJob?.cancel()
+                    chatDefaultsJob = viewModelScope.launch { mutableState.loadChatDefaults(dependencies.conversations) }
+                }
                 ChatCommand.Remote.RefreshConversations -> {
                     if (!mutableState.value.isLoading) loadConversations()
                 }
@@ -538,9 +554,11 @@ class ChatsViewModel
                 }
                 ChatCommand.Remote.LoadImageCatalog -> imageDiscovery.refresh(viewModelScope, imageCatalog, mutableState)
                 is ChatCommand.Remote.Send -> send(command.companion)
-                is ChatCommand.Remote.SetFresh ->
+                is ChatCommand.Remote.Policy ->
                     viewModelScope.launch {
-                        updateChatFresh(dependencies.conversations, mutableState, command.id, command.fresh)
+                        voice.beforePolicyChange(command.id)
+                        mutableState.saveChatPolicy(dependencies.conversations, command)
+                        loadConversations(showLoading = false)
                     }
                 is ChatCommand.Remote.SetDelegation -> delegation.update(viewModelScope, mutableState, command.enabled)
                 ChatCommand.Remote.DeleteConversation ->
@@ -601,13 +619,8 @@ class ChatsViewModel
                     .onSuccess { response ->
                         val values = delegation.reconcile(response, policyRevision)
                         if (generation == conversationListGeneration) {
-                            mutableState.update { current ->
-                                conversationListLoaded(current, values).copy(
-                                    delegationEnabled =
-                                        values.firstOrNull { it.id == current.selectedConversationId }?.delegationEnabled
-                                            ?: current.delegationEnabled,
-                                )
-                            }
+                            voice.onPoliciesRefreshed(mutableState.value.conversations, values)
+                            mutableState.update { conversationListLoaded(it, values) }
                         }
                     }.onFailure { error ->
                         if (error is CancellationException) throw error
@@ -982,31 +995,12 @@ private data class ChatInitialization(
     val requestGeneration: Long,
 )
 
-// The backend enforces Fresh independently, including for calls configured with its default tools.
-private val retainedWorkTools =
-    setOf(
-        "delegation",
-        "get_briefing",
-        "plan_next_steps",
-        "use_routine",
-        "list_activity",
-        "find_work",
-        "control_tracking",
-        "get_delegation",
-        "propose_delegation",
-        "propose_routine",
-        "explain_outcome",
-        "request_delegation_change",
-    )
-
-private fun ChatsUiState.inlineVoiceTools() =
-    selectedToolFunctions.takeIf { it.isNotEmpty() }?.filterNot { fresh == true && it in retainedWorkTools }
-
 internal fun VoiceSessions.startInlineVoice(
     snapshot: ChatsUiState,
     supportsSubagents: Boolean = false,
 ): Boolean {
     val conversationId = snapshot.selectedConversationId ?: return false
+    if (snapshot.savingFreshId == conversationId) return false
     val model = snapshot.voiceModel()
     start(
         VoiceSessionConfiguration(
@@ -1020,7 +1014,7 @@ internal fun VoiceSessions.startInlineVoice(
             instructions = snapshot.instructions.takeIf(String::isNotBlank),
             catalogModelId = model?.id.takeIf { model?.isLive == true },
             runtime = model?.runtime ?: "realtime",
-            toolNames = snapshot.inlineVoiceTools(),
+            toolNames = snapshot.selectedToolFunctions.voiceTools(snapshot.fresh),
             supportsSubagents = supportsSubagents,
         ),
     )
@@ -1042,7 +1036,13 @@ private fun VoiceSessions.executeInlineVoice(
             ) {
                 null
             } else {
-                "Start the conversation before opening an inline call."
+                if (state.savingFreshId !=
+                    null
+                ) {
+                    "Wait for chat settings to save."
+                } else {
+                    "Start the conversation before opening an inline call."
+                }
             }
         ChatCommand.Remote.StopInlineVoice -> {
             stop()
@@ -1066,6 +1066,7 @@ private fun selectedConversationState(
         assistantDelegationEnabled = null,
         assistantPolicyLoading = false,
         fresh = summary?.fresh,
+        workUpdates = summary?.workUpdates,
         delegationEnabled = summary?.delegationEnabled,
         delegationSaving = false,
         delegationRecoveryRequired = false,
@@ -1136,6 +1137,7 @@ internal fun optimisticRunState(
         selectedAssistantId = started.conversation.assistantId,
         selectedProjectId = started.conversation.projectId,
         fresh = started.conversation.fresh,
+        workUpdates = started.conversation.workUpdates,
         delegationEnabled = started.conversation.delegationEnabled,
         assistantDelegationEnabled = null,
         assistantPolicyLoading = false,

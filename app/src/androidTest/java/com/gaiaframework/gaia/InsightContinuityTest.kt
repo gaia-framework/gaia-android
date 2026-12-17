@@ -49,6 +49,48 @@ class InsightContinuityTest {
     private val fixture = InsightContinuityFixture()
     private lateinit var model: InsightsViewModel
 
+    @Test fun compareWithoutSavingAndRequestOneTimeWindow() {
+        fixture.horizon = true
+        fixture.planning = true
+        fixture.manualGoalsOnly = true
+        fixture.timeZone = "UTC"
+        fixture.includeSituation()
+        screen {
+            open()
+            click("What can I get done?")
+            compose.onNodeWithText("Custom").performScrollTo().performClick()
+            compose.onNodeWithText("Custom minutes").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Use my schedule").performScrollTo().performClick()
+            compose.onNodeWithText("Custom minutes").assertDoesNotExist()
+            compose.onNodeWithText("15 min").performScrollTo().performClick()
+            capture("time-window", dialog = true)
+            compose.onNodeWithText("Find a next step").performScrollTo().performClick()
+            ready { it.planningReview != null }
+            compose.onNodeWithText("Review Android notes").performScrollTo().assertIsDisplayed()
+            capture("next", dialog = true)
+            assertEquals(15, fixture.planningRequests.single().getInt("availableMinutes"))
+            compose.onNodeWithText("Close").performScrollTo().performClick()
+            click("Explore a change")
+            capture("scenario", dialog = true)
+            compose.onNodeWithText("Compare forecasts").performScrollTo().performClick()
+            ready { it.planningReview != null }
+            compose.onNodeWithText("Current · At risk\nWith this change · Behind").performScrollTo().assertIsDisplayed()
+            capture("comparison", dialog = true)
+            compose.onNodeWithText("Forecast · At risk").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Forecast · Behind").performScrollTo().assertIsDisplayed()
+            val comparison = fixture.planningRequests.last()
+            assertEquals("delay_start", comparison.getJSONObject("scenario").getString("type"))
+            assertEquals("g1", comparison.getString("goalId"))
+            assertEquals(2, comparison.getInt("revision"))
+            compose.onNodeWithText("Try another change").performScrollTo().performClick()
+            ready { it.planningReview == null && it.planningForm != null }
+            compose.onNodeWithText("Close").performScrollTo().performClick()
+            ready { it.planningForm == null }
+            assertEquals(2, fixture.planningRequests.size)
+            assertTrue(fixture.writes.isEmpty())
+        }
+    }
+
     @Test fun groupsAndVerifiedStepsOpenTheOriginalWithoutMarkingRead() =
         screen {
             open()
@@ -312,6 +354,7 @@ class InsightContinuityTest {
     ) {
         if (InstrumentationRegistry.getArguments().getString("gaiaInsightScreenshots") != "true") return
         if (dialog && android.os.Build.VERSION.SDK_INT < 28) return
+        compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
         val node = if (dialog) compose.onNode(isDialog()) else compose.onRoot()
         File(compose.activity.cacheDir, "insights-$name.png").outputStream().use {

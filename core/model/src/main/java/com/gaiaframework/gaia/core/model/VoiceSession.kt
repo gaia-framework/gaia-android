@@ -73,6 +73,7 @@ data class VoiceSessionState(
     val acceptedText: String? = null,
     val acceptedTextRevision: Long = 0,
     val playbackInterruptions: Int = 0,
+    val interruptedCaptionId: String? = null,
     val trackingReview: TrackingReview? = null,
 )
 
