@@ -259,6 +259,51 @@ class VoiceViewModelTest {
         }
 
     @Test
+    fun `Azure managed Live uses its own catalog entry even without a legacy provider`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubEnabledProvider()
+            val catalog = mockk<VoiceRepository>()
+            val azure =
+                VoiceModel(
+                    id = "azure:gpt-live-1.1",
+                    displayName = "GPT Live",
+                    provider = "azure",
+                    providerModel = "gpt-live-1.1",
+                    runtime = "live",
+                    protocolVersion = 1,
+                    websocketRoute = "/live",
+                    configured = true,
+                    defaultVoice = "marin",
+                    voices = listOf(RealtimeVoice("marin", "Marin", null, null, null)),
+                )
+            coEvery { catalog.models() } returns listOf(azure.copy(id = "openai:gpt-live-1.1", provider = "openai"), azure)
+            every { settings.settings } returns MutableStateFlow(AppSettings(realtimeProvider = "azure", realtimeModel = "gpt-live-1.1"))
+            every { sessions.start(any()) } just runs
+            coEvery { settings.update(any()) } returns Unit
+            val viewModel = VoiceViewModel(repository, settings, sessions, catalog)
+            advanceUntilIdle()
+            assertEquals(azure, viewModel.state.value.model)
+            viewModel.onAction(VoiceAction.SelectProvider("openai"))
+            assertEquals(
+                "openai:gpt-live-1.1",
+                viewModel.state.value.model
+                    ?.id,
+            )
+            viewModel.onAction(VoiceAction.SelectProvider("azure"))
+            assertEquals(azure, viewModel.state.value.model)
+            coEvery { repository.providers() } throws IllegalStateException("Missing legacy defaults")
+            viewModel.onAction(VoiceAction.Refresh)
+            advanceUntilIdle()
+            assertEquals(azure, viewModel.state.value.model)
+            viewModel.onAction(VoiceAction.Start(VoiceSessionMode.Call))
+            advanceUntilIdle()
+            verify { sessions.start(match { it.provider == "azure" && it.catalogModelId == azure.id && it.runtime == "live" }) }
+            viewModel.onAction(VoiceAction.Start(VoiceSessionMode.Translation))
+            advanceUntilIdle()
+            assertEquals("OpenAI realtime translation is unavailable.", viewModel.state.value.error)
+        }
+
+    @Test
     fun `a model name containing live does not select Live protocol`() =
         runTest(mainDispatcherRule.dispatcher) {
             stubEnabledProvider()

@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.model.insights.ContinuityChange
+import com.gaiaframework.gaia.core.model.insights.GoalRelation
 import com.gaiaframework.gaia.core.model.insights.InsightSituation
 import com.gaiaframework.gaia.core.model.insights.InsightTimeZones
 import com.gaiaframework.gaia.core.model.insights.LinkDecision
@@ -69,7 +70,9 @@ private fun SituationCard(
             SituationOverview(situation, state)
             val render: @Composable (SituationLink) -> Unit = { link ->
                 val cited = situation.outlook?.evidenceIds?.contains(link.itemId) == true
-                LinkRow(link, state, dispatch, cited) { save(ContinuityChange.Link(situation.id, link.itemId, it)) }
+                LinkRow(link, state, dispatch, cited) { decision, relation ->
+                    save(ContinuityChange.Link(situation.id, link.itemId, decision, link.itemRevision, relation))
+                }
             }
             visible.forEach { render(it) }
             if (managed.isNotEmpty()) {
@@ -151,27 +154,25 @@ private fun LinkRow(
     state: InsightsUiState,
     dispatch: (InsightsAction) -> Unit,
     cited: Boolean,
-    decide: (LinkDecision) -> Unit,
+    decide: (LinkDecision, GoalRelation?) -> Unit,
 ) {
     val relationship = link.relationship
-    var excluding by remember(link.itemId, state.continuity?.revision) { mutableStateOf(false) }
+    var excluding by remember(link, state.continuity?.revision) { mutableStateOf(false) }
     HorizontalDivider()
-    val label = if (cited) "Plan evidence · ${relationship.label()}" else relationship.label()
-    Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-    Text(link.title, style = MaterialTheme.typography.titleSmall)
-    if (link.reason.isNotBlank() && !link.reason.trimEnd('.').equals(relationship.label(), ignoreCase = true)) {
-        SupportingText(link.reason)
-    }
+    RelationshipDetails(link, cited)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(
             { dispatch(InsightsAction.Open(link.itemId)) },
             Modifier.semantics { contentDescription = "Review ${link.title}" },
             enabled = !state.busy && state.detail?.id != link.itemId,
         ) { Text("Review insight") }
-        relationship.decisions.forEach { decision ->
+        if (link.editable()) {
+            RelationChooser(link, !state.busy) { decide(LinkDecision.Confirm, it) }
+        }
+        link.actions().forEach { decision ->
             val label = decision.label(relationship)
             TextButton(
-                { if (decision == LinkDecision.Exclude) excluding = true else decide(decision) },
+                { if (decision == LinkDecision.Exclude) excluding = true else decide(decision, null) },
                 Modifier.semantics { contentDescription = "$label for ${link.title}" },
                 enabled = !state.busy,
             ) { Text(label) }
@@ -183,9 +184,35 @@ private fun LinkRow(
             "GAIA will keep “${link.title}” out of this situation until you restore it. The original insight stays in Insights.",
             !state.busy,
             { excluding = false },
-        ) { decide(LinkDecision.Exclude) }
+        ) { decide(LinkDecision.Exclude, null) }
     }
 }
+
+@Composable
+private fun RelationshipDetails(
+    link: SituationLink,
+    cited: Boolean,
+) {
+    val relationship = link.relationship.label()
+    val label =
+        when {
+            link.needsReview -> "Evidence changed · review required"
+            cited -> "Plan evidence · $relationship"
+            else -> relationship
+        }
+    Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    Text(link.title, style = MaterialTheme.typography.titleSmall)
+    link.relation?.let {
+        SupportingText(if (link.needsReview) "Previous relationship · ${it.description()}" else it.description())
+    }
+    if (link.reason.isNotBlank() && !link.reason.trimEnd('.').equals(relationship, ignoreCase = true)) {
+        SupportingText(link.reason)
+    }
+}
+
+private fun SituationLink.editable() = itemRevision != null && relationship != SituationRelationship.Excluded
+
+private fun SituationLink.actions() = if (editable()) relationship.decisions - LinkDecision.Confirm else relationship.decisions
 
 private fun SituationRelationship.label() =
     when (this) {

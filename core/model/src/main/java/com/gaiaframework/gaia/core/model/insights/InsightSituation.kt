@@ -17,7 +17,22 @@ data class SituationLink(
     val title: String,
     val reason: String,
     val relationship: SituationRelationship,
+    val itemRevision: Long? = null,
+    val relation: GoalRelation? = null,
+    val needsReview: Boolean = false,
 )
+
+enum class GoalRelation(
+    val wire: String,
+) {
+    RelatesTo("relatesTo"),
+    DependsOn("dependsOn"),
+    Blocks("blocks"),
+    Supports("supports"),
+    Verifies("verifies"),
+    Supersedes("supersedes"),
+    Fulfills("fulfills"),
+}
 
 enum class LinkDecision {
     Confirm,

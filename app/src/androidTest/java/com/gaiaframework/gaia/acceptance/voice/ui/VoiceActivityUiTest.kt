@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -50,6 +52,7 @@ import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.gaiaframework.gaia.core.designsystem.GaiaTheme
 import com.gaiaframework.gaia.core.domain.voice.VoiceControlAction
 import com.gaiaframework.gaia.core.domain.voice.VoiceReviewAction
 import com.gaiaframework.gaia.core.domain.voice.VoiceReviewState
@@ -141,6 +144,33 @@ class VoiceActivityUiTest {
     }
 
     @Test
+    fun streamingTextKeepsTheEndOfTheCurrentCaptionInView() {
+        var reply by mutableStateOf("Checking…")
+        val previous = (1..8).map { VoiceCaption("caption-$it", "message-$it", "user", "Caption $it", 1, 0, 1) }
+        compose.setContent {
+            val call =
+                VoiceSessionState(
+                    connection = VoiceConnectionState.ACTIVE,
+                    live = true,
+                    sessionId = "call",
+                    captions = previous + VoiceCaption("answer", "reply", "assistant", reply, 1, 0, 1),
+                )
+            MaterialTheme {
+                Column(Modifier.width(320.dp).height(620.dp)) {
+                    LiveVoicePanel(call, VoiceReviewState(), {}, {}, Modifier.fillMaxSize(), scrollContent = true)
+                }
+            }
+        }
+        compose.onNodeWithText("Checking…").assertIsDisplayed()
+        val result = "The release needs your confirmation. ".repeat(35) + "Review step one of three to continue."
+        compose.runOnIdle { reply = result }
+        val caption = compose.onNodeWithText(result).assertIsDisplayed()
+        val viewport = compose.onNode(hasScrollToIndexAction()).getUnclippedBoundsInRoot()
+        assertTrue(caption.getUnclippedBoundsInRoot().bottom <= viewport.bottom)
+        compose.onNodeWithText("End call").assertIsDisplayed()
+    }
+
+    @Test
     fun compactConversationPanelKeepsCallControlsVisibleWhileCaptionsScroll() {
         val controls = mutableListOf<VoiceControlAction>()
         val session =
@@ -220,8 +250,8 @@ class VoiceActivityUiTest {
         var dark by mutableStateOf(false)
 
         compose.setContent {
-            MaterialTheme(colorScheme = if (dark) darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
-                Column(Modifier.fillMaxSize()) {
+            GaiaTheme(darkTheme = dark, dynamicColor = false) {
+                Surface(Modifier.fillMaxSize()) {
                     LiveVoicePanel(
                         VoiceSessionState(
                             connection = VoiceConnectionState.ACTIVE,

@@ -42,6 +42,7 @@ internal fun LazyListScope.objectives(
             SectionTitle(goal.title)
             Supporting("${goal.status.label()} · ${goal.completed} of ${goal.milestones.size} milestones")
             goal.targetAt?.let { Supporting("Target · ${it.localTime()}") }
+            briefing.linkableGoals.firstOrNull { it.id == goal.insightGoalId }?.let { Supporting("Insights goal · ${it.title}") }
             goal.next?.let { Text("Next · $it") }
             ObjectiveActions(goal, briefing, state, model.planner)
             GoalProgress(goal, state.canAct, model::open)

@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.core.data.features.insights
 
 import com.gaiaframework.gaia.core.domain.features.InsightFailure
 import com.gaiaframework.gaia.core.model.insights.ContinuityChange
+import com.gaiaframework.gaia.core.model.insights.GoalRelation
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.model.insights.LinkDecision
 import com.gaiaframework.gaia.core.model.insights.SituationRelationship
@@ -45,6 +46,16 @@ class InsightSituationMappingsTest {
         val older = Json.decodeFromString<InsightContinuityDto>(original).toDomain()
         assertNull(older.investigationLimit)
         assertNull(older.situations)
+    }
+
+    @Test fun typedLinksAlwaysBindTheReviewedEvidenceRevision() {
+        for (relation in GoalRelation.entries) {
+            val link = ContinuityChange.Link("g", "i", LinkDecision.Confirm, 11, relation)
+            assertEquals("\"${relation.wire}\"", link.command(scope, 8)["relation"].toString())
+            assertEquals("11", link.command(scope, 8)["itemRevision"].toString())
+            assertThrows(InsightFailure::class.java) { link.copy(itemRevision = null).command(scope, 8) }
+            assertThrows(InsightFailure::class.java) { link.copy(decision = LinkDecision.Exclude).command(scope, 8) }
+        }
     }
 
     @Test fun commandsSpecifyTheCurrentDestinationRevisionAndOnlyTheRequestedChange() {

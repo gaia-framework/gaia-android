@@ -21,6 +21,9 @@ data class SituationLinkDto(
     val title: String,
     val reason: String,
     val relationship: String,
+    val itemRevision: Long? = null,
+    val relation: String? = null,
+    val needsReview: Boolean = false,
 )
 
 @Serializable

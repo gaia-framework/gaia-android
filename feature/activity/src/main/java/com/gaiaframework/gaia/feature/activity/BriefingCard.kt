@@ -6,13 +6,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,6 +66,11 @@ internal fun BriefingCard(
             }
         }
         PlanningLinks(briefing, state, model.planner)
+        if (state.canDelegate) {
+            briefing.recommendations.forEach { recommendation ->
+                Recommendation(recommendation, state, model.planner)
+            }
+        }
     }
 }
 
@@ -124,14 +135,42 @@ private fun PlanningLinks(
     state: ActivityState,
     planner: ActivityPlanner,
 ) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.canDelegate || briefing.plan != null) {
-            Button({ planner.open(PlanningPanel.Plan) }, enabled = state.canAct) {
-                Text(if (briefing.plan == null) "Plan next steps" else "Review staged plan")
-            }
+    HorizontalDivider()
+    if (state.canDelegate || briefing.plan != null) {
+        Button({ planner.open(PlanningPanel.Plan) }, enabled = state.canAct, modifier = Modifier.fillMaxWidth()) {
+            Text(if (briefing.plan == null) "Plan next steps" else "Review staged plan")
         }
-        OutlinedButton({ planner.open(PlanningPanel.Objectives) }, enabled = state.canAct) { Text("Objectives") }
-        OutlinedButton({ planner.open(PlanningPanel.Routines) }, enabled = state.canAct) { Text("Routines & learning") }
-        TextButton({ planner.open(PlanningPanel.Alerts) }, enabled = state.canAct) { Text("Assignment alerts") }
+    }
+    Column {
+        PlanningLink("Objectives", Icons.Outlined.Flag, state.canAct) { planner.open(PlanningPanel.Objectives) }
+        PlanningLink("Routines & learning", Icons.Outlined.Repeat, state.canAct) { planner.open(PlanningPanel.Routines) }
+        if (briefing.planning != null) {
+            PlanningLink("Planning preferences", Icons.Outlined.Tune, state.canAct) { planner.open(PlanningPanel.Options) }
+        }
+        PlanningLink("Assignment alerts", Icons.Outlined.Notifications, state.canAct) { planner.open(PlanningPanel.Alerts) }
+    }
+}
+
+@Composable
+private fun PlanningLink(
+    label: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    open: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(enabled = enabled, role = Role.Button, onClick = open)
+                .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+        Icon(icon, contentDescription = null, tint = tint)
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = tint)
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = tint)
     }
 }

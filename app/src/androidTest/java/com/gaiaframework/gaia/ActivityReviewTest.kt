@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia
 
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -437,6 +438,8 @@ class ActivityReviewTest {
             confirm("Allow new approvals")
             await("Freeze changes")
             click("Review")
+            scroll(action)
+            if (!selected) capture("before-review-$dark")
             click(action)
             if (selected) scroll("Artifact · Pending")
             scroll("Go back")
@@ -478,6 +481,7 @@ class ActivityReviewTest {
         dialog: Boolean = false,
     ) {
         if (InstrumentationRegistry.getArguments().getString("gaiaActivityScreenshots") != "true") return
+        if (dialog && Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
         val root = if (dialog) compose.onNode(isDialog()) else compose.onRoot()

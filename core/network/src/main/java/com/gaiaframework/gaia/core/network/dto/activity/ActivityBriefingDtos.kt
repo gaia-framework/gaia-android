@@ -18,6 +18,10 @@ data class ActivityBriefingDto(
     val suggestions: List<SuggestionDto>,
     val plan: GuidedPlanDto? = null,
     val proposalId: String? = null,
+    val planning: PlanningOptionsDto? = null,
+    val reliability: OutcomeSummaryDto? = null,
+    val linkableGoals: List<InsightGoalRefDto> = emptyList(),
+    val recommendations: List<PlanRecommendationDto> = emptyList(),
 )
 
 @Serializable
@@ -44,14 +48,20 @@ data class ObjectiveDto(
     val status: String,
     val assignmentIds: List<String>,
     val next: String? = null,
+    val insightGoalId: String? = null,
 )
 
 @Serializable
-class RoutineDto(
+data class RoutineDto(
     val id: String,
     val title: String,
     val steps: List<String>,
     val uses: Int,
+    val version: Long? = null,
+    val parameters: List<RoutineParameterDto> = emptyList(),
+    val history: List<RoutineVersionDto> = emptyList(),
+    val enabled: Boolean = true,
+    val executions: List<RoutineExecutionDto> = emptyList(),
 )
 
 @Serializable
@@ -86,6 +96,64 @@ data class GuidedPlanDto(
 )
 
 @Serializable
+data class PlanningOptionsDto(
+    val suggestPlans: Boolean,
+    val autoReplan: Boolean,
+    val suggestRoutines: Boolean,
+    val maxReplans: Int,
+    val limit: Int,
+)
+
+@Serializable
+data class OutcomeSummaryDto(
+    val verified: Int,
+    val confirmed: Int,
+    val uncertain: Int,
+    val failed: Int,
+    val corrected: Int,
+    val reversed: Int,
+)
+
+@Serializable
+data class InsightGoalRefDto(
+    val id: String,
+    val title: String,
+)
+
+@Serializable
+data class PlanRecommendationDto(
+    val assignmentId: String,
+    val assignmentRevision: Long,
+    val title: String,
+    val reason: String,
+)
+
+@Serializable
+data class RoutineParameterDto(
+    val key: String,
+    val label: String,
+    val kind: String,
+    val value: String? = null,
+)
+
+@Serializable
+data class RoutineVersionDto(
+    val version: Long,
+    val title: String,
+    val enabled: Boolean? = null,
+    val parameters: List<RoutineParameterDto>? = null,
+)
+
+@Serializable
+data class RoutineExecutionDto(
+    val assignmentId: String,
+    val version: Long,
+    val title: String,
+    val status: String,
+    val updatedAt: String,
+)
+
+@Serializable
 data class BriefingChangeDto(
     val action: String,
     val revision: Long,
@@ -105,6 +173,16 @@ data class BriefingChangeDto(
     val assignmentId: String? = null,
     val assignmentRevision: Long? = null,
     val steps: List<String>? = null,
+    val insightGoalId: String? = null,
+    val suggestPlans: Boolean? = null,
+    val autoReplan: Boolean? = null,
+    val suggestRoutines: Boolean? = null,
+    val maxReplans: Int? = null,
+    val version: Long? = null,
+    val restoreVersion: Long? = null,
+    val defaults: Map<String, String>? = null,
+    val inputs: Map<String, String>? = null,
+    val enabled: Boolean? = null,
 ) {
     override fun toString() = "BriefingChangeDto(redacted)"
 }

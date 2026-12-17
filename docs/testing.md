@@ -59,7 +59,78 @@ fonts, TalkBack, keyboard insets, rotation and widget actions.
 The fixture acknowledges cancellation, then reports a terminal status through the HTTP API.
 The chat must reopen the composer and keep the partial response without sending a second cancellation.
 
+### Managed voice models
+
+Run `VoiceSetupPresentationTest` with normal and enlarged text. With only an Azure Live catalog, verify that a regular call is available while translation explains that OpenAI Realtime is unavailable. Without a model, no call should request microphone access. In **Advanced call options**, enter a conversation ID to enable the inline call. Clearing the ID should disable it again. Add `-e gaiaVoiceScreenshots true` to save synthetic setup captures in the debug cache.
+
+The native Live acceptance tests default to `openai:gpt-live-1.1`. To exercise Azure,
+pass `-e nativeVoiceModelId azure:gpt-live-1.1` alongside the existing disposable
+fixture arguments. The test requires that exact configured catalog entry and stops
+before placing a call if the requested provider is unavailable.
+
+Run `NativeVoiceCadenceAcceptanceTest` before a paid Live test. Pass
+`-e nativeVoiceCadenceBridge http://127.0.0.1:<port>` to an isolated loopback
+fixture serving synthetic 24 kHz mono PCM16 at `GET /pcm` and accepting metrics
+at `POST /result`. This check opens no provider connection. It verifies the
+utterance plays once, restart does not replay it, capture age stays below
+200 ms, and successive frames remain at least 37 ms apart. A failure here
+indicates a local timing or audio issue, even if provider checks also fail.
+
+Android Realtime uses GAIA's WebSocket gateway. Managed Live can use GAIA's
+WebSocket or a configured LiveKit room. A passing LiveKit test establishes
+the managed media path only.
+
+For a spoken lookup and recovery check, use an isolated emulator and a
+disposable managed Live catalog with WebRTC preferred and WebSocket fallback
+disabled. Reverse the signaling and acceptance bridge ports, and verify that
+the advertised LiveKit media address is reachable from the emulator. Run
+`NativeVoiceRtcLookupTest` with the model argument above and these additional
+instrumentation arguments.
+
+```text
+-e nativeVoiceRtcLookupBridge http://127.0.0.1:<port>
+-e nativeVoiceInterruption true
+-e nativeVoiceSyntheticCapture true
+```
+
+The disposable bridge serves the usual isolated `/session` and `/pcm` fixtures.
+`GET /work` returns just the UUID of a new regular conversation for the same
+owner. Seed one active tracking assignment with a unique name and a manual
+step waiting for confirmation. The synthetic speech should ask Find Work which
+step needs confirmation. The test injects PCM through the official SDK capture
+callback, reconnects the same call, asks for a second spoken phrase and hangs
+up. Check the host for the exact assignment ID, unchanged revision and steps,
+a new media generation and a closed session. Independently transcribe
+`cache/native-rtc-synthetic-input.wav` and `cache/native-rtc-output.wav`
+from the test application. Confirm both answers and inspect
+`cache/native-rtc-output.json` for truncation. The SDK audio callbacks do
+not prove physical speaker output.
+
+Repeat with `-e nativeVoiceFreshLookup true` and the same synthetic speech.
+Have the bridge return the UUID of a new Fresh conversation from
+`GET /work?fresh=true`. Check the server for zero work lookups during this
+call, and verify the response contains no private step details or status.
+
+Use a test catalog with OpenAI and Azure entries for the same model name.
+Select Azure in both the call setup and the chat call picker. Confirm that
+`azure:gpt-live-1.1` uses the server's Live protocol version 1 and `/live`.
+Repeat with the legacy Realtime provider endpoint unavailable. A compatible,
+configured Live model remains selectable. Translation still requires a supported
+OpenAI provider. A Live call must preserve existing Realtime preferences.
+`VoiceViewModelTest` and `ChatVoiceDefaultsTest` exercise these decisions locally.
+They do not establish deployment availability or validate an Azure credential.
+
 ### Activity planning
+
+On servers supporting **Activity → Planning preferences**, save a change in one destination and reload it. Confirm that another destination has its own preferences. Inspect the outcome counts when available. Choose an active Insights goal when creating an objective and confirm that its milestones stay independent. Check that a recommendation stages a draft and asks before replacing an existing draft.
+
+In **Routines & learning**, save a completed assignment, edit its name and defaults, disable and re-enable it, then restore an earlier version. Override a value for a single use. Confirm the saved version stays unchanged and missing parameters fall back to manual review. No permission should carry over to the proposal. With an older server, check that the original **Use routine** flow remains available.
+
+Run `ActivityPlanningTest#invalidPasteNeverStagesThePreviousRoutineTarget` to verify that an oversized replacement stays visible and disables staging. In a routine with a date input, check a valid leap day with seconds and an explicit offset such as `2028-02-29T13:00:00-05:00`. The editor should reject an invalid calendar date, missing seconds or a missing offset, and leave blank inputs available for manual review.
+
+Run `ActivityPlanningTest#planningLimitsAndOutcomesAreIndependentOfPermissions` on a narrow phone with enlarged text. Check the planning limit, separate confirmation and verification counts, and discarding edits without a write. In `ActivityReviewTest`, the prominent review button should open a decision page with the same scope, revision and separate final authorization.
+
+Run `InsightSituationTest#reviewChangedEvidenceBindsTheNewRevision` on the selected emulators. The test changes the relationship label and verifies the evidence revision in the request. Run `inspectConfirmExcludeAndRestoreLink` for the legacy server path. The live `isolatedOwnerPlansAndReviewsThenReusesAnOutcome` case also verifies planning settings and routine revision restoration when available.
 
 Run `InsightNotificationEntryTest` with permission to post notifications in a
 disposable emulator. Its assignment test injects data-only FCM messages locally,
@@ -77,22 +148,39 @@ to check recovery when a refresh fails during editing. Also run
 a competing draft and its removal. The editor requires a choice before
 dropping text and makes no write during recovery.
 
-The two `isolated` tests in that class require a disposable owner on an isolated
+To verify a handoff, pass the opaque ID of a disposable assignment from another client as `gaiaSharedAssignment` to `isolatedSharedAssignmentOpensWithoutMutation`. Authorize only the matching read through the gateway. The test opens the assignment, checks the first step’s label and verifies that status, revision and evidence stay unchanged.
+
+For `isolatedObjectiveReferencesTheSelectedInsightsGoal`, seed one active Personal Insights goal in the disposable account and pass `gaiaLinkedGoalFixture=true`. It verifies the exact linked ID and unchanged milestone counts. Use `gaiaActivityPort` with the same loopback gateway as below.
+
+The original two `isolated` tests in that class require a disposable owner on an isolated
 development backend. Pass `gaiaPlanningFixture=true` and `gaiaActivityPort` with
 an explicitly selected emulator and an adb-reversed, loopback-only gateway.
 The gateway attaches the disposable session on the host. It must permit the
 Activity, project, assistant and delegation reads, the continuity mutations,
 and starting and manually confirming only proposals created by the test.
 The test edits a dependency and replaces that check with a manual step before
-starting, then verifies a saved routine, lesson and ongoing objective. Use a
+starting, then verifies a saved routine, lesson and ongoing objective. On a
+planning-capable backend it also checks unsaved preferences, compact routine
+details, edit/refresh, and restoring a prior version. Form data lives in the
+session ViewModel during rotation and is not restored after process death.
+With just one saved routine, pass `gaiaRoutineExecution` and its assignment ID to
+`isolatedRoutineHistoryOpensTheExactReviewedAssignment` to check a read-only
+handoff from recent history. Use a
 clean owner without an existing staged plan.
 
 `ActivityVoicePreviewTest` additionally requires an opt-in realtime host bridge
 on `gaiaPreviewVoicePort`. The bridge serves a disposable conversation and tool
 name at `/scenario`, synthetic PCM at `/synthetic`, and a websocket at `/voice`.
-The bridge configures only the selected preview tool and forwards provider frames
-and binary reply audio. The test checks tool completion, received audio, absence
-of tracking authority and the unchanged shared checkpoint and staged plan.
+The bridge configures only the selected preview tool and forwards provider frames,
+including the audio deltas or binary PCM and final response event. The test checks
+tool completion, received post-tool audio, absence of tracking authority and the
+unchanged shared checkpoint, staged plan, goals and routines. For `find_work`,
+stage a disposable tracking-only assignment with a unique title and manual step
+and ask about it in a new ordinary conversation. Include the expected
+`work` object (`id`, `revision`, `status`) in `/scenario` to verify a unique
+match against the tool result. Verify the returned assignment
+revision and spoken status independently on the host. Audio bytes alone cannot
+establish that the caller heard the correct answer.
 This checks synthetic speech transport without using a microphone or speaker.
 
 ## Presentation fixtures
@@ -285,7 +373,7 @@ Run `ActivityReviewTest` on an isolated emulator to exercise freeze and unfreeze
 review controls, concurrent revision changes and both themes. Synthetic cases
 check a personal appointment, private patch review, feedback, daily audits,
 daily limit reset and the handoff preference. Set
-`-e gaiaActivityScreenshots true` to save the synthetic views in the debug app cache.
+`-e gaiaActivityScreenshots true` to save the synthetic views in the debug app cache. For Activity planning fixtures, add `-e gaiaActivityFixedColors true` to inspect the GAIA fallback palette separately from Android dynamic colors.
 `ActivityAcceptanceTest` checks trusted notification routing without a server.
 
 The optional live case uses a disposable test account with delegation, explicit

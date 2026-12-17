@@ -87,6 +87,8 @@ sealed interface ContinuityChange {
         val id: String,
         val itemId: String,
         val decision: LinkDecision,
+        val itemRevision: Long? = null,
+        val relation: GoalRelation? = null,
     ) : ContinuityChange
 
     data class SaveGoal(

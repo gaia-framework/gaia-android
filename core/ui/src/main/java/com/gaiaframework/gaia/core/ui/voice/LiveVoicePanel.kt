@@ -2,7 +2,9 @@ package com.gaiaframework.gaia.core.ui.voice
 
 import android.media.AudioManager
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,6 +29,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,6 +48,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.domain.voice.VoiceControlAction
@@ -101,27 +105,26 @@ fun LiveVoicePanel(
             }
         }
 
-        val contentModifier =
-            if (scrollContent) {
-                Modifier.weight(1f).verticalScroll(rememberScrollState())
-            } else {
-                Modifier
-            }
-        Column(contentModifier.fillMaxWidth().testTag("voice-call-content"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            session.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        BoxWithConstraints(if (scrollContent) Modifier.weight(1f) else Modifier) {
+            val content = if (scrollContent) Modifier.verticalScroll(rememberScrollState()) else Modifier
+            // Leave room for the composer and the context banner, even in a compact call panel.
+            val captionLimit = if (scrollContent) (maxHeight - 160.dp).coerceIn(160.dp, 480.dp) else 220.dp
+            Column(content.fillMaxWidth().testTag("voice-call-content"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                session.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
-            if (session.restoredContext) {
-                Text(stringResource(R.string.gaia_ui_conversation_context_restored), style = MaterialTheme.typography.bodySmall)
-            }
+                if (session.restoredContext) {
+                    Text(stringResource(R.string.gaia_ui_conversation_context_restored), style = MaterialTheme.typography.bodySmall)
+                }
 
-            VoiceCaptions(session)
-            if (!ended) {
-                VoiceInputComposer(session, onControl)
-                VoiceRecordingConsent(session, onControl)
+                VoiceCaptions(session, captionLimit)
+                if (!ended) {
+                    VoiceInputComposer(session, onControl)
+                    VoiceRecordingConsent(session, onControl)
+                }
+                review.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                VoiceTaskArtifact(review, onReview)
+                VoiceRecordings(session, review, ended, onReview)
             }
-            review.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            VoiceTaskArtifact(review, onReview)
-            VoiceRecordings(session, review, ended, onReview)
         }
     }
 }
@@ -283,24 +286,33 @@ private fun VoiceRecordingConsent(
 }
 
 @Composable
-private fun VoiceCaptions(session: VoiceSessionState) {
+private fun VoiceCaptions(
+    session: VoiceSessionState,
+    limit: Dp,
+) {
     val rows = voiceCaptionRows(session)
     val position = rememberLazyListState()
-    LaunchedEffect(rows.lastOrNull()?.id) {
+    LaunchedEffect(rows.lastOrNull()) {
+        if (rows.isEmpty() || position.isScrollInProgress) return@LaunchedEffect
         val lastVisible =
             position.layoutInfo.visibleItemsInfo
                 .lastOrNull()
                 ?.index ?: -1
 
-        if (rows.isNotEmpty() && (!position.canScrollForward || lastVisible >= rows.lastIndex - 1)) {
-            position.animateScrollToItem(rows.lastIndex)
+        if (!position.canScrollForward || lastVisible >= rows.lastIndex - 1) {
+            position.scrollToItem(rows.lastIndex)
+            // A single reply can grow taller than the viewport, especially at large text sizes.
+            val layout = position.layoutInfo
+            val last = layout.visibleItemsInfo.lastOrNull() ?: return@LaunchedEffect
+            val overflow = last.offset + last.size - layout.viewportEndOffset
+            if (overflow > 0) position.scrollBy(overflow.toFloat())
         }
     }
 
     if (rows.isNotEmpty()) {
         Text(stringResource(R.string.gaia_ui_live_captions), style = MaterialTheme.typography.titleSmall)
         LazyColumn(
-            Modifier.fillMaxWidth().heightIn(max = 220.dp),
+            Modifier.fillMaxWidth().heightIn(max = limit),
             state = position,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -313,19 +325,19 @@ private fun VoiceCaptions(session: VoiceSessionState) {
 
 @Composable
 private fun VoiceCaptionContent(entry: VoiceCaptionRow) {
-    Column {
-        Text(
-            if (entry.speaker ==
-                "assistant"
-            ) {
-                stringResource(R.string.gaia_ui_gaia)
-            } else {
-                stringResource(R.string.gaia_ui_you)
-            },
-            style = MaterialTheme.typography.labelMedium,
-        )
-        if (entry.text.isNotBlank()) Text(entry.text)
-        if (entry.imageCount > 0) Text(if (entry.imageCount == 1) "1 image attached" else "${entry.imageCount} images attached")
+    val assistant = entry.speaker == "assistant"
+    val tint = if (assistant) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val background = if (assistant) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerHigh
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = background) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                stringResource(if (assistant) R.string.gaia_ui_gaia else R.string.gaia_ui_you),
+                style = MaterialTheme.typography.labelMedium,
+                color = tint,
+            )
+            if (entry.text.isNotBlank()) Text(entry.text)
+            if (entry.imageCount > 0) Text(if (entry.imageCount == 1) "1 image attached" else "${entry.imageCount} images attached")
+        }
     }
 }
 

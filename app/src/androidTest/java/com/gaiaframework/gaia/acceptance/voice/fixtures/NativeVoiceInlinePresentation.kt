@@ -4,10 +4,13 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.model.VoiceModel
@@ -47,7 +50,9 @@ internal class NativeVoiceInlinePresentation private constructor(
         }
 
         compose.onNodeWithText("Voice", substring = false).performClick()
-        compose.onNodeWithText(live.displayName).performScrollTo().performClick()
+        compose.onNodeWithTag("choice-picker-Call model").performScrollTo().performClick()
+        compose.onNodeWithTag("choice-list-Call model").performScrollToNode(hasTestTag("choice-${live.id}"))
+        compose.onNodeWithTag("choice-${live.id}").performClick()
         compose.onNodeWithText("Start call").performClick()
     }
 

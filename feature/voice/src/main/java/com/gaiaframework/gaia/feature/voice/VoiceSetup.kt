@@ -1,7 +1,6 @@
 package com.gaiaframework.gaia.feature.voice
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,12 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +26,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +35,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
+import com.gaiaframework.gaia.core.ui.GaiaChoice
+import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
 import com.gaiaframework.gaia.core.ui.GaiaExpandableTextField
 
 /** Setup choices are presentation state; starting a session still uses the call owner's permission flow. */
@@ -65,29 +62,48 @@ fun VoiceSetup(
                 }
             }
         }
-        Button(
-            onClick = { start(if (translation) VoiceSessionMode.Translation else VoiceSessionMode.Call) },
-            enabled = !state.loading,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(if (translation) Icons.Outlined.Translate else Icons.Outlined.Call, null)
-            Spacer(Modifier.width(8.dp))
-            Text(
-                if (translation) {
-                    stringResource(
-                        R.string.gaia_voice_live_translation,
-                    )
-                } else {
-                    stringResource(R.string.gaia_voice_start_voice_call)
-                },
-            )
+        if (!translation || state.hasTranslationProvider) LaunchControls(state, translation, start)
+    }
+}
+
+@Composable
+private fun LaunchControls(
+    state: VoiceUiState,
+    translation: Boolean,
+    start: (VoiceSessionMode) -> Unit,
+) {
+    val mode = if (translation) VoiceSessionMode.Translation else VoiceSessionMode.Call
+    val problem = state.startError(mode)
+    val ready = !state.loading && problem == null
+    if (!state.loading && problem != null && problem != state.error) {
+        Text(problem, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Button(onClick = { start(mode) }, enabled = ready, modifier = Modifier.fillMaxWidth()) {
+        Icon(if (translation) Icons.Outlined.Translate else Icons.Outlined.Call, null)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(if (translation) R.string.gaia_voice_live_translation else R.string.gaia_voice_start_voice_call))
+    }
+    if (!translation) {
+        InlineCallButton(ready, state.conversationId.isNotBlank()) { start(VoiceSessionMode.Inline) }
+    }
+}
+
+@Composable
+private fun InlineCallButton(
+    ready: Boolean,
+    hasConversation: Boolean,
+    start: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedButton(onClick = start, enabled = ready && hasConversation, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.gaia_voice_call_in_a_conversation))
         }
-        if (!translation) {
-            OutlinedButton(
-                onClick = { start(VoiceSessionMode.Inline) },
-                enabled = !state.loading,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.gaia_voice_call_in_a_conversation)) }
+        if (ready && !hasConversation) {
+            Text(
+                stringResource(R.string.gaia_voice_inline_call_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -105,7 +121,7 @@ private fun CallSetup(
         state.models
             .map { it.provider }
             .distinct()
-            .map { it to it },
+            .map { it to providerLabel(it) },
     ) {
         onAction(VoiceAction.SelectProvider(it))
     }
@@ -152,6 +168,15 @@ private fun CallSetup(
     }
 }
 
+private fun providerLabel(provider: String): String =
+    when (provider) {
+        "azure" -> "Azure"
+        "openai" -> "OpenAI"
+        "xai" -> "xAI"
+        "google" -> "Google"
+        else -> provider
+    }
+
 @Composable
 private fun TranslationSetup(
     state: VoiceUiState,
@@ -160,6 +185,12 @@ private fun TranslationSetup(
     state.completedTranslation?.let { text -> TranslationTranscript(text) { onAction(VoiceAction.ClearTranslation) } }
 
     Text(stringResource(R.string.gaia_voice_live_translation), style = MaterialTheme.typography.titleMedium)
+    if (!state.hasTranslationProvider) {
+        if (!state.loading) {
+            Text(stringResource(R.string.gaia_voice_translation_unavailable), style = MaterialTheme.typography.bodyMedium)
+        }
+        return
+    }
     Text(stringResource(R.string.gaia_voice_translate_a_conversation_with_openai), style = MaterialTheme.typography.bodyMedium)
     VoiceChoice("Translation target language", state.targetLanguage, translationLanguages) {
         onAction(VoiceAction.TargetLanguageChanged(it))
@@ -175,27 +206,12 @@ private fun VoiceChoice(
     choices: List<Pair<String, String>>,
     onSelect: (String) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
-        Box {
-            OutlinedButton(onClick = { expanded = true }, enabled = choices.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    choices.firstOrNull { it.first == selected }?.second ?: selected.ifBlank { "No options reported" },
-                    Modifier.weight(1f),
-                )
-                Icon(Icons.Outlined.ArrowDropDown, null)
-            }
-            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-                choices.forEach { (id, title) ->
-                    DropdownMenuItem(text = { Text(title) }, onClick = {
-                        expanded = false
-                        onSelect(id)
-                    })
-                }
-            }
-        }
-    }
+    GaiaChoicePicker(
+        label,
+        selected,
+        choices.distinctBy { it.first }.map { (id, title) -> GaiaChoice(id, title) },
+        onSelect = onSelect,
+    )
 }
 
 @Composable

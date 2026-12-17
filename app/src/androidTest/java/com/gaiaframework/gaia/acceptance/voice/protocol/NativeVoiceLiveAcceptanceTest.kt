@@ -58,7 +58,7 @@ class NativeVoiceLiveAcceptanceTest {
         val context = instrumentation.targetContext
         grantAcceptanceMicrophone()
         val fixture = runBlocking { NativeVoiceLiveFixture.create(context, checkNotNull(bridge)) }
-        val rtc = runBlocking { fixture.voices.models() }.single { it.isLive }.appTransports?.preferred == "webrtc"
+        val rtc = runBlocking { fixture.voices.models() }.acceptanceLiveModel().appTransports?.preferred == "webrtc"
 
         if (rtc) {
             NativeVoiceRtcJourney(compose, fixture).run(checkNotNull(bridge))
@@ -106,8 +106,8 @@ class NativeVoiceLiveAcceptanceTest {
 
             val live =
                 model.state.value.models
-                    .single { it.isLive }
-            if (inline == null) compose.onNodeWithText(live.displayName).performScrollTo().performClick()
+                    .acceptanceLiveModel()
+            if (inline == null) compose.chooseLiveModel(model, live)
             if (inline == null) assertEquals(live.providerModel, model.state.value.selectedModel)
 
             assertEquals(
@@ -118,7 +118,7 @@ class NativeVoiceLiveAcceptanceTest {
                         .model
                 },
             )
-            if (inline != null) inline.start(live) else compose.onNodeWithText("  Start voice call").performScrollTo().performClick()
+            if (inline != null) inline.start(live) else compose.onNodeWithText("Start voice call").performScrollTo().performClick()
 
             val started = System.nanoTime()
 

@@ -52,7 +52,7 @@ internal class NativeVoiceRtcJourney(
 
             val live =
                 model.state.value.models
-                    .single { it.isLive }
+                    .acceptanceLiveModel()
             assertEquals("webrtc", live.appTransports?.preferred)
             assertEquals(false, live.appTransports?.websocketFallbackEnabled)
 
@@ -60,8 +60,8 @@ internal class NativeVoiceRtcJourney(
             if (inline != null) {
                 inline.start(live)
             } else {
-                compose.onNodeWithText(live.displayName).performScrollTo().performClick()
-                compose.onNodeWithText("  Start voice call").performScrollTo().performClick()
+                compose.chooseLiveModel(model, live)
+                compose.onNodeWithText("Start voice call").performScrollTo().performClick()
             }
 
             val started = System.nanoTime()
