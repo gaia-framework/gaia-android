@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.13.0 - 2026-12-17
+
 - Explain unavailable voice modes before asking for microphone access. Keep regular calls available when translation is unavailable.
 
 - Keep invalid routine inputs visible for correction before saving or staging.
