@@ -71,6 +71,8 @@ import com.gaiaframework.gaia.core.ui.SavedImageCard
 import com.gaiaframework.gaia.core.ui.companion.CompanionConversation
 import com.gaiaframework.gaia.core.ui.companion.activeCompanionRun
 import com.gaiaframework.gaia.core.ui.companion.rememberCompanionSubmission
+import com.gaiaframework.gaia.core.ui.voice.CallVoicePicker
+import com.gaiaframework.gaia.core.ui.voice.LiveDelegationPicker
 import com.gaiaframework.gaia.core.ui.voice.LiveModelHint
 
 private fun VoiceSessionState.activeForConversation(selectedId: String?): Boolean =
@@ -167,11 +169,8 @@ fun InlineVoiceConfiguration(
                     selected?.id.orEmpty(),
                     state.voiceModels.map { GaiaChoice(it.id, it.displayName, "${it.provider} · ${it.providerModel}") },
                 ) { onAction(ChatsAction.SelectVoiceModel(it)) }
-                GaiaChoicePicker(
-                    "Voice",
-                    selectedVoice,
-                    selected?.voices.orEmpty().map { GaiaChoice(it.id, it.displayName) },
-                ) { onAction(ChatsAction.SelectVoice(it)) }
+                CallVoicePicker(selected, selectedVoice) { onAction(ChatsAction.SelectVoice(it)) }
+                LiveDelegationPicker(selected, state.voiceDelegationMode) { onAction(ChatsAction.SelectVoiceDelegation(it)) }
                 LiveModelHint(selected)
             }
         },

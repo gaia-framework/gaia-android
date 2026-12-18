@@ -4,6 +4,19 @@ Live calls can be standalone or started from a conversation. Both use the same
 native call owner. See the GAIA Framework's `docs/docs/core-concepts/live.md` for
 the shared protocol and storage requirements.
 
+## Tool handling
+
+Choose **Muse Realtime Voice** in a chat or a standalone call on servers that
+offer Meta. Search the voice picker by name or language. Muse uses audio without
+camera sharing. Live models that advertise both modes also show **Tool handling**.
+**Use default** inherits the assistant or server setting. Select **GAIA (client)**
+or **Provider (Responses)** to override it for the call. Reconnecting uses the
+original call's mode. Changing models clears the override.
+
+Muse shows live captions for both speakers. Words can change as the call
+continues. Only confirmed transcript entries are saved or used for spoken
+decisions. Unfinished previews disappear when the call disconnects.
+
 ## Interruption and conversation privacy
 
 Inline and standalone calls filter selected work, memory, identity and recall
@@ -191,6 +204,10 @@ configured Realtime provider and a disposable account. They're driven by the GAI
 Framework's live acceptance harness against development APKs. Counters and synthetic
 input don't prove that speech is audible, so check the speaker, microphone and
 Bluetooth on a physical device separately.
+
+In the standalone Live acceptance test, pass `nativeVoiceModelId` with the
+catalog ID and optionally `nativeVoiceToolHandling` with `client` or `responses`
+to choose a mode through the same UI before connecting.
 
 The microphone foreground service has an opt-in test build that writes to its own
 output directory, so its generated Hilt components don't affect normal builds:

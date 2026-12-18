@@ -29,6 +29,12 @@ data class VoiceModel(
     val isLive: Boolean
         get() = runtime == "live" && protocolVersion == 1 && websocketRoute == "/live"
 
+    fun resolveDelegationMode(choice: String?): String? {
+        if (!isLive) return null
+
+        return delegationModes.singleOrNull() ?: choice?.takeIf { it in delegationModes }
+    }
+
     val compatible: Boolean
         get() = runtime == "realtime" && websocketRoute == "/realtime" || isLive
 }

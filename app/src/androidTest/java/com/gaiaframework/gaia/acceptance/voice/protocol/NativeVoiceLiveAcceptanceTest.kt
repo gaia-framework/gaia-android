@@ -134,7 +134,14 @@ class NativeVoiceLiveAcceptanceTest {
             compose.onNodeWithContentDescription("Record full call").performScrollTo().performClick()
 
             wait(fixture) { it.recordingActive }
-            wait(fixture) { it.durationSeconds >= 14 }
+            val previewSpeakers = mutableSetOf<String>()
+            wait(fixture) { state ->
+                state.captionPreviews.forEach { preview -> previewSpeakers.add(preview.speaker) }
+                state.durationSeconds >= 14
+            }
+            if (InstrumentationRegistry.getArguments().getString("nativeVoicePreviews") == "true") {
+                assertEquals(setOf("user", "assistant"), previewSpeakers)
+            }
 
             compose.onNodeWithContentDescription("Record full call").performScrollTo().performClick()
 
@@ -154,6 +161,8 @@ class NativeVoiceLiveAcceptanceTest {
             compose.onNodeWithText("End call").revealVoiceControl(compose).performClick()
 
             wait(fixture) { it.connection == VoiceConnectionState.IDLE }
+            val remainingPreviews = model.sessionState.value.captionPreviews
+            assertTrue(remainingPreviews.isEmpty())
             approval?.rejectAfterEnd()
 
             val sessionId = checkNotNull(model.sessionState.value.sessionId)

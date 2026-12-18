@@ -26,4 +26,7 @@ internal fun voiceCaptionRows(session: VoiceSessionState): List<VoiceCaptionRow>
             add(VoiceCaptionRow("caption:${it.id}", it.speaker, it.text, partial = it.partial))
             appendInput(it.id)
         }
+        session.captionPreviews.forEach {
+            add(VoiceCaptionRow("preview:${it.speaker}:${it.id}", it.speaker, it.text, partial = true))
+        }
     }

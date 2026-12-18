@@ -25,6 +25,7 @@ data class VoiceSessionConfiguration(
     val toolNames: List<String>? = null,
     val voiceInstructions: String? = null,
     val supportsSubagents: Boolean = false,
+    val delegationMode: String? = null,
 )
 
 enum class VoiceRecoveryCause {
@@ -42,6 +43,13 @@ data class VoiceRecoveryDiagnostic(
     val cause: VoiceRecoveryCause,
     val closeCode: Int? = null,
     val httpStatus: Int? = null,
+)
+
+/** Display-only text. This has no message identity and cannot authorize actions. */
+data class VoiceCaptionPreview(
+    val id: String,
+    val speaker: String,
+    val text: String,
 )
 
 data class VoiceSessionState(
@@ -78,6 +86,7 @@ data class VoiceSessionState(
     val playbackInterruptions: Int = 0,
     val interruptedCaptionId: String? = null,
     val trackingReview: TrackingReview? = null,
+    val captionPreviews: List<VoiceCaptionPreview> = emptyList(),
 )
 
 /** One exact, read-only tracking request for the current realtime connection. */

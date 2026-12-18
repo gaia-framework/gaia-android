@@ -167,6 +167,29 @@ class ChatVoiceDefaultsTest {
         verify { sessions.start(match { it.model == "chosen" && it.voice == "chosen-voice" }) }
     }
 
+    @Test fun liveToolHandlingAppliesToTheChosenModelAndResetsWhenSwitching() {
+        val sessions = mockk<VoiceSessions>(relaxed = true)
+        val muse =
+            model("muse-realtime-voice-1.0", "jade").copy(
+                provider = "meta",
+                id = "meta:muse-realtime-voice-1.0",
+                runtime = "live",
+                protocolVersion = 1,
+                websocketRoute = "/live",
+                delegationModes = listOf("client", "responses"),
+            )
+        val legacy = model("realtime", "marin")
+        val initial = ChatsUiState(selectedConversationId = "conversation", voiceModels = listOf(muse, legacy))
+        val draft = ChatDraft(null, "")
+        val selected = ChatActionReducer.reduce(initial, ChatsAction.SelectVoiceModel(muse.id), draft).state
+        val state = ChatActionReducer.reduce(selected, ChatsAction.SelectVoiceDelegation("responses"), draft).state
+
+        assertTrue(sessions.startInlineVoice(state))
+        verify { sessions.start(match { it.catalogModelId == muse.id && it.delegationMode == "responses" }) }
+        val switched = ChatActionReducer.reduce(state, ChatsAction.SelectVoiceModel(legacy.id), draft).state
+        assertEquals(null, switched.voiceDelegationMode)
+    }
+
     @Test fun managedAzureKeepsTheExactProviderWhenTwoCatalogEntriesShareAModelName() {
         val sessions = mockk<VoiceSessions>(relaxed = true)
         val openai = model("gpt-live-1.1", "marin").copy(runtime = "live", protocolVersion = 1, websocketRoute = "/live")
