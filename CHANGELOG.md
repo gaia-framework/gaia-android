@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.14.0 - 2026-12-18
+
 - Select Meta Muse Realtime Voice on supported servers and choose tool handling for Live models that offer both modes.
 - Choose Gemini Live 1 or Gemini Live Duplex 1 for voice calls on compatible servers. Share your camera during a call with explicit consent and follow overlapping captions.
 - Choose **Only when I ask** in Chat options to keep memory available without unsolicited work updates. Fresh takes precedence.
