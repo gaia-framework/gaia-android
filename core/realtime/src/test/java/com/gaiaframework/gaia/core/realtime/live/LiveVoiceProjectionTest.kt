@@ -71,6 +71,21 @@ class LiveVoiceProjectionTest {
     }
 
     @Test
+    fun videoRequiresTheCatalogAndEffectiveReadyCapabilities() {
+        val projection = LiveVoiceProjection(Json)
+        val effective =
+            Json.parseToJsonElement("""{"model":{"capabilities":{"continuousVideo":true,"textContext":false}}}""") as JsonObject
+        val selected = VoiceSessionState(videoConnection = 9)
+        val next = projection.ready(effective, selected)
+        assertEquals(9L, next.videoConnection)
+        assertFalse(next.textContext)
+        assertEquals(null, projection.ready(effective, VoiceSessionState()).videoConnection)
+        val older = projection.ready(JsonObject(emptyMap()), selected)
+        assertEquals(null, older.videoConnection)
+        assertTrue(older.textContext)
+    }
+
+    @Test
     fun partialFlagSurvivesProjectionUntilFinalRevision() {
         val projection = LiveVoiceProjection(Json)
         val entry =
@@ -180,7 +195,7 @@ class LiveVoiceProjectionTest {
             Json.parseToJsonElement(
                 """{"recording":{"allowed":true,"fullCallActive":true}}""",
             ) as JsonObject
-        val restored = projection.readyRecording(payload, VoiceSessionState(connection = VoiceConnectionState.ACTIVE))
+        val restored = projection.ready(payload, VoiceSessionState(connection = VoiceConnectionState.ACTIVE))
 
         assertTrue(restored.recordingAllowed)
         assertTrue(restored.recordingActive)
@@ -194,7 +209,7 @@ class LiveVoiceProjectionTest {
             Json.parseToJsonElement(
                 """{"recording":{"allowed":true,"fullCallActive":false}}""",
             ) as JsonObject
-        val fresh = projection.readyRecording(payload, VoiceSessionState(connection = VoiceConnectionState.ACTIVE))
+        val fresh = projection.ready(payload, VoiceSessionState(connection = VoiceConnectionState.ACTIVE))
 
         assertTrue(fresh.recordingAllowed)
         assertFalse(fresh.recordingActive)

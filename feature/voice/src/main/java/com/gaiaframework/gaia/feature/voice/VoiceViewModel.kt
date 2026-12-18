@@ -19,6 +19,7 @@ import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
 import com.gaiaframework.gaia.core.model.allowedChatTools
+import com.gaiaframework.gaia.core.model.resolveVoiceModel
 import com.gaiaframework.gaia.core.model.voiceModels
 import com.gaiaframework.gaia.core.model.voiceTools
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -246,64 +247,30 @@ class VoiceViewModel
             persistedSettings = saved
             val models = (catalog ?: providers.flatMap { it.voiceModels() }).filter { it.configured && it.compatible }
             val name = initialVoiceProvider(models, providers, saved.realtimeProvider)
-            val provider = providers.firstOrNull { it.name == name }
-            val savedProviderIsActive = name == saved.realtimeProvider
+            val sameProvider = name == saved.realtimeProvider
+            val preferred = providers.firstOrNull { it.name == name }?.defaultModel
+            val selection =
+                models.firstOrNull { sameProvider && it.provider == name && it.providerModel == saved.realtimeModel }
+                    ?: resolveVoiceModel(models, name, "", preferred)
+            val voice = saved.realtimeVoice.takeIf { value -> sameProvider && selection?.voices?.any { it.id == value } == true }
+
             mutableState.value =
                 VoiceUiState(
                     providers = providers,
                     models = models,
                     selectedProvider = name,
-                    selectedModel =
-                        selectSavedValue(
-                            saved.realtimeModel,
-                            models.filter { it.provider == name }.map { it.providerModel },
-                            provider?.defaultModel,
-                            savedProviderIsActive,
-                        ),
-                    selectedVoice =
-                        selectSavedValue(
-                            saved.realtimeVoice,
-                            provider?.voices.orEmpty().map { it.id },
-                            provider?.defaultVoice,
-                            savedProviderIsActive,
-                        ),
+                    selectedModel = selection?.providerModel.orEmpty(),
+                    selectedVoice = voice ?: selection?.defaultVoice.orEmpty(),
                     completedTranslation = mutableState.value.completedTranslation,
                     instructions = saved.instructions,
                     loading = false,
                 )
-            val selection = mutableState.value.model
-
-            if (selection != null) {
-                mutableState.update {
-                    it.copy(
-                        selectedVoice =
-                            saved.realtimeVoice.takeIf { voice ->
-                                savedProviderIsActive && selection.voices.any { it.id == voice }
-                            } ?: selection.defaultVoice,
-                    )
-                }
-            }
-        }
-
-        private fun selectSavedValue(
-            savedValue: String,
-            supportedValues: List<String>,
-            defaultValue: String?,
-            savedProviderIsActive: Boolean,
-        ): String {
-            val savedIsSupported = supportedValues.isEmpty() || savedValue in supportedValues
-
-            return savedValue.takeIf { savedProviderIsActive && it.isNotBlank() && savedIsSupported }
-                ?: defaultValue?.takeIf { supportedValues.isEmpty() || it in supportedValues }
-                ?: supportedValues.firstOrNull().orEmpty()
         }
 
         private fun selectProvider(name: String) {
             mutableState.update { state ->
                 val provider = state.providers.firstOrNull { it.name == name }
-                val model =
-                    state.models.firstOrNull { it.provider == name && it.providerModel == provider?.defaultModel }
-                        ?: state.models.firstOrNull { it.provider == name }
+                val model = resolveVoiceModel(state.models, name, "", provider?.defaultModel)
                 state.copy(
                     selectedProvider = name,
                     selectedModel = model?.providerModel ?: provider?.defaultModel.orEmpty(),

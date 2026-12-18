@@ -173,6 +173,8 @@ class ChatVoiceCoordinator
             onAccepted: () -> Unit,
             onFailure: () -> Unit,
         ) {
+            if (!sessions.state.value.textContext) return
+
             val hasImages = snapshot.attachments.isNotEmpty() || snapshot.savedImages.isNotEmpty()
 
             if ((snapshot.draft.isBlank() && !hasImages) || sessions.state.value.pendingText) return

@@ -105,26 +105,27 @@ internal fun UserEvent.deletesVoiceOwner(state: VoiceSessionState): Boolean {
     return id == state.conversationId
 }
 
-private fun Intent?.toVoiceConfiguration(): VoiceSessionConfiguration {
+private fun Intent.toVoiceConfiguration(): VoiceSessionConfiguration {
     val mode =
-        when (this?.getStringExtra(VoiceSessionController.EXTRA_MODE)) {
+        when (getStringExtra(VoiceSessionController.EXTRA_MODE)) {
             VoiceSessionMode.Inline.wireName -> VoiceSessionMode.Inline
             VoiceSessionMode.Translation.wireName -> VoiceSessionMode.Translation
             else -> VoiceSessionMode.Call
         }
     return VoiceSessionConfiguration(
-        provider = this?.getStringExtra(VoiceSessionController.EXTRA_PROVIDER) ?: "openai",
+        provider = getStringExtra(VoiceSessionController.EXTRA_PROVIDER) ?: "openai",
         mode = mode,
-        conversationId = this?.getStringExtra(VoiceSessionController.EXTRA_CONVERSATION_ID),
-        model = this?.getStringExtra(VoiceSessionController.EXTRA_MODEL),
-        voice = this?.getStringExtra(VoiceSessionController.EXTRA_VOICE),
-        instructions = this?.getStringExtra(VoiceSessionController.EXTRA_INSTRUCTIONS),
-        voiceInstructions = this?.getStringExtra(VoiceSessionController.EXTRA_VOICE_INSTRUCTIONS),
-        toolNames = this?.getStringArrayListExtra(VoiceSessionController.EXTRA_TOOL_NAMES)?.toList(),
-        targetLanguage = this?.getStringExtra(VoiceSessionController.EXTRA_TARGET_LANGUAGE) ?: "es",
-        noiseReductionEnabled = this?.getBooleanExtra(VoiceSessionController.EXTRA_NOISE_REDUCTION, true) ?: true,
-        playTranslatedAudio = this?.getBooleanExtra(VoiceSessionController.EXTRA_PLAY_TRANSLATED_AUDIO, true) ?: true,
-        runtime = this?.getStringExtra(VoiceSessionController.EXTRA_RUNTIME) ?: "realtime",
-        catalogModelId = this?.getStringExtra(VoiceSessionController.EXTRA_CATALOG_MODEL_ID),
+        conversationId = getStringExtra(VoiceSessionController.EXTRA_CONVERSATION_ID),
+        model = getStringExtra(VoiceSessionController.EXTRA_MODEL),
+        voice = getStringExtra(VoiceSessionController.EXTRA_VOICE),
+        instructions = getStringExtra(VoiceSessionController.EXTRA_INSTRUCTIONS),
+        voiceInstructions = getStringExtra(VoiceSessionController.EXTRA_VOICE_INSTRUCTIONS),
+        toolNames = getStringArrayListExtra(VoiceSessionController.EXTRA_TOOL_NAMES)?.toList(),
+        targetLanguage = getStringExtra(VoiceSessionController.EXTRA_TARGET_LANGUAGE) ?: "es",
+        noiseReductionEnabled = getBooleanExtra(VoiceSessionController.EXTRA_NOISE_REDUCTION, true),
+        playTranslatedAudio = getBooleanExtra(VoiceSessionController.EXTRA_PLAY_TRANSLATED_AUDIO, true),
+        supportsSubagents = getBooleanExtra(VoiceSessionController.EXTRA_SUPPORTS_SUBAGENTS, false),
+        runtime = getStringExtra(VoiceSessionController.EXTRA_RUNTIME) ?: "realtime",
+        catalogModelId = getStringExtra(VoiceSessionController.EXTRA_CATALOG_MODEL_ID),
     )
 }

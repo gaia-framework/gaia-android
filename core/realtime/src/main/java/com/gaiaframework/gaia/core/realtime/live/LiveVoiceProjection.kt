@@ -36,14 +36,18 @@ internal class LiveVoiceProjection(
             else -> state
         }
 
-    fun readyRecording(
+    fun ready(
         payload: JsonObject,
         state: VoiceSessionState,
     ): VoiceSessionState {
+        val capabilities = (payload["model"] as? JsonObject)?.get("capabilities") as? JsonObject
+        val textAllowed = (capabilities?.get("textContext") as? JsonPrimitive)?.booleanOrNull ?: true
         val recording = payload["recording"] as? JsonObject
         val active = recording?.boolean("fullCallActive") == true
 
         return state.copy(
+            videoConnection = state.videoConnection.takeIf { capabilities?.boolean("continuousVideo") == true },
+            textContext = state.textContext && textAllowed,
             recordingAllowed = recording?.boolean("allowed") == true,
             recordingActive = active,
             recordingStatus = if (active && state.recordingStatus == "off") "active" else state.recordingStatus,

@@ -69,6 +69,9 @@ data class VoiceSessionState(
     val recordingStatus: String = "off",
     val outputMuted: Boolean = false,
     val restoredContext: Boolean = false,
+    val textContext: Boolean = true,
+    // Issued only while a compatible Live connection owns the call. Never saved or restored.
+    val videoConnection: Long? = null,
     val pendingText: Boolean = false,
     val acceptedText: String? = null,
     val acceptedTextRevision: Long = 0,

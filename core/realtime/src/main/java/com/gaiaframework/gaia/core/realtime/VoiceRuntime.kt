@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.core.realtime
 
+import com.gaiaframework.gaia.core.domain.voice.VoiceControlAction
 import com.gaiaframework.gaia.core.model.VoiceInputImage
 import com.gaiaframework.gaia.core.realtime.live.GaiaLiveVoiceEngine
 import kotlinx.coroutines.CoroutineScope
@@ -67,6 +68,10 @@ class VoiceRuntime
         ) {
             check(usingLive)
             live.sendText(value, images, mediaIds)
+        }
+
+        fun offerVideo(frame: VoiceControlAction.VideoFrame) {
+            if (usingLive) live.videoSender.offer(frame)
         }
 
         fun stop() {

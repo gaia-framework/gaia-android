@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
@@ -46,7 +45,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -85,47 +87,75 @@ fun LiveVoicePanel(
     scrollContent: Boolean = false,
 ) {
     val ended = session.connection in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
+    val camera = rememberCallCamera(session)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GaiaCard(Modifier.fillMaxWidth().testTag("voice-call-controls")) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(
-                        voiceConnectionLabel(session.connection),
-                        Modifier.weight(1f).padding(end = 8.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(voiceDuration(session.durationSeconds), style = MaterialTheme.typography.labelLarge)
-                }
-
+                CallStatus(session, camera)
                 if (!ended) {
-                    VoiceCompanion(session, review, compact = scrollContent)
-                    VoiceControls(session, onControl)
+                    if (camera == null) VoiceCompanion(session, review, compact = scrollContent)
+                    VoiceControls(session, onControl, camera)
                 }
                 VoiceActivity(session.sessionId, review, onReview)
             }
         }
 
         BoxWithConstraints(if (scrollContent) Modifier.weight(1f) else Modifier) {
-            val content = if (scrollContent) Modifier.verticalScroll(rememberScrollState()) else Modifier
+            val content = if (scrollContent) Modifier.verticalScroll(rememberCallScroll(camera)) else Modifier
             // Leave room for the composer and the context banner, even in a compact call panel.
             val captionLimit = if (scrollContent) (maxHeight - 160.dp).coerceIn(160.dp, 480.dp) else 220.dp
             Column(content.fillMaxWidth().testTag("voice-call-content"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                session.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-
-                if (session.restoredContext) {
-                    Text(stringResource(R.string.gaia_ui_conversation_context_restored), style = MaterialTheme.typography.bodySmall)
+                if (camera != null) {
+                    LiveCameraPreview(camera, onControl)
+                    VoiceCompanion(session, review, compact = scrollContent)
                 }
-
+                LiveSessionNotices(session)
                 VoiceCaptions(session, captionLimit)
-                if (!ended) {
-                    VoiceInputComposer(session, onControl)
-                    VoiceRecordingConsent(session, onControl)
-                }
+                if (!ended) LiveInputControls(session, onControl)
                 review.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 VoiceTaskArtifact(review, onReview)
                 VoiceRecordings(session, review, ended, onReview)
             }
         }
+    }
+}
+
+@Composable
+private fun LiveSessionNotices(session: VoiceSessionState) {
+    session.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    if (session.restoredContext) {
+        Text(stringResource(R.string.gaia_ui_conversation_context_restored), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun LiveInputControls(
+    session: VoiceSessionState,
+    onControl: (VoiceControlAction) -> Unit,
+) {
+    if (session.textContext) VoiceInputComposer(session, onControl)
+    VoiceRecordingConsent(session, onControl)
+}
+
+@Composable
+private fun CallStatus(
+    session: VoiceSessionState,
+    camera: LiveCameraShare?,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        val label =
+            when {
+                camera?.sharing != true -> voiceConnectionLabel(session.connection)
+                camera.preview == null -> stringResource(R.string.gaia_live_camera_preparing)
+                camera.front -> stringResource(R.string.gaia_live_share_front)
+                else -> stringResource(R.string.gaia_live_share_back)
+            }
+        Text(
+            label,
+            Modifier.weight(1f).padding(end = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(voiceDuration(session.durationSeconds), style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -207,8 +237,9 @@ private fun ReplayVolumeKeys(active: Boolean) {
 private fun VoiceControls(
     session: VoiceSessionState,
     onControl: (VoiceControlAction) -> Unit,
+    camera: LiveCameraShare?,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         FilledTonalIconToggleButton(
             checked = session.muted,
             onCheckedChange = { onControl(VoiceControlAction.Microphone(it)) },
@@ -227,9 +258,10 @@ private fun VoiceControls(
                 contentDescription = if (session.outputMuted) "Enable output" else "Mute output",
             )
         }
+        if (camera != null) LiveCameraButton(camera)
         Button(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 12.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp),
             onClick = { onControl(VoiceControlAction.End) },
             colors =
                 ButtonDefaults.buttonColors(
@@ -237,8 +269,10 @@ private fun VoiceControls(
                     contentColor = MaterialTheme.colorScheme.onError,
                 ),
         ) {
-            Icon(Icons.Outlined.CallEnd, null)
-            Spacer(Modifier.width(8.dp))
+            if (camera == null) {
+                Icon(Icons.Outlined.CallEnd, null)
+                Spacer(Modifier.width(8.dp))
+            }
             Text(stringResource(R.string.gaia_ui_end_call))
         }
     }
@@ -290,7 +324,7 @@ private fun VoiceCaptions(
     session: VoiceSessionState,
     limit: Dp,
 ) {
-    val rows = voiceCaptionRows(session)
+    val rows = remember(session.captions, session.typedInputs) { voiceCaptionRows(session) }
     val position = rememberLazyListState()
     LaunchedEffect(rows.lastOrNull()) {
         if (rows.isEmpty() || position.isScrollInProgress) return@LaunchedEffect
@@ -310,7 +344,7 @@ private fun VoiceCaptions(
     }
 
     if (rows.isNotEmpty()) {
-        Text(stringResource(R.string.gaia_ui_live_captions), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.gaia_ui_live_captions), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         LazyColumn(
             Modifier.fillMaxWidth().heightIn(max = limit),
             state = position,
@@ -328,14 +362,19 @@ private fun VoiceCaptionContent(entry: VoiceCaptionRow) {
     val assistant = entry.speaker == "assistant"
     val tint = if (assistant) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     val background = if (assistant) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerHigh
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = background) {
+    Surface(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, shape = MaterialTheme.shapes.medium, color = background) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 stringResource(if (assistant) R.string.gaia_ui_gaia else R.string.gaia_ui_you),
                 style = MaterialTheme.typography.labelMedium,
                 color = tint,
             )
-            if (entry.text.isNotBlank()) Text(entry.text)
+            if (entry.text.isNotBlank()) {
+                Text(
+                    entry.text,
+                    color = if (entry.partial) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                )
+            }
             if (entry.imageCount > 0) Text(if (entry.imageCount == 1) "1 image attached" else "${entry.imageCount} images attached")
         }
     }

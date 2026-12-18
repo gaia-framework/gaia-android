@@ -1,6 +1,6 @@
-# GPT-Live on Android
+# Live voice on Android
 
-GPT-Live calls can be standalone or started from a conversation. Both use the same
+Live calls can be standalone or started from a conversation. Both use the same
 native call owner. See the GAIA Framework's `docs/docs/core-concepts/live.md` for
 the shared protocol and storage requirements.
 
@@ -33,6 +33,36 @@ These checks establish device playback progress. They cannot establish audibilit
 the exact word a caller heard. Untagged audio has only the transport ordering
 guarantee. LiveKit room playout remains under the managed room transport.
 
+## Gemini Live
+
+Enable Google Live on your GAIA server, then open **Voice** or start a call from
+a conversation. Choose **Gemini Live 1** for speech, typed messages and saved
+images. **Gemini Live Duplex 1** lets you speak while GAIA talks. The call
+composer and inline chat field hide during Duplex calls. Existing drafts remain
+available after the call. Both models use the server’s voice list and default.
+Choose your preferred model and voice in Settings.
+
+The call shows separate, updating captions for each speaker. GAIA handles tasks,
+tools and approvals through the same Activity controls as other Live calls. The
+client requests client delegation for models that require it. It never sends
+provider credentials or connects directly to a provider.
+
+### Share a camera
+
+When both the catalog and active session allow video, choose **Share camera**,
+select a rear or front camera, then confirm and grant camera permission. The
+preview shows the latest sampled frame. Android sends at most one JPEG per second
+over the authenticated GAIA control connection, with the long edge limited to
+640 pixels. Busy connections drop frames. Camera frames stay out of saved
+messages, the media library and Android storage.
+
+Use the switch button below the preview to change cameras. Android stops the
+current feed before you confirm the new lens. Canceling keeps both cameras off.
+Tap **Stop sharing camera** to stop sending frames. Leaving the screen, pausing
+the app, reconnecting or ending the call also stops sharing. Returning requires a
+fresh opt-in. Muting the microphone does not stop video, and camera sharing does
+not enable call recording. An unavailable camera leaves audio connected.
+
 ## Calls, Activity and recordings
 
 The server's model catalog decides whether a call uses WebSocket media, self-hosted
@@ -56,7 +86,7 @@ The app clears pending reviews when the call disconnects and never automatically
 replays a decision. Check Activity for the result if the connection drops.
 GPT-Live continues to use its Run approval flow.
 
-### GPT-Live transport
+### Live transport
 
 The confirmed server must route WebSocket upgrades on `/live` at the API origin,
 even when the REST API has a prefix such as `/api/v1`. The Android client checks
