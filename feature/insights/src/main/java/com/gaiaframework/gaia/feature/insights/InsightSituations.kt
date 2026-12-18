@@ -68,6 +68,7 @@ private fun SituationCard(
     GaiaCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SituationOverview(situation, state)
+            ExploreGoal(state, situation.id, dispatch)
             val render: @Composable (SituationLink) -> Unit = { link ->
                 val cited = situation.outlook?.evidenceIds?.contains(link.itemId) == true
                 LinkRow(link, state, dispatch, cited) { decision, relation ->

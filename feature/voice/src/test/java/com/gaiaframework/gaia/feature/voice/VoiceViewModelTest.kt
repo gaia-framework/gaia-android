@@ -1,10 +1,13 @@
 package com.gaiaframework.gaia.feature.voice
 
+import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.features.RealtimeRepository
 import com.gaiaframework.gaia.core.domain.features.SettingsRepository
 import com.gaiaframework.gaia.core.domain.voice.VoiceNavigation
 import com.gaiaframework.gaia.core.domain.voice.VoiceRepository
 import com.gaiaframework.gaia.core.model.AppSettings
+import com.gaiaframework.gaia.core.model.ChatDefaults
+import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.RealtimeModel
 import com.gaiaframework.gaia.core.model.RealtimeProvider
 import com.gaiaframework.gaia.core.model.RealtimeVoice
@@ -22,9 +25,11 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -217,6 +222,57 @@ class VoiceViewModelTest {
             assertEquals(TranslationText("Hello", "Hola"), model.state.value.completedTranslation)
             model.onAction(VoiceAction.ClearTranslation)
             assertEquals(null, model.state.value.completedTranslation)
+        }
+
+    @Test fun standaloneCallsRespectFreshDefaultAndInlineCallsResolveOnlyTheirExactOwner() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubEnabledProvider()
+            val tools = listOf("find_work", "review_situations", "get_briefing", "web_search")
+            every { settings.settings } returns MutableStateFlow(AppSettings(realtimeProvider = "enabled", selectedToolFunctions = tools))
+            every { sessions.start(any()) } just runs
+            coEvery { settings.update(any()) } returns Unit
+            val conversations = mockk<ConversationRepository>()
+            val selected = mockk<ConversationSummary>()
+            every { selected.id } returns "selected"
+            every { selected.fresh } returns false
+            coEvery { conversations.conversation(any()) } returns selected
+            coEvery { conversations.chatDefaults() } returns ChatDefaults(true, true)
+            val model = VoiceViewModel(repository, settings, sessions, conversations = conversations)
+            advanceUntilIdle()
+            model.onAction(VoiceAction.Start(VoiceSessionMode.Call))
+            advanceUntilIdle()
+            verify { sessions.start(match { it.conversationId == null && it.toolNames == listOf("web_search") }) }
+            model.onAction(VoiceAction.ConversationChanged("selected"))
+            model.onAction(VoiceAction.Start(VoiceSessionMode.Inline))
+            advanceUntilIdle()
+            verify { sessions.start(match { it.conversationId == "selected" && it.toolNames == tools }) }
+            model.onAction(VoiceAction.ConversationChanged("different"))
+            model.onAction(VoiceAction.Start(VoiceSessionMode.Inline))
+            advanceUntilIdle()
+            verify { sessions.start(match { it.conversationId == "different" && it.toolNames == listOf("web_search") }) }
+        }
+
+    @Test fun stoppedPolicyReadCannotStartCaptureAndTimeoutNeverExpandsTools() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubEnabledProvider()
+            val selection = AppSettings(realtimeProvider = "enabled", selectedToolFunctions = listOf("find_work"))
+            every { settings.settings } returns MutableStateFlow(selection)
+            every { sessions.start(any()) } just runs
+            every { sessions.stop() } just runs
+            coEvery { settings.update(any()) } returns Unit
+            val conversations = mockk<ConversationRepository>()
+            val response = CompletableDeferred<ChatDefaults>()
+            coEvery { conversations.chatDefaults() } coAnswers { response.await() }
+            val model = VoiceViewModel(repository, settings, sessions, conversations = conversations)
+            advanceUntilIdle()
+            model.onAction(VoiceAction.Start(VoiceSessionMode.Call))
+            runCurrent()
+            model.onAction(VoiceAction.Stop)
+            advanceUntilIdle()
+            verify(exactly = 0) { sessions.start(any()) }
+            model.onAction(VoiceAction.Start(VoiceSessionMode.Call))
+            advanceUntilIdle()
+            verify(exactly = 1) { sessions.start(match { it.toolNames == emptyList<String>() }) }
         }
 
     private fun stubEnabledProvider() {

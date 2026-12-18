@@ -182,6 +182,7 @@ class GaiaLiveVoiceEngine
                 synchronized(writeGate) {
                     if (expectedCall != call || !wanted) return
                     selected = prepared.model
+                    requested = configuration.copy(toolNames = prepared.toolNames)
                     conversationId = prepared.conversationId
                     mutableState.update { it.copy(conversationId = prepared.conversationId) }
                     callStarted = System.nanoTime()
@@ -348,6 +349,7 @@ class GaiaLiveVoiceEngine
                             mutableState.update {
                                 it.copy(
                                     connection = VoiceConnectionState.INTERRUPTED,
+                                    interruptedCaptionId = null,
                                     recoveryDiagnostic = VoiceRecoveryDiagnostic(VoiceRecoveryCause.WEBSOCKET_CLOSED, closeCode = code),
                                     error = "Restoring voice from GAIA context…",
                                 )
@@ -674,6 +676,7 @@ class GaiaLiveVoiceEngine
                 mutableState.update {
                     it.copy(
                         connection = VoiceConnectionState.IDLE,
+                        interruptedCaptionId = null,
                         recordingActive = false,
                         muted = true,
                         pendingText = false,

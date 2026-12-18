@@ -9,8 +9,8 @@ import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
-import android.media.AudioTrack
 import android.media.MediaRecorder
+import com.gaiaframework.gaia.core.realtime.live.LiveAudioPlayback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -29,14 +29,26 @@ internal class RealtimeAudioController(
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var captureJob: Job? = null
     private var recorder: AudioRecord? = null
-    private var player: AudioTrack? = null
-    private var playbackDrainAt = 0L
+    private val output = LiveAudioPlayback(scope, { playbackFailed() }, realtime = true) { onLevelsChanged(-1f, it) }
+    val playout =
+        RealtimePlayout(scope, output::position, {
+            output.clear()
+            onLevelsChanged(-1f, 0f)
+        })
+
+    private fun playbackFailed() {
+        playout.interrupt()
+        onInterruptionChanged(true)
+    }
 
     val active: Boolean
         get() = recorder != null
 
     @SuppressLint("MissingPermission")
-    fun start(webSocket: WebSocket, muted: () -> Boolean): Boolean {
+    fun start(
+        webSocket: WebSocket,
+        muted: () -> Boolean,
+    ): Boolean {
         if (audioManager.requestAudioFocus(focusRequest) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
         audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
         val inputSize = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -48,62 +60,39 @@ internal class RealtimeAudioController(
                 AudioFormat.ENCODING_PCM_16BIT,
                 inputSize.coerceAtLeast(BUFFER_BYTES),
             ).apply { startRecording() }
-        player = createAudioTrack()
+        playout.reset()
+        output.start()
         captureJob = scope.launch { capture(webSocket, muted) }
         audioManager.registerAudioDeviceCallback(deviceCallback, null)
         return true
     }
 
     fun stop() {
+        playout.reset()
         captureJob?.cancel()
         captureJob = null
         recorder?.runCatching { stop() }
         recorder?.release()
         recorder = null
-        player?.runCatching { stop() }
-        player?.release()
-        player = null
+        output.clear()
         audioManager.abandonAudioFocusRequest(focusRequest)
         audioManager.mode = AudioManager.MODE_NORMAL
         runCatching { audioManager.unregisterAudioDeviceCallback(deviceCallback) }
         onLevelsChanged(0f, 0f)
     }
 
-    fun play(bytes: ByteArray?) {
-        if (bytes == null || bytes.isEmpty()) return
-        onLevelsChanged(-1f, pcm16Level(bytes, bytes.size))
-        player?.write(bytes, 0, bytes.size, AudioTrack.WRITE_BLOCKING)
-        val now = System.currentTimeMillis()
-        val duration = bytes.size * MILLIS_PER_SECOND / PCM_BYTES_PER_SECOND
-        playbackDrainAt = maxOf(playbackDrainAt, now) + duration
+    fun play(bytes: ByteArray) {
+        if (bytes.isEmpty()) return
+        if (!playout.audio { active && bytes.size % 2 == 0 && output.tryPlay(bytes) }) {
+            bytes.fill(0)
+            onInterruptionChanged(true)
+        }
     }
 
-    fun remainingPlaybackDelay(): Long =
-        (playbackDrainAt - System.currentTimeMillis()).coerceAtLeast(MINIMUM_ACK_DELAY_MS)
-
-    private fun createAudioTrack(): AudioTrack {
-        val outputSize = AudioTrack.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        return AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build(),
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setSampleRate(SAMPLE_RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .build(),
-            )
-            .setBufferSizeInBytes(outputSize.coerceAtLeast(BUFFER_BYTES * 2))
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
-            .apply { play() }
-    }
-
-    private suspend fun capture(webSocket: WebSocket, muted: () -> Boolean) {
+    private suspend fun capture(
+        webSocket: WebSocket,
+        muted: () -> Boolean,
+    ) {
         val buffer = ByteArray(BUFFER_BYTES)
         while (currentCoroutineContext().isActive) {
             val count = recorder?.read(buffer, 0, buffer.size) ?: break
@@ -117,10 +106,13 @@ internal class RealtimeAudioController(
     }
 
     private val focusRequest: AudioFocusRequest by lazy {
-        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+        AudioFocusRequest
+            .Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).build())
-            .setOnAudioFocusChangeListener { change -> onInterruptionChanged(change <= 0) }
-            .build()
+            .setOnAudioFocusChangeListener { change ->
+                if (change <= 0) playout.interrupt()
+                onInterruptionChanged(change <= 0)
+            }.build()
     }
 
     private val deviceCallback =
@@ -133,13 +125,13 @@ internal class RealtimeAudioController(
     private companion object {
         const val SAMPLE_RATE = 24_000
         const val BUFFER_BYTES = 2_400
-        const val PCM_BYTES_PER_SECOND = SAMPLE_RATE * 2L
-        const val MILLIS_PER_SECOND = 1_000L
-        const val MINIMUM_ACK_DELAY_MS = 100L
     }
 }
 
-internal fun pcm16Level(bytes: ByteArray, count: Int): Float {
+internal fun pcm16Level(
+    bytes: ByteArray,
+    count: Int,
+): Float {
     val sampleCount = count.coerceAtMost(bytes.size) / 2
     if (sampleCount == 0) return 0f
     var sumSquares = 0.0

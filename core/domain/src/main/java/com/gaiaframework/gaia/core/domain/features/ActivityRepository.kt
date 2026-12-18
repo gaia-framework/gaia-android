@@ -6,17 +6,24 @@ import com.gaiaframework.gaia.core.model.activity.ActivityHandoff
 import com.gaiaframework.gaia.core.model.activity.ActivityPage
 import com.gaiaframework.gaia.core.model.activity.ActivitySection
 import com.gaiaframework.gaia.core.model.activity.ActivitySelection
+import com.gaiaframework.gaia.core.model.activity.AdviceSource
 import com.gaiaframework.gaia.core.model.activity.AppointmentChoices
 import com.gaiaframework.gaia.core.model.activity.Assignment
 import com.gaiaframework.gaia.core.model.activity.AssignmentCommand
 import com.gaiaframework.gaia.core.model.activity.AssignmentDraft
 import com.gaiaframework.gaia.core.model.activity.BriefingAction
 import com.gaiaframework.gaia.core.model.activity.DelegationCapabilities
+import com.gaiaframework.gaia.core.model.activity.OutcomeAdvice
 import com.gaiaframework.gaia.core.model.activity.SelectedPlan
 import com.gaiaframework.gaia.core.model.activity.SelectionSignal
 import com.gaiaframework.gaia.core.model.insights.InsightScope
 
 interface BriefingRepository {
+    suspend fun advice(
+        snapshot: ActivityBriefing,
+        source: AdviceSource,
+    ): OutcomeAdvice?
+
     suspend fun briefing(scope: InsightScope): ActivityBriefing
 
     suspend fun updateBriefing(

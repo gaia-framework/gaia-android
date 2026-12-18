@@ -21,6 +21,7 @@ data class InsightContinuityDto(
     val evaluation: InsightEvaluationDto? = null,
     val workSchedule: List<WorkHoursDto>? = null,
     val timeZone: String? = null,
+    val contextualPlanning: Boolean? = null,
 )
 
 @Serializable

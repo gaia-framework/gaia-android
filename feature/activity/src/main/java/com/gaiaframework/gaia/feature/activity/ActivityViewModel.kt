@@ -201,7 +201,7 @@ class ActivityViewModel
             reloading: Boolean = false,
             block: suspend (ActivityState) -> ActivityState,
         ) {
-            val snapshot = state.value
+            val snapshot = state.value.copy(advice = null)
             if (snapshot.busy) return
             mutable.value = snapshot.copy(busy = true, refreshing = reloading, issue = null, notice = null)
             viewModelScope.launch {

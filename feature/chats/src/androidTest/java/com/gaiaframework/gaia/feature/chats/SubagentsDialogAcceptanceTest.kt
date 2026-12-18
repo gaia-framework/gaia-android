@@ -36,6 +36,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
 import com.gaiaframework.gaia.core.domain.chat.SubagentRepository
+import com.gaiaframework.gaia.core.model.ChatDefaults
 import com.gaiaframework.gaia.core.model.ChatUploadProgress
 import com.gaiaframework.gaia.core.model.ChatUploadReceipt
 import com.gaiaframework.gaia.core.model.ChatUploadSource
@@ -53,6 +54,7 @@ import com.gaiaframework.gaia.core.model.Subagent
 import com.gaiaframework.gaia.core.model.SubagentPage
 import com.gaiaframework.gaia.core.model.SubagentProgressReport
 import com.gaiaframework.gaia.core.model.SubagentRunPage
+import com.gaiaframework.gaia.core.model.WorkUpdates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -1119,6 +1121,13 @@ internal class ChildTaskFixture :
         id: String,
         throughSequence: Long?,
     ) = error("Not used")
+
+    override suspend fun updateWorkUpdates(
+        id: String,
+        value: WorkUpdates,
+    ) = error("Not used")
+
+    override suspend fun chatDefaults() = ChatDefaults(false, false)
 
     override suspend fun updateFresh(
         id: String,

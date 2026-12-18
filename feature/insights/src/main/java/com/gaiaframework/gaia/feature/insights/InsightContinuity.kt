@@ -88,7 +88,8 @@ private fun InsightsUiState.withContinuity(next: InsightContinuity): InsightsUiS
         detail?.takeIf { item ->
             next.references(item.id)
         }
-    return copy(continuity = next, detail = open, preview = preview.takeIf { open != null })
+    val updated = copy(continuity = next, detail = open, preview = preview.takeIf { open != null })
+    return updated.copy(planningForm = planningForm?.takeIf { it.validFor(updated) }, planningReview = null)
 }
 
 private fun InsightContinuity.references(id: String): Boolean =

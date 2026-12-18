@@ -7,6 +7,7 @@ import com.gaiaframework.gaia.core.domain.features.UserEventRepository
 import com.gaiaframework.gaia.core.domain.notifications.PushRegistrationCoordinator
 import com.gaiaframework.gaia.core.domain.notifications.PushRegistrationState
 import com.gaiaframework.gaia.core.model.insights.ContinuityChange
+import com.gaiaframework.gaia.core.model.insights.FitStatus
 import com.gaiaframework.gaia.core.model.insights.GoalStep
 import com.gaiaframework.gaia.core.model.insights.InsightContinuity
 import com.gaiaframework.gaia.core.model.insights.InsightFeed
@@ -19,6 +20,8 @@ import com.gaiaframework.gaia.core.model.insights.InsightSettings
 import com.gaiaframework.gaia.core.model.insights.InsightSituation
 import com.gaiaframework.gaia.core.model.insights.InsightStatus
 import com.gaiaframework.gaia.core.model.insights.LinkDecision
+import com.gaiaframework.gaia.core.model.insights.PlanningQuery
+import com.gaiaframework.gaia.core.model.insights.PlanningReview
 import com.gaiaframework.gaia.core.model.insights.SituationLink
 import com.gaiaframework.gaia.core.model.insights.SituationRelationship
 import com.gaiaframework.gaia.core.testing.MainDispatcherRule
@@ -41,6 +44,27 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class InsightContinuityTest {
+    @Test fun unavailableComparisonKeepsOnlyTheCurrentFormUntilEdited() =
+        runTest(main.dispatcher) {
+            val vm = model()
+            coEvery { repo.continuity(workspace) } returns original.copy(contextualPlanning = true)
+            coEvery { repo.evaluate(any(), any(), any()) } throws InsightFailure(InsightIssue.Rejected)
+            vm.resume(InsightDestination(scope = workspace))
+            advanceUntilIdle()
+            vm.onAction(open)
+            advanceUntilIdle()
+            val form = vm.state.value.beginPlan(null)
+            vm.onAction(InsightsAction.Plan(form))
+            vm.onAction(InsightsAction.Evaluate(form))
+            advanceUntilIdle()
+            assertEquals(form, vm.state.value.planningForm)
+            assertNotNull(vm.state.value.planningError)
+            vm.onAction(InsightsAction.Plan(form.copy(minutes = "12")))
+            assertNull(vm.state.value.planningError)
+            vm.onAction(InsightsAction.Plan(form.copy(focusGoalId = "other")))
+            assertNull(vm.state.value.planningForm)
+        }
+
     @get:Rule val main = MainDispatcherRule()
     private val repo = mockk<InsightRepository>()
     private val status = InsightStatus(true, false, true, null, false, true, "now", continuityEnabled = true)
@@ -91,6 +115,75 @@ class InsightContinuityTest {
             }
         }
     }
+
+    @Test fun planningRequiresExplicitEvaluationAndDropsStaleResultsWhileRetainingSelectionsOnRotation() =
+        runTest(main.dispatcher) {
+            val vm = model()
+            val supported = original.copy(contextualPlanning = true)
+            coEvery { repo.continuity(workspace) } returns supported
+            vm.resume(InsightDestination(scope = workspace))
+            advanceUntilIdle()
+            vm.onAction(open)
+            advanceUntilIdle()
+            val form =
+                vm.state.value
+                    .beginPlan(null)
+                    .copy(minutes = "41")
+            vm.onAction(InsightsAction.Plan(form))
+            vm.resume(InsightDestination(scope = workspace))
+            advanceUntilIdle()
+            assertEquals(form, vm.state.value.planningForm)
+            coVerify(exactly = 0) { repo.evaluate(any(), any(), any()) }
+            val result = PlanningReview.Next(3, "now", emptyList(), 30, FitStatus.NoFit, null)
+            coEvery { repo.evaluate(workspace, 3, PlanningQuery.Available(41)) } returns result
+            vm.onAction(InsightsAction.Evaluate(form))
+            advanceUntilIdle()
+            assertEquals(result, vm.state.value.planningReview)
+            coEvery { repo.continuity(workspace) } returns supported.copy(revision = 4)
+            vm.refreshVisible()
+            advanceUntilIdle()
+            assertNull(vm.state.value.planningReview)
+            assertNull(vm.state.value.planningForm)
+            vm.onAction(InsightsAction.Evaluate(form))
+            advanceUntilIdle()
+            coVerify(exactly = 1) { repo.evaluate(any(), any(), any()) }
+        }
+
+    @Test fun refreshedMilestoneProofInvalidatesPendingComparisonsEvenAtTheSameRevision() =
+        runTest(main.dispatcher) {
+            val vm = model()
+            val tracker = GoalStep("pr river/app#42")
+            val manual = GoalStep("Review release notes")
+            val goal = InsightGoal("g", "Ship", "active", listOf(tracker, manual), emptyList())
+            val initial = original.copy(contextualPlanning = true, goals = listOf(goal))
+            coEvery { repo.continuity(workspace) } returns initial
+            vm.resume(InsightDestination(scope = workspace))
+            advanceUntilIdle()
+            vm.onAction(open)
+            advanceUntilIdle()
+            val dependency =
+                vm.state.value
+                    .beginPlan(goal.id)
+                    .copy(scenario = ScenarioChoice.Dependency)
+            val effort = dependency.copy(scenario = ScenarioChoice.Effort, step = 1)
+            vm.onAction(InsightsAction.Plan(dependency))
+            assertEquals(dependency, vm.state.value.planningForm)
+            val automaticOnly = goal.copy(steps = listOf(tracker, manual.copy(done = true)))
+            assertFalse(dependency.validFor(vm.state.value.copy(continuity = initial.copy(goals = listOf(automaticOnly)))))
+            val completed = goal.copy(steps = listOf(tracker.copy(done = true), manual))
+            coEvery { repo.continuity(workspace) } returns initial.copy(goals = listOf(completed))
+            vm.refreshVisible()
+            advanceUntilIdle()
+            assertNull(vm.state.value.planningForm)
+            for (outdated in listOf(dependency, effort)) {
+                vm.onAction(InsightsAction.Plan(outdated))
+                vm.onAction(InsightsAction.Evaluate(outdated))
+                advanceUntilIdle()
+                assertNull(vm.state.value.planningForm)
+            }
+            coVerify(exactly = 0) { repo.evaluate(any(), any(), any()) }
+            assertTrue(effort.copy(step = 2).validFor(vm.state.value))
+        }
 
     private fun model(): InsightsViewModel {
         val events =

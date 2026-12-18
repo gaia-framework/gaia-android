@@ -24,6 +24,23 @@ import java.nio.ByteOrder
 /** Real provider barge-in through microphone PCM, with no typed stop or injected clear event. */
 class NativeVoiceSpokenInterruptionTest {
     @Test
+    fun separateSocketTurnsCannotOverlapOrReplayPriorSamples() {
+        val spoken = NativeVoiceSpokenInterruption(byteArrayOf(0, 0))
+        val chunk = ByteArray(4)
+        spoken.startSocketTurn(byteArrayOf(1, 2, 3, 4))
+        assertTrue(runCatching { spoken.startSocketTurn(byteArrayOf(9, 9)) }.isFailure)
+        spoken.capture(chunk)
+        assertArrayEquals(byteArrayOf(1, 2, 3, 4), chunk)
+        spoken.startSocketTurn(byteArrayOf(5, 6))
+        chunk.fill(0)
+        spoken.capture(chunk)
+        assertArrayEquals(byteArrayOf(5, 6, 0, 0), chunk)
+        chunk.fill(0)
+        spoken.capture(chunk)
+        assertArrayEquals(ByteArray(4), chunk)
+    }
+
+    @Test
     fun inputWaitsForSpeechAndCannotSurviveDisposal() {
         val spoken = NativeVoiceSpokenInterruption(byteArrayOf(1, 2, 3, 4))
         val chunk = ByteArray(4)

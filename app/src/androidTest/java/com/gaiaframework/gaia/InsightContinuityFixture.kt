@@ -17,6 +17,10 @@ internal class InsightContinuityFixture : Dispatcher() {
     var restore = false
     var effect: String? = null
     var horizon = false
+    val planningRequests = CopyOnWriteArrayList<JSONObject>()
+    var planning = false
+    var manualGoalsOnly = false
+
     var changedEvidence = false
     var voiceEnabled = true
     var timeZone: String? = null
@@ -87,7 +91,38 @@ internal class InsightContinuityFixture : Dispatcher() {
     @Synchronized
     override fun dispatch(request: RecordedRequest): MockResponse {
         val path = request.path?.removePrefix("/api/v1/me/insights/")
+        if (planning && path?.startsWith("planning/") == true) {
+            if (request.method != "POST") return MockResponse().setResponseCode(405)
+            val body = JSONObject(request.body.readUtf8())
+            planningRequests.add(body)
+            val reply = JSONObject().put("revision", 2).put("asOf", "2026-12-16T11:00:00Z").put("limitations", JSONArray())
+            if (path == "planning/next") {
+                reply.put("availableMinutes", 12).put("status", "recommended").put(
+                    "recommendation",
+                    JSONObject(
+                        """{"title":"Review Android notes","estimatedMinutes":10,"estimateSource":"owner",
+                    "reason":"Unblocks the release","goalId":"g1"}""",
+                    ),
+                )
+            } else {
+                val outlook = state.getJSONArray("situations").getJSONObject(0).getJSONObject("outlook")
+                val proposed =
+                    JSONObject(outlook.toString())
+                        .put("status", "behind")
+                        .put("summary", "The remaining steps no longer fit before the target.")
+                        .put("next", "Move the target or review the remaining steps.")
+                        .put("milestones", JSONArray("""[{"label":"Test app","minutes":240}]"""))
+                proposed.remove("startBy")
+                reply
+                    .put("assumption", "Work starts after the last available opening.")
+                    .put("current", outlook)
+                    .put("proposed", proposed)
+                    .put("affected", JSONArray())
+            }
+            return response(reply)
+        }
         if (path == "continuity") {
+            if (planning) state.put("contextualPlanning", true)
             if (request.method == "POST") {
                 val body = JSONObject(request.body.readUtf8())
                 writes.add(body)
@@ -119,7 +154,7 @@ internal class InsightContinuityFixture : Dispatcher() {
                     .put("personalize", allowed)
                     .put("investigate", allowed)
                     .put("reflectOnFeedback", allowed)
-                    .put("sources", JSONArray("""["memory","identity","learned"]"""))
+                    .put("sources", if (manualGoalsOnly) JSONArray() else JSONArray("""["memory","identity","learned"]"""))
             "i1" -> json.put("investigation", "The final check passed.")
         }
         if ((suggest || horizon) && path == "status") json.put("reliabilityEnabled", true)

@@ -1,10 +1,14 @@
 package com.gaiaframework.gaia.core.domain.chat
 
+import com.gaiaframework.gaia.core.model.ChatDefaults
 import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.NewConversation
+import com.gaiaframework.gaia.core.model.WorkUpdates
 
 interface ConversationRepository {
+    suspend fun chatDefaults(): ChatDefaults
+
     suspend fun conversations(): List<ConversationSummary>
 
     suspend fun conversation(id: String): ConversationSummary
@@ -36,6 +40,11 @@ interface ConversationRepository {
     suspend fun updateFresh(
         id: String,
         fresh: Boolean,
+    )
+
+    suspend fun updateWorkUpdates(
+        id: String,
+        value: WorkUpdates,
     )
 
     suspend fun updateDelegation(

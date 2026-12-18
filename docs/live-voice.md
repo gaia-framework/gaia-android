@@ -4,6 +4,35 @@ GPT-Live calls can be standalone or started from a conversation. Both use the sa
 native call owner. See the GAIA Framework's `docs/docs/core-concepts/live.md` for
 the shared protocol and storage requirements.
 
+## Interruption and conversation privacy
+
+Inline and standalone calls filter selected work, memory, identity and recall
+tools when Fresh is active or the client cannot resolve the policy. Managed Live
+also uses the conversation returned during setup. Spoken offers recheck the
+current chat, delivery permission and silence interval. A cleared assistant
+turn cannot start an offer. Changing
+Fresh or work updates ends the active call for that conversation before the
+setting is sent. A refreshed chat list that shows a changed policy also ends
+the affected call. Starting another call requires a separate action.
+
+Managed Live uses the ordered call, generation, epoch and caption revisions.
+An interrupted caption can receive its final correction. Late partial fragments
+cannot restart it. The session owns the unfinished explanation. Android never
+resubmits a previous message, tool action or approval to continue speaking.
+
+Realtime uses bounded nonblocking PCM playback. Where available, provider response
+identifiers fence stale audio and transcripts. After interrupting an identified
+turn, the client also ignores untagged audio until a new response starts.
+A speech-start or response cancellation clears queued output. Playback
+confirmation requires the current socket and a drained Android playback head.
+Tool-only responses can proceed without a wait when there was no audio or
+interruption. A 32-second timeout, focus loss or interruption cancels a
+pending wait. The cancellation message is sent only if the
+server advertised `playbackCancellation` for that wait. Disconnect drops the wait.
+These checks establish device playback progress. They cannot establish audibility or
+the exact word a caller heard. Untagged audio has only the transport ordering
+guarantee. LiveKit room playout remains under the managed room transport.
+
 ## Calls, Activity and recordings
 
 The server's model catalog decides whether a call uses WebSocket media, self-hosted

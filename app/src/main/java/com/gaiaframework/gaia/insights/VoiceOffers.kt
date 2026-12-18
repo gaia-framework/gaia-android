@@ -6,6 +6,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.gaiaframework.gaia.core.auth.SessionManager
+import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.features.InsightFailure
 import com.gaiaframework.gaia.core.domain.features.InsightRepository
 import com.gaiaframework.gaia.core.domain.features.UserEventRepository
@@ -16,9 +17,11 @@ import com.gaiaframework.gaia.core.model.UserEvent
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
 import com.gaiaframework.gaia.core.model.VoiceSessionState
+import com.gaiaframework.gaia.core.model.WorkUpdates
 import com.gaiaframework.gaia.core.model.insights.InsightVoiceOffer
 import com.gaiaframework.gaia.core.model.insights.allowsInterruption
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -66,7 +69,7 @@ internal fun VoiceSessionState.idleCall(): IdleCall? {
     val last = captions.lastOrNull()
     val call = activeCall() ?: return null
     val quiet = inputLevel < SIGNAL_THRESHOLD && outputLevel < SIGNAL_THRESHOLD
-    return if (quiet && last?.speaker == "assistant") {
+    return if (quiet && last?.speaker == "assistant" && last.id != interruptedCaptionId) {
         val previous = captions.getOrNull(captions.lastIndex - 1)
         IdleCall(call.first, call.second, last.id, last.revision, last.epoch, previous?.id, previous?.revision)
     } else {
@@ -82,6 +85,7 @@ class VoiceOffers
         private val events: UserEventRepository,
         private val voices: Provider<VoiceSessions>,
         private val insights: Provider<InsightRepository>,
+        private val conversations: Provider<ConversationRepository>,
     ) {
         private val consent = BriefingConsent()
         internal val prompts: StateFlow<BriefingPrompt?> = consent.visible
@@ -103,6 +107,14 @@ class VoiceOffers
             states.monitorOffers(events.events) { idle -> offer(repository, idle, states) }
         }
 
+        private suspend fun permitsVoiceOffer(id: String): Boolean {
+            val policy =
+                runCatching { conversations.get().conversation(id) }
+                    .onFailure { if (it is CancellationException) throw it }
+                    .getOrNull() ?: return false
+            return policy.id == id && policy.fresh == false && policy.workUpdates != WorkUpdates.OnRequest
+        }
+
         private suspend fun offer(
             repository: InsightRepository,
             idle: IdleCall,
@@ -113,7 +125,7 @@ class VoiceOffers
                 if (!status.canSpeak) return
                 val prefs = repository.preferences()
                 if (!status.allowsInterruption(prefs) || !prefs.voice) return
-                if (states.value.idleCall() != idle) return
+                if (!permitsVoiceOffer(idle.conversationId) || states.value.idleCall() != idle) return
                 withLocalSpeech(context) { speak ->
                     // The server verifies the call and opt-in before it reads any personal evidence.
                     VoiceBriefing(repository, states, consent, speak).run(idle, status.continuityEnabled)
@@ -125,6 +137,8 @@ class VoiceOffers
         }
     }
 
+private val UserEvent.interruptsOffer: Boolean get() = insightAccessChanged || family == "conversation"
+
 internal suspend fun StateFlow<VoiceSessionState>.monitorOffers(
     events: Flow<UserEvent>,
     check: suspend (IdleCall) -> Unit,
@@ -134,7 +148,7 @@ internal suspend fun StateFlow<VoiceSessionState>.monitorOffers(
     val calls = map { it.activeCall() }.distinctUntilChanged()
     // Cancel pending playback on any access change, then observe the call again.
     // A later turn must pass a new silence interval and permission check.
-    val changes = events.filter { it.insightAccessChanged }.map { value.activeCall() }
+    val changes = events.filter { it.interruptsOffer }.map { value.activeCall() }
     merge(calls, changes).collectLatest { call ->
         if (call == null) return@collectLatest
         map { it.idleCall() }.distinctUntilChanged().collect { idle ->

@@ -25,11 +25,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
 import com.gaiaframework.gaia.core.model.AppSettings
 import com.gaiaframework.gaia.core.model.RealtimeVoice
@@ -127,11 +122,11 @@ class VoiceSettingsPresentationTest {
     }
 
     private fun open(label: String) {
-        awaitHostWindow(label)
+        compose.awaitVoiceHostWindow(label)
         try {
             openReadyPicker(label)
         } catch (error: Throwable) {
-            captureWindowFailure(label, error)
+            compose.captureVoiceWindowFailure(label, error)
             throw error
         }
     }
@@ -157,60 +152,7 @@ class VoiceSettingsPresentationTest {
         compose.onNodeWithTag("choice-list-$label").performScrollToNode(hasText(title))
         compose.onNode(hasText(title) and hasAnyAncestor(hasTestTag("choice-dialog-$label"))).assertIsDisplayed().performClick()
         compose.onNodeWithTag("choice-dialog-$label").assertDoesNotExist()
-        // Compose disposal precedes Android's removeWindow/focus/layout completion.
-        awaitHostWindow(label)
-    }
-
-    private fun awaitHostWindow(label: String) {
-        try {
-            compose.waitUntil(5_000) { hostWindowState().first }
-            compose.waitForIdle()
-        } catch (error: Throwable) {
-            captureWindowFailure(label, error)
-            throw error
-        }
-    }
-
-    private fun hostWindowState(): Pair<Boolean, String> {
-        var result = false to "No resumed test activity"
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        instrumentation.runOnMainSync {
-            val activity =
-                ActivityLifecycleMonitorRegistry
-                    .getInstance()
-                    .getActivitiesInStage(Stage.RESUMED)
-                    .singleOrNull { it.packageName == instrumentation.targetContext.packageName }
-            val view = activity?.window?.decorView ?: return@runOnMainSync
-            val visible = android.graphics.Rect()
-            val globallyVisible = view.getGlobalVisibleRect(visible)
-            val ime = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime())
-            val ready =
-                view.hasWindowFocus() &&
-                    view.isAttachedToWindow &&
-                    view.isLaidOut &&
-                    !view.isLayoutRequested &&
-                    globallyVisible &&
-                    !visible.isEmpty
-            result = ready to "focus=${view.hasWindowFocus()},attached=${view.isAttachedToWindow}," +
-                "laidOut=${view.isLaidOut},layoutRequested=${view.isLayoutRequested},visible=$visible," +
-                "size=${view.width}x${view.height},ime=$ime"
-        }
-        return result
-    }
-
-    private fun captureWindowFailure(
-        label: String,
-        error: Throwable,
-    ) {
-        val picker = runCatching { compose.onNodeWithTag("choice-picker-$label").fetchSemanticsNode().boundsInRoot }.getOrNull()
-        error.addSuppressed(IllegalStateException("Voice settings picker=$picker; ${hostWindowState().second}"))
-        runCatching {
-            val instrumentation = InstrumentationRegistry.getInstrumentation()
-            val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
-            val target = java.io.File(instrumentation.targetContext.getExternalFilesDir(null), "voice-settings-window-failure.png")
-            target.outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-            image.recycle()
-        }
+        compose.awaitVoiceHostWindow(label)
     }
 
     private fun catalog() =

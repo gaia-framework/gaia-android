@@ -10,6 +10,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.gaiaframework.gaia.core.model.activity.ActivityBriefing
+import com.gaiaframework.gaia.core.model.activity.AdviceSource
 import com.gaiaframework.gaia.core.model.activity.AssignmentRoutine
 import com.gaiaframework.gaia.core.model.activity.BriefingAction
 import com.gaiaframework.gaia.core.model.activity.PlanSource
@@ -105,7 +106,10 @@ internal fun LazyListScope.routineForm(
         }
     }
     inputFields(draft, enabled, use, ::update)
-    if (current) item { SubmitRoutine(state, draft, briefing, planner) }
+    if (current) {
+        item { AdviceButton(state, planner, AdviceSource.Routine(draft.source.id)) }
+        item { SubmitRoutine(state, draft, briefing, planner) }
+    }
 }
 
 private fun LazyListScope.inputFields(

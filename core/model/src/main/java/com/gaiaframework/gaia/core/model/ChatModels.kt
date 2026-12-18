@@ -18,6 +18,7 @@ data class ConversationSummary(
     val delegationEnabled: Boolean = false,
     val fresh: Boolean? = null,
     val projectId: String? = null,
+    val workUpdates: WorkUpdates? = null,
 )
 
 data class NewConversation(
@@ -28,6 +29,7 @@ data class NewConversation(
     val settings: JsonObject? = null,
     val delegationEnabled: Boolean? = null,
     val fresh: Boolean? = null,
+    val workUpdates: WorkUpdates? = null,
 )
 
 data class ConversationMessage(

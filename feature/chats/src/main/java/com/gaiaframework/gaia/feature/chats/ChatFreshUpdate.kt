@@ -39,7 +39,7 @@ private suspend fun recoverFresh(
         } catch (_: Exception) {
             null
         }
-    if (actual != null) applyFresh(state, id, actual)
+    applyFresh(state, id, actual)
     if (actual != requested) {
         state.update {
             if (it.selectedConversationId != id) {
@@ -54,7 +54,7 @@ private suspend fun recoverFresh(
 private fun applyFresh(
     state: MutableStateFlow<ChatsUiState>,
     id: String,
-    fresh: Boolean,
+    fresh: Boolean?,
 ) {
     state.update { current ->
         current.copy(
@@ -69,6 +69,6 @@ internal fun reduceChatFresh(
     fresh: Boolean?,
 ): ChatReduction {
     val id = state.selectedConversationId ?: return ChatReduction(state.copy(fresh = fresh))
-    if (state.savingFreshId != null || fresh == null) return ChatReduction(state)
+    if (state.savingFreshId != null || fresh == null || fresh == state.fresh) return ChatReduction(state)
     return ChatReduction(state.copy(savingFreshId = id), ChatCommand.Remote.SetFresh(id, fresh))
 }

@@ -124,5 +124,16 @@ class ActivityBriefingMappingTest {
         assertEquals(setOf("action", "revision", "planId", "title", "steps"), personal.body(proposal).keys)
     }
 
+    @Test fun adviceRequiresLearningAndDismissalOnlySendsTheReviewedScopeAndRevision() {
+        val supported = dto.copy(contextualAdvice = true)
+        assertFalse(supported.toBriefing(InsightScope()).contextualAdvice)
+        val active = supported.copy(learning = true).toBriefing(InsightScope("p", "a"))
+        assertEquals(true, active.contextualAdvice)
+        val body = active.body(BriefingAction.DismissAdvice("advice"))
+        assertEquals(setOf("projectId", "assistantId", "adviceId", "action", "revision"), body.keys)
+        assertEquals("\"dismissAdvice\"", body["action"].toString())
+        assertEquals("9", body["revision"].toString())
+    }
+
     private fun ActivityBriefing.body(action: BriefingAction) = json.parseToJsonElement(json.encodeToString(change(action))).jsonObject
 }

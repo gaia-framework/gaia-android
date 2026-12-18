@@ -12,6 +12,7 @@ import com.gaiaframework.gaia.core.model.NewConversation
 import com.gaiaframework.gaia.core.model.NewRun
 import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunContent
+import com.gaiaframework.gaia.core.model.allowedChatTools
 import javax.inject.Inject
 
 class ChatDependencies
@@ -75,12 +76,14 @@ class ChatRunStarter
                         settings = configured.reasoningSettings(conversation),
                         providerStreamingEnabled = configured.composerDefaults.providerStreamingEnabled,
                         tools =
-                            ImageToolPolicy.tools(
-                                configured.imageCatalog,
-                                configured.selectedModel,
-                                configured.selectedToolFunctions,
-                                conversation.assistantId != null,
-                            ),
+                            ImageToolPolicy
+                                .tools(
+                                    configured.imageCatalog,
+                                    configured.selectedModel,
+                                    configured.selectedToolFunctions,
+                                    conversation.assistantId != null,
+                                ).takeIf { it.isNotEmpty() }
+                                ?.allowedChatTools(conversation.fresh),
                     ),
                 )
             val display =
@@ -116,6 +119,8 @@ class ChatRunStarter
                     instructions = snapshot.instructions.takeIf(String::isNotBlank),
                     assistantId = snapshot.selectedAssistantId,
                     fresh = snapshot.fresh,
+                    // A failed refresh must never silently drop a previously chosen quiet setting.
+                    workUpdates = snapshot.workUpdates?.takeUnless { snapshot.fresh == true },
                     delegationEnabled = snapshot.delegationEnabled,
                     settings = snapshot.newConversationSettings(),
                 ),

@@ -17,7 +17,7 @@ import com.gaiaframework.gaia.core.model.insights.OutlookStatus
 import com.gaiaframework.gaia.core.model.insights.PlannedMilestone
 import java.time.ZoneId
 
-private val OutlookStatus.label
+internal val OutlookStatus.label
     get() =
         when (this) {
             OutlookStatus.OnTrack -> "On track"

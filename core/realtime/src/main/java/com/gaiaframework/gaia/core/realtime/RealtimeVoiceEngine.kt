@@ -21,9 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -94,7 +92,7 @@ class RealtimeVoiceEngine
                 RealtimeVoiceProtocol.SourceTranscriptDone to { completeSource(it.string("transcript")) },
                 RealtimeVoiceProtocol.TranslationDelta to { appendTranslation(it.string("delta")) },
                 RealtimeVoiceProtocol.TranslationDone to { completeTranslation(it.string("transcript")) },
-                RealtimeVoiceProtocol.PlaybackContinuation to { acknowledgeAfterPlayback(it.string("continuationId")) },
+                RealtimeVoiceProtocol.PlaybackContinuation to ::acknowledgeAfterPlayback,
                 RealtimeVoiceProtocol.Error to { fail(it.errorMessage()) },
             )
         }
@@ -187,7 +185,8 @@ class RealtimeVoiceEngine
                     webSocket: WebSocket,
                     bytes: ByteString,
                 ) {
-                    if (expectedGeneration == generation && webSocket === socket) handleOutputAudio(bytes.toByteArray())
+                    if (expectedGeneration != generation || webSocket !== socket || !audio.playout.acceptsAnonymousAudio()) return
+                    handleOutputAudio(bytes.toByteArray())
                 }
 
                 override fun onMessage(
@@ -198,6 +197,7 @@ class RealtimeVoiceEngine
                     if (authorization?.consume(text) == true) return
 
                     val payload = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return
+                    if (requested.mode != VoiceSessionMode.Translation && !audio.playout.admit(payload)) return
                     tracking.receive(webSocket, payload)
                     eventHandlers[realtimeVoiceEventKind(payload.string("type"))]?.invoke(payload)
                 }
@@ -209,6 +209,7 @@ class RealtimeVoiceEngine
                 ) {
                     if (expectedGeneration != generation || webSocket !== socket) return
                     tracking.close()
+                    audio.stop()
                     if (code != NORMAL_CLOSE_CODE) scheduleReconnect(expectedGeneration)
                 }
 
@@ -279,18 +280,11 @@ class RealtimeVoiceEngine
             audio.stop()
         }
 
-        private fun acknowledgeAfterPlayback(continuationId: String?) {
-            if (continuationId.isNullOrBlank()) return
+        private fun acknowledgeAfterPlayback(event: JsonObject) {
             val connection = socket ?: return
-            scope.launch {
-                delay(audio.remainingPlaybackDelay())
-                if (connection !== socket) return@launch
-                connection.send(
-                    buildJsonObject {
-                        put("type", "realtime.response.continuation.playback_completed")
-                        put("continuationId", continuationId)
-                    }.toString(),
-                )
+            val owner = generation
+            audio.playout.await(event) { receipt ->
+                if (owner == generation && connection === socket) connection.send(receipt)
             }
         }
 

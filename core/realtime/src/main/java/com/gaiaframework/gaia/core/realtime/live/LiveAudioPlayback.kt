@@ -16,13 +16,15 @@ import kotlinx.coroutines.launch
 internal class LiveAudioPlayback(
     private val scope: CoroutineScope,
     private val onFailure: (String) -> Unit,
+    private val realtime: Boolean = false,
     private val onLevel: (Float) -> Unit,
 ) {
     private val gate = Any()
     private var player: AudioTrack? = null
     private var outputJob: Job? = null
     private var startupJob: Job? = null
-    private var queue = Channel<ByteArray>(32)
+    private val capacity = if (realtime) 512 else 32
+    private var queue = Channel<ByteArray>(capacity)
 
     @Volatile private var generation = 0L
     private var received = 0L
@@ -46,9 +48,11 @@ internal class LiveAudioPlayback(
             require(bytes.isNotEmpty() && bytes.size % 2 == 0)
             val samples = bytes.size / 2
             val before = position()
-            val fits = fitsPlaybackQueue(before.queuedSamples, samples)
+            // Realtime may deliver an entire response faster than speech. Keep a finite,
+            // interruptible buffer without delaying socket control messages behind device writes.
+            val fits = if (realtime) before.queuedSamples + samples <= 30L * RATE else fitsPlaybackQueue(before.queuedSamples, samples)
             val next = recovery.copy()
-            if (next.canSkipDither(before, bytes, System.nanoTime() / 1_000_000)) {
+            if (!realtime && next.canSkipDither(before, bytes, System.nanoTime() / 1_000_000)) {
                 bytes.fill(0)
                 discarded += samples
             } else {
@@ -85,7 +89,7 @@ internal class LiveAudioPlayback(
                 val queued = queue.tryReceive().getOrNull() ?: break
                 queued.fill(0)
             }
-            queue = Channel(32)
+            queue = Channel(capacity)
             player?.runCatching {
                 pause()
                 flush()
@@ -135,7 +139,7 @@ internal class LiveAudioPlayback(
                 runCatching {
                     for (chunk in input) {
                         try {
-                            startTimer(track, expected)
+                            if (!realtime) startTimer(track, expected)
                             writeChunk(track, chunk, expected)
                             if (expected == generation) onLevel(pcm16Level(chunk, chunk.size))
                         } finally {
@@ -197,7 +201,7 @@ internal class LiveAudioPlayback(
             val count = track.write(bytes, offset, bytes.size - offset, AudioTrack.WRITE_NON_BLOCKING)
 
             if (count > 0) written += count / 2
-            if (written >= STARTUP_SAMPLES && track.playState != AudioTrack.PLAYSTATE_PLAYING) track.play()
+            if ((realtime || written >= STARTUP_SAMPLES) && track.playState != AudioTrack.PLAYSTATE_PLAYING) track.play()
             count
         }
 

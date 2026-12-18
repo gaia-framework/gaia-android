@@ -80,6 +80,22 @@ Android Realtime uses GAIA's WebSocket gateway. Managed Live can use GAIA's
 WebSocket or a configured LiveKit room. A passing LiveKit test establishes
 the managed media path only.
 
+For a WebSocket call, run `NativeVoiceGoalRecoveryTest` with
+`-e nativeVoiceGoalBridge http://127.0.0.1:<port>` and
+`-e nativeVoiceInterruption true`. Use a disposable account with two active
+goals, Android first and Windows second. Leave CI status unknown for both.
+Reverse the bridge and isolated
+backend ports to the emulator. Serve a temporary in-memory login at
+`GET /session` and an existing quiet conversation UUID at `GET /conversation`.
+Provide three raw 24 kHz mono PCM16 clips at `GET /pcm` (ask for the two
+goals in deadline order), `GET /clarify` (ask whether the Android checks
+passed) and `GET /resume` (ask to continue). Accept metrics at `POST /result`.
+The test uses the app's actual capture timing, voice settings and session,
+limits the call to the read-only situation tool and checks that resuming
+reaches Windows without a second lookup. Verify the answer against the
+fixture evidence separately. Avoid running builds during the call, and
+remove both reverse mappings when it finishes.
+
 For a spoken lookup and recovery check, use an isolated emulator and a
 disposable managed Live catalog with WebRTC preferred and WebSocket fallback
 disabled. Reverse the signaling and acceptance bridge ports, and verify that
@@ -186,6 +202,33 @@ This checks synthetic speech transport without using a microphone or speaker.
 ## Presentation fixtures
 
 ### Insights
+
+Run `ChatWorkUpdatesTest` in `:feature:chats` for Fresh account defaults,
+quiet drafts and a legacy server. The app instrumentation cases
+`InsightContinuityTest.compareWithoutSavingAndRequestOneTimeWindow`,
+`ActivityPlanningTest.adviceOnlyEditsTheReviewedDraft`,
+`ActivityPlanningTest.savedDraftIdentifiesTheReviewedPlan`,
+`ActivityPlanningTest.hiddenExampleDoesNotLeakOrDiscardTheDraft` and
+`ActivityPlanningTest.routineAdviceCanBeDismissedWithoutSavingTheRoutine`
+use loopback fixtures. They check request bodies and write counts.
+
+Use `-e gaiaChatScreenshots true` in the chats test APK to capture the Fresh
+and quiet selections. Pass `-e gaiaInsightScreenshots true` in the app test
+APK for time, recommendation, scenario and comparison screens. Compose
+dialog screenshots require API 28 or later. The tests still exercise the
+controls on API 26. Use `-e gaiaActivityScreenshots true` and optionally
+`-e gaiaDark true` for Activity evidence. All images use synthetic data
+and are saved to the corresponding test target’s cache directory.
+
+For `ContextualPlanningAcceptanceTest`, set `gaiaContextFixture=true` and
+`gaiaActivityPort` to an isolated acceptance gateway on adb reverse. The gateway
+keeps the disposable owner credential on the host. Enable planning and outcome
+learning, seed an active Personal goal named **Android release** with a 12-minute
+first step, no tracked dependency and another active goal with a later deadline.
+Provide at least 20 minutes of current working time. The suite previews five
+changes and checks that the untracked dependency cannot be simulated. It verifies
+unchanged goal and draft revisions and creates and removes its own test chat.
+It needs no physical microphone or model execution.
 
 Run `InsightSetupTest` to check first use at normal and enlarged text sizes.
 Opening setup must not enable checks. Choosing a source or topic must not
