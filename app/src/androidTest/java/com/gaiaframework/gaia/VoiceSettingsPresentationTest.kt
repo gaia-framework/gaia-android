@@ -10,8 +10,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
@@ -136,7 +139,8 @@ class VoiceSettingsPresentationTest {
             .onNodeWithTag("choice-picker-$label")
             .performScrollTo()
             .assertIsDisplayed()
-            .performClick()
+            .assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
         // Android attaches dialog windows outside Compose's frame clock.
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodes(hasTestTag("choice-dialog-$label")).fetchSemanticsNodes().size == 1
