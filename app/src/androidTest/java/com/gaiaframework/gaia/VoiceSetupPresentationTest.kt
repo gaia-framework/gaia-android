@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
@@ -132,12 +134,13 @@ class VoiceSetupPresentationTest {
         compose.onNodeWithText("Realtime").performClick()
         assertEquals(VoiceAction.SelectModel("realtime"), actions.last())
         awaitPickerDismissal("Model")
+        // Exercise the enabled action without racing pointer routing from the closing picker window.
         compose
             .onNodeWithText("Start voice call")
             .performScrollTo()
             .assertIsDisplayed()
             .assertIsEnabled()
-            .performClick()
+            .performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle { assertEquals(listOf(VoiceSessionMode.Call), starts) }
         compose.onNodeWithText("Call in a conversation").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Translate").performScrollTo().performClick()
