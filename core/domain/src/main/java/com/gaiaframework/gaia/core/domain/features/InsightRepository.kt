@@ -20,8 +20,16 @@ import com.gaiaframework.gaia.core.model.insights.InsightScope
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
 import com.gaiaframework.gaia.core.model.insights.InsightStatus
 import com.gaiaframework.gaia.core.model.insights.InsightVoiceOffer
+import com.gaiaframework.gaia.core.model.insights.PlanningQuery
+import com.gaiaframework.gaia.core.model.insights.PlanningReview
 
 interface InsightReviews {
+    suspend fun evaluate(
+        scope: InsightScope,
+        revision: Long,
+        query: PlanningQuery,
+    ): PlanningReview
+
     suspend fun respond(
         item: Insight,
         action: InsightResponse,

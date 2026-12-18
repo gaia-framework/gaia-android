@@ -7,6 +7,7 @@ internal data class VoiceCaptionRow(
     val speaker: String,
     val text: String,
     val imageCount: Int = 0,
+    val partial: Boolean = false,
 )
 
 /** Insert saved typed input at its observed position without inventing transcript indices or revisions. */
@@ -22,7 +23,10 @@ internal fun voiceCaptionRows(session: VoiceSessionState): List<VoiceCaptionRow>
         }
         appendInput(null)
         session.captions.forEach {
-            add(VoiceCaptionRow("caption:${it.id}", it.speaker, it.text))
+            add(VoiceCaptionRow("caption:${it.id}", it.speaker, it.text, partial = it.partial))
             appendInput(it.id)
+        }
+        session.captionPreviews.forEach {
+            add(VoiceCaptionRow("preview:${it.speaker}:${it.id}", it.speaker, it.text, partial = true))
         }
     }

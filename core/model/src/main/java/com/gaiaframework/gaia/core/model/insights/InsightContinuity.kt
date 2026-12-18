@@ -18,6 +18,7 @@ data class InsightContinuity(
     val evaluation: InsightEvaluation? = null,
     val workSchedule: List<WorkHours>? = null,
     val timeZone: String? = null,
+    val contextualPlanning: Boolean = false,
 ) {
     val supportsGoalPlanning get() = workSchedule != null || spokenBriefings != null
 }

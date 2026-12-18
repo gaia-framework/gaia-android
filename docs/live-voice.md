@@ -1,8 +1,80 @@
-# GPT-Live on Android
+# Live voice on Android
 
-GPT-Live calls can be standalone or started from a conversation. Both use the same
+Live calls can be standalone or started from a conversation. Both use the same
 native call owner. See the GAIA Framework's `docs/docs/core-concepts/live.md` for
 the shared protocol and storage requirements.
+
+## Tool handling
+
+Choose **Muse Realtime Voice** in a chat or a standalone call on servers that
+offer Meta. Search the voice picker by name or language. Muse uses audio without
+camera sharing. Live models that advertise both modes also show **Tool handling**.
+**Use default** inherits the assistant or server setting. Select **GAIA (client)**
+or **Provider (Responses)** to override it for the call. Reconnecting uses the
+original call's mode. Changing models clears the override.
+
+Muse shows live captions for both speakers. Words can change as the call
+continues. Only confirmed transcript entries are saved or used for spoken
+decisions. Unfinished previews disappear when the call disconnects.
+
+## Interruption and conversation privacy
+
+Inline and standalone calls filter selected work, memory, identity and recall
+tools when Fresh is active or the client cannot resolve the policy. Managed Live
+also uses the conversation returned during setup. Spoken offers recheck the
+current chat, delivery permission and silence interval. A cleared assistant
+turn cannot start an offer. Changing
+Fresh or work updates ends the active call for that conversation before the
+setting is sent. A refreshed chat list that shows a changed policy also ends
+the affected call. Starting another call requires a separate action.
+
+Managed Live uses the ordered call, generation, epoch and caption revisions.
+An interrupted caption can receive its final correction. Late partial fragments
+cannot restart it. The session owns the unfinished explanation. Android never
+resubmits a previous message, tool action or approval to continue speaking.
+
+Realtime uses bounded nonblocking PCM playback. Where available, provider response
+identifiers fence stale audio and transcripts. After interrupting an identified
+turn, the client also ignores untagged audio until a new response starts.
+A speech-start or response cancellation clears queued output. Playback
+confirmation requires the current socket and a drained Android playback head.
+Tool-only responses can proceed without a wait when there was no audio or
+interruption. A 32-second timeout, focus loss or interruption cancels a
+pending wait. The cancellation message is sent only if the
+server advertised `playbackCancellation` for that wait. Disconnect drops the wait.
+These checks establish device playback progress. They cannot establish audibility or
+the exact word a caller heard. Untagged audio has only the transport ordering
+guarantee. LiveKit room playout remains under the managed room transport.
+
+## Gemini Live
+
+Enable Google Live on your GAIA server, then open **Voice** or start a call from
+a conversation. Choose **Gemini Live 1** for speech, typed messages and saved
+images. **Gemini Live Duplex 1** lets you speak while GAIA talks. The call
+composer and inline chat field hide during Duplex calls. Existing drafts remain
+available after the call. Both models use the server’s voice list and default.
+Choose your preferred model and voice in Settings.
+
+The call shows separate, updating captions for each speaker. GAIA handles tasks,
+tools and approvals through the same Activity controls as other Live calls. The
+client requests client delegation for models that require it. It never sends
+provider credentials or connects directly to a provider.
+
+### Share a camera
+
+When both the catalog and active session allow video, choose **Share camera**,
+select a rear or front camera, then confirm and grant camera permission. The
+preview shows the latest sampled frame. Android sends at most one JPEG per second
+over the authenticated GAIA control connection, with the long edge limited to
+640 pixels. Busy connections drop frames. Camera frames stay out of saved
+messages, the media library and Android storage.
+
+Use the switch button below the preview to change cameras. Android stops the
+current feed before you confirm the new lens. Canceling keeps both cameras off.
+Tap **Stop sharing camera** to stop sending frames. Leaving the screen, pausing
+the app, reconnecting or ending the call also stops sharing. Returning requires a
+fresh opt-in. Muting the microphone does not stop video, and camera sharing does
+not enable call recording. An unavailable camera leaves audio connected.
 
 ## Calls, Activity and recordings
 
@@ -27,7 +99,7 @@ The app clears pending reviews when the call disconnects and never automatically
 replays a decision. Check Activity for the result if the connection drops.
 GPT-Live continues to use its Run approval flow.
 
-### GPT-Live transport
+### Live transport
 
 The confirmed server must route WebSocket upgrades on `/live` at the API origin,
 even when the REST API has a prefix such as `/api/v1`. The Android client checks
@@ -132,6 +204,10 @@ configured Realtime provider and a disposable account. They're driven by the GAI
 Framework's live acceptance harness against development APKs. Counters and synthetic
 input don't prove that speech is audible, so check the speaker, microphone and
 Bluetooth on a physical device separately.
+
+In the standalone Live acceptance test, pass `nativeVoiceModelId` with the
+catalog ID and optionally `nativeVoiceToolHandling` with `client` or `responses`
+to choose a mode through the same UI before connecting.
 
 The microphone foreground service has an opt-in test build that writes to its own
 output directory, so its generated Hilt components don't affect normal builds:

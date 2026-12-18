@@ -27,6 +27,7 @@ data class ConversationDto(
     val delegation: DelegationDto? = null,
     val fresh: Boolean? = null,
     val projectId: String? = null,
+    val workUpdates: String? = null,
 )
 
 @Serializable
@@ -40,6 +41,12 @@ data class CreateConversationDto(
     val delegation: DelegationDto? = null,
     val fresh: Boolean? = null,
     val projectId: String? = null,
+    val workUpdates: String? = null,
+)
+
+@Serializable
+data class WorkUpdatesDto(
+    val workUpdates: String,
 )
 
 @Serializable

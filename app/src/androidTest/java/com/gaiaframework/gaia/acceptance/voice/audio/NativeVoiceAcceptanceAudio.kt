@@ -240,6 +240,7 @@ internal class NativeVoiceAcceptanceAudio(
     }
 
     private companion object {
-        const val EARLY_WAKE_MS = 8L
+        // Hypervisor timers can round a short sleep up by a full 15.6ms tick.
+        const val EARLY_WAKE_MS = 16L
     }
 }

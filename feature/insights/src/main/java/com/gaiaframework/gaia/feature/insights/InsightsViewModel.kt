@@ -65,13 +65,20 @@ class InsightsViewModel
             initialized = true
             refreshPending = false
             work?.cancel()
-            current = InsightsUiState(scope = scope, feed = current.feed, settingsOpen = settings, reviewPage = current.reviewPage)
+            current =
+                InsightsUiState(
+                    scope = scope,
+                    feed = current.feed,
+                    settingsOpen = settings,
+                    reviewPage = current.reviewPage,
+                    planningForm = current.planningForm,
+                )
             perform { load(id, markRead = id != null && current.reviewPage == null) }
         }
 
         fun refreshVisible(accessChanged: Boolean = false) {
             if (accessChanged) {
-                current = current.copy(detail = null)
+                current = current.copy(detail = null, planningForm = null, planningReview = null)
                 resume(InsightDestination())
                 return
             }
@@ -79,7 +86,10 @@ class InsightsViewModel
         }
 
         fun onAction(action: InsightsAction) {
-            if (current.busy) return
+            if (current.busy) {
+                current = current.whilePlanning(action)
+                return
+            }
             when (action) {
                 InsightsAction.Back -> {
                     when {
@@ -103,6 +113,7 @@ class InsightsViewModel
 
         private fun route(action: InsightsAction) {
             when (action) {
+                is InsightsAction.Plan -> current = current.editPlanning(action.form)
                 InsightsAction.Settings, InsightsAction.ReviewDelivery -> {
                     current =
                         current.copy(
@@ -151,6 +162,13 @@ class InsightsViewModel
         }
 
         private suspend fun review(action: InsightsAction) {
+            if (action is InsightsAction.Evaluate) {
+                val form = action.form
+                val query = current.planningQuery(form) ?: return
+                val answer = repository.reviewPlan(form, query)
+                current = current.withAnswer(form, answer)
+                return
+            }
             if (current.reviewPage != null && !current.settingsOpen) {
                 current = repository.updateVisit(current, action)
                 if (action.changesZone) load()
@@ -270,7 +288,7 @@ class InsightsViewModel
 
         private fun perform(block: suspend () -> Unit) {
             val request = ++generation
-            current = current.copy(busy = true, error = null, notice = null)
+            current = current.copy(busy = true, error = null, notice = null, planningReview = null, planningError = null)
             work =
                 viewModelScope.launch {
                     try {

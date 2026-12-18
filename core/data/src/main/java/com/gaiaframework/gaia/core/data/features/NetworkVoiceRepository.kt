@@ -162,6 +162,16 @@ class NetworkVoiceRepository
         }
     }
 
+private fun VoiceModelDto.supportedDelegationModes(): List<String> {
+    if (capabilities.delegatedWork == false) return emptyList()
+
+    // Older Live catalogs advertise a default without an explicit list of supported modes.
+    val modes = listOf("client", "responses")
+    val advertised = capabilities.delegationModes ?: return if (defaultDelegationMode in modes) modes else emptyList()
+
+    return modes.filter { it in advertised }
+}
+
 private fun VoiceModelDto.toModel() =
     VoiceModel(
         id = id,
@@ -174,7 +184,11 @@ private fun VoiceModelDto.toModel() =
         voices = voices.map { RealtimeVoice(it.id, it.displayName, it.type, it.tone, it.description) },
         defaultVoice = defaultVoice,
         configured = availability.configured,
+        isDefault = isDefault,
         continuousAudio = capabilities.continuousAudio,
+        continuousVideo = capabilities.continuousVideo,
+        textContext = capabilities.textContext,
+        delegationModes = supportedDelegationModes(),
         fullCallRecording = capabilities.fullCallRecording,
         alignedAssistantRecording = capabilities.alignedAssistantRecording,
         appTransports = appTransports?.let { VoiceAppTransports(it.supported, it.preferred, it.websocketFallbackEnabled) },

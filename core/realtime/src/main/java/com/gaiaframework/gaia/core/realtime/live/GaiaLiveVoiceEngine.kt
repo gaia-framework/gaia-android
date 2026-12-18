@@ -108,6 +108,7 @@ class GaiaLiveVoiceEngine
                         it.copy(
                             connection = if (ready) VoiceConnectionState.ACTIVE else VoiceConnectionState.INTERRUPTED,
                             outputLevel = if (ready) it.outputLevel else 0f,
+                            captionPreviews = if (ready) it.captionPreviews else emptyList(),
                         )
                     }
                 }
@@ -118,6 +119,17 @@ class GaiaLiveVoiceEngine
         private var reporting: Job? = null
         private var readModels: Job? = null
         private var callStarted = 0L
+        internal val videoSender =
+            LiveVideoSender(
+                writeGate = writeGate,
+                activeConnection = {
+                    state.value.videoConnection.takeIf {
+                        wanted && it == connection && state.value.connection == VoiceConnectionState.ACTIVE
+                    }
+                },
+                socket = { socket },
+                encode = { protocol.video(it) },
+            )
         private val audioSender =
             LiveAudioSender(
                 writeGate = writeGate,
@@ -182,8 +194,11 @@ class GaiaLiveVoiceEngine
                 synchronized(writeGate) {
                     if (expectedCall != call || !wanted) return
                     selected = prepared.model
+                    requested = configuration.copy(toolNames = prepared.toolNames)
                     conversationId = prepared.conversationId
-                    mutableState.update { it.copy(conversationId = prepared.conversationId) }
+                    mutableState.update {
+                        it.copy(conversationId = prepared.conversationId, textContext = prepared.model.textContext)
+                    }
                     callStarted = System.nanoTime()
                 }
                 connect(expectedCall, null)
@@ -224,6 +239,7 @@ class GaiaLiveVoiceEngine
                 mutableState.update {
                     it.copy(
                         connection = VoiceConnectionState.CONNECTING,
+                        captionPreviews = emptyList(),
                         recordingActive = false,
                         recordingStatus = "off",
                     )
@@ -291,6 +307,7 @@ class GaiaLiveVoiceEngine
                                 requested?.voiceInstructions.takeIf { recoverSessionId == null },
                                 if (mediaFactory.rooms == null || websocketFallback) listOf("websocket") else listOf("webrtc", "websocket"),
                                 supportsSubagents = requested?.supportsSubagents == true,
+                                delegationMode = selected?.resolveDelegationMode(requested?.delegationMode),
                             ),
                         ),
                     )
@@ -348,6 +365,8 @@ class GaiaLiveVoiceEngine
                             mutableState.update {
                                 it.copy(
                                     connection = VoiceConnectionState.INTERRUPTED,
+                                    captionPreviews = emptyList(),
+                                    interruptedCaptionId = null,
                                     recoveryDiagnostic = VoiceRecoveryDiagnostic(VoiceRecoveryCause.WEBSOCKET_CLOSED, closeCode = code),
                                     error = "Restoring voice from GAIA context…",
                                 )
@@ -426,7 +445,12 @@ class GaiaLiveVoiceEngine
                     val expectedConnection = connection
                     val mediaGeneration = protocol.mediaGeneration
                     mutableState.update {
-                        it.copy(sessionId = event.sessionId, connection = VoiceConnectionState.CONNECTING, outputLevel = 0f)
+                        it.copy(
+                            sessionId = event.sessionId,
+                            connection = VoiceConnectionState.CONNECTING,
+                            captionPreviews = emptyList(),
+                            outputLevel = 0f,
+                        )
                     }
                     room.controls(state.value.muted, state.value.outputMuted)
                     room.prepare(
@@ -481,12 +505,14 @@ class GaiaLiveVoiceEngine
                             audio.setMuted(muted)
                         }
                         mutableState.update {
-                            projection.readyRecording(
+                            projection.ready(
                                 payload,
                                 it.copy(
                                     connection = VoiceConnectionState.ACTIVE,
                                     sessionId = event.sessionId,
                                     restoredContext = payload.boolean("restoredContext"),
+                                    textContext = selected?.textContext == true,
+                                    videoConnection = connection.takeIf { selected?.continuousVideo == true },
                                     error = null,
                                 ),
                             )
@@ -531,21 +557,8 @@ class GaiaLiveVoiceEngine
         }
 
         private fun handle(event: LiveVoiceEvent) {
-            if (!wanted &&
-                event.type in setOf("voice.session.ready", "voice.session.media", "voice.session.media.state", "voice.audio.delta")
-            ) {
-                return
-            }
-
-            if (event.type in setOf("conversation.entry.added", "conversation.entry.updated")) {
-                val entry = event.payload["entry"] as? JsonObject
-                val sessionId = event.sessionId
-                val entryId = entry?.string("id")
-
-                if (sessionId != null && entryId != null && entry?.containsKey("voiceClip") == true) {
-                    mutableClipUpdates.tryEmit(VoiceClipUpdate(sessionId, entryId))
-                }
-            }
+            if (!wanted && event.type in activeCallEvents) return
+            event.clipUpdate()?.let(mutableClipUpdates::tryEmit)
 
             val handler = eventHandlers[event.type]
 
@@ -591,6 +604,7 @@ class GaiaLiveVoiceEngine
                     check(
                         wanted && state.value.connection == VoiceConnectionState.ACTIVE && pendingCommands.isEmpty(),
                     ) { "Voice input is not ready." }
+                    check(state.value.textContext) { "This voice model accepts speech instead of typed input." }
                     validateInput(text, images, mediaIds)
                     pendingCommands[id] = accepted
                     mutableState.update { it.copy(pendingText = true) }
@@ -674,6 +688,9 @@ class GaiaLiveVoiceEngine
                 mutableState.update {
                     it.copy(
                         connection = VoiceConnectionState.IDLE,
+                        captionPreviews = emptyList(),
+                        interruptedCaptionId = null,
+                        videoConnection = null,
                         recordingActive = false,
                         muted = true,
                         pendingText = false,
@@ -801,6 +818,8 @@ class GaiaLiveVoiceEngine
                 mutableState.update {
                     it.copy(
                         connection = VoiceConnectionState.INTERRUPTED,
+                        captionPreviews = emptyList(),
+                        videoConnection = null,
                         recoveryDiagnostic = diagnostic,
                         pendingText = false,
                         error = "Restoring voice from GAIA context…",
@@ -836,6 +855,23 @@ class GaiaLiveVoiceEngine
             allowClosing: Boolean = false,
         ): Boolean = expectedCall == call && expectedConnection == connection && (wanted || allowClosing)
     }
+
+private val activeCallEvents =
+    setOf(
+        "voice.session.ready",
+        "voice.session.media",
+        "voice.session.media.state",
+        "voice.audio.delta",
+        "voice.caption.preview",
+    )
+
+private fun LiveVoiceEvent.clipUpdate(): VoiceClipUpdate? {
+    if (type != "conversation.entry.added" && type != "conversation.entry.updated") return null
+    val session = sessionId ?: return null
+    val entry = payload["entry"] as? JsonObject ?: return null
+
+    return entry.string("id")?.takeIf { "voiceClip" in entry }?.let { VoiceClipUpdate(session, it) }
+}
 
 private fun LivePlaybackAdmission.receiveAudio(
     payload: JsonObject,

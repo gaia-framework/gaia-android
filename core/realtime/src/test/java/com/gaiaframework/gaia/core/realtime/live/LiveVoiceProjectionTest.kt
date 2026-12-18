@@ -21,6 +21,115 @@ import org.junit.Test
 
 class LiveVoiceProjectionTest {
     @Test
+    fun previewsStaySeparateAndClearOnlyTheMatchingTurn() {
+        val projection = LiveVoiceProjection(Json)
+        var state = VoiceSessionState(sessionId = "s", live = true, connection = VoiceConnectionState.ACTIVE)
+
+        fun send(
+            id: String,
+            speaker: String,
+            text: String,
+            session: String = "s",
+        ) {
+            val payload =
+                buildJsonObject {
+                    put("id", id)
+                    put("speaker", speaker)
+                    put("text", text)
+                }
+            state = projection.apply(LiveVoiceEvent("voice.caption.preview", session, payload), state)
+        }
+
+        send("1", "user", "go")
+        send("2", "assistant", "I")
+        send("1", "user", "go on")
+        send("3", "assistant", "I hear you")
+        send("2", "assistant", "")
+        send("3", "assistant", "", session = "other")
+        send("4", "system", "invalid")
+        assertEquals(listOf("go on", "I hear you"), state.captionPreviews.map { it.text })
+        assertTrue(state.captions.isEmpty())
+        assertTrue(state.typedInputs.isEmpty())
+
+        state = projection.apply(LiveVoiceEvent("voice.playback.clear", "s", buildJsonObject {}), state)
+        assertEquals(listOf("go on"), state.captionPreviews.map { it.text })
+        send("1", "user", "")
+        assertTrue(state.captionPreviews.isEmpty())
+        send("5", "user", "switch")
+        state = projection.ready(buildJsonObject {}, state)
+        assertTrue(state.captionPreviews.isEmpty())
+
+        state = state.copy(connection = VoiceConnectionState.INTERRUPTED)
+        send("6", "user", "late")
+        assertTrue(state.captionPreviews.isEmpty())
+    }
+
+    @Test
+    fun interruptedCaptionAllowsOnlyFinalCorrectionsFromTheSameTurn() {
+        val projection = LiveVoiceProjection(Json)
+        val old = VoiceCaption("turn", "message", "assistant", "partial", 1, 0, 2, true)
+        val state = VoiceSessionState(captions = listOf(old))
+        val stopped = projection.apply(LiveVoiceEvent("voice.playback.clear", "session", buildJsonObject {}), state)
+        assertEquals(old.id, stopped.interruptedCaptionId)
+
+        fun revise(
+            caption: VoiceCaption,
+            current: VoiceSessionState = stopped,
+        ): VoiceSessionState {
+            val entry =
+                buildJsonObject {
+                    put("id", caption.id)
+                    put("messageId", caption.messageId)
+                    put("speaker", caption.speaker)
+                    put("text", caption.text)
+                    put("revision", caption.revision)
+                    put("index", caption.index)
+                    put("epoch", caption.epoch)
+                    put("partial", caption.partial)
+                }
+            val change = LiveVoiceEvent("conversation.entry.updated", "session", buildJsonObject { put("entry", entry) })
+            return projection.apply(change, current)
+        }
+        val complete = old.copy(partial = false, text = "Final correction", revision = 2)
+        assertEquals(stopped, revise(complete.copy(partial = true)))
+        assertEquals(stopped, revise(complete.copy(messageId = "unrelated")))
+        assertEquals(stopped, revise(complete.copy(speaker = "user")))
+        assertEquals(stopped, revise(complete.copy(id = "late", epoch = 1)))
+        assertEquals(listOf(complete), revise(complete).captions)
+    }
+
+    @Test
+    fun savedRefreshIgnoresInterruptedPartialsButRetainsFinalCorrectionsAndOtherTurns() {
+        val projection = LiveVoiceProjection(Json)
+        val first = VoiceCaption("turn", "message", "assistant", "Initial", 1, 0, 1, true)
+        val speaking = VoiceSessionState(captions = listOf(first), connection = VoiceConnectionState.ACTIVE)
+        val stopped = projection.apply(LiveVoiceEvent("voice.playback.clear", "session", buildJsonObject {}), speaking)
+        val delayed = first.copy(text = "Late partial", revision = 2)
+        val next = VoiceCaption("next", "question", "user", "Why?", 1, 1, 1, true)
+        val refreshed = projection.restore(saved(listOf(delayed, next)), stopped)
+        assertEquals(listOf(first, next), refreshed.captions)
+        val final = first.copy(text = "Correction", revision = 2, partial = false)
+        val corrected = projection.restore(saved(listOf(final)), refreshed)
+        assertEquals(listOf(final, next), corrected.captions)
+        assertEquals(corrected, projection.restore(saved(listOf(delayed.copy(revision = 3))), corrected))
+    }
+
+    @Test
+    fun videoRequiresTheCatalogAndEffectiveReadyCapabilities() {
+        val projection = LiveVoiceProjection(Json)
+        val effective =
+            Json.parseToJsonElement("""{"model":{"capabilities":{"continuousVideo":true,"textContext":false}}}""") as JsonObject
+        val selected = VoiceSessionState(videoConnection = 9)
+        val next = projection.ready(effective, selected)
+        assertEquals(9L, next.videoConnection)
+        assertFalse(next.textContext)
+        assertEquals(null, projection.ready(effective, VoiceSessionState()).videoConnection)
+        val older = projection.ready(JsonObject(emptyMap()), selected)
+        assertEquals(null, older.videoConnection)
+        assertTrue(older.textContext)
+    }
+
+    @Test
     fun partialFlagSurvivesProjectionUntilFinalRevision() {
         val projection = LiveVoiceProjection(Json)
         val entry =
@@ -130,7 +239,7 @@ class LiveVoiceProjectionTest {
             Json.parseToJsonElement(
                 """{"recording":{"allowed":true,"fullCallActive":true}}""",
             ) as JsonObject
-        val restored = projection.readyRecording(payload, VoiceSessionState(connection = VoiceConnectionState.ACTIVE))
+        val restored = projection.ready(payload, VoiceSessionState(connection = VoiceConnectionState.ACTIVE))
 
         assertTrue(restored.recordingAllowed)
         assertTrue(restored.recordingActive)
@@ -144,7 +253,7 @@ class LiveVoiceProjectionTest {
             Json.parseToJsonElement(
                 """{"recording":{"allowed":true,"fullCallActive":false}}""",
             ) as JsonObject
-        val fresh = projection.readyRecording(payload, VoiceSessionState(connection = VoiceConnectionState.ACTIVE))
+        val fresh = projection.ready(payload, VoiceSessionState(connection = VoiceConnectionState.ACTIVE))
 
         assertTrue(fresh.recordingAllowed)
         assertFalse(fresh.recordingActive)
@@ -234,9 +343,9 @@ class LiveVoiceProjectionTest {
             },
         )
 
-    private fun saved() =
+    private fun saved(captions: List<VoiceCaption> = emptyList()) =
         SavedVoiceCall(
-            VoiceSessionSnapshot("session", "conversation", "active", 1, 1, emptyList(), emptyList()),
+            VoiceSessionSnapshot("session", "conversation", "active", 1, 1, captions, emptyList()),
             emptyList(),
         )
 

@@ -55,6 +55,7 @@ import com.gaiaframework.gaia.core.designsystem.GaiaMark
 import com.gaiaframework.gaia.core.model.Assistant
 import com.gaiaframework.gaia.core.model.ImageToolPolicy
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
+import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.ui.ChatTimelinePosition
 import com.gaiaframework.gaia.core.ui.ChatTimelineViewport
 import com.gaiaframework.gaia.core.ui.GaiaChoice
@@ -70,6 +71,14 @@ import com.gaiaframework.gaia.core.ui.SavedImageCard
 import com.gaiaframework.gaia.core.ui.companion.CompanionConversation
 import com.gaiaframework.gaia.core.ui.companion.activeCompanionRun
 import com.gaiaframework.gaia.core.ui.companion.rememberCompanionSubmission
+import com.gaiaframework.gaia.core.ui.voice.CallVoicePicker
+import com.gaiaframework.gaia.core.ui.voice.LiveDelegationPicker
+import com.gaiaframework.gaia.core.ui.voice.LiveModelHint
+
+private fun VoiceSessionState.activeForConversation(selectedId: String?): Boolean =
+    selectedId != null &&
+        conversationId == selectedId &&
+        connection !in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
 
 @Composable
 @Suppress("LongParameterList") // Link and desktop navigation stay separate from chat actions owned by the ViewModel.
@@ -84,6 +93,7 @@ internal fun ConversationDetailPane(
 ) {
     var latestRequest by rememberSaveable(state.selectedConversationId) { mutableStateOf(0) }
     val voiceSession = voice.session
+    val callActive = voiceSession.activeForConversation(state.selectedConversationId)
     var showConfiguration by rememberSaveable { mutableStateOf(false) }
     var showVoiceConfiguration by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
@@ -103,18 +113,26 @@ internal fun ConversationDetailPane(
             onAction,
             Modifier.weight(1f),
         )
-        val live =
-            voiceSession.live &&
-                voiceSession.conversationId == state.selectedConversationId &&
-                voiceSession.connection !in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
-        ChatComposer(state, attachments, onOpenDesktop, live) { action ->
-            if (action is ChatsAction.Send) latestRequest++
-            onAction(action)
+        val live = callActive && voiceSession.live
+        if (!live || voiceSession.textContext) {
+            ChatComposer(state, attachments, onOpenDesktop, live) { action ->
+                if (action is ChatsAction.Send) latestRequest++
+                onAction(action)
+            }
         }
     }
 
     if (showConfiguration) {
-        ChatConfigurationDialog(state, onDismiss = { showConfiguration = false }, onAction = onAction, onOpenIdentity = onOpenIdentity)
+        LaunchedEffect(state.selectedConversationId) {
+            if (state.selectedConversationId == null) onAction(ChatsAction.RefreshChatDefaults)
+        }
+        ChatConfigurationDialog(
+            state,
+            onDismiss = { showConfiguration = false },
+            onAction = onAction,
+            onOpenIdentity = onOpenIdentity,
+            callActive = callActive,
+        )
     }
 
     if (showVoiceConfiguration) {
@@ -151,11 +169,9 @@ fun InlineVoiceConfiguration(
                     selected?.id.orEmpty(),
                     state.voiceModels.map { GaiaChoice(it.id, it.displayName, "${it.provider} · ${it.providerModel}") },
                 ) { onAction(ChatsAction.SelectVoiceModel(it)) }
-                GaiaChoicePicker(
-                    "Voice",
-                    selectedVoice,
-                    selected?.voices.orEmpty().map { GaiaChoice(it.id, it.displayName) },
-                ) { onAction(ChatsAction.SelectVoice(it)) }
+                CallVoicePicker(selected, selectedVoice) { onAction(ChatsAction.SelectVoice(it)) }
+                LiveDelegationPicker(selected, state.voiceDelegationMode) { onAction(ChatsAction.SelectVoiceDelegation(it)) }
+                LiveModelHint(selected)
             }
         },
         confirmButton = {
@@ -466,6 +482,7 @@ private fun ChatError(
 internal fun ChatConfigurationDialog(
     state: ChatsUiState,
     onDismiss: () -> Unit,
+    callActive: Boolean = false,
     onOpenIdentity: ((String?, String?) -> Unit)? = null,
     onAction: (ChatsAction) -> Unit,
 ) {
@@ -491,20 +508,11 @@ internal fun ChatConfigurationDialog(
                     onValueChange = { onAction(ChatsAction.InstructionsChanged(it)) },
                     label = stringResource(R.string.gaia_chats_instructions),
                 )
-                Text("Assistant", style = MaterialTheme.typography.labelLarge)
-                if (onOpenIdentity != null) IdentityShortcut(state, onDismiss, onOpenIdentity)
-                Text("Memory", style = MaterialTheme.typography.labelLarge)
-                for ((label, value) in listOf("Use account default" to null, "Fresh chat" to true, "Use memory" to false)) {
-                    if (value != null || state.selectedConversationId == null) {
-                        androidx.compose.material3.FilterChip(
-                            selected = state.fresh == value,
-                            enabled = state.savingFreshId == null,
-                            onClick = { onAction(ChatsAction.FreshChanged(value)) },
-                            label = { Text(label) },
-                        )
-                    }
+                if (onOpenIdentity != null) {
+                    Text("Assistant", style = MaterialTheme.typography.labelLarge)
+                    IdentityShortcut(state, onDismiss, onOpenIdentity)
                 }
-                Text("Fresh keeps this chat out of recall and learning. Turning Fresh off lets recall index its transcript again.")
+                ChatMemoryOptions(state, callActive, onAction)
                 ChatDelegationOption(state, onAction)
                 Text(
                     "GAIA may delegate work to child tasks. Each child keeps its own history and approvals.",

@@ -9,5 +9,7 @@ fun resolveVoiceModel(
 ): VoiceModel? {
     val available = models.filter { it.provider == provider }
     if (requestedModel.isNotBlank()) return available.firstOrNull { it.providerModel == requestedModel }
-    return available.firstOrNull { it.providerModel == providerDefault } ?: available.firstOrNull()
+    return available.firstOrNull { it.providerModel == providerDefault }
+        ?: available.firstOrNull { it.isDefault }
+        ?: available.firstOrNull()
 }

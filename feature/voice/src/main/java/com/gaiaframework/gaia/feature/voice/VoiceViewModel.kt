@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.voice
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.features.RealtimeRepository
 import com.gaiaframework.gaia.core.domain.features.SettingsRepository
 import com.gaiaframework.gaia.core.domain.voice.VoiceCallReview
@@ -17,16 +18,22 @@ import com.gaiaframework.gaia.core.model.RealtimeProvider
 import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
+import com.gaiaframework.gaia.core.model.allowedChatTools
+import com.gaiaframework.gaia.core.model.resolveVoiceModel
 import com.gaiaframework.gaia.core.model.voiceModels
+import com.gaiaframework.gaia.core.model.voiceTools
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 data class VoiceUiState(
@@ -35,6 +42,7 @@ data class VoiceUiState(
     val selectedProvider: String = "",
     val selectedModel: String = "",
     val selectedVoice: String = "",
+    val delegationMode: String? = null,
     val instructions: String = "",
     val conversationId: String = "",
     val completedTranslation: TranslationText? = null,
@@ -65,6 +73,10 @@ sealed interface VoiceAction {
         val name: String,
     ) : Local
 
+    data class SelectDelegation(
+        val mode: String?,
+    ) : Local
+
     data class SelectVoice(
         val name: String,
     ) : Local
@@ -91,7 +103,7 @@ sealed interface VoiceAction {
 
     data object ClearTranslation : VoiceAction
 
-    data object ClearError : Local
+    data object ClearError : VoiceAction
 
     data object ExportHandled : VoiceAction
 
@@ -134,12 +146,14 @@ class VoiceViewModel
         private val sessions: VoiceSessions,
         private val voiceRepository: VoiceRepository? = null,
         private val review: VoiceCallReview? = null,
+        private val conversations: ConversationRepository? = null,
     ) : ViewModel() {
         private val mutableState = MutableStateFlow(VoiceUiState())
         val state = mutableState.asStateFlow()
         val sessionState = sessions.state
         val reviewState = review?.state ?: MutableStateFlow(VoiceReviewState()).asStateFlow()
         private var persistedSettings = AppSettings()
+        private var starting: Job? = null
 
         init {
             refresh()
@@ -159,6 +173,7 @@ class VoiceViewModel
                 is VoiceAction.SelectProvider -> selectProvider(action.name)
                 is VoiceAction.Local -> handleLocal(action)
                 is VoiceAction.Session -> handleSession(action)
+                VoiceAction.ClearError -> mutableState.update { it.copy(error = null) }
                 VoiceAction.ClearTranslation -> mutableState.update { it.copy(completedTranslation = null) }
                 VoiceAction.ExportHandled -> mutableState.update { it.copy(export = null) }
                 VoiceAction.Refresh -> refresh()
@@ -169,13 +184,13 @@ class VoiceViewModel
             when (action) {
                 is VoiceAction.SelectModel ->
                     mutableState.update { it.withModel(action.name) }
+                is VoiceAction.SelectDelegation -> mutableState.update { it.copy(delegationMode = action.mode) }
                 is VoiceAction.SelectVoice -> mutableState.update { it.copy(selectedVoice = action.name) }
                 is VoiceAction.InstructionsChanged -> mutableState.update { it.copy(instructions = action.value) }
                 is VoiceAction.ConversationChanged -> mutableState.update { it.copy(conversationId = action.value) }
                 is VoiceAction.TargetLanguageChanged -> mutableState.update { it.copy(targetLanguage = action.value) }
                 is VoiceAction.NoiseReductionChanged -> mutableState.update { it.copy(noiseReductionEnabled = action.enabled) }
                 is VoiceAction.PlayTranslationChanged -> mutableState.update { it.copy(playTranslatedAudio = action.enabled) }
-                VoiceAction.ClearError -> mutableState.update { it.copy(error = null) }
             }
         }
 
@@ -193,10 +208,12 @@ class VoiceViewModel
         }
 
         private fun leaveScreen() {
+            starting?.cancel()
             if (sessions.navigation?.retain(sessions.state.value) != true) stopSession()
         }
 
         private fun stopSession() {
+            starting?.cancel()
             val session = sessions.state.value
             if (session.mode == VoiceSessionMode.Translation) {
                 val text = TranslationText(session.sourceTranscript, session.translatedTranscript)
@@ -236,66 +253,33 @@ class VoiceViewModel
             persistedSettings = saved
             val models = (catalog ?: providers.flatMap { it.voiceModels() }).filter { it.configured && it.compatible }
             val name = initialVoiceProvider(models, providers, saved.realtimeProvider)
-            val provider = providers.firstOrNull { it.name == name }
-            val savedProviderIsActive = name == saved.realtimeProvider
+            val sameProvider = name == saved.realtimeProvider
+            val preferred = providers.firstOrNull { it.name == name }?.defaultModel
+            val selection =
+                models.firstOrNull { sameProvider && it.provider == name && it.providerModel == saved.realtimeModel }
+                    ?: resolveVoiceModel(models, name, "", preferred)
+            val voice = saved.realtimeVoice.takeIf { value -> sameProvider && selection?.voices?.any { it.id == value } == true }
+
             mutableState.value =
                 VoiceUiState(
                     providers = providers,
                     models = models,
                     selectedProvider = name,
-                    selectedModel =
-                        selectSavedValue(
-                            saved.realtimeModel,
-                            models.filter { it.provider == name }.map { it.providerModel },
-                            provider?.defaultModel,
-                            savedProviderIsActive,
-                        ),
-                    selectedVoice =
-                        selectSavedValue(
-                            saved.realtimeVoice,
-                            provider?.voices.orEmpty().map { it.id },
-                            provider?.defaultVoice,
-                            savedProviderIsActive,
-                        ),
+                    selectedModel = selection?.providerModel.orEmpty(),
+                    selectedVoice = voice ?: selection?.defaultVoice.orEmpty(),
                     completedTranslation = mutableState.value.completedTranslation,
                     instructions = saved.instructions,
                     loading = false,
                 )
-            val selection = mutableState.value.model
-
-            if (selection != null) {
-                mutableState.update {
-                    it.copy(
-                        selectedVoice =
-                            saved.realtimeVoice.takeIf { voice ->
-                                savedProviderIsActive && selection.voices.any { it.id == voice }
-                            } ?: selection.defaultVoice,
-                    )
-                }
-            }
-        }
-
-        private fun selectSavedValue(
-            savedValue: String,
-            supportedValues: List<String>,
-            defaultValue: String?,
-            savedProviderIsActive: Boolean,
-        ): String {
-            val savedIsSupported = supportedValues.isEmpty() || savedValue in supportedValues
-
-            return savedValue.takeIf { savedProviderIsActive && it.isNotBlank() && savedIsSupported }
-                ?: defaultValue?.takeIf { supportedValues.isEmpty() || it in supportedValues }
-                ?: supportedValues.firstOrNull().orEmpty()
         }
 
         private fun selectProvider(name: String) {
             mutableState.update { state ->
                 val provider = state.providers.firstOrNull { it.name == name }
-                val model =
-                    state.models.firstOrNull { it.provider == name && it.providerModel == provider?.defaultModel }
-                        ?: state.models.firstOrNull { it.provider == name }
+                val model = resolveVoiceModel(state.models, name, "", provider?.defaultModel)
                 state.copy(
                     selectedProvider = name,
+                    delegationMode = null,
                     selectedModel = model?.providerModel ?: provider?.defaultModel.orEmpty(),
                     selectedVoice = model?.defaultVoice ?: provider?.defaultVoice.orEmpty(),
                 )
@@ -308,6 +292,7 @@ class VoiceViewModel
         ) {
             val state = mutableState.value
             val invalid = state.startError(mode)
+            starting?.cancel()
 
             if (invalid != null) {
                 mutableState.update { it.copy(error = invalid) }
@@ -317,13 +302,36 @@ class VoiceViewModel
             val sessionProvider = if (mode == VoiceSessionMode.Translation) TRANSLATION_PROVIDER else state.selectedProvider
             mutableState.update { it.copy(completedTranslation = null) }
             persistSelection(state)
-            sessions.start(
-                state.toConfiguration(mode, sessionProvider).copy(
-                    toolNames = persistedSettings.selectedToolFunctions.takeIf { it.isNotEmpty() },
-                    supportsSubagents = mode != VoiceSessionMode.Translation && supportsSubagents && review?.supportsSubagents == true,
-                ),
-            )
+            val configuration = state.toConfiguration(mode, sessionProvider)
+            val selection = persistedSettings.selectedToolFunctions
+            starting =
+                viewModelScope.launch {
+                    val policy =
+                        if (selection == selection.allowedChatTools(null) ||
+                            mode == VoiceSessionMode.Translation
+                        ) {
+                            null
+                        } else {
+                            resolveFresh(configuration.conversationId)
+                        }
+                    ensureActive()
+                    if (mutableState.value.conversationId != state.conversationId) return@launch
+                    sessions.start(
+                        configuration.copy(
+                            toolNames = selection.voiceTools(policy),
+                            supportsSubagents =
+                                mode != VoiceSessionMode.Translation && supportsSubagents && review?.supportsSubagents == true,
+                        ),
+                    )
+                }
         }
+
+        private suspend fun resolveFresh(id: String?): Boolean? =
+            withTimeoutOrNull(2_000L) {
+                runCatching {
+                    if (id == null) conversations?.chatDefaults()?.fresh else conversations?.conversation(id)?.takeIf { it.id == id }?.fresh
+                }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            }
 
         private fun exportTranslation() {
             viewModelScope.launch {
@@ -377,13 +385,14 @@ private fun VoiceUiState.toConfiguration(
     noiseReductionEnabled = noiseReductionEnabled,
     playTranslatedAudio = playTranslatedAudio,
     catalogModelId = model?.id.takeIf { mode != VoiceSessionMode.Translation && model?.isLive == true },
+    delegationMode = delegationMode.takeUnless { mode == VoiceSessionMode.Translation },
     runtime = model?.runtime.takeUnless { mode == VoiceSessionMode.Translation } ?: "realtime",
 )
 
 private fun VoiceUiState.withModel(name: String): VoiceUiState {
     val selection = models.firstOrNull { it.provider == selectedProvider && it.providerModel == name }
 
-    return copy(selectedModel = name, selectedVoice = selection?.defaultVoice ?: selectedVoice)
+    return copy(selectedModel = name, selectedVoice = selection?.defaultVoice ?: selectedVoice, delegationMode = null)
 }
 
 internal fun VoiceUiState.startError(mode: VoiceSessionMode): String? =

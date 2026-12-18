@@ -11,6 +11,7 @@ import com.gaiaframework.gaia.core.model.RealtimeVoice
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceSessionState
+import com.gaiaframework.gaia.core.model.WorkUpdates
 import com.gaiaframework.gaia.core.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.every
@@ -29,6 +30,39 @@ import org.junit.Test
 class ChatVoiceDefaultsTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
+    @Test fun policyChangesStopOnlyTheirActiveCallAndPreventRestartUntilConfirmed() {
+        val sessions = mockk<VoiceSessions>(relaxed = true)
+        val state = ChatsUiState(selectedConversationId = "current", savingFreshId = "current")
+        val call = VoiceSessionState(connection = VoiceConnectionState.ACTIVE, conversationId = "current")
+        every { sessions.state } returns MutableStateFlow(call)
+        val coordinator = ChatVoiceCoordinator(sessions)
+        coordinator.beforePolicyChange("other")
+        verify(exactly = 0) { sessions.stop() }
+        coordinator.beforePolicyChange("current")
+        verify(exactly = 1) { sessions.stop() }
+        assertEquals(false, sessions.startInlineVoice(state))
+        verify(exactly = 0) { sessions.start(any()) }
+    }
+
+    @Test fun aRemotePolicyChangeFencesAudioEvenWhenAnotherChatIsVisible() {
+        val sessions = mockk<VoiceSessions>(relaxed = true)
+        val call = VoiceSessionState(connection = VoiceConnectionState.ACTIVE, conversationId = "owner")
+        every { sessions.state } returns MutableStateFlow(call)
+        val coordinator = ChatVoiceCoordinator(sessions)
+        val chat = ConversationSummary("owner", "Work", "model", null, null, false, null, null, null, null, fresh = false)
+        coordinator.onPoliciesRefreshed(listOf(chat), listOf(chat.copy(title = "New name")))
+        coordinator.onPoliciesRefreshed(listOf(chat), listOf(chat.copy(id = "other", fresh = true)))
+        verify(exactly = 0) { sessions.stop() }
+        coordinator.onPoliciesRefreshed(listOf(chat), listOf(chat.copy(workUpdates = WorkUpdates.OnRequest)))
+        coordinator.onPoliciesRefreshed(listOf(chat), listOf(chat.copy(fresh = true)))
+        verify(exactly = 2) { sessions.stop() }
+    }
+
+    @Test fun selectingTheCurrentPolicyNeverStartsAnUpdateOrEndsACall() {
+        val current = ChatsUiState(selectedConversationId = "owner", fresh = true)
+        assertEquals(ChatReduction(current), reduceChatFresh(current, true))
+    }
+
     @Test fun navigationRequiresRetainedCallControls() {
         val sessions = mockk<VoiceSessions>(relaxed = true)
         val navigation = VoiceNavigation()
@@ -45,7 +79,7 @@ class ChatVoiceDefaultsTest {
 
     @Test fun freshInlineCallsOmitRetainedWorkWithoutExpandingAnExplicitSelection() {
         val sessions = mockk<VoiceSessions>(relaxed = true)
-        val tools = listOf("propose_routine", "find_work")
+        val tools = listOf("propose_routine", "find_work", "get_insight_briefing", "memory", "search_conversations", "knowledgeGraph")
         val state =
             ChatsUiState(
                 selectedConversationId = "conversation",
@@ -54,7 +88,8 @@ class ChatVoiceDefaultsTest {
                 realtimeModel = "chosen",
             )
         sessions.startInlineVoice(state.copy(fresh = true))
-        verify { sessions.start(match { it.toolNames == emptyList<String>() }) }
+        sessions.startInlineVoice(state)
+        verify(exactly = 2) { sessions.start(match { it.toolNames == emptyList<String>() }) }
         sessions.startInlineVoice(state.copy(fresh = false))
         verify { sessions.start(match { it.toolNames == tools && it.runtime == "live" }) }
     }
@@ -130,6 +165,29 @@ class ChatVoiceDefaultsTest {
             )
         assertTrue(sessions.startInlineVoice(state))
         verify { sessions.start(match { it.model == "chosen" && it.voice == "chosen-voice" }) }
+    }
+
+    @Test fun liveToolHandlingAppliesToTheChosenModelAndResetsWhenSwitching() {
+        val sessions = mockk<VoiceSessions>(relaxed = true)
+        val muse =
+            model("muse-realtime-voice-1.0", "jade").copy(
+                provider = "meta",
+                id = "meta:muse-realtime-voice-1.0",
+                runtime = "live",
+                protocolVersion = 1,
+                websocketRoute = "/live",
+                delegationModes = listOf("client", "responses"),
+            )
+        val legacy = model("realtime", "marin")
+        val initial = ChatsUiState(selectedConversationId = "conversation", voiceModels = listOf(muse, legacy))
+        val draft = ChatDraft(null, "")
+        val selected = ChatActionReducer.reduce(initial, ChatsAction.SelectVoiceModel(muse.id), draft).state
+        val state = ChatActionReducer.reduce(selected, ChatsAction.SelectVoiceDelegation("responses"), draft).state
+
+        assertTrue(sessions.startInlineVoice(state))
+        verify { sessions.start(match { it.catalogModelId == muse.id && it.delegationMode == "responses" }) }
+        val switched = ChatActionReducer.reduce(state, ChatsAction.SelectVoiceModel(legacy.id), draft).state
+        assertEquals(null, switched.voiceDelegationMode)
     }
 
     @Test fun managedAzureKeepsTheExactProviderWhenTwoCatalogEntriesShareAModelName() {

@@ -134,7 +134,7 @@ private fun InsightPreferences.setupNotice(scope: InsightScope): String? {
     return when {
         project != null && "project:$project" !in sources -> "This project is off. Review Sources and access in Controls."
         assistant != null && "assistant:$assistant" !in sources -> "This assistant is off. Review Sources and access in Controls."
-        sources.isEmpty() -> "Choose a source in Controls before GAIA can check for updates."
+        sources.isEmpty() -> "Choose a source in Controls for automatic updates."
         categories.isEmpty() -> "Choose what to watch for in Controls."
         else -> null
     }

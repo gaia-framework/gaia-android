@@ -49,7 +49,8 @@ data class NewRun(
     val content: List<RunContent>,
     val model: String? = null,
     val instructions: String? = null,
-    val tools: List<String> = emptyList(),
+    // null inherits the server selection. An empty list explicitly requests no tools.
+    val tools: List<String>? = null,
     val providerStreamingEnabled: Boolean? = null,
     val computerId: String? = null,
     val workspaceIds: List<String>? = null,

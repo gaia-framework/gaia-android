@@ -1,5 +1,8 @@
 package com.gaiaframework.gaia.core.data.chat
 
+import com.gaiaframework.gaia.core.model.ChatDefaults
+import com.gaiaframework.gaia.core.model.NewConversation
+import com.gaiaframework.gaia.core.model.WorkUpdates
 import com.gaiaframework.gaia.core.network.AssistantApi
 import com.gaiaframework.gaia.core.network.GaiaApi
 import kotlinx.coroutines.runBlocking
@@ -86,6 +89,53 @@ class ConversationDelegationPolicyTest {
                 )
                 server.enqueue(MockResponse().setResponseCode(503))
                 assertTrue(runCatching { repository.effectiveDelegationEnabled("chat") }.isFailure)
+            }
+        }
+
+    @Test fun legacyAndCurrentChatDefaultsExposeOnlyAdvertisedCapabilities() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val client = repository(server)
+                server.enqueue(MockResponse().setBody("""{"fresh":true}"""))
+                assertEquals(ChatDefaults(true, false), client.chatDefaults())
+                assertEquals("/api/v1/memories/chat-default", server.takeRequest().path)
+                server.enqueue(MockResponse().setBody("""{"fresh":false,"workUpdatesSupported":true}"""))
+                assertEquals(ChatDefaults(false, true), client.chatDefaults())
+                assertEquals("GET", server.takeRequest().method)
+            }
+        }
+
+    @Test fun workUpdatesAreOptionalAndChangeIndependentlyFromFresh() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val client = repository(server)
+                val old = """{"id":"c","title":"Chat","model":"model","fresh":false}"""
+                val quiet = """{"id":"c","title":"Chat","model":"model","fresh":false,"workUpdates":"on_request"}"""
+                server.enqueue(MockResponse().setBody(old))
+                assertEquals(null, client.create(NewConversation("Chat", "model")).workUpdates)
+                assertTrue(
+                    !server
+                        .takeRequest()
+                        .body
+                        .readUtf8()
+                        .contains("workUpdates"),
+                )
+                server.enqueue(MockResponse().setBody(quiet))
+                val result = client.create(NewConversation("Chat", "model", workUpdates = WorkUpdates.OnRequest))
+                assertEquals(WorkUpdates.OnRequest, result.workUpdates)
+                assertTrue(
+                    server
+                        .takeRequest()
+                        .body
+                        .readUtf8()
+                        .contains("on_request"),
+                )
+                server.enqueue(MockResponse().setResponseCode(204))
+                client.updateWorkUpdates("c", WorkUpdates.Inherit)
+                val write = server.takeRequest()
+                assertEquals("PUT", write.method)
+                assertEquals("/api/v1/conversations/c", write.path)
+                assertEquals("""{"workUpdates":"inherit"}""", write.body.readUtf8())
             }
         }
 

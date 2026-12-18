@@ -21,9 +21,19 @@ data class VoiceModel(
     val fullCallRecording: Boolean = false,
     val alignedAssistantRecording: Boolean = false,
     val appTransports: VoiceAppTransports? = null,
+    val isDefault: Boolean = false,
+    val continuousVideo: Boolean = false,
+    val textContext: Boolean = true,
+    val delegationModes: List<String> = emptyList(),
 ) {
     val isLive: Boolean
         get() = runtime == "live" && protocolVersion == 1 && websocketRoute == "/live"
+
+    fun resolveDelegationMode(choice: String?): String? {
+        if (!isLive) return null
+
+        return delegationModes.singleOrNull() ?: choice?.takeIf { it in delegationModes }
+    }
 
     val compatible: Boolean
         get() = runtime == "realtime" && websocketRoute == "/realtime" || isLive

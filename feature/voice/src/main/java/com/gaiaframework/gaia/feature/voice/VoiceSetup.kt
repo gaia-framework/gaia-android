@@ -38,6 +38,9 @@ import com.gaiaframework.gaia.core.model.VoiceSessionMode
 import com.gaiaframework.gaia.core.ui.GaiaChoice
 import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
 import com.gaiaframework.gaia.core.ui.GaiaExpandableTextField
+import com.gaiaframework.gaia.core.ui.voice.CallVoicePicker
+import com.gaiaframework.gaia.core.ui.voice.LiveDelegationPicker
+import com.gaiaframework.gaia.core.ui.voice.LiveModelHint
 
 /** Setup choices are presentation state; starting a session still uses the call owner's permission flow. */
 @Composable
@@ -75,7 +78,7 @@ private fun LaunchControls(
     val mode = if (translation) VoiceSessionMode.Translation else VoiceSessionMode.Call
     val problem = state.startError(mode)
     val ready = !state.loading && problem == null
-    if (!state.loading && problem != null && problem != state.error) {
+    if (problem != null && state.shouldShowStartProblem(translation, problem)) {
         Text(problem, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Button(onClick = { start(mode) }, enabled = ready, modifier = Modifier.fillMaxWidth()) {
@@ -87,6 +90,11 @@ private fun LaunchControls(
         InlineCallButton(ready, state.conversationId.isNotBlank()) { start(VoiceSessionMode.Inline) }
     }
 }
+
+private fun VoiceUiState.shouldShowStartProblem(
+    translation: Boolean,
+    problem: String,
+): Boolean = !loading && problem != error && (translation || models.isNotEmpty())
 
 @Composable
 private fun InlineCallButton(
@@ -115,6 +123,10 @@ private fun CallSetup(
 ) {
     var advanced by rememberSaveable { mutableStateOf(false) }
     Text(stringResource(R.string.gaia_voice_call_settings), style = MaterialTheme.typography.titleMedium)
+    if (!state.loading && state.models.isEmpty()) {
+        Text(stringResource(R.string.gaia_voice_no_models), style = MaterialTheme.typography.bodyMedium)
+        return
+    }
     VoiceChoice(
         "Provider",
         state.selectedProvider,
@@ -130,26 +142,12 @@ private fun CallSetup(
         state.selectedModel,
         state.models.filter { it.provider == state.selectedProvider }.map { it.providerModel to it.displayName },
     ) { onAction(VoiceAction.SelectModel(it)) }
-    VoiceChoice(
-        "Voice",
-        state.selectedVoice,
-        state.model
-            ?.voices
-            .orEmpty()
-            .map { it.id to it.displayName },
-    ) {
-        onAction(VoiceAction.SelectVoice(it))
-    }
+    CallVoicePicker(state.model, state.selectedVoice) { onAction(VoiceAction.SelectVoice(it)) }
+    LiveDelegationPicker(state.model, state.delegationMode) { onAction(VoiceAction.SelectDelegation(it)) }
+    LiveModelHint(state.model)
     TextButton(onClick = { advanced = !advanced }) {
-        Text(
-            if (advanced) {
-                stringResource(
-                    R.string.gaia_voice_hide_advanced_call_options,
-                )
-            } else {
-                stringResource(R.string.gaia_voice_advanced_call_options)
-            },
-        )
+        val label = if (advanced) R.string.gaia_voice_hide_advanced_call_options else R.string.gaia_voice_advanced_call_options
+        Text(stringResource(label))
     }
     if (advanced) {
         GaiaExpandableTextField(
@@ -174,6 +172,7 @@ private fun providerLabel(provider: String): String =
         "openai" -> "OpenAI"
         "xai" -> "xAI"
         "google" -> "Google"
+        "meta" -> "Meta"
         else -> provider
     }
 

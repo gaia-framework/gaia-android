@@ -22,6 +22,7 @@ data class ActivityBriefingDto(
     val reliability: OutcomeSummaryDto? = null,
     val linkableGoals: List<InsightGoalRefDto> = emptyList(),
     val recommendations: List<PlanRecommendationDto> = emptyList(),
+    val contextualAdvice: Boolean? = null,
 )
 
 @Serializable
@@ -183,6 +184,7 @@ data class BriefingChangeDto(
     val defaults: Map<String, String>? = null,
     val inputs: Map<String, String>? = null,
     val enabled: Boolean? = null,
+    val adviceId: String? = null,
 ) {
     override fun toString() = "BriefingChangeDto(redacted)"
 }

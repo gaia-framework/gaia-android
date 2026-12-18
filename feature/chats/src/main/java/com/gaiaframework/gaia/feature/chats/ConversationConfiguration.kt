@@ -94,14 +94,22 @@ internal fun conversationListLoaded(
 ): ChatsUiState {
     val missing = state.conversations.none { it.id == state.selectedConversationId }
     val selected = conversations.firstOrNull { it.id == state.selectedConversationId }
-    val loaded = state.copy(conversations = conversations, isLoading = false)
-    return if (missing && selected != null && !state.configurationEdited) loaded.applyConversationConfiguration(selected) else loaded
+    val loaded =
+        state.copy(
+            conversations = conversations,
+            isLoading = false,
+            delegationEnabled = selected?.delegationEnabled ?: state.delegationEnabled,
+        )
+    if (selected == null || selected.id == state.savingFreshId) return loaded
+    if (missing && !state.configurationEdited) return loaded.applyConversationConfiguration(selected)
+    return loaded.copy(fresh = selected.fresh, workUpdates = selected.workUpdates)
 }
 
 private fun ChatsUiState.applyConversationConfiguration(conversation: ConversationSummary): ChatsUiState =
     copy(
         selectedModel = conversation.model,
         fresh = conversation.fresh,
+        workUpdates = conversation.workUpdates,
         delegationEnabled = conversation.delegationEnabled,
         selectedAssistantId = conversation.assistantId,
         selectedProjectId = conversation.projectId,

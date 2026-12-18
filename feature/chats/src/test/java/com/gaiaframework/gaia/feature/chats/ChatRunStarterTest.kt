@@ -161,6 +161,41 @@ class ChatRunStarterTest {
         }
 
     @Test
+    fun `Fresh and unknown chats preserve explicit selections after filtering the last tool`() =
+        runTest {
+            val chat = conversation()
+            val request = slot<NewRun>()
+            coEvery { runs.create(capture(request)) } returns Run("run", chat.id, RunStatus.QUEUED)
+            val work = "get_briefing"
+            val lookup = "web_search"
+            val state =
+                ChatsUiState(
+                    selectedConversationId = chat.id,
+                    selectedModel = chat.model,
+                    draft = "Hello",
+                    imageCatalog =
+                        ImageCatalog(
+                            chatModels = listOf(CatalogModel(chat.model, "Chat", "llm", supportsTools = true)),
+                            tools = listOf(ToolFunction(work, "Briefing", "work"), ToolFunction(lookup, "Search", "web")),
+                        ),
+                )
+
+            suspend fun tools(
+                fresh: Boolean?,
+                selected: List<String>,
+            ): List<String>? {
+                starter.start(state.copy(conversations = listOf(chat.copy(fresh = fresh)), selectedToolFunctions = selected))
+                return request.captured.tools
+            }
+
+            assertEquals(null, tools(true, emptyList()))
+            assertEquals(emptyList<String>(), tools(true, listOf(work)))
+            assertEquals(emptyList<String>(), tools(null, listOf(work)))
+            assertEquals(listOf(lookup), tools(true, listOf(work, lookup)))
+            assertEquals(listOf(work), tools(false, listOf(work)))
+        }
+
+    @Test
     fun `all native image models omit editing tools from actual Run requests`() =
         runTest {
             val nativeModels = listOf("google/gemini-3.1-flash-lite-image", "google/gemini-3.1-flash-image", "google/gemini-3-pro-image")
@@ -184,7 +219,7 @@ class ChatRunStarterTest {
                             ),
                     ),
                 )
-                assertEquals(emptyList<String>(), request.captured.tools)
+                assertEquals(null, request.captured.tools)
                 assertEquals(model, request.captured.model)
             }
         }

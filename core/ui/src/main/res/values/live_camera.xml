@@ -1,0 +1,21 @@
+<resources>
+    <string name="gaia_live_camera_start">Share camera</string>
+    <string name="gaia_live_camera_stop">Stop sharing camera</string>
+    <string name="gaia_live_share_front">Sharing front camera</string>
+    <string name="gaia_live_share_back">Sharing rear camera</string>
+    <string name="gaia_live_switch_front">Switch to front camera</string>
+    <string name="gaia_live_switch_back">Switch to rear camera</string>
+    <string name="gaia_live_camera_settings">Open app settings</string>
+    <string name="gaia_live_camera_preparing">Starting camera…</string>
+    <string name="gaia_live_camera_consent">Share your camera?</string>
+    <string name="gaia_live_camera_privacy">GAIA sends up to one image per second to the voice model during this call. Sharing stops when you leave this screen or the call reconnects. Muting the microphone keeps the camera on.</string>
+    <string name="gaia_live_camera_back">Rear camera</string>
+    <string name="gaia_live_camera_front">Front camera</string>
+    <string name="gaia_live_camera_cancel">Cancel</string>
+    <string name="gaia_live_camera_denied">Camera access is off. Allow it in Android settings to share video. Audio continues.</string>
+    <string name="gaia_live_camera_failed">Camera unavailable. Try a different camera or close other camera apps. Audio continues.</string>
+    <string name="gaia_live_camera_preview">Camera preview</string>
+    <string name="gaia_live_camera_hint">Camera sharing is optional and starts off.</string>
+    <string name="gaia_live_duplex_hint">Speak while GAIA talks. Typing is unavailable.</string>
+    <string name="gaia_live_input_hint">Speak, type or attach images during the call.</string>
+</resources>

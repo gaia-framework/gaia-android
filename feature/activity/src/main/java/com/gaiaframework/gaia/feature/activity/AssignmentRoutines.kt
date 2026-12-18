@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.activity.ActivityBriefing
+import com.gaiaframework.gaia.core.model.activity.AdviceSource
 import com.gaiaframework.gaia.core.model.activity.Assignment
 import com.gaiaframework.gaia.core.model.activity.AssignmentRoutine
 import com.gaiaframework.gaia.core.model.activity.BriefingAction
@@ -85,6 +86,7 @@ private fun RoutineCard(
     ActivityCard {
         SectionTitle(routine.title)
         Supporting(routine.summary())
+        if (routine.enabled) AdviceButton(state, planner, AdviceSource.Routine(routine.id))
         if (!routine.enabled) Supporting("Disabled. Edit this routine to enable it again.")
         if (routine.version != null) VersionedRoutine(routine, briefing, state, planner)
         if (routine.version == null && routine.enabled) {
@@ -132,6 +134,7 @@ internal fun FollowUpActions(
 ) {
     val briefing = state.briefing ?: return
     if (briefing.scope != assignment.item.scope) return
+    AdviceButton(state, planner, AdviceSource.Assignment(assignment.item.sourceId))
     var save by remember(assignment.reference, briefing.revision) { mutableStateOf(false) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StageButton("Replan", PlanSource.Replan(assignment.reference), state, planner)

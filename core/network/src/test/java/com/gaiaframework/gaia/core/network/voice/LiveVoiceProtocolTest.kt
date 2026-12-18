@@ -240,6 +240,62 @@ class LiveVoiceProtocolTest {
         assertEquals("voice.session.ready", protocol.accept(LiveVoiceEnvelope.decode(json, event("voice.session.ready", 1)))!!.type)
     }
 
+    @Test
+    fun cameraFramesKeepCallIdentityAndUseAnIndependentLimit() {
+        val protocol = configured()
+        val jpeg = ByteArray(131_072)
+        jpeg[0] = 0xff.toByte()
+        jpeg[1] = 0xd8.toByte()
+        jpeg[2] = 0xff.toByte()
+        jpeg[jpeg.lastIndex - 1] = 0xff.toByte()
+        jpeg[jpeg.lastIndex] = 0xd9.toByte()
+        assertThrows(IllegalStateException::class.java) { protocol.video(jpeg) }
+        protocol.accept(event("voice.session.ready", 1))
+
+        val wire = json.parseToJsonElement(protocol.video(jpeg)).jsonObject
+        assertEquals("voice.input.video", wire.getValue("type").jsonPrimitive.content)
+        assertEquals("session-a", wire.getValue("sessionId").jsonPrimitive.content)
+        assertEquals("2", wire.getValue("epoch").jsonPrimitive.content)
+        assertEquals("3", wire.getValue("generation").jsonPrimitive.content)
+        val data = wire.getValue("payload").jsonObject
+        assertEquals(setOf("jpeg"), data.keys)
+        assertEquals(
+            java.util.Base64
+                .getEncoder()
+                .encodeToString(jpeg),
+            data.getValue("jpeg").jsonPrimitive.content,
+        )
+
+        assertThrows(IllegalArgumentException::class.java) { protocol.video(ByteArray(4)) }
+        assertThrows(IllegalArgumentException::class.java) { protocol.video(jpeg + 0) }
+        assertThrows(IllegalArgumentException::class.java) { protocol.command("voice.input.video") }
+        assertThrows(IllegalArgumentException::class.java) { protocol.command("voice.input.text", data) }
+    }
+
+    @Test
+    fun delegationAppliesOnlyToNewCalls() {
+        for (recover in listOf(null, "saved-session")) {
+            for (mode in listOf(null, "client", "responses")) {
+                val wire =
+                    LiveVoiceProtocol(json).configure(
+                        "live",
+                        "conversation",
+                        "voice",
+                        recover,
+                        LiveVoiceConfigureOptions(toolNames = listOf("weather"), delegationMode = mode),
+                    )
+                val payload =
+                    json
+                        .parseToJsonElement(wire)
+                        .jsonObject
+                        .getValue("payload")
+                        .jsonObject
+                assertEquals(mode.takeIf { recover == null }, payload["delegationMode"]?.jsonPrimitive?.content)
+                assertEquals("""[{"name":"weather"}]""", payload["tools"].toString())
+            }
+        }
+    }
+
     private fun configured() = LiveVoiceProtocol(json).also { it.configure("openai:gpt-live-1", "conversation-a", "marin", null) }
 
     private fun event(

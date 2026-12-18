@@ -338,6 +338,7 @@ data class LearnedMemoryPageDto(
 @Serializable
 data class FreshChatDto(
     val fresh: Boolean,
+    val workUpdatesSupported: Boolean? = null,
 )
 
 @Serializable

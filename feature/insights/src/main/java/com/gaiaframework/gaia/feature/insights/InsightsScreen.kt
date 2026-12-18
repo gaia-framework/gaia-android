@@ -95,6 +95,7 @@ fun InsightsContent(
         }
     }
     InsightDialogs(state, dispatch, navigate)
+    PlanningSheet(state, dispatch)
 }
 
 private val InsightsUiState.hasBackAction get() = settingsOpen || detail != null || receipt != null || reviewPage != null

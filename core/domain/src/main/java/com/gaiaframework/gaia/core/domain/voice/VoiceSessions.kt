@@ -42,6 +42,8 @@ interface VoiceSessions {
         sendText(text)
     }
 
+    fun offerVideo(frame: VoiceControlAction.VideoFrame) = Unit
+
     fun stop()
 
     suspend fun exportTranslationAudio(): MediaExport

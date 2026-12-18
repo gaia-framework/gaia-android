@@ -8,7 +8,7 @@ import kotlin.math.abs
 
 /** Synthetic microphone speech starts only after measured non-silent assistant output. */
 internal class NativeVoiceSpokenInterruption(
-    private val pcm: ByteArray,
+    private var pcm: ByteArray,
     val captureSyntheticRtc: Boolean = false,
     val syntheticDspBypass: Boolean = false,
 ) {
@@ -93,6 +93,16 @@ internal class NativeVoiceSpokenInterruption(
                 it.latestTrack = syntheticInputState.latestTrack
                 it.publishedCaptureOptions = syntheticInputState.publishedCaptureOptions
             }
+        injectedAtMs = 0
+    }
+
+    /** Queue one complete synthetic microphone turn without resetting the WebSocket connection. */
+    @Synchronized
+    fun startSocketTurn(speech: ByteArray) {
+        check(!captureSyntheticRtc && !armed && offset == pcm.size)
+        require(speech.size in 2..2_000_000 && speech.size % 2 == 0)
+        pcm = speech
+        offset = 0
         injectedAtMs = 0
     }
 

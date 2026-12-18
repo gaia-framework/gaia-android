@@ -23,6 +23,14 @@ sealed interface VoiceControlAction {
     data class Text(
         val text: String,
         val images: List<VoiceInputImage> = emptyList(),
+    ) : VoiceControlAction {
+        val hasContent: Boolean get() = text.isNotBlank() || images.isNotEmpty()
+    }
+
+    // Ephemeral. Do not give a frame a generated toString or put it into UI restoration state.
+    class VideoFrame(
+        val connection: Long,
+        val jpeg: ByteArray,
     ) : VoiceControlAction
 
     data object End : VoiceControlAction
@@ -35,9 +43,10 @@ suspend fun VoiceSessions.control(action: VoiceControlAction) {
         is VoiceControlAction.Recording -> setRecording(action.enabled)
         is VoiceControlAction.TrackingDecision -> decideTracking(action.requestId, action.approve)
         is VoiceControlAction.Text ->
-            if (action.text.isNotBlank() || action.images.isNotEmpty()) {
+            if (action.hasContent) {
                 sendInput(action.text.trim(), action.images)
             }
+        is VoiceControlAction.VideoFrame -> offerVideo(action)
         VoiceControlAction.End -> stop()
     }
 }

@@ -49,6 +49,7 @@ internal fun InsightContinuityDto.toDomain() =
         evaluation?.toEvaluation(),
         workSchedule?.map { WorkHours(it.day, it.start, it.end) }?.takeIf { it.scheduleError() == null }?.sortedBy { it.day },
         timeZone,
+        contextualPlanning == true,
     )
 
 private fun List<String>.safeLinks() = distinct().filter { it.matches(Regex("[A-Za-z0-9_-]{1,160}")) }

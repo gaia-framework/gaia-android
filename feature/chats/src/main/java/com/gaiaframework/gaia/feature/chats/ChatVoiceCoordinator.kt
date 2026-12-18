@@ -11,6 +11,7 @@ import com.gaiaframework.gaia.core.domain.voice.VoiceReviewState
 import com.gaiaframework.gaia.core.domain.voice.VoiceSessionHistory
 import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
 import com.gaiaframework.gaia.core.domain.voice.control
+import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceInputImage
 import com.gaiaframework.gaia.core.model.VoiceSessionState
@@ -125,6 +126,21 @@ class ChatVoiceCoordinator
             if (leaving || action == ChatsAction.ConfirmDelete) leaveConversation(action, state)
         }
 
+        internal fun onPoliciesRefreshed(
+            previous: List<ConversationSummary>,
+            latest: List<ConversationSummary>,
+        ) {
+            val id = sessions.state.value.conversationId ?: return
+            val before = previous.firstOrNull { it.id == id } ?: return
+            val now = latest.firstOrNull { it.id == id } ?: return
+            if (before.fresh != now.fresh || before.workUpdates != now.workUpdates) beforePolicyChange(id)
+        }
+
+        internal fun beforePolicyChange(id: String) {
+            val current = sessions.state.value
+            if (current.conversationId == id && current.connection !in ENDED) sessions.stop()
+        }
+
         private fun leaveConversation(
             action: ChatsAction,
             state: ChatsUiState,
@@ -157,6 +173,8 @@ class ChatVoiceCoordinator
             onAccepted: () -> Unit,
             onFailure: () -> Unit,
         ) {
+            if (!sessions.state.value.textContext) return
+
             val hasImages = snapshot.attachments.isNotEmpty() || snapshot.savedImages.isNotEmpty()
 
             if ((snapshot.draft.isBlank() && !hasImages) || sessions.state.value.pendingText) return

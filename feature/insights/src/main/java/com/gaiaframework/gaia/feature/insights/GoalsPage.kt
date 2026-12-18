@@ -69,6 +69,7 @@ internal fun GoalsPage(
                 }
             }
             Text("Destination · ${state.scopeName}", style = MaterialTheme.typography.labelLarge)
+            TimeWindowAction(state, section, dispatch)
         }
         when (section) {
             GoalsSection.Learning -> learningControls(state, current, dispatch, save)
@@ -189,6 +190,7 @@ private fun GoalCard(
                 Text("Target · $target${zone?.let { tz -> " ($tz)" }.orEmpty()}", style = MaterialTheme.typography.bodyMedium)
             }
             GoalProgress(goal, state)
+            ExploreGoal(state, goal.id, dispatch)
             goal.steps.forEachIndexed { index, step ->
                 Milestone(step, !state.busy && goal.state != "completed", goal.automaticChecksStopped) { done ->
                     save(draft.copy(steps = goal.steps.mapIndexed { i, old -> if (index == i) old.copy(done = done) else old }))

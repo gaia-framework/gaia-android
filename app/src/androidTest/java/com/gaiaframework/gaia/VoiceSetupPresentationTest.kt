@@ -13,6 +13,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
@@ -130,7 +133,15 @@ class VoiceSetupPresentationTest {
         compose.onNodeWithText("GPT Live").performScrollTo().performClick()
         compose.onNodeWithText("Realtime").performClick()
         assertEquals(VoiceAction.SelectModel("realtime"), actions.last())
-        compose.onNodeWithText("Start voice call").performScrollTo().performClick()
+        awaitPickerDismissal("Model")
+        // Exercise the enabled action without racing pointer routing from the closing picker window.
+        compose
+            .onNodeWithText("Start voice call")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        compose.runOnIdle { assertEquals(listOf(VoiceSessionMode.Call), starts) }
         compose.onNodeWithText("Call in a conversation").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Translate").performScrollTo().performClick()
         compose.onNodeWithText("Call settings").assertDoesNotExist()
@@ -138,6 +149,7 @@ class VoiceSetupPresentationTest {
         compose.onNodeWithText("Search Translation target language").performTextReplacement("french")
         compose.onNodeWithTag("choice-fr").performClick()
         assertEquals(VoiceAction.TargetLanguageChanged("fr"), actions.last())
+        awaitPickerDismissal("Translation target language")
         compose.onNodeWithText("Play translated audio").performScrollTo().performClick()
         assertEquals(VoiceAction.PlayTranslationChanged(false), actions.last())
         compose
@@ -146,13 +158,21 @@ class VoiceSetupPresentationTest {
                     hasClickAction(),
             ).performScrollTo()
             .performClick()
+        compose.runOnIdle { assertEquals(listOf(VoiceSessionMode.Call, VoiceSessionMode.Translation), starts) }
         compose.onNodeWithText("Call").performScrollTo().performClick()
         compose.onNodeWithText("Advanced call options").performScrollTo().performClick()
         compose.onNodeWithText("Conversation ID for inline call").performScrollTo().performTextInput("conversation")
         assertEquals(VoiceAction.ConversationChanged("conversation"), actions.last())
         compose.runOnIdle { state.value = state.value.copy(conversationId = "conversation") }
         compose.onNodeWithText("Call in a conversation").performScrollTo().performClick()
-        assertEquals(listOf(VoiceSessionMode.Call, VoiceSessionMode.Translation, VoiceSessionMode.Inline), starts)
+        compose.runOnIdle {
+            assertEquals(listOf(VoiceSessionMode.Call, VoiceSessionMode.Translation, VoiceSessionMode.Inline), starts)
+        }
+    }
+
+    private fun awaitPickerDismissal(label: String) {
+        compose.onNodeWithTag("choice-dialog-$label").assertDoesNotExist()
+        compose.awaitVoiceHostWindow(label)
     }
 
     @Test fun expandedInstructionsEditTheCallDraftWithoutLaunchingAudio() {

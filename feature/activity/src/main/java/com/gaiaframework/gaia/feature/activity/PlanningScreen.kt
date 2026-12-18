@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.activity.ActivityBriefing
+import com.gaiaframework.gaia.core.model.activity.AdviceSource
 import com.gaiaframework.gaia.core.model.activity.BriefingAction
 import com.gaiaframework.gaia.core.model.activity.GuidedPlan
 import com.gaiaframework.gaia.core.model.activity.PlanSource
@@ -66,6 +67,11 @@ internal fun PlanningScreen(
     }
 }
 
+private fun PlanEditor.canReviewOutcomes(
+    ongoing: Boolean,
+    error: String?,
+) = !ongoing && error == null && steps.isNotEmpty()
+
 private fun LazyListScope.editor(
     briefing: ActivityBriefing,
     state: ActivityState,
@@ -82,6 +88,29 @@ private fun LazyListScope.editor(
     val value = state.editor
     val invalid = value.invalid(panel, state.capabilities?.maxSteps ?: 16)
     item { EditorIntroduction(ongoing, plan) }
+    draftFields(state, planner, ongoing, plan, invalid)
+    if (ongoing) {
+        item { TargetDate(value, state.canEditPlan, planner::edit) }
+        item { LinkedInsight(briefing, value, state.canEditPlan, planner::edit) }
+    }
+    if (plan != null) item { StepDependencies(value, state.canEditPlan, planner::edit) }
+    if (value.canReviewOutcomes(ongoing, invalid)) {
+        item { AdviceButton(state, planner, AdviceSource.Draft(value.steps)) }
+    }
+    item {
+        EditorActions(briefing, state, planner, ongoing, invalid == null)
+        if (plan != null) TextButton(discard, enabled = state.canAct) { Text("Discard draft") }
+    }
+}
+
+private fun LazyListScope.draftFields(
+    state: ActivityState,
+    planner: ActivityPlanner,
+    ongoing: Boolean,
+    plan: GuidedPlan?,
+    invalid: String?,
+) {
+    val value = state.editor
     item {
         OutlinedTextField(
             value = value.title,
@@ -103,15 +132,6 @@ private fun LazyListScope.editor(
             isError = invalid != null,
             supportingText = { Text(invalid ?: "One per line. Plain text needs your confirmation.") },
         )
-    }
-    if (ongoing) {
-        item { TargetDate(value, state.canEditPlan, planner::edit) }
-        item { LinkedInsight(briefing, value, state.canEditPlan, planner::edit) }
-    }
-    if (plan != null) item { StepDependencies(value, state.canEditPlan, planner::edit) }
-    item {
-        EditorActions(briefing, state, planner, ongoing, invalid == null)
-        if (plan != null) TextButton(discard, enabled = state.canAct) { Text("Discard draft") }
     }
 }
 

@@ -13,6 +13,7 @@ import com.gaiaframework.gaia.core.network.stream.RunEventStreamClient
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -25,6 +26,26 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 class NetworkRunRepositoryTest {
+    @Test
+    fun `run requests preserve the difference between inherited tools and an explicitly empty list`() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val runs = repository(server)
+                val request = NewRun("chat", listOf(RunContent("text", "Fixture")))
+
+                suspend fun send(run: NewRun): String? {
+                    server.enqueue(MockResponse().setBody("""{"runId":"r","conversationId":"chat","status":"queued"}"""))
+                    runs.create(run)
+                    val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+                    return body["tools"]?.toString()
+                }
+
+                assertNull(send(request))
+                assertEquals("[]", send(request.copy(tools = emptyList())))
+                assertEquals("""[{"name":"web_search"}]""", send(request.copy(tools = listOf("web_search"))))
+            }
+        }
+
     @Test
     fun `conversation lookup is bounded and skips terminal foreign blank and unsupported runs`() =
         runBlocking {
