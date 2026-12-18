@@ -186,7 +186,7 @@ private fun VoiceModelDto.toModel() =
         configured = availability.configured,
         isDefault = isDefault,
         continuousAudio = capabilities.continuousAudio,
-        continuousVideo = capabilities.continuousVideo,
+        continuousVideo = capabilities.continuousVideo && (id != "openai:gpt-live-1.2" || (capabilities.videoStreamFps ?: 0) > 0),
         videoStreamFps = capabilities.videoStreamFps?.takeIf { capabilities.continuousVideo && it > 0 }?.coerceAtMost(60),
         textContext = capabilities.textContext,
         delegationModes = supportedDelegationModes(),

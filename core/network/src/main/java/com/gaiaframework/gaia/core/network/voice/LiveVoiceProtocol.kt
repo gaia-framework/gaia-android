@@ -25,14 +25,16 @@ data class LiveVoiceEvent(
 
 /** A session may disable camera input even when the selected catalog entry allows it. */
 fun JsonObject.allowsLiveVideo(): Boolean {
-    val capabilities = (this["model"] as? JsonObject)?.get("capabilities") as? JsonObject
-    return capabilities?.get("continuousVideo") == JsonPrimitive(true)
+    val model = this["model"] as? JsonObject ?: return false
+    val capabilities = model["capabilities"] as? JsonObject ?: return false
+    if (capabilities["continuousVideo"] != JsonPrimitive(true)) return false
+    return model["id"] != JsonPrimitive("openai:gpt-live-1.2") || liveVideoStreamFps() != null
 }
 
 fun JsonObject.liveVideoStreamFps(): Int? {
-    if (!allowsLiveVideo()) return null
-    val capabilities = (this["model"] as? JsonObject)?.get("capabilities") as? JsonObject
-    val rate = capabilities?.get("videoStreamFps") as? JsonPrimitive
+    val capabilities = (this["model"] as? JsonObject)?.get("capabilities") as? JsonObject ?: return null
+    if (capabilities["continuousVideo"] != JsonPrimitive(true)) return null
+    val rate = capabilities["videoStreamFps"] as? JsonPrimitive
     return rate
         ?.takeUnless { it.isString }
         ?.intOrNull
@@ -246,6 +248,7 @@ class LiveVoiceProtocol(
             buildJsonObject {
                 when (frame) {
                     is VoiceVideoFrame.Jpeg -> {
+                        check(!streamEnabled) { "This call requires H.264 video." }
                         require(bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() && bytes[2] == 0xff.toByte())
                         require(bytes[bytes.lastIndex - 1] == 0xff.toByte() && bytes.last() == 0xd9.toByte())
                         put("jpeg", Base64.getEncoder().encodeToString(bytes))

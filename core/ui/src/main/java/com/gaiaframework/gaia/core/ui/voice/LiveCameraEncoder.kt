@@ -87,20 +87,20 @@ internal class LiveCameraEncoder(
     }
 
     private fun drain(nowUs: Long): VoiceVideoFrame.H264? {
+        // Some devices keep emitting unusable or oversized frames instead of reporting an error.
+        check(nowUs - lastOutputUs < 3_000_000L)
         while (true) {
             val index = codec.dequeueOutputBuffer(info, 0)
             when (index) {
                 MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> headers = codec.outputFormat.avcHeaders()
-                MediaCodec.INFO_TRY_AGAIN_LATER -> {
-                    check(nowUs - lastOutputUs < 3_000_000L)
-                    return null
-                }
+                MediaCodec.INFO_TRY_AGAIN_LATER -> return null
             }
             if (index < 0) continue
             try {
                 if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
-                    lastOutputUs = nowUs
-                    return accessUnit(checkNotNull(codec.getOutputBuffer(index)))
+                    val frame = accessUnit(checkNotNull(codec.getOutputBuffer(index)))
+                    if (frame != null) lastOutputUs = nowUs
+                    return frame
                 }
             } finally {
                 codec.releaseOutputBuffer(index, false)

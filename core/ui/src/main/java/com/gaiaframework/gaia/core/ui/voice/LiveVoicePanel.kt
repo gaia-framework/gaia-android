@@ -88,10 +88,12 @@ fun LiveVoicePanel(
 ) {
     val ended = session.connection in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
     val camera = rememberCallCamera(session)
+    LiveCameraDialog(session, camera, onControl)
+
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GaiaCard(Modifier.fillMaxWidth().testTag("voice-call-controls")) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CallStatus(session, camera)
+                CallStatus(session)
                 if (!ended) {
                     if (camera == null) VoiceCompanion(session, review, compact = scrollContent)
                     VoiceControls(session, onControl, camera)
@@ -106,7 +108,7 @@ fun LiveVoicePanel(
             val captionLimit = if (scrollContent) (maxHeight - 160.dp).coerceIn(160.dp, 480.dp) else 220.dp
             Column(content.fillMaxWidth().testTag("voice-call-content"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (camera != null) {
-                    LiveCameraPreview(camera, onControl)
+                    CameraIssue(camera.error)
                     VoiceCompanion(session, review, compact = scrollContent)
                 }
                 LiveSessionNotices(session)
@@ -138,20 +140,10 @@ private fun LiveInputControls(
 }
 
 @Composable
-private fun CallStatus(
-    session: VoiceSessionState,
-    camera: LiveCameraShare?,
-) {
+private fun CallStatus(session: VoiceSessionState) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        val label =
-            when {
-                camera?.sharing != true -> voiceConnectionLabel(session.connection)
-                !camera.previewing -> stringResource(R.string.gaia_live_camera_preparing)
-                camera.front -> stringResource(R.string.gaia_live_share_front)
-                else -> stringResource(R.string.gaia_live_share_back)
-            }
         Text(
-            label,
+            voiceConnectionLabel(session.connection),
             Modifier.weight(1f).padding(end = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.titleMedium,
         )
@@ -168,7 +160,7 @@ private fun voiceConnectionLabel(state: VoiceConnectionState): String =
         VoiceConnectionState.FAILED -> "Call unavailable"
     }
 
-private fun voiceDuration(seconds: Long): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+internal fun voiceDuration(seconds: Long): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 
 @Composable
 private fun VoiceRecordingPlayback(

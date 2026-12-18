@@ -248,7 +248,7 @@ class LiveVoiceProtocolTest {
         legacy.accept(event("voice.session.ready", 1))
         assertThrows(IllegalStateException::class.java) { legacy.video(jpeg) }
 
-        for (flag in listOf("false", "null", "\"true\"")) {
+        for (flag in listOf("false", "null", "\"true\"", "true")) {
             val model = "openai:gpt-live-1.2"
             val protocol = LiveVoiceProtocol(json)
             protocol.configure(model, "conversation-a", "marin", null)
@@ -268,10 +268,13 @@ class LiveVoiceProtocolTest {
             return protocol
         }
         val avc = VoiceVideoFrame.H264(byteArrayOf(0, 0, 0, 1, 101), 1234L, 3, keyFrame = true)
+        val jpeg = VoiceVideoFrame.Jpeg(byteArrayOf(-1, -40, -1, -32, -1, -39))
         for (rate in listOf("null", "-1", "0", "\"30\"", "1.2")) {
             assertThrows(IllegalStateException::class.java) { configuredFor(rate).video(avc) }
+            assertThrows(IllegalStateException::class.java) { configuredFor(rate).video(jpeg) }
         }
         val protocol = configuredFor("30")
+        assertThrows(IllegalStateException::class.java) { protocol.video(jpeg) }
         val payload =
             json
                 .parseToJsonElement(protocol.video(avc))
@@ -288,8 +291,8 @@ class LiveVoiceProtocolTest {
     }
 
     @Test
-    fun cameraFramesKeepCallIdentityAndUseAnIndependentLimit() {
-        val model = "openai:gpt-live-1.2"
+    fun geminiCameraFramesKeepCallIdentityAndUseAnIndependentLimit() {
+        val model = "google:gemini-live-1"
         val protocol = LiveVoiceProtocol(json)
         protocol.configure(model, "conversation-a", "marin", null)
         val jpeg = ByteArray(131_072)

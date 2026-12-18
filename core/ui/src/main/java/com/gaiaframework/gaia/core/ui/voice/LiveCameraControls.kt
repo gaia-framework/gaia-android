@@ -3,7 +3,6 @@ package com.gaiaframework.gaia.core.ui.voice
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.net.Uri
 import android.provider.Settings
 import android.view.Surface
@@ -14,7 +13,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -22,13 +21,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Cameraswitch
-import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.VideocamOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -43,8 +40,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -112,8 +107,8 @@ internal fun rememberCallCamera(session: VoiceSessionState): LiveCameraShare? {
 @Composable
 internal fun rememberCallScroll(camera: LiveCameraShare?): ScrollState {
     val scroll = rememberScrollState()
-    LaunchedEffect(camera?.sharing, camera?.error) {
-        if (camera?.sharing == true || camera?.error != null) scroll.scrollTo(0)
+    LaunchedEffect(camera?.error) {
+        if (camera?.error != null) scroll.scrollTo(0)
     }
     return scroll
 }
@@ -130,16 +125,11 @@ internal fun LiveCameraButton(camera: LiveCameraShare) {
             }
         }
 
-    FilledTonalIconToggleButton(
-        checked = camera.sharing,
-        enabled = !pending,
-        onCheckedChange = { if (it) camera.choosing = true else camera.stop() },
+    FilledTonalIconButton(
+        enabled = !pending && !camera.sharing,
+        onClick = { camera.choosing = true },
     ) {
-        if (camera.sharing) {
-            Icon(Icons.Outlined.Videocam, stringResource(R.string.gaia_live_camera_stop))
-        } else {
-            Icon(Icons.Outlined.VideocamOff, stringResource(R.string.gaia_live_camera_start))
-        }
+        Icon(Icons.Outlined.VideocamOff, stringResource(R.string.gaia_live_camera_start))
     }
 
     if (camera.choosing) {
@@ -201,8 +191,6 @@ internal fun LiveCameraPreview(
     camera: LiveCameraShare,
     onControl: (VoiceControlAction) -> Unit,
 ) {
-    camera.error?.let { CameraIssue(it) }
-    if (!camera.sharing) return
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val view = LocalView.current
@@ -224,7 +212,7 @@ internal fun LiveCameraPreview(
                 }
             }, onFailure = {
                 camera.stop()
-                camera.error = R.string.gaia_live_camera_failed
+                camera.error = if (camera.streamFps != null) R.string.gaia_live_stream_failed else R.string.gaia_live_camera_failed
             })
 
         capture.start(camera.front, view.display?.rotation ?: Surface.ROTATION_0)
@@ -241,50 +229,29 @@ private fun CameraViewfinder(
     camera: LiveCameraShare,
     ready: (PreviewView) -> Unit,
 ) {
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val description = stringResource(R.string.gaia_live_camera_preview)
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .heightIn(max = if (landscape) 144.dp else 192.dp)
-                .aspectRatio(if (landscape) 4f / 3f else 3f / 4f, matchHeightConstraintsFirst = true)
-                .clip(MaterialTheme.shapes.medium),
-            contentAlignment = Alignment.Center,
-        ) {
-            AndroidView(
-                factory = { context ->
-                    PreviewView(context).apply {
-                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                        scaleType = PreviewView.ScaleType.FIT_CENTER
-                        ready(this)
-                    }
-                },
-                modifier = Modifier.matchParentSize().semantics { contentDescription = description },
-            )
-            if (!camera.previewing) {
-                val starting = stringResource(R.string.gaia_live_camera_preparing)
-                CircularProgressIndicator(Modifier.semantics { contentDescription = starting })
-            }
-        }
-        TextButton(
-            onClick = {
-                // Stop the old feed before asking for consent to show a different scene.
-                camera.stop()
-                camera.front = !camera.front
-                camera.choosing = true
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        AndroidView(
+            factory = { context ->
+                PreviewView(context).apply {
+                    implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                    scaleType = PreviewView.ScaleType.FIT_CENTER
+                    ready(this)
+                }
             },
-        ) {
-            Icon(Icons.Outlined.Cameraswitch, null)
-            Text(
-                stringResource(if (camera.front) R.string.gaia_live_switch_back else R.string.gaia_live_switch_front),
-                Modifier.padding(start = 8.dp),
-            )
+            modifier = Modifier.matchParentSize().semantics { contentDescription = description },
+        )
+        if (!camera.previewing) {
+            val starting = stringResource(R.string.gaia_live_camera_preparing)
+            CircularProgressIndicator(Modifier.semantics { contentDescription = starting })
         }
     }
 }
 
 @Composable
-private fun CameraIssue(message: Int) {
+internal fun CameraIssue(message: Int?) {
+    if (message == null) return
+
     Text(stringResource(message), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
     if (message == R.string.gaia_live_camera_denied) {
         val context = LocalContext.current

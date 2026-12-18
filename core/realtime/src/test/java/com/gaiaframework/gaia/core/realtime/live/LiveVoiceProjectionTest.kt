@@ -128,6 +128,9 @@ class LiveVoiceProjectionTest {
             ) as JsonObject
         val request = selected.copy(videoStreamFps = 30)
         assertEquals(30, projection.ready(stream, request).videoStreamFps)
+        assertEquals(9L, projection.ready(stream, request).videoConnection)
+        assertEquals(null, projection.ready(stream, selected).videoConnection)
+        assertEquals(null, projection.ready(effective, request).videoConnection)
         assertEquals(null, projection.ready(stream, selected).videoStreamFps)
         assertEquals(null, projection.ready(effective, request).videoStreamFps)
         assertEquals(null, projection.ready(stream, request.copy(videoConnection = null)).videoStreamFps)

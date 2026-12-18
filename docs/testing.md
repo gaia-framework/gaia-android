@@ -76,9 +76,13 @@ before placing a call if the requested provider is unavailable.
 Run `LiveCameraAcceptanceTest` on a disposable emulator with synthetic rear
 and front cameras. Add `-e liveCameraFixture true` to check frame capture,
 switching cameras and stopping on pause or reconnect without a provider call.
+Check both portrait and landscape. Confirm that Back and **Stop sharing** return
+to the same voice call, that mute and speaker toggles leave the preview visible,
+and that **End call** also turns off the camera.
 The synthetic streaming test reports preview and H.264 frame counts over four
 seconds under the `GaiaCameraFixture` tag. It requests 30 fps by default.
-Repeat with `-e cameraFps 60` to test capability fallback. For codec
+Repeat with `-e cameraFps 60` to test rate negotiation. GPT Live 1.2 requires
+H.264, so a missing encoder must stop sharing without sending JPEGs. For codec
 inspection on a synthetic emulator only, add `-e exportSyntheticAvc true`
 to write the test clip to `cache/test-camera.h264` in the debug app.
 Switching between GPT Live 1.2 and 1.1 should update the camera hint before a call.

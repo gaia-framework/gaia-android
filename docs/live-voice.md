@@ -80,8 +80,10 @@ provider credentials or connects directly to a provider.
 
 When both the catalog and active session allow video, choose **Share camera**,
 select a rear or front camera, then confirm and grant camera permission. The
-native camera preview updates independently of the network. The front camera
+full-screen viewfinder updates independently of the network. The front camera
 preview mirrors your movements. GAIA sends the scene in its original orientation.
+The latest caption, microphone, speaker, switch camera and end call controls
+stay visible. In landscape, the controls move beside the viewfinder.
 
 When both the catalog and session advertise a positive `videoStreamFps`,
 Android streams H.264 over the authenticated GAIA control connection. The
@@ -89,14 +91,15 @@ maximum rate is the lower of the two values, capped at 60 fps. The camera,
 encoder and network can reduce the actual rate. A missed frame pauses the
 stream until the next key frame so the receiver can decode it cleanly.
 
-For sessions without a streaming rate, such as Gemini Live, or when the
-device cannot encode the stream, Android sends up to one JPEG per second
-with a maximum long edge of 640 pixels. Camera frames stay out of saved
-messages, the media library and Android storage.
+GPT Live 1.2 requires H.264. If the catalog and session disagree on streaming
+support, the camera stays off. If encoding fails, Android stops sharing and
+keeps the voice call connected. Only frame-based sessions such as Gemini Live
+send up to one JPEG per second with a maximum long edge of 640 pixels.
+Camera frames stay out of saved messages, the media library and Android storage.
 
-Use the switch button below the preview to change cameras. Android stops the
+Use the switch camera button to change cameras. Android stops the
 current feed before you confirm the new lens. Canceling keeps both cameras off.
-Tap **Stop sharing camera** to stop sending frames. Leaving the screen, pausing
+Tap **Stop sharing** or press Back to return to the audio call. Leaving the screen, pausing
 the app, reconnecting or ending the call also stops sharing. Returning requires a
 fresh opt-in. Muting the microphone does not stop video, and camera sharing does
 not enable call recording. An unavailable camera leaves audio connected.

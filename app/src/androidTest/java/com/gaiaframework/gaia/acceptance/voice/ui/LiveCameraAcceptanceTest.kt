@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -229,14 +230,14 @@ class LiveCameraAcceptanceTest {
         compose.onNodeWithContentDescription("Camera preview").assertIsDisplayed()
         compose.onNodeWithText("Sharing rear camera").assertIsDisplayed()
         snapshot("rear")
-        compose.onNodeWithText("Switch to front camera").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Switch to front camera").performClick()
         compose.onNodeWithContentDescription("Camera preview").assertDoesNotExist()
         compose.onNodeWithText("Share your camera?").assertIsDisplayed()
         compose.onNodeWithText("Share camera").performClick()
         compose.waitUntil(20_000) {
             compose.onAllNodesWithText("Sharing front camera").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Switch to rear camera").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Switch to rear camera").performClick()
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithContentDescription("Share camera").assertIsDisplayed()
         share()
@@ -262,6 +263,42 @@ class LiveCameraAcceptanceTest {
     }
 
     @Test
+    fun fullScreenSharingKeepsCallControlsAndBackStopsOnlyTheCamera() {
+        assumeTrue(arguments.getString("liveCameraFixture") == "true" && Build.HARDWARE.startsWith("ranchu"))
+        grantAcceptancePermission(Manifest.permission.CAMERA)
+        var ended = false
+        session = session.copy(videoConnection = 12)
+        show(compact = true) { action ->
+            when (action) {
+                is VoiceControlAction.Microphone -> session = session.copy(muted = action.muted)
+                is VoiceControlAction.Output -> session = session.copy(outputMuted = action.muted)
+                VoiceControlAction.End -> ended = true
+                else -> Unit
+            }
+        }
+        share()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText("Sharing rear camera").fetchSemanticsNodes().isNotEmpty()
+        }
+        val stage = compose.onNodeWithTag("voice-camera-stage").fetchSemanticsNode().boundsInRoot
+        val preview = compose.onNodeWithContentDescription("Camera preview").fetchSemanticsNode().boundsInRoot
+        assertTrue(preview.width > stage.width / 2 && preview.height > stage.height / 2)
+        compose.onNodeWithContentDescription("Mute microphone").performClick()
+        compose.onNodeWithContentDescription("Mute speaker").performClick()
+        compose.onNodeWithContentDescription("Unmute microphone").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Unmute speaker").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Camera preview").assertIsDisplayed()
+        snapshot("muted")
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.onNodeWithContentDescription("Camera preview").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(!ended) }
+        share()
+        compose.onNodeWithContentDescription("End call").performClick()
+        compose.onNodeWithContentDescription("Camera preview").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(ended) }
+    }
+
+    @Test
     fun nativePreviewAndAvcStreamMoveIndependently() {
         assumeTrue(arguments.getString("liveCameraFixture") == "true" && Build.HARDWARE.startsWith("ranchu"))
         grantAcceptancePermission(Manifest.permission.CAMERA)
@@ -281,10 +318,8 @@ class LiveCameraAcceptanceTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val start = SystemClock.elapsedRealtime()
         val initial = compose.runOnIdle { sent.size }
-        val finder =
-            compose.runOnIdle {
-                (compose.activity.window.decorView as ViewGroup).descendants.filterIsInstance<TextureView>().first()
-            }
+        val window = compose.onNodeWithTag("voice-camera-stage").fetchSemanticsNode().root as ViewRootForTest
+        val finder = compose.runOnIdle { (window.view.rootView as ViewGroup).descendants.filterIsInstance<TextureView>().first() }
         val callback =
             object : Choreographer.FrameCallback {
                 override fun doFrame(frameTimeNanos: Long) {
@@ -341,7 +376,14 @@ class LiveCameraAcceptanceTest {
     }
 
     private fun snapshot(name: String) {
-        val image = compose.onNodeWithTag("call-panel").captureToImage().asAndroidBitmap()
+        val tag = if (name == "setup") "call-panel" else "voice-camera-stage"
+        val image =
+            if (Build.VERSION.SDK_INT < 28 && name != "setup") {
+                // Compose cannot capture dialog windows on API 26 and 27. This fixture runs only on a synthetic emulator.
+                checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+            } else {
+                compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
+            }
         val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "live-$name.png")
         file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }

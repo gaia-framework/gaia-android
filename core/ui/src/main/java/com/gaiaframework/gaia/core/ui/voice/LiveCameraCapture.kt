@@ -127,19 +127,15 @@ internal class LiveCameraCapture(
         nowUs: Long,
     ): VoiceVideoFrame? {
         val fps = rate
-        if (fps != null) {
-            try {
-                val active = encoder ?: LiveCameraEncoder(image.width, image.height, fps).also { encoder = it }
-                cadence.accept(nowUs, active.fps)
-                return active.encode(image, nowUs)
-            } catch (_: Exception) {
-                encoder?.close()
-                encoder = null
-                rate = null
-            }
+        if (fps == null) {
+            cadence.accept(nowUs, 1)
+            return image.jpeg()
         }
-        cadence.accept(nowUs, 1)
-        return image.jpeg()
+
+        // A negotiated AVC stream must stop on codec failure. Never substitute a different transport.
+        val active = encoder ?: LiveCameraEncoder(image.width, image.height, fps).also { encoder = it }
+        cadence.accept(nowUs, active.fps)
+        return active.encode(image, nowUs)
     }
 
     private fun fail() {

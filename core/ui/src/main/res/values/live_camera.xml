@@ -1,6 +1,14 @@
 <resources>
     <string name="gaia_live_camera_start">Share camera</string>
     <string name="gaia_live_camera_stop">Stop sharing camera</string>
+    <string name="gaia_live_camera_stop_label">Stop sharing</string>
+    <string name="gaia_live_camera_stop_short">Stop</string>
+    <string name="gaia_live_camera_listening">Listening</string>
+    <string name="gaia_live_camera_muted">Microphone muted</string>
+    <string name="gaia_live_camera_mute">Mute microphone</string>
+    <string name="gaia_live_camera_unmute">Unmute microphone</string>
+    <string name="gaia_live_camera_mute_output">Mute speaker</string>
+    <string name="gaia_live_camera_unmute_output">Unmute speaker</string>
     <string name="gaia_live_share_front">Sharing front camera</string>
     <string name="gaia_live_share_back">Sharing rear camera</string>
     <string name="gaia_live_switch_front">Switch to front camera</string>
@@ -9,7 +17,8 @@
     <string name="gaia_live_camera_preparing">Starting camera…</string>
     <string name="gaia_live_camera_consent">Share your camera?</string>
     <string name="gaia_live_camera_privacy">GAIA sends up to one image per second to your voice provider.</string>
-    <string name="gaia_live_camera_stream">GAIA streams video to your voice provider at up to %1$d frames per second. If streaming is unavailable, GAIA sends up to one image per second.</string>
+    <string name="gaia_live_camera_stream">GAIA streams video to your voice provider at up to %1$d frames per second.</string>
+    <string name="gaia_live_stream_failed">Camera streaming unavailable. Check your camera and H.264 support. Your voice call continues.</string>
     <string name="gaia_live_camera_duration">Leaving this screen or reconnecting stops sharing. Muting the microphone keeps the camera on. The provider may still use recent images for tasks shortly after you stop.</string>
     <string name="gaia_live_camera_back">Rear camera</string>
     <string name="gaia_live_camera_front">Front camera</string>
