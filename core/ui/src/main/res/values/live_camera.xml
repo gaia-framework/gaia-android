@@ -3,6 +3,8 @@
     <string name="gaia_live_camera_stop">Stop sharing camera</string>
     <string name="gaia_live_camera_stop_label">Stop sharing</string>
     <string name="gaia_live_camera_stop_short">Stop</string>
+    <string name="gaia_live_camera_review">Stop sharing to review</string>
+    <string name="gaia_live_camera_review_hint">Call activity needs your attention. Stop sharing to review. Your voice call continues.</string>
     <string name="gaia_live_camera_listening">Listening</string>
     <string name="gaia_live_camera_muted">Microphone muted</string>
     <string name="gaia_live_camera_mute">Mute microphone</string>

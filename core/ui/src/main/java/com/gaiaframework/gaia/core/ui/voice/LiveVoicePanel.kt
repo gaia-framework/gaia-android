@@ -88,7 +88,6 @@ fun LiveVoicePanel(
 ) {
     val ended = session.connection in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
     val camera = rememberCallCamera(session)
-    LiveCameraDialog(session, camera, onControl)
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GaiaCard(Modifier.fillMaxWidth().testTag("voice-call-controls")) {
@@ -98,7 +97,9 @@ fun LiveVoicePanel(
                     if (camera == null) VoiceCompanion(session, review, compact = scrollContent)
                     VoiceControls(session, onControl, camera)
                 }
-                VoiceActivity(session.sessionId, review, onReview)
+                VoiceActivity(session.sessionId, review, onReview) { reviewAttention ->
+                    LiveCameraDialog(session, camera, onControl, reviewAttention)
+                }
             }
         }
 

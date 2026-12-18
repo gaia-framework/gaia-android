@@ -28,6 +28,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -42,8 +46,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
 import com.gaiaframework.gaia.core.domain.voice.VoiceControlAction
 import com.gaiaframework.gaia.core.domain.voice.VoiceReviewState
+import com.gaiaframework.gaia.core.model.PendingRunApproval
 import com.gaiaframework.gaia.core.model.RealtimeVoice
+import com.gaiaframework.gaia.core.model.Run
+import com.gaiaframework.gaia.core.model.RunRecovery
+import com.gaiaframework.gaia.core.model.RunStatus
 import com.gaiaframework.gaia.core.model.VoiceCaption
+import com.gaiaframework.gaia.core.model.VoiceCaptionPreview
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
@@ -53,6 +62,7 @@ import com.gaiaframework.gaia.core.ui.voice.LiveVoicePanel
 import com.gaiaframework.gaia.feature.voice.VoiceAction
 import com.gaiaframework.gaia.feature.voice.VoiceSetup
 import com.gaiaframework.gaia.feature.voice.VoiceUiState
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -64,6 +74,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class LiveCameraAcceptanceTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val arguments = InstrumentationRegistry.getArguments()
+    private var review by mutableStateOf(VoiceReviewState())
     private var session by mutableStateOf(
         VoiceSessionState(
             live = true,
@@ -299,6 +310,51 @@ class LiveCameraAcceptanceTest {
     }
 
     @Test
+    fun aNewApprovalKeepsTheCameraUntilReviewThenStopsItBeforeOpeningActivity() {
+        assumeTrue(arguments.getString("liveCameraFixture") == "true" && Build.HARDWARE.startsWith("ranchu"))
+        grantAcceptancePermission(Manifest.permission.CAMERA)
+        val task =
+            RunRecovery(
+                Run("calculator", "chat", RunStatus.RUNNING),
+                latestSequence = 1,
+                partialContent = emptyList(),
+                pendingApproval = null,
+            )
+        val approval =
+            PendingRunApproval(
+                "approval",
+                "Multiply numbers",
+                Json.parseToJsonElement("""[{"providerCallId":"a","toolName":"calculator","summary":"Multiply numbers"}]"""),
+            )
+        val caption = "The latest camera caption should always show the newest words. ".repeat(4) + "Please review the calculation."
+        review = VoiceReviewState(tasks = listOf(task))
+        session = session.copy(videoConnection = 7, videoStreamFps = 30)
+        var ended = false
+        show { if (it == VoiceControlAction.End) ended = true }
+        share()
+        compose.waitUntil(20_000) { compose.onAllNodesWithText("Sharing rear camera").fetchSemanticsNodes().isNotEmpty() }
+        val action = compose.onNodeWithText("Stop sharing to review")
+        action.assertDoesNotExist()
+        compose.runOnIdle {
+            session = session.copy(captionPreviews = listOf(VoiceCaptionPreview("stream", "assistant", caption)))
+            review = review.copy(tasks = listOf(task.copy(pendingApproval = approval)))
+        }
+        action.assertIsDisplayed()
+        compose.onNodeWithContentDescription("Camera preview").assertIsDisplayed()
+        snapshot("review")
+        val viewport = compose.onNodeWithTag("voice-camera-caption", useUnmergedTree = true).assertIsDisplayed()
+        val text = compose.onNode(hasAnyAncestor(hasTestTag("voice-camera-caption")) and hasText(caption), useUnmergedTree = true)
+        assertTrue(text.getUnclippedBoundsInRoot().bottom <= viewport.getUnclippedBoundsInRoot().bottom)
+        action.performClick()
+        compose.onNodeWithContentDescription("Camera preview").assertDoesNotExist()
+        compose.onNodeWithTag("voice.activity.sheet").assertIsDisplayed()
+        compose.onNodeWithText("Approve").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close activity").performClick()
+        compose.onNodeWithContentDescription("Share camera").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(!ended) }
+    }
+
+    @Test
     fun nativePreviewAndAvcStreamMoveIndependently() {
         assumeTrue(arguments.getString("liveCameraFixture") == "true" && Build.HARDWARE.startsWith("ranchu"))
         grantAcceptancePermission(Manifest.permission.CAMERA)
@@ -358,7 +414,7 @@ class LiveCameraAcceptanceTest {
                 Surface(bounds.fillMaxSize().testTag("call-panel")) {
                     LiveVoicePanel(
                         session,
-                        VoiceReviewState(),
+                        review,
                         onControl,
                         {},
                         Modifier.fillMaxSize().padding(20.dp),

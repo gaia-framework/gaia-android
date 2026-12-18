@@ -84,6 +84,9 @@ full-screen viewfinder updates independently of the network. The front camera
 preview mirrors your movements. GAIA sends the scene in its original orientation.
 The latest caption, microphone, speaker, switch camera and end call controls
 stay visible. In landscape, the controls move beside the viewfinder.
+Long captions keep the latest words in view. If a task needs attention,
+choose **Stop sharing to review** to turn off the camera and open Activity.
+The call stays connected and sharing stays off until you choose it again.
 
 When both the catalog and session advertise a positive `videoStreamFps`,
 Android streams H.264 over the authenticated GAIA control connection. The
