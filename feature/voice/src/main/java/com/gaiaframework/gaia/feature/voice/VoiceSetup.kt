@@ -38,6 +38,8 @@ import com.gaiaframework.gaia.core.model.VoiceSessionMode
 import com.gaiaframework.gaia.core.ui.GaiaChoice
 import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
 import com.gaiaframework.gaia.core.ui.GaiaExpandableTextField
+import com.gaiaframework.gaia.core.ui.voice.CallVoicePicker
+import com.gaiaframework.gaia.core.ui.voice.LiveDelegationPicker
 import com.gaiaframework.gaia.core.ui.voice.LiveModelHint
 
 /** Setup choices are presentation state; starting a session still uses the call owner's permission flow. */
@@ -140,16 +142,8 @@ private fun CallSetup(
         state.selectedModel,
         state.models.filter { it.provider == state.selectedProvider }.map { it.providerModel to it.displayName },
     ) { onAction(VoiceAction.SelectModel(it)) }
-    VoiceChoice(
-        "Voice",
-        state.selectedVoice,
-        state.model
-            ?.voices
-            .orEmpty()
-            .map { it.id to it.displayName },
-    ) {
-        onAction(VoiceAction.SelectVoice(it))
-    }
+    CallVoicePicker(state.model, state.selectedVoice) { onAction(VoiceAction.SelectVoice(it)) }
+    LiveDelegationPicker(state.model, state.delegationMode) { onAction(VoiceAction.SelectDelegation(it)) }
     LiveModelHint(state.model)
     TextButton(onClick = { advanced = !advanced }) {
         val label = if (advanced) R.string.gaia_voice_hide_advanced_call_options else R.string.gaia_voice_advanced_call_options
@@ -178,6 +172,7 @@ private fun providerLabel(provider: String): String =
         "openai" -> "OpenAI"
         "xai" -> "xAI"
         "google" -> "Google"
+        "meta" -> "Meta"
         else -> provider
     }
 

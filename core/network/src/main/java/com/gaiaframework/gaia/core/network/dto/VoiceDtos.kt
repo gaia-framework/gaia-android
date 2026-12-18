@@ -27,6 +27,7 @@ data class VoiceModelDto(
     val availability: VoiceAvailabilityDto = VoiceAvailabilityDto(),
     val capabilities: VoiceCapabilitiesDto = VoiceCapabilitiesDto(),
     val appTransports: VoiceAppTransportsDto? = null,
+    val defaultDelegationMode: String? = null,
 )
 
 @Serializable
@@ -47,7 +48,8 @@ data class VoiceCapabilitiesDto(
     val continuousAudio: Boolean = false,
     val continuousVideo: Boolean = false,
     val textContext: Boolean = true,
-    val delegationModes: List<String> = emptyList(),
+    val delegatedWork: Boolean? = null,
+    val delegationModes: List<String>? = null,
     val fullCallRecording: Boolean = false,
     val alignedAssistantRecording: Boolean = false,
 )

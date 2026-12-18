@@ -376,6 +376,41 @@ class VoiceViewModelTest {
         }
 
     @Test
+    fun liveDelegationSelectionAppliesToStandaloneCalls() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubEnabledProvider()
+            val catalog = mockk<VoiceRepository>()
+            val muse =
+                VoiceModel(
+                    "meta:muse-realtime-voice-1.0",
+                    "Muse Realtime Voice",
+                    "meta",
+                    "muse-realtime-voice-1.0",
+                    runtime = "live",
+                    protocolVersion = 1,
+                    websocketRoute = "/live",
+                    configured = true,
+                    defaultVoice = "jade",
+                    voices = listOf(RealtimeVoice("jade", "Jade", null, null, null)),
+                    delegationModes = listOf("client", "responses"),
+                )
+            coEvery { catalog.models() } returns listOf(muse)
+            every { sessions.start(any()) } just runs
+            coEvery { settings.update(any()) } returns Unit
+            val model = VoiceViewModel(repository, settings, sessions, catalog)
+            advanceUntilIdle()
+
+            model.onAction(VoiceAction.SelectProvider("meta"))
+            model.onAction(VoiceAction.SelectDelegation("responses"))
+            model.onAction(VoiceAction.Start(VoiceSessionMode.Call))
+            advanceUntilIdle()
+
+            verify { sessions.start(match { it.catalogModelId == muse.id && it.delegationMode == "responses" }) }
+            model.onAction(VoiceAction.SelectProvider("enabled"))
+            assertEquals(null, model.state.value.delegationMode)
+        }
+
+    @Test
     fun liveOnlyCatalogUsesTheServerDefaultAndSelectsPerModelVoices() =
         runTest(mainDispatcherRule.dispatcher) {
             stubEnabledProvider()

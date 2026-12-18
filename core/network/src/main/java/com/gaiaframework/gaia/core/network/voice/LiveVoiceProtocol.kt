@@ -27,7 +27,7 @@ data class LiveVoiceConfigureOptions(
     val voiceInstructions: String? = null,
     val transports: List<String> = listOf("websocket"),
     val supportsSubagents: Boolean = false,
-    val clientDelegationOnly: Boolean = false,
+    val delegationMode: String? = null,
 )
 
 /** One connection's ordered GAIA v1 envelope codec; it never parses translation/provider events. */
@@ -71,7 +71,10 @@ class LiveVoiceProtocol(
                 put("modelId", modelId)
                 put("conversationId", conversationId)
                 put("clientCapabilities", clientCapabilities(options))
-                if (options.clientDelegationOnly && recoverSessionId == null) put("delegationMode", "client")
+                if (recoverSessionId == null && options.delegationMode != null) {
+                    require(options.delegationMode == "client" || options.delegationMode == "responses")
+                    put("delegationMode", options.delegationMode)
+                }
                 voice?.let { put("voice", it) }
                 recoverSessionId?.let { put("recoverSessionId", it) }
                 options.voiceInstructions?.let {

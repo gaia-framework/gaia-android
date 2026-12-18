@@ -21,6 +21,50 @@ import org.junit.Test
 
 class LiveVoiceProjectionTest {
     @Test
+    fun previewsStaySeparateAndClearOnlyTheMatchingTurn() {
+        val projection = LiveVoiceProjection(Json)
+        var state = VoiceSessionState(sessionId = "s", live = true, connection = VoiceConnectionState.ACTIVE)
+
+        fun send(
+            id: String,
+            speaker: String,
+            text: String,
+            session: String = "s",
+        ) {
+            val payload =
+                buildJsonObject {
+                    put("id", id)
+                    put("speaker", speaker)
+                    put("text", text)
+                }
+            state = projection.apply(LiveVoiceEvent("voice.caption.preview", session, payload), state)
+        }
+
+        send("1", "user", "go")
+        send("2", "assistant", "I")
+        send("1", "user", "go on")
+        send("3", "assistant", "I hear you")
+        send("2", "assistant", "")
+        send("3", "assistant", "", session = "other")
+        send("4", "system", "invalid")
+        assertEquals(listOf("go on", "I hear you"), state.captionPreviews.map { it.text })
+        assertTrue(state.captions.isEmpty())
+        assertTrue(state.typedInputs.isEmpty())
+
+        state = projection.apply(LiveVoiceEvent("voice.playback.clear", "s", buildJsonObject {}), state)
+        assertEquals(listOf("go on"), state.captionPreviews.map { it.text })
+        send("1", "user", "")
+        assertTrue(state.captionPreviews.isEmpty())
+        send("5", "user", "switch")
+        state = projection.ready(buildJsonObject {}, state)
+        assertTrue(state.captionPreviews.isEmpty())
+
+        state = state.copy(connection = VoiceConnectionState.INTERRUPTED)
+        send("6", "user", "late")
+        assertTrue(state.captionPreviews.isEmpty())
+    }
+
+    @Test
     fun interruptedCaptionAllowsOnlyFinalCorrectionsFromTheSameTurn() {
         val projection = LiveVoiceProjection(Json)
         val old = VoiceCaption("turn", "message", "assistant", "partial", 1, 0, 2, true)

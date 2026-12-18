@@ -129,6 +129,7 @@ data class ChatsUiState(
     val realtimeProvider: String = "openai",
     val realtimeModel: String = "",
     val realtimeVoice: String = "",
+    val voiceDelegationMode: String? = null,
     val voiceModels: List<VoiceModel> = emptyList(),
     val voiceDefaultModels: Map<String, String> = emptyMap(),
     val speechVoice: String = "",
@@ -294,6 +295,10 @@ sealed interface ChatsAction {
 
     data class SelectVoiceModel(
         val id: String,
+    ) : VoiceSelection
+
+    data class SelectVoiceDelegation(
+        val mode: String?,
     ) : VoiceSelection
 
     data class SelectVoice(
@@ -1014,6 +1019,7 @@ internal fun VoiceSessions.startInlineVoice(
             instructions = snapshot.instructions.takeIf(String::isNotBlank),
             catalogModelId = model?.id.takeIf { model?.isLive == true },
             runtime = model?.runtime ?: "realtime",
+            delegationMode = snapshot.voiceDelegationMode,
             toolNames = snapshot.selectedToolFunctions.voiceTools(snapshot.fresh),
             supportsSubagents = supportsSubagents,
         ),

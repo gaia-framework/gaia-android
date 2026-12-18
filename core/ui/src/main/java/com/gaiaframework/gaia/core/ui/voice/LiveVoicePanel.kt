@@ -324,7 +324,7 @@ private fun VoiceCaptions(
     session: VoiceSessionState,
     limit: Dp,
 ) {
-    val rows = remember(session.captions, session.typedInputs) { voiceCaptionRows(session) }
+    val rows = remember(session.captions, session.typedInputs, session.captionPreviews) { voiceCaptionRows(session) }
     val position = rememberLazyListState()
     LaunchedEffect(rows.lastOrNull()) {
         if (rows.isEmpty() || position.isScrollInProgress) return@LaunchedEffect

@@ -42,6 +42,7 @@ data class VoiceUiState(
     val selectedProvider: String = "",
     val selectedModel: String = "",
     val selectedVoice: String = "",
+    val delegationMode: String? = null,
     val instructions: String = "",
     val conversationId: String = "",
     val completedTranslation: TranslationText? = null,
@@ -72,6 +73,10 @@ sealed interface VoiceAction {
         val name: String,
     ) : Local
 
+    data class SelectDelegation(
+        val mode: String?,
+    ) : Local
+
     data class SelectVoice(
         val name: String,
     ) : Local
@@ -98,7 +103,7 @@ sealed interface VoiceAction {
 
     data object ClearTranslation : VoiceAction
 
-    data object ClearError : Local
+    data object ClearError : VoiceAction
 
     data object ExportHandled : VoiceAction
 
@@ -168,6 +173,7 @@ class VoiceViewModel
                 is VoiceAction.SelectProvider -> selectProvider(action.name)
                 is VoiceAction.Local -> handleLocal(action)
                 is VoiceAction.Session -> handleSession(action)
+                VoiceAction.ClearError -> mutableState.update { it.copy(error = null) }
                 VoiceAction.ClearTranslation -> mutableState.update { it.copy(completedTranslation = null) }
                 VoiceAction.ExportHandled -> mutableState.update { it.copy(export = null) }
                 VoiceAction.Refresh -> refresh()
@@ -178,13 +184,13 @@ class VoiceViewModel
             when (action) {
                 is VoiceAction.SelectModel ->
                     mutableState.update { it.withModel(action.name) }
+                is VoiceAction.SelectDelegation -> mutableState.update { it.copy(delegationMode = action.mode) }
                 is VoiceAction.SelectVoice -> mutableState.update { it.copy(selectedVoice = action.name) }
                 is VoiceAction.InstructionsChanged -> mutableState.update { it.copy(instructions = action.value) }
                 is VoiceAction.ConversationChanged -> mutableState.update { it.copy(conversationId = action.value) }
                 is VoiceAction.TargetLanguageChanged -> mutableState.update { it.copy(targetLanguage = action.value) }
                 is VoiceAction.NoiseReductionChanged -> mutableState.update { it.copy(noiseReductionEnabled = action.enabled) }
                 is VoiceAction.PlayTranslationChanged -> mutableState.update { it.copy(playTranslatedAudio = action.enabled) }
-                VoiceAction.ClearError -> mutableState.update { it.copy(error = null) }
             }
         }
 
@@ -273,6 +279,7 @@ class VoiceViewModel
                 val model = resolveVoiceModel(state.models, name, "", provider?.defaultModel)
                 state.copy(
                     selectedProvider = name,
+                    delegationMode = null,
                     selectedModel = model?.providerModel ?: provider?.defaultModel.orEmpty(),
                     selectedVoice = model?.defaultVoice ?: provider?.defaultVoice.orEmpty(),
                 )
@@ -378,13 +385,14 @@ private fun VoiceUiState.toConfiguration(
     noiseReductionEnabled = noiseReductionEnabled,
     playTranslatedAudio = playTranslatedAudio,
     catalogModelId = model?.id.takeIf { mode != VoiceSessionMode.Translation && model?.isLive == true },
+    delegationMode = delegationMode.takeUnless { mode == VoiceSessionMode.Translation },
     runtime = model?.runtime.takeUnless { mode == VoiceSessionMode.Translation } ?: "realtime",
 )
 
 private fun VoiceUiState.withModel(name: String): VoiceUiState {
     val selection = models.firstOrNull { it.provider == selectedProvider && it.providerModel == name }
 
-    return copy(selectedModel = name, selectedVoice = selection?.defaultVoice ?: selectedVoice)
+    return copy(selectedModel = name, selectedVoice = selection?.defaultVoice ?: selectedVoice, delegationMode = null)
 }
 
 internal fun VoiceUiState.startError(mode: VoiceSessionMode): String? =

@@ -29,12 +29,16 @@ class LiveModelCatalogTest {
                   {"id":"google:gemini-live-1","displayName":"Live","provider":"google","providerModel":"gemini-live-1",
                    "runtime":"live","protocolVersion":1,"websocketRoute":"/live","isDefault":true,"defaultVoice":"Kore",
                    "availability":{"configured":true},"capabilities":{"continuousVideo":true,"textContext":true}},
+                  {"id":"meta:muse-realtime-voice-1.0","displayName":"Muse Realtime Voice","provider":"meta",
+                   "providerModel":"muse-realtime-voice-1.0","runtime":"live","protocolVersion":1,"websocketRoute":"/live",
+                   "availability":{"configured":true},"defaultDelegationMode":"client",
+                   "capabilities":{"delegatedWork":true,"delegationModes":["client","responses"]}},
                   {"id":"openai:gpt-live-1","displayName":"GPT-Live","provider":"openai","providerModel":"gpt-live-1",
                    "runtime":"live","protocolVersion":1,"websocketRoute":"/live","availability":{"configured":true}},
                   {"id":"openai:gpt-live-1.1","displayName":"GPT Live 1.1","provider":"openai","providerModel":"gpt-live-1.1",
-                   "runtime":"live","protocolVersion":1,"websocketRoute":"/live","availability":{"configured":true},"isDefault":true},
+                   "defaultDelegationMode":"client","runtime":"live","protocolVersion":1,"websocketRoute":"/live","availability":{"configured":true},"isDefault":true},
                   {"id":"azure:gpt-live-1.1","displayName":"GPT Live 1.1","provider":"azure","providerModel":"gpt-live-1.1",
-                   "runtime":"live","protocolVersion":1,"websocketRoute":"/live","availability":{"configured":true}}
+                   "defaultDelegationMode":"client","runtime":"live","protocolVersion":1,"websocketRoute":"/live","availability":{"configured":true}}
                 ]}
                 """.trimIndent()
             coEvery { api.models() } returns Json.decodeFromString<VoiceCatalogDto>(catalog)
@@ -51,10 +55,15 @@ class LiveModelCatalogTest {
             assertEquals("openai:gpt-live-1", resolveVoiceModel(models, "openai", "", "gpt-live-1")?.id)
             assertEquals("azure:gpt-live-1.1", resolveVoiceModel(models, "azure", "gpt-live-1.1")?.id)
             assertEquals(null, resolveVoiceModel(models, "azure", "gemini-live-1"))
+            assertEquals("client", models.first().resolveDelegationMode("responses"))
             models.filter { it.provider != "google" }.forEach {
                 assertFalse(it.continuousVideo)
                 assertTrue(it.textContext)
-                assertTrue(it.delegationModes.isEmpty())
+                val choices = if (it.providerModel == "gpt-live-1") emptyList() else listOf("client", "responses")
+                assertEquals(choices, it.delegationModes)
+                assertEquals(null, it.resolveDelegationMode(null))
+                assertEquals(null, it.resolveDelegationMode("unknown"))
+                choices.forEach { mode -> assertEquals(mode, it.resolveDelegationMode(mode)) }
             }
         }
 }

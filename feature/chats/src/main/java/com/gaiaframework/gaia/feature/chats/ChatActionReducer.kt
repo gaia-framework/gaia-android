@@ -273,10 +273,12 @@ internal object ChatActionReducer {
                             realtimeProvider = model.provider,
                             realtimeModel = model.providerModel,
                             realtimeVoice = model.defaultVoice,
+                            voiceDelegationMode = null,
                         )
                     },
                 )
             }
+            is ChatsAction.SelectVoiceDelegation -> ChatReduction(state.copy(voiceDelegationMode = action.mode))
             is ChatsAction.SelectVoice -> ChatReduction(state.copy(realtimeVoice = action.id))
         }
 

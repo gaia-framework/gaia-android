@@ -37,6 +37,11 @@ internal fun ComposeContentTestRule.chooseLiveModel(
         selectVoiceChoice("Model", live.providerModel)
     }
     check(checkNotNull(model.state.value.model).id == live.id)
+    InstrumentationRegistry.getArguments().getString("nativeVoiceToolHandling")?.let { mode ->
+        check(live.delegationModes.size > 1 && mode in live.delegationModes)
+        selectVoiceChoice("Tool handling", mode)
+        check(model.state.value.delegationMode == mode)
+    }
 }
 
 private fun ComposeContentTestRule.selectVoiceChoice(

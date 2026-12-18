@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.core.realtime.live
 
 import com.gaiaframework.gaia.core.domain.voice.SavedVoiceCall
 import com.gaiaframework.gaia.core.model.VoiceCaption
+import com.gaiaframework.gaia.core.model.VoiceCaptionPreview
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.model.VoiceTypedInput
@@ -24,12 +25,14 @@ internal class LiveVoiceProjection(
     ): VoiceSessionState =
         when (event.type) {
             "conversation.entry.added", "conversation.entry.updated" -> caption(event.payload, state)
+            "voice.caption.preview" -> preview(event, state)
             "message.persisted" -> typedInput(event.payload, state)
             "voice.recording.updated" -> recording(event.payload, state)
             "voice.task.event" -> task(event.payload, state)
             "voice.playback.clear" ->
                 state.copy(
                     playbackInterruptions = state.playbackInterruptions + 1,
+                    captionPreviews = state.captionPreviews.filterNot { it.speaker == "assistant" },
                     outputLevel = 0f,
                     interruptedCaptionId = state.captions.lastOrNull { it.speaker == "assistant" }?.id,
                 )
@@ -46,6 +49,7 @@ internal class LiveVoiceProjection(
         val active = recording?.boolean("fullCallActive") == true
 
         return state.copy(
+            captionPreviews = emptyList(),
             videoConnection = state.videoConnection.takeIf { capabilities?.boolean("continuousVideo") == true },
             textContext = state.textContext && textAllowed,
             recordingAllowed = recording?.boolean("allowed") == true,
@@ -91,6 +95,39 @@ internal class LiveVoiceProjection(
         payload: JsonObject,
         state: VoiceSessionState,
     ): VoiceSessionState = payload.string("runId")?.let { state.copy(taskRunIds = (state.taskRunIds + it).distinct()) } ?: state
+
+    private fun preview(
+        event: LiveVoiceEvent,
+        state: VoiceSessionState,
+    ): VoiceSessionState {
+        if (!state.live || state.connection != VoiceConnectionState.ACTIVE) return state
+        if (state.sessionId == null || event.sessionId != state.sessionId) return state
+
+        val update = event.payload.previewCaption() ?: return state
+        return state.copy(captionPreviews = update.applyTo(state.captionPreviews))
+    }
+
+    private fun VoiceCaptionPreview.applyTo(previous: List<VoiceCaptionPreview>): List<VoiceCaptionPreview> {
+        val captions = previous.toMutableList()
+        val index = captions.indexOfFirst { it.speaker == speaker }
+
+        when {
+            text.isBlank() -> captions.removeAll { it.speaker == speaker && it.id == id }
+            index < 0 -> captions.add(this)
+            else -> captions[index] = this
+        }
+        return captions
+    }
+
+    private fun JsonObject.previewCaption(): VoiceCaptionPreview? {
+        fun field(name: String): String? = (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+        val id = field("id")?.takeIf { it.isNotBlank() } ?: return null
+        val speaker = field("speaker")?.takeIf { it == "user" || it == "assistant" } ?: return null
+        val text = field("text") ?: return null
+
+        return VoiceCaptionPreview(id, speaker, text)
+    }
 
     private fun typedInput(
         payload: JsonObject,

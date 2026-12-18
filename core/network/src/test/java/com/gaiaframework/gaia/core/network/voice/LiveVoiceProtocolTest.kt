@@ -273,16 +273,16 @@ class LiveVoiceProtocolTest {
     }
 
     @Test
-    fun clientOnlyModelsUseClientDelegationWithoutAlteringRecoveredOrLegacyCalls() {
+    fun delegationAppliesOnlyToNewCalls() {
         for (recover in listOf(null, "saved-session")) {
-            for (restricted in listOf(false, true)) {
+            for (mode in listOf(null, "client", "responses")) {
                 val wire =
                     LiveVoiceProtocol(json).configure(
                         "live",
                         "conversation",
                         "voice",
                         recover,
-                        LiveVoiceConfigureOptions(toolNames = listOf("weather"), clientDelegationOnly = restricted),
+                        LiveVoiceConfigureOptions(toolNames = listOf("weather"), delegationMode = mode),
                     )
                 val payload =
                     json
@@ -290,7 +290,7 @@ class LiveVoiceProtocolTest {
                         .jsonObject
                         .getValue("payload")
                         .jsonObject
-                assertEquals(if (restricted && recover == null) "client" else null, payload["delegationMode"]?.jsonPrimitive?.content)
+                assertEquals(mode.takeIf { recover == null }, payload["delegationMode"]?.jsonPrimitive?.content)
                 assertEquals("""[{"name":"weather"}]""", payload["tools"].toString())
             }
         }
