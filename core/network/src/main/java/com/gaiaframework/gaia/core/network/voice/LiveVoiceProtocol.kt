@@ -12,6 +12,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import java.net.URI
+import java.util.Base64
 import java.util.UUID
 
 data class LiveVoiceEvent(
@@ -26,6 +27,7 @@ data class LiveVoiceConfigureOptions(
     val voiceInstructions: String? = null,
     val transports: List<String> = listOf("websocket"),
     val supportsSubagents: Boolean = false,
+    val clientDelegationOnly: Boolean = false,
 )
 
 /** One connection's ordered GAIA v1 envelope codec; it never parses translation/provider events. */
@@ -69,18 +71,21 @@ class LiveVoiceProtocol(
                 put("modelId", modelId)
                 put("conversationId", conversationId)
                 put("clientCapabilities", clientCapabilities(options))
+                if (options.clientDelegationOnly && recoverSessionId == null) put("delegationMode", "client")
                 voice?.let { put("voice", it) }
                 recoverSessionId?.let { put("recoverSessionId", it) }
                 options.voiceInstructions?.let {
                     require(it.length <= 8_000) { "Voice guidance exceeds the call limit." }
                     put("voiceInstructions", it)
                 }
-                options.toolNames?.let { names ->
-                    require(names.size <= 128 && names.distinct().size == names.size && names.all { it.isNotEmpty() && it.length <= 128 })
-                    put("tools", JsonArray(names.map { name -> buildJsonObject { put("name", name) } }))
-                }
+                options.toolNames?.let { put("tools", toolSelection(it)) }
             }
         }.toString().boundedCommand()
+    }
+
+    private fun toolSelection(names: List<String>): JsonArray {
+        require(names.size <= 128 && names.distinct().size == names.size && names.all { it.isNotEmpty() && it.length <= 128 })
+        return JsonArray(names.map { name -> buildJsonObject { put("name", name) } })
     }
 
     private fun clientCapabilities(options: LiveVoiceConfigureOptions) =
@@ -196,8 +201,29 @@ class LiveVoiceProtocol(
     ): String {
         check(sessionId != null) { "Voice is not ready." }
 
+        require(type != "voice.input.video") { "Use the video frame encoder." }
         if (type == "voice.input.text") check(established) { "Voice input is not ready." }
-        return buildJsonObject {
+        return envelope(type, payload, id).boundedCommand()
+    }
+
+    /** Only ephemeral camera frames have a larger envelope. They are never retried or acknowledged. */
+    @Synchronized
+    fun video(jpeg: ByteArray): String {
+        check(established) { "Video input is not ready." }
+        require(jpeg.size in 5..131_072)
+        require(jpeg[0] == 0xff.toByte() && jpeg[1] == 0xd8.toByte() && jpeg[2] == 0xff.toByte())
+        require(jpeg[jpeg.lastIndex - 1] == 0xff.toByte() && jpeg.last() == 0xd9.toByte())
+
+        val payload = buildJsonObject { put("jpeg", Base64.getEncoder().encodeToString(jpeg)) }
+        return envelope("voice.input.video", payload, UUID.randomUUID().toString())
+    }
+
+    private fun envelope(
+        type: String,
+        payload: JsonObject,
+        id: String,
+    ): String =
+        buildJsonObject {
             put("version", 1)
             put("id", id)
             put("type", type)
@@ -205,8 +231,7 @@ class LiveVoiceProtocol(
             put("epoch", epoch)
             put("generation", generation)
             put("payload", payload)
-        }.toString().boundedCommand()
-    }
+        }.toString()
 
     @Synchronized
     fun audio(pcm: ByteArray): ByteArray {

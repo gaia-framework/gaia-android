@@ -375,6 +375,54 @@ class VoiceViewModelTest {
             verify { sessions.start(match { it.runtime == "realtime" && it.catalogModelId == null }) }
         }
 
+    @Test
+    fun liveOnlyCatalogUsesTheServerDefaultAndSelectsPerModelVoices() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubEnabledProvider()
+            coEvery { repository.providers() } returns emptyList()
+            val catalog = mockk<VoiceRepository>()
+            val live =
+                VoiceModel(
+                    "google:gemini-live-1",
+                    "Gemini Live 1",
+                    "google",
+                    "gemini-live-1",
+                    runtime = "live",
+                    protocolVersion = 1,
+                    websocketRoute = "/live",
+                    configured = true,
+                    defaultVoice = "Kore",
+                    voices = listOf(RealtimeVoice("Kore", "Kore", null, null, null)),
+                    isDefault = true,
+                    continuousVideo = true,
+                    delegationModes = listOf("client"),
+                )
+            val duplex =
+                live.copy(
+                    id = "google:gemini-live-duplex-1",
+                    providerModel = "gemini-live-duplex-1",
+                    displayName = "Duplex",
+                    isDefault = false,
+                    textContext = false,
+                    defaultVoice = "Puck",
+                    voices = listOf(RealtimeVoice("Puck", "Puck", null, null, null)),
+                )
+            coEvery { catalog.models() } returns listOf(duplex, live)
+            every { sessions.start(any()) } just runs
+            coEvery { settings.update(any()) } returns Unit
+            val model = VoiceViewModel(repository, settings, sessions, catalog)
+            advanceUntilIdle()
+
+            assertEquals(live, model.state.value.model)
+            assertEquals("Kore", model.state.value.selectedVoice)
+            model.onAction(VoiceAction.SelectModel(duplex.providerModel))
+            assertEquals(duplex, model.state.value.model)
+            assertEquals("Puck", model.state.value.selectedVoice)
+            model.onAction(VoiceAction.Start(VoiceSessionMode.Call))
+            advanceUntilIdle()
+            verify { sessions.start(match { it.runtime == "live" && it.catalogModelId == duplex.id && it.voice == "Puck" }) }
+        }
+
     private fun provider(
         name: String,
         enabled: Boolean,

@@ -118,6 +118,17 @@ class GaiaLiveVoiceEngine
         private var reporting: Job? = null
         private var readModels: Job? = null
         private var callStarted = 0L
+        internal val videoSender =
+            LiveVideoSender(
+                writeGate = writeGate,
+                activeConnection = {
+                    state.value.videoConnection.takeIf {
+                        wanted && it == connection && state.value.connection == VoiceConnectionState.ACTIVE
+                    }
+                },
+                socket = { socket },
+                encode = { protocol.video(it) },
+            )
         private val audioSender =
             LiveAudioSender(
                 writeGate = writeGate,
@@ -184,7 +195,9 @@ class GaiaLiveVoiceEngine
                     selected = prepared.model
                     requested = configuration.copy(toolNames = prepared.toolNames)
                     conversationId = prepared.conversationId
-                    mutableState.update { it.copy(conversationId = prepared.conversationId) }
+                    mutableState.update {
+                        it.copy(conversationId = prepared.conversationId, textContext = prepared.model.textContext)
+                    }
                     callStarted = System.nanoTime()
                 }
                 connect(expectedCall, null)
@@ -292,6 +305,7 @@ class GaiaLiveVoiceEngine
                                 requested?.voiceInstructions.takeIf { recoverSessionId == null },
                                 if (mediaFactory.rooms == null || websocketFallback) listOf("websocket") else listOf("webrtc", "websocket"),
                                 supportsSubagents = requested?.supportsSubagents == true,
+                                clientDelegationOnly = selected?.delegationModes == listOf("client"),
                             ),
                         ),
                     )
@@ -483,12 +497,14 @@ class GaiaLiveVoiceEngine
                             audio.setMuted(muted)
                         }
                         mutableState.update {
-                            projection.readyRecording(
+                            projection.ready(
                                 payload,
                                 it.copy(
                                     connection = VoiceConnectionState.ACTIVE,
                                     sessionId = event.sessionId,
                                     restoredContext = payload.boolean("restoredContext"),
+                                    textContext = selected?.textContext == true,
+                                    videoConnection = connection.takeIf { selected?.continuousVideo == true },
                                     error = null,
                                 ),
                             )
@@ -593,6 +609,7 @@ class GaiaLiveVoiceEngine
                     check(
                         wanted && state.value.connection == VoiceConnectionState.ACTIVE && pendingCommands.isEmpty(),
                     ) { "Voice input is not ready." }
+                    check(state.value.textContext) { "This voice model accepts speech instead of typed input." }
                     validateInput(text, images, mediaIds)
                     pendingCommands[id] = accepted
                     mutableState.update { it.copy(pendingText = true) }
@@ -677,6 +694,7 @@ class GaiaLiveVoiceEngine
                     it.copy(
                         connection = VoiceConnectionState.IDLE,
                         interruptedCaptionId = null,
+                        videoConnection = null,
                         recordingActive = false,
                         muted = true,
                         pendingText = false,
@@ -804,6 +822,7 @@ class GaiaLiveVoiceEngine
                 mutableState.update {
                     it.copy(
                         connection = VoiceConnectionState.INTERRUPTED,
+                        videoConnection = null,
                         recoveryDiagnostic = diagnostic,
                         pendingText = false,
                         error = "Restoring voice from GAIA context…",

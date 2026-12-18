@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.core.realtime
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import com.gaiaframework.gaia.core.domain.voice.VoiceControlAction
 import com.gaiaframework.gaia.core.domain.voice.VoiceNavigation
 import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
 import com.gaiaframework.gaia.core.model.MediaExport
@@ -39,6 +40,7 @@ class VoiceSessionController
                     .putExtra(EXTRA_TARGET_LANGUAGE, configuration.targetLanguage)
                     .putExtra(EXTRA_NOISE_REDUCTION, configuration.noiseReductionEnabled)
                     .putExtra(EXTRA_PLAY_TRANSLATED_AUDIO, configuration.playTranslatedAudio)
+                    .putExtra(EXTRA_SUPPORTS_SUBAGENTS, configuration.supportsSubagents)
                     .putExtra(EXTRA_RUNTIME, configuration.runtime)
                     .putExtra(EXTRA_CATALOG_MODEL_ID, configuration.catalogModelId)
             ContextCompat.startForegroundService(context, intent)
@@ -75,6 +77,8 @@ class VoiceSessionController
             engine.sendText(text, images, mediaIds)
         }
 
+        override fun offerVideo(frame: VoiceControlAction.VideoFrame) = engine.offerVideo(frame)
+
         override fun stop() {
             context.stopService(Intent(context, MicrophoneSessionService::class.java))
             engine.stop()
@@ -94,6 +98,7 @@ class VoiceSessionController
             const val EXTRA_TARGET_LANGUAGE = "targetLanguage"
             const val EXTRA_NOISE_REDUCTION = "noiseReduction"
             const val EXTRA_PLAY_TRANSLATED_AUDIO = "playTranslatedAudio"
+            const val EXTRA_SUPPORTS_SUBAGENTS = "supportsSubagents"
             const val EXTRA_RUNTIME = "runtime"
             const val EXTRA_CATALOG_MODEL_ID = "catalogModelId"
         }

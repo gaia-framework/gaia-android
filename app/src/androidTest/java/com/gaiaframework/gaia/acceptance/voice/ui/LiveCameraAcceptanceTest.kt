@@ -1,0 +1,239 @@
+package com.gaiaframework.gaia
+
+import android.Manifest
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.test.platform.app.InstrumentationRegistry
+import com.gaiaframework.gaia.core.designsystem.GaiaTheme
+import com.gaiaframework.gaia.core.domain.voice.VoiceControlAction
+import com.gaiaframework.gaia.core.domain.voice.VoiceReviewState
+import com.gaiaframework.gaia.core.model.RealtimeVoice
+import com.gaiaframework.gaia.core.model.VoiceCaption
+import com.gaiaframework.gaia.core.model.VoiceConnectionState
+import com.gaiaframework.gaia.core.model.VoiceModel
+import com.gaiaframework.gaia.core.model.VoiceSessionMode
+import com.gaiaframework.gaia.core.model.VoiceSessionState
+import com.gaiaframework.gaia.core.ui.voice.LiveVoicePanel
+import com.gaiaframework.gaia.feature.voice.VoiceAction
+import com.gaiaframework.gaia.feature.voice.VoiceSetup
+import com.gaiaframework.gaia.feature.voice.VoiceUiState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+
+class LiveCameraAcceptanceTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val arguments = InstrumentationRegistry.getArguments()
+    private var session by mutableStateOf(
+        VoiceSessionState(
+            live = true,
+            sessionId = "local",
+            connection = VoiceConnectionState.ACTIVE,
+            captions =
+                listOf(
+                    VoiceCaption("a", "one", "assistant", "Use the blue dial.", 1, 0, 1, partial = true),
+                    VoiceCaption("b", "two", "user", "What about this?", 1, 1, 1, partial = true),
+                ),
+        ),
+    )
+
+    private fun liveModel() =
+        VoiceModel(
+            "google:gemini-live-1",
+            "Gemini Live 1",
+            "google",
+            "gemini-live-1",
+            runtime = "live",
+            protocolVersion = 1,
+            websocketRoute = "/live",
+            voices = listOf(RealtimeVoice("Fola", "Fola", null, null, null)),
+            defaultVoice = "Fola",
+            continuousVideo = true,
+            configured = true,
+        )
+
+    @Test
+    fun modelChoiceExplainsAvailableInputsBeforeStarting() {
+        val live = liveModel()
+        val duplex =
+            live.copy(
+                id = "google:gemini-live-duplex-1",
+                displayName = "Gemini Live Duplex 1",
+                providerModel = "gemini-live-duplex-1",
+                textContext = false,
+            )
+        var state by mutableStateOf(VoiceUiState(loading = false))
+        var started: VoiceSessionMode? = null
+        compose.setContent {
+            GaiaTheme(darkTheme = arguments.getString("dark") == "true", dynamicColor = false) {
+                Surface(Modifier.fillMaxSize().testTag("call-panel")) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
+                        VoiceSetup(state, onAction = {
+                            if (it is VoiceAction.SelectModel) state = state.copy(selectedModel = it.name)
+                        }) { started = it }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Start voice call").assertIsNotEnabled()
+        compose.runOnIdle {
+            state =
+                state.copy(
+                    models = listOf(live, duplex),
+                    selectedProvider = live.provider,
+                    selectedModel = live.providerModel,
+                    selectedVoice = live.defaultVoice,
+                )
+        }
+        compose.onNodeWithText("Speak, type", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("choice-picker-Model").performScrollTo().performClick()
+        compose.onNodeWithTag("choice-${duplex.providerModel}").performClick()
+        compose.awaitVoiceHostWindow("Model")
+        compose.onNodeWithText("Typing is unavailable", substring = true).performScrollTo().assertIsDisplayed()
+        if (arguments.getString("liveCameraFixture") == "true") snapshot("setup")
+        compose.onNodeWithText("Start voice call").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(VoiceSessionMode.Call, started) }
+    }
+
+    @Test
+    fun cameraAndTextAreIndependentAndConsentIsRequiredEvenForGrantedPermission() {
+        show(compact = true)
+        compose.onNodeWithContentDescription("Share camera").assertDoesNotExist()
+        compose.onNodeWithText("Type to GAIA").performScrollTo().assertIsDisplayed()
+        compose.runOnIdle { session = session.copy(videoConnection = 4, textContext = false) }
+        compose.onNodeWithText("Type to GAIA").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Attach images").assertDoesNotExist()
+        compose.onNodeWithText("Use the blue dial.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("What about this?").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Share camera").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Share your camera?").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithContentDescription("Camera preview").assertDoesNotExist()
+        compose.runOnIdle { session = session.copy(textContext = true) }
+        compose.onNodeWithText("Type to GAIA").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Attach images").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Share camera").assertIsDisplayed()
+        compose.runOnIdle { session = session.copy(connection = VoiceConnectionState.INTERRUPTED) }
+        compose.onNodeWithContentDescription("Share camera").assertDoesNotExist()
+        compose.onNodeWithText("End call").assertIsDisplayed()
+    }
+
+    /** Requires a selected, disposable AVD with synthetic front and rear cameras. No network or model calls. */
+    @Test
+    fun simulatedCameraStopsWhenPausedOrReconnected() {
+        assumeTrue(arguments.getString("liveCameraFixture") == "true" && Build.HARDWARE.startsWith("ranchu"))
+        grantAcceptancePermission(Manifest.permission.CAMERA)
+        val sent = AtomicInteger()
+        session = session.copy(videoConnection = 4, textContext = false)
+        show { action ->
+            if (action is VoiceControlAction.VideoFrame) {
+                assertEquals(4L, action.connection)
+                assertTrue(action.jpeg.size in 4..131_072)
+                val image = BitmapFactory.decodeByteArray(action.jpeg, 0, action.jpeg.size)
+                assertTrue(maxOf(image.width, image.height) <= 768)
+                sent.incrementAndGet()
+            }
+        }
+
+        share()
+        compose.waitUntil(20_000) { sent.get() >= 2 }
+        compose.onNodeWithContentDescription("Camera preview").assertIsDisplayed()
+        compose.onNodeWithText("Sharing rear camera").assertIsDisplayed()
+        snapshot("rear")
+        compose.onNodeWithText("Switch to front camera").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Camera preview").assertDoesNotExist()
+        compose.onNodeWithText("Share your camera?").assertIsDisplayed()
+        compose.onNodeWithText("Share camera").performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText("Sharing front camera").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Switch to rear camera").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithContentDescription("Share camera").assertIsDisplayed()
+        share()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText("Sharing rear camera").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.onNodeWithContentDescription("Share camera").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Camera preview").assertDoesNotExist()
+
+        val firstCount = sent.get()
+        share(front = true)
+        compose.waitUntil(20_000) { sent.get() > firstCount }
+        compose.onNodeWithContentDescription("Stop sharing camera").performClick()
+        compose.onNodeWithContentDescription("Camera preview").assertDoesNotExist()
+        val secondCount = sent.get()
+        share()
+        compose.waitUntil(20_000) { sent.get() > secondCount }
+        compose.runOnIdle { session = session.copy(videoConnection = 5) }
+        compose.onNodeWithContentDescription("Share camera").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Camera preview").assertDoesNotExist()
+    }
+
+    private fun show(
+        compact: Boolean = false,
+        onControl: (VoiceControlAction) -> Unit = {},
+    ) {
+        compose.setContent {
+            GaiaTheme(darkTheme = arguments.getString("dark") == "true", dynamicColor = false) {
+                val bounds = if (compact) Modifier.widthIn(max = 320.dp).heightIn(max = 320.dp) else Modifier
+                Surface(bounds.fillMaxSize().testTag("call-panel")) {
+                    LiveVoicePanel(
+                        session,
+                        VoiceReviewState(),
+                        onControl,
+                        {},
+                        Modifier.fillMaxSize().padding(20.dp),
+                        scrollContent = true,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun share(front: Boolean = false) {
+        compose.onNodeWithContentDescription("Share camera").performClick()
+        compose.onNodeWithText(if (front) "Front camera" else "Rear camera").performScrollTo().performClick()
+        compose.onNodeWithText("Share camera").performClick()
+    }
+
+    private fun snapshot(name: String) {
+        val image = compose.onNodeWithTag("call-panel").captureToImage().asAndroidBitmap()
+        val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "live-$name.png")
+        file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}

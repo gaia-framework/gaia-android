@@ -29,4 +29,5 @@
     <string name="translation_clear_question">Clear this transcript?</string>
     <string name="translation_copy">Copy %1$s</string>
     <string name="translation_waiting">Listening…</string>
+    <string name="gaia_voice_no_models">No voice models are available. Check the voice settings on your GAIA server.</string>
 </resources>

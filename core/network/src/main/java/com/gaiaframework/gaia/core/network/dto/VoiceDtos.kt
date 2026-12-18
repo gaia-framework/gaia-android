@@ -23,6 +23,7 @@ data class VoiceModelDto(
     val websocketRoute: String,
     val voices: List<RealtimeVoiceDto> = emptyList(),
     val defaultVoice: String = "",
+    val isDefault: Boolean = false,
     val availability: VoiceAvailabilityDto = VoiceAvailabilityDto(),
     val capabilities: VoiceCapabilitiesDto = VoiceCapabilitiesDto(),
     val appTransports: VoiceAppTransportsDto? = null,
@@ -44,6 +45,9 @@ data class VoiceAvailabilityDto(
 @Serializable
 data class VoiceCapabilitiesDto(
     val continuousAudio: Boolean = false,
+    val continuousVideo: Boolean = false,
+    val textContext: Boolean = true,
+    val delegationModes: List<String> = emptyList(),
     val fullCallRecording: Boolean = false,
     val alignedAssistantRecording: Boolean = false,
 )

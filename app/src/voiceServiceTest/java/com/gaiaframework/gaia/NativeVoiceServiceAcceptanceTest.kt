@@ -48,7 +48,7 @@ class NativeVoiceServiceAcceptanceTest {
         if (Build.VERSION.SDK_INT >= 33) grantAcceptancePermission(Manifest.permission.POST_NOTIFICATIONS)
 
         val fixture = runBlocking { NativeVoiceLiveFixture.create(context, bridge) }
-        val live = runBlocking { fixture.voices.models().single { it.isLive } }
+        val live = runBlocking { fixture.voices.models().acceptanceLiveModel() }
         val rtc = live.appTransports?.preferred == "webrtc"
 
         if (rtc) assertEquals(false, live.appTransports?.websocketFallbackEnabled)
@@ -68,12 +68,12 @@ class NativeVoiceServiceAcceptanceTest {
             compose.waitForIdle()
             controller.start(
                 VoiceSessionConfiguration(
-                    provider = "openai",
+                    provider = live.provider,
                     mode = VoiceSessionMode.Call,
-                    model = "gpt-live-1",
-                    voice = "marin",
+                    model = live.providerModel,
+                    voice = live.defaultVoice,
                     runtime = "live",
-                    catalogModelId = "openai:gpt-live-1",
+                    catalogModelId = live.id,
                     toolNames = emptyList(),
                     voiceInstructions = "Give a brief friendly response.",
                 ),
@@ -132,8 +132,8 @@ class NativeVoiceServiceAcceptanceTest {
                     bridge,
                     JSONObject()
                         .put("status", "passed")
-                        .put("model", "gpt-live-1")
-                        .put("voice", "marin")
+                        .put("model", live.providerModel)
+                        .put("voice", live.defaultVoice)
                         .put("startupMs", startupMs)
                         .put("foregroundService", "production MicrophoneSessionService and VoiceSessionController")
                         .put("backgroundMs", 3_000)

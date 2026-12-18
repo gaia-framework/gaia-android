@@ -55,6 +55,7 @@ import com.gaiaframework.gaia.core.designsystem.GaiaMark
 import com.gaiaframework.gaia.core.model.Assistant
 import com.gaiaframework.gaia.core.model.ImageToolPolicy
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
+import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.ui.ChatTimelinePosition
 import com.gaiaframework.gaia.core.ui.ChatTimelineViewport
 import com.gaiaframework.gaia.core.ui.GaiaChoice
@@ -70,6 +71,12 @@ import com.gaiaframework.gaia.core.ui.SavedImageCard
 import com.gaiaframework.gaia.core.ui.companion.CompanionConversation
 import com.gaiaframework.gaia.core.ui.companion.activeCompanionRun
 import com.gaiaframework.gaia.core.ui.companion.rememberCompanionSubmission
+import com.gaiaframework.gaia.core.ui.voice.LiveModelHint
+
+private fun VoiceSessionState.activeForConversation(selectedId: String?): Boolean =
+    selectedId != null &&
+        conversationId == selectedId &&
+        connection !in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
 
 @Composable
 @Suppress("LongParameterList") // Link and desktop navigation stay separate from chat actions owned by the ViewModel.
@@ -84,10 +91,7 @@ internal fun ConversationDetailPane(
 ) {
     var latestRequest by rememberSaveable(state.selectedConversationId) { mutableStateOf(0) }
     val voiceSession = voice.session
-    val callActive =
-        state.selectedConversationId != null &&
-            voiceSession.conversationId == state.selectedConversationId &&
-            voiceSession.connection !in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
+    val callActive = voiceSession.activeForConversation(state.selectedConversationId)
     var showConfiguration by rememberSaveable { mutableStateOf(false) }
     var showVoiceConfiguration by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
@@ -107,9 +111,12 @@ internal fun ConversationDetailPane(
             onAction,
             Modifier.weight(1f),
         )
-        ChatComposer(state, attachments, onOpenDesktop, callActive && voiceSession.live) { action ->
-            if (action is ChatsAction.Send) latestRequest++
-            onAction(action)
+        val live = callActive && voiceSession.live
+        if (!live || voiceSession.textContext) {
+            ChatComposer(state, attachments, onOpenDesktop, live) { action ->
+                if (action is ChatsAction.Send) latestRequest++
+                onAction(action)
+            }
         }
     }
 
@@ -165,6 +172,7 @@ fun InlineVoiceConfiguration(
                     selectedVoice,
                     selected?.voices.orEmpty().map { GaiaChoice(it.id, it.displayName) },
                 ) { onAction(ChatsAction.SelectVoice(it)) }
+                LiveModelHint(selected)
             }
         },
         confirmButton = {
