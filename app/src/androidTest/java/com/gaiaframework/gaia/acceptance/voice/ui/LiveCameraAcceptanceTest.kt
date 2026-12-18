@@ -4,6 +4,11 @@ import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.os.SystemClock
+import android.util.Log
+import android.view.Choreographer
+import android.view.TextureView
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +35,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import androidx.core.view.descendants
 import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
@@ -41,6 +47,7 @@ import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
 import com.gaiaframework.gaia.core.model.VoiceSessionState
+import com.gaiaframework.gaia.core.model.VoiceVideoFrame
 import com.gaiaframework.gaia.core.ui.voice.LiveVoicePanel
 import com.gaiaframework.gaia.feature.voice.VoiceAction
 import com.gaiaframework.gaia.feature.voice.VoiceSetup
@@ -128,6 +135,55 @@ class LiveCameraAcceptanceTest {
     }
 
     @Test
+    fun switchingBetweenGptLiveModelsOnlyOffersCameraOnSupportedCalls() {
+        val video =
+            liveModel().copy(
+                id = "openai:gpt-live-1.2",
+                displayName = "GPT Live 1.2",
+                provider = "openai",
+                providerModel = "gpt-live-1.2",
+                voices = listOf(RealtimeVoice("marin", "Marin", null, null, null)),
+                defaultVoice = "marin",
+                delegationModes = listOf("client", "responses"),
+            )
+        val audioOnly =
+            video.copy(
+                id = "openai:gpt-live-1.1",
+                displayName = "GPT Live 1.1",
+                providerModel = "gpt-live-1.1",
+                continuousVideo = false,
+            )
+        var state by mutableStateOf(
+            VoiceUiState(
+                loading = false,
+                models = listOf(video, audioOnly),
+                selectedProvider = video.provider,
+                selectedModel = video.providerModel,
+                selectedVoice = video.defaultVoice,
+            ),
+        )
+        compose.setContent {
+            GaiaTheme {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
+                    VoiceSetup(state, onAction = {
+                        if (it is VoiceAction.SelectModel) state = state.copy(selectedModel = it.name)
+                    }) {}
+                }
+            }
+        }
+
+        val hint = compose.onNodeWithText("Camera sharing is optional", substring = true)
+        hint.performScrollTo().assertIsDisplayed()
+        for (model in listOf(audioOnly, video)) {
+            compose.onNodeWithTag("choice-picker-Model").performScrollTo().performClick()
+            compose.onNodeWithTag("choice-${model.providerModel}").performClick()
+            compose.awaitVoiceHostWindow("Model")
+            compose.runOnIdle { assertEquals(model.id, state.model?.id) }
+            if (model.continuousVideo) hint.performScrollTo().assertIsDisplayed() else hint.assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun cameraAndTextAreIndependentAndConsentIsRequiredEvenForGrantedPermission() {
         show(compact = true)
         compose.onNodeWithContentDescription("Share camera").assertDoesNotExist()
@@ -160,8 +216,9 @@ class LiveCameraAcceptanceTest {
         show { action ->
             if (action is VoiceControlAction.VideoFrame) {
                 assertEquals(4L, action.connection)
-                assertTrue(action.jpeg.size in 4..131_072)
-                val image = BitmapFactory.decodeByteArray(action.jpeg, 0, action.jpeg.size)
+                val jpeg = action.frame.bytes
+                assertTrue(jpeg.size in 4..131_072)
+                val image = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
                 assertTrue(maxOf(image.width, image.height) <= 768)
                 sent.incrementAndGet()
             }
@@ -202,6 +259,58 @@ class LiveCameraAcceptanceTest {
         compose.runOnIdle { session = session.copy(videoConnection = 5) }
         compose.onNodeWithContentDescription("Share camera").assertIsDisplayed()
         compose.onNodeWithContentDescription("Camera preview").assertDoesNotExist()
+    }
+
+    @Test
+    fun nativePreviewAndAvcStreamMoveIndependently() {
+        assumeTrue(arguments.getString("liveCameraFixture") == "true" && Build.HARDWARE.startsWith("ranchu"))
+        grantAcceptancePermission(Manifest.permission.CAMERA)
+        val fps = arguments.getString("cameraFps")?.toInt() ?: 30
+        val sent = mutableListOf<VoiceVideoFrame.H264>()
+        val preview = mutableSetOf<Long>()
+        session = session.copy(videoConnection = 7, videoStreamFps = fps)
+        show { action ->
+            if (action is VoiceControlAction.VideoFrame) {
+                val frame = action.frame
+                assertTrue("The synthetic AVC camera fell back to JPEG", frame is VoiceVideoFrame.H264)
+                sent.add(frame as VoiceVideoFrame.H264)
+            }
+        }
+        share()
+        compose.waitUntil(20_000) { compose.runOnIdle { sent.isNotEmpty() } }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val start = SystemClock.elapsedRealtime()
+        val initial = compose.runOnIdle { sent.size }
+        val finder =
+            compose.runOnIdle {
+                (compose.activity.window.decorView as ViewGroup).descendants.filterIsInstance<TextureView>().first()
+            }
+        val callback =
+            object : Choreographer.FrameCallback {
+                override fun doFrame(frameTimeNanos: Long) {
+                    finder.surfaceTexture?.let { preview.add(it.timestamp) }
+                    Choreographer.getInstance().postFrameCallback(this)
+                }
+            }
+        instrumentation.runOnMainSync { Choreographer.getInstance().postFrameCallback(callback) }
+        compose.waitUntil(8_000) { SystemClock.elapsedRealtime() - start >= 4_000 }
+        instrumentation.runOnMainSync { Choreographer.getInstance().removeFrameCallback(callback) }
+        val elapsed = SystemClock.elapsedRealtime() - start
+        val current = compose.runOnIdle { sent.size }
+        Log.i("GaiaCameraFixture", "target=$fps elapsedMs=$elapsed texture=${preview.size} encoded=${current - initial}")
+        compose.onNodeWithContentDescription("Stop sharing camera").performClick()
+        compose.onNodeWithContentDescription("Camera preview").assertDoesNotExist()
+        assertTrue(preview.size >= 8)
+        assertTrue(current - initial >= 8)
+        assertTrue(sent.first().keyFrame && sent.first().sequence == 0)
+        assertTrue("Missing periodic IDRs for recovery", sent.count { it.keyFrame } >= 2)
+        assertTrue(sent.all { it.bytes.size in 5..131_072 })
+        assertTrue(sent.zipWithNext().all { (a, b) -> b.timestampMs > a.timestampMs && b.sequence == a.sequence + 1 })
+        if (arguments.getString("exportSyntheticAvc") == "true") {
+            File(instrumentation.targetContext.cacheDir, "test-camera.h264").outputStream().use { out ->
+                sent.forEach { out.write(it.bytes) }
+            }
+        }
     }
 
     private fun show(

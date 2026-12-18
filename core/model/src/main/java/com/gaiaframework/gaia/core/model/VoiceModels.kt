@@ -1,5 +1,21 @@
 package com.gaiaframework.gaia.core.model
 
+/** Ephemeral camera data. Never attach these bytes to a persisted session or a log message. */
+sealed class VoiceVideoFrame(
+    val bytes: ByteArray,
+) {
+    class Jpeg(
+        bytes: ByteArray,
+    ) : VoiceVideoFrame(bytes)
+
+    class H264(
+        bytes: ByteArray,
+        val timestampMs: Long,
+        val sequence: Int,
+        val keyFrame: Boolean,
+    ) : VoiceVideoFrame(bytes)
+}
+
 /** An in-memory user-selected image; never stored in Android restoration state. */
 data class VoiceInputImage(
     val name: String,
@@ -23,6 +39,7 @@ data class VoiceModel(
     val appTransports: VoiceAppTransports? = null,
     val isDefault: Boolean = false,
     val continuousVideo: Boolean = false,
+    val videoStreamFps: Int? = null,
     val textContext: Boolean = true,
     val delegationModes: List<String> = emptyList(),
 ) {

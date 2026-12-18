@@ -122,6 +122,15 @@ class LiveVoiceProjectionTest {
         val selected = VoiceSessionState(videoConnection = 9)
         val next = projection.ready(effective, selected)
         assertEquals(9L, next.videoConnection)
+        val stream =
+            Json.parseToJsonElement(
+                """{"model":{"capabilities":{"continuousVideo":true,"videoStreamFps":60}}}""",
+            ) as JsonObject
+        val request = selected.copy(videoStreamFps = 30)
+        assertEquals(30, projection.ready(stream, request).videoStreamFps)
+        assertEquals(null, projection.ready(stream, selected).videoStreamFps)
+        assertEquals(null, projection.ready(effective, request).videoStreamFps)
+        assertEquals(null, projection.ready(stream, request.copy(videoConnection = null)).videoStreamFps)
         assertFalse(next.textContext)
         assertEquals(null, projection.ready(effective, VoiceSessionState()).videoConnection)
         val older = projection.ready(JsonObject(emptyMap()), selected)

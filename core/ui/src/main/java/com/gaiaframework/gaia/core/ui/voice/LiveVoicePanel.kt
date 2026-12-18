@@ -146,7 +146,7 @@ private fun CallStatus(
         val label =
             when {
                 camera?.sharing != true -> voiceConnectionLabel(session.connection)
-                camera.preview == null -> stringResource(R.string.gaia_live_camera_preparing)
+                !camera.previewing -> stringResource(R.string.gaia_live_camera_preparing)
                 camera.front -> stringResource(R.string.gaia_live_share_front)
                 else -> stringResource(R.string.gaia_live_share_back)
             }

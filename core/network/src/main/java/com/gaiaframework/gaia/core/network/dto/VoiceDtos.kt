@@ -47,6 +47,7 @@ data class VoiceAvailabilityDto(
 data class VoiceCapabilitiesDto(
     val continuousAudio: Boolean = false,
     val continuousVideo: Boolean = false,
+    val videoStreamFps: Int? = null,
     val textContext: Boolean = true,
     val delegatedWork: Boolean? = null,
     val delegationModes: List<String>? = null,

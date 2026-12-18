@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.core.network.voice
 
+import com.gaiaframework.gaia.core.model.VoiceVideoFrame
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -21,6 +22,28 @@ data class LiveVoiceEvent(
     val payload: JsonObject,
     val commandId: String? = null,
 )
+
+/** A session may disable camera input even when the selected catalog entry allows it. */
+fun JsonObject.allowsLiveVideo(): Boolean {
+    val capabilities = (this["model"] as? JsonObject)?.get("capabilities") as? JsonObject
+    return capabilities?.get("continuousVideo") == JsonPrimitive(true)
+}
+
+fun JsonObject.liveVideoStreamFps(): Int? {
+    if (!allowsLiveVideo()) return null
+    val capabilities = (this["model"] as? JsonObject)?.get("capabilities") as? JsonObject
+    val rate = capabilities?.get("videoStreamFps") as? JsonPrimitive
+    return rate
+        ?.takeUnless { it.isString }
+        ?.intOrNull
+        ?.takeIf { it > 0 }
+        ?.coerceAtMost(60)
+}
+
+private fun ByteArray.hasAnnexBPrefix(): Boolean =
+    this[0].toInt() == 0 &&
+        this[1].toInt() == 0 &&
+        (this[2].toInt() == 1 || (this[2].toInt() == 0 && this[3].toInt() == 1))
 
 data class LiveVoiceConfigureOptions(
     val toolNames: List<String>? = null,
@@ -45,6 +68,8 @@ class LiveVoiceProtocol(
     private var inputSamples = 0L
     private var readyNanos = 0L
     private var established = false
+    private var videoEnabled = false
+    private var streamEnabled = false
     private var rtcSupported = false
     var mediaGeneration: Int = 0
         private set
@@ -169,6 +194,8 @@ class LiveVoiceProtocol(
         val requested = selection ?: error("Voice has not been configured.")
         requested.validate(root)
         setIdentity(root)
+        videoEnabled = root.getValue("payload").jsonObject.allowsLiveVideo()
+        streamEnabled = root.getValue("payload").jsonObject.liveVideoStreamFps() != null
         readyNanos = System.nanoTime()
     }
 
@@ -211,13 +238,28 @@ class LiveVoiceProtocol(
 
     /** Only ephemeral camera frames have a larger envelope. They are never retried or acknowledged. */
     @Synchronized
-    fun video(jpeg: ByteArray): String {
-        check(established) { "Video input is not ready." }
-        require(jpeg.size in 5..131_072)
-        require(jpeg[0] == 0xff.toByte() && jpeg[1] == 0xd8.toByte() && jpeg[2] == 0xff.toByte())
-        require(jpeg[jpeg.lastIndex - 1] == 0xff.toByte() && jpeg.last() == 0xd9.toByte())
-
-        val payload = buildJsonObject { put("jpeg", Base64.getEncoder().encodeToString(jpeg)) }
+    fun video(frame: VoiceVideoFrame): String {
+        check(established && videoEnabled) { "Video input is unavailable for this call." }
+        val bytes = frame.bytes
+        require(bytes.size in 5..131_072)
+        val payload =
+            buildJsonObject {
+                when (frame) {
+                    is VoiceVideoFrame.Jpeg -> {
+                        require(bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() && bytes[2] == 0xff.toByte())
+                        require(bytes[bytes.lastIndex - 1] == 0xff.toByte() && bytes.last() == 0xd9.toByte())
+                        put("jpeg", Base64.getEncoder().encodeToString(bytes))
+                    }
+                    is VoiceVideoFrame.H264 -> {
+                        check(streamEnabled) { "Video streaming was not negotiated." }
+                        require(frame.timestampMs >= 0 && frame.sequence >= 0)
+                        require(bytes.hasAnnexBPrefix())
+                        put("h264", Base64.getEncoder().encodeToString(bytes))
+                        put("timestampMs", frame.timestampMs)
+                        put("sequence", frame.sequence)
+                    }
+                }
+            }
         return envelope("voice.input.video", payload, UUID.randomUUID().toString())
     }
 

@@ -12,6 +12,7 @@ import com.gaiaframework.gaia.core.domain.chat.RunRecoveryStore
 import com.gaiaframework.gaia.core.domain.features.SettingsRepository
 import com.gaiaframework.gaia.core.domain.voice.VoiceCallContext
 import com.gaiaframework.gaia.core.domain.voice.VoiceCallReview
+import com.gaiaframework.gaia.core.domain.voice.VoiceControlAction
 import com.gaiaframework.gaia.core.domain.voice.VoiceReviewAction
 import com.gaiaframework.gaia.core.domain.voice.VoiceReviewState
 import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
@@ -66,6 +67,8 @@ internal class NativeVoiceLiveFixture private constructor(
     private val scope: CoroutineScope,
 ) {
     fun disconnectOwnedLiveSocket() = socketProbe.disconnectOwnedLiveSocket()
+
+    val videoFramesSent get() = socketProbe.videoFramesSent.get()
 
     fun subagentsViewModel() =
         com.gaiaframework.gaia.feature.chats
@@ -284,6 +287,8 @@ internal class NativeVoiceLiveFixture private constructor(
                     }
 
                     override fun setOutputMuted(muted: Boolean) = runtime.setOutputMuted(muted)
+
+                    override fun offerVideo(frame: VoiceControlAction.VideoFrame) = runtime.offerVideo(frame)
 
                     override fun setRecording(enabled: Boolean) {
                         diagnostics.add("recording_command=$enabled")

@@ -187,6 +187,7 @@ private fun VoiceModelDto.toModel() =
         isDefault = isDefault,
         continuousAudio = capabilities.continuousAudio,
         continuousVideo = capabilities.continuousVideo,
+        videoStreamFps = capabilities.videoStreamFps?.takeIf { capabilities.continuousVideo && it > 0 }?.coerceAtMost(60),
         textContext = capabilities.textContext,
         delegationModes = supportedDelegationModes(),
         fullCallRecording = capabilities.fullCallRecording,

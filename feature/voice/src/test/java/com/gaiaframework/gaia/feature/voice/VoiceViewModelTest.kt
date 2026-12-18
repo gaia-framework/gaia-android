@@ -411,6 +411,46 @@ class VoiceViewModelTest {
         }
 
     @Test
+    fun standaloneCallsRespectOpenAiSelectionsWhenReturningFromAnotherProvider() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val openai = provider("openai", true)
+            val azure = provider("azure", true)
+            val realtime = openai.voiceModels().single()
+            val live =
+                realtime.copy(
+                    id = "openai:gpt-live-1.2",
+                    providerModel = "gpt-live-1.2",
+                    runtime = "live",
+                    protocolVersion = 1,
+                    websocketRoute = "/live",
+                    isDefault = true,
+                )
+            val previous = live.copy(id = "openai:gpt-live-1.1", providerModel = "gpt-live-1.1", isDefault = false)
+            val catalog = mockk<VoiceRepository>()
+            coEvery { repository.providers() } returns listOf(openai, azure)
+            coEvery { catalog.models() } returns listOf(realtime, previous, live) + azure.voiceModels()
+            val saved = MutableStateFlow(AppSettings())
+            every { sessions.state } returns MutableStateFlow(VoiceSessionState())
+            every { settings.settings } returns saved
+            val model = VoiceViewModel(repository, settings, sessions, catalog)
+            advanceUntilIdle()
+            assertEquals(live, model.state.value.model)
+
+            model.onAction(VoiceAction.SelectModel(realtime.providerModel))
+            model.onAction(VoiceAction.SelectProvider("openai"))
+            assertEquals(realtime, model.state.value.model)
+
+            saved.value = AppSettings(realtimeModel = previous.providerModel)
+            model.onAction(VoiceAction.Refresh)
+            advanceUntilIdle()
+            assertEquals(previous, model.state.value.model)
+            model.onAction(VoiceAction.SelectProvider("azure"))
+            assertEquals(azure.defaultModel, model.state.value.selectedModel)
+            model.onAction(VoiceAction.SelectProvider("openai"))
+            assertEquals(previous, model.state.value.model)
+        }
+
+    @Test
     fun liveOnlyCatalogUsesTheServerDefaultAndSelectsPerModelVoices() =
         runTest(mainDispatcherRule.dispatcher) {
             stubEnabledProvider()

@@ -513,6 +513,7 @@ class GaiaLiveVoiceEngine
                                     restoredContext = payload.boolean("restoredContext"),
                                     textContext = selected?.textContext == true,
                                     videoConnection = connection.takeIf { selected?.continuousVideo == true },
+                                    videoStreamFps = selected?.videoStreamFps,
                                     error = null,
                                 ),
                             )
@@ -691,6 +692,7 @@ class GaiaLiveVoiceEngine
                         captionPreviews = emptyList(),
                         interruptedCaptionId = null,
                         videoConnection = null,
+                        videoStreamFps = null,
                         recordingActive = false,
                         muted = true,
                         pendingText = false,
@@ -820,6 +822,7 @@ class GaiaLiveVoiceEngine
                         connection = VoiceConnectionState.INTERRUPTED,
                         captionPreviews = emptyList(),
                         videoConnection = null,
+                        videoStreamFps = null,
                         recoveryDiagnostic = diagnostic,
                         pendingText = false,
                         error = "Restoring voice from GAIA context…",

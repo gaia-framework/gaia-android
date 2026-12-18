@@ -4,6 +4,7 @@ import com.gaiaframework.gaia.core.domain.features.RealtimeRepository
 import com.gaiaframework.gaia.core.domain.voice.VoiceNavigation
 import com.gaiaframework.gaia.core.domain.voice.VoiceRepository
 import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
+import com.gaiaframework.gaia.core.model.AppSettings
 import com.gaiaframework.gaia.core.model.ChatDraft
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.RealtimeProvider
@@ -151,6 +152,34 @@ class ChatVoiceDefaultsTest {
                 )
             }
         }
+
+    @Test fun openAiLiveDefaultsRespectExplicitChoicesAndUnrelatedSettingsUpdates() {
+        val realtime = model("gpt-realtime", "marin").copy(isDefault = true)
+        val previous = model("gpt-live-1.1", "marin").copy(runtime = "live", protocolVersion = 1, websocketRoute = "/live")
+        val latest = previous.copy(id = "openai:gpt-live-1.2", providerModel = "gpt-live-1.2", isDefault = true)
+        val state =
+            ChatsUiState(
+                voiceModels = listOf(realtime, previous, latest),
+                voiceDefaultModels = mapOf("openai" to realtime.providerModel),
+            )
+
+        val unmarked = latest.copy(isDefault = false)
+        val customDefault = previous.copy(isDefault = true)
+        assertEquals(latest, state.voiceModel())
+        assertEquals(unmarked, state.copy(voiceModels = listOf(realtime, unmarked)).voiceModel())
+        assertEquals(customDefault, state.copy(voiceModels = listOf(customDefault, unmarked)).voiceModel())
+        assertEquals(realtime, state.copy(voiceModels = listOf(realtime, latest.copy(configured = false))).voiceModel())
+        assertEquals(realtime, state.copy(voiceModels = listOf(previous, realtime)).voiceModel())
+
+        val saved = AppSettings(realtimeModel = realtime.providerModel)
+        val initial = state.withComposerSettings(saved, true)
+        assertEquals(realtime, initial.voiceModel())
+        val chosen = ChatActionReducer.reduce(initial, ChatsAction.SelectVoiceModel(previous.id), ChatDraft(null, "")).state
+        assertEquals(previous, chosen.withComposerSettings(saved.copy(instructions = "updated"), false).voiceModel())
+        assertEquals(previous, chosen.withComposerSettings(saved.copy(realtimeVoice = "other"), false).voiceModel())
+        assertEquals("other", initial.withComposerSettings(saved.copy(realtimeVoice = "other"), false).realtimeVoice)
+        assertEquals(latest, chosen.withComposerSettings(saved.copy(realtimeModel = ""), false).voiceModel())
+    }
 
     @Test fun explicitModelAndSupportedVoiceOverrideTheProviderDefault() {
         val sessions = mockk<VoiceSessions>(relaxed = true)

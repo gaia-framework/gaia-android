@@ -8,7 +8,9 @@
     <string name="gaia_live_camera_settings">Open app settings</string>
     <string name="gaia_live_camera_preparing">Starting camera…</string>
     <string name="gaia_live_camera_consent">Share your camera?</string>
-    <string name="gaia_live_camera_privacy">GAIA sends up to one image per second to the voice model during this call. Sharing stops when you leave this screen or the call reconnects. Muting the microphone keeps the camera on.</string>
+    <string name="gaia_live_camera_privacy">GAIA sends up to one image per second to your voice provider.</string>
+    <string name="gaia_live_camera_stream">GAIA streams video to your voice provider at up to %1$d frames per second. If streaming is unavailable, GAIA sends up to one image per second.</string>
+    <string name="gaia_live_camera_duration">Leaving this screen or reconnecting stops sharing. Muting the microphone keeps the camera on. The provider may still use recent images for tasks shortly after you stop.</string>
     <string name="gaia_live_camera_back">Rear camera</string>
     <string name="gaia_live_camera_front">Front camera</string>
     <string name="gaia_live_camera_cancel">Cancel</string>

@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.core.network.voice
 
+import com.gaiaframework.gaia.core.model.VoiceVideoFrame
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -241,18 +242,66 @@ class LiveVoiceProtocolTest {
     }
 
     @Test
+    fun audioOnlyAndMalformedReadyEventsCannotEnableCameraFrames() {
+        val jpeg = VoiceVideoFrame.Jpeg(byteArrayOf(-1, -40, -1, -32, -1, -39))
+        val legacy = configured()
+        legacy.accept(event("voice.session.ready", 1))
+        assertThrows(IllegalStateException::class.java) { legacy.video(jpeg) }
+
+        for (flag in listOf("false", "null", "\"true\"")) {
+            val model = "openai:gpt-live-1.2"
+            val protocol = LiveVoiceProtocol(json)
+            protocol.configure(model, "conversation-a", "marin", null)
+            protocol.accept(event("voice.session.ready", 1, cameraReady(model, flag)))
+            assertThrows(IllegalStateException::class.java) { protocol.video(jpeg) }
+        }
+    }
+
+    @Test
+    fun streamedFramesRequireNegotiatedRateAndAnnexB() {
+        val model = "openai:gpt-live-1.2"
+
+        fun configuredFor(rate: String): LiveVoiceProtocol {
+            val protocol = LiveVoiceProtocol(json)
+            protocol.configure(model, "conversation-a", "marin", null)
+            protocol.accept(event("voice.session.ready", 1, cameraReady(model, "true,\"videoStreamFps\":$rate")))
+            return protocol
+        }
+        val avc = VoiceVideoFrame.H264(byteArrayOf(0, 0, 0, 1, 101), 1234L, 3, keyFrame = true)
+        for (rate in listOf("null", "-1", "0", "\"30\"", "1.2")) {
+            assertThrows(IllegalStateException::class.java) { configuredFor(rate).video(avc) }
+        }
+        val protocol = configuredFor("30")
+        val payload =
+            json
+                .parseToJsonElement(protocol.video(avc))
+                .jsonObject
+                .getValue("payload")
+                .jsonObject
+        assertEquals("""{"h264":"AAAAAWU=","timestampMs":1234,"sequence":3}""", payload.toString())
+        assertThrows(IllegalArgumentException::class.java) {
+            protocol.video(VoiceVideoFrame.H264(ByteArray(10), 1L, 0, true))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            protocol.video(VoiceVideoFrame.H264(avc.bytes, -1L, 0, true))
+        }
+    }
+
+    @Test
     fun cameraFramesKeepCallIdentityAndUseAnIndependentLimit() {
-        val protocol = configured()
+        val model = "openai:gpt-live-1.2"
+        val protocol = LiveVoiceProtocol(json)
+        protocol.configure(model, "conversation-a", "marin", null)
         val jpeg = ByteArray(131_072)
         jpeg[0] = 0xff.toByte()
         jpeg[1] = 0xd8.toByte()
         jpeg[2] = 0xff.toByte()
         jpeg[jpeg.lastIndex - 1] = 0xff.toByte()
         jpeg[jpeg.lastIndex] = 0xd9.toByte()
-        assertThrows(IllegalStateException::class.java) { protocol.video(jpeg) }
-        protocol.accept(event("voice.session.ready", 1))
+        assertThrows(IllegalStateException::class.java) { protocol.video(VoiceVideoFrame.Jpeg(jpeg)) }
+        protocol.accept(event("voice.session.ready", 1, cameraReady(model, "true")))
 
-        val wire = json.parseToJsonElement(protocol.video(jpeg)).jsonObject
+        val wire = json.parseToJsonElement(protocol.video(VoiceVideoFrame.Jpeg(jpeg))).jsonObject
         assertEquals("voice.input.video", wire.getValue("type").jsonPrimitive.content)
         assertEquals("session-a", wire.getValue("sessionId").jsonPrimitive.content)
         assertEquals("2", wire.getValue("epoch").jsonPrimitive.content)
@@ -266,8 +315,8 @@ class LiveVoiceProtocolTest {
             data.getValue("jpeg").jsonPrimitive.content,
         )
 
-        assertThrows(IllegalArgumentException::class.java) { protocol.video(ByteArray(4)) }
-        assertThrows(IllegalArgumentException::class.java) { protocol.video(jpeg + 0) }
+        assertThrows(IllegalArgumentException::class.java) { protocol.video(VoiceVideoFrame.Jpeg(ByteArray(4))) }
+        assertThrows(IllegalArgumentException::class.java) { protocol.video(VoiceVideoFrame.Jpeg(jpeg + 0)) }
         assertThrows(IllegalArgumentException::class.java) { protocol.command("voice.input.video") }
         assertThrows(IllegalArgumentException::class.java) { protocol.command("voice.input.text", data) }
     }
@@ -297,6 +346,14 @@ class LiveVoiceProtocolTest {
     }
 
     private fun configured() = LiveVoiceProtocol(json).also { it.configure("openai:gpt-live-1", "conversation-a", "marin", null) }
+
+    private fun cameraReady(
+        model: String,
+        video: String,
+    ) = """
+        {"voice":"marin","model":{"id":"$model","runtime":"live","protocolVersion":1,"websocketRoute":"/live",
+         "capabilities":{"continuousVideo":$video},"audio":{"encoding":"pcm16le","sampleRate":24000,"channels":1}}}
+        """.trimIndent()
 
     private fun event(
         type: String,

@@ -63,10 +63,34 @@ The chat must reopen the composer and keep the partial response without sending 
 
 Run `VoiceSetupPresentationTest` with normal and enlarged text. With only an Azure Live catalog, verify that a regular call is available while translation explains that OpenAI Realtime is unavailable. Without a model, no call should request microphone access. In **Advanced call options**, enter a conversation ID to enable the inline call. Clearing the ID should disable it again. Add `-e gaiaVoiceScreenshots true` to save synthetic setup captures in the debug cache.
 
-The native Live acceptance tests default to `openai:gpt-live-1.1`. To exercise Azure,
-pass `-e nativeVoiceModelId azure:gpt-live-1.1` alongside the existing disposable
+With **Provider default** selected for OpenAI, verify that both standalone and
+inline calls show GPT Live 1.2 when offered. Save GPT Live 1.1 or Realtime,
+reopen the app and verify that both call screens keep your choice.
+
+The native Live acceptance tests pin `openai:gpt-live-1.1` for compatibility. Pass
+`-e nativeVoiceModelId openai:gpt-live-1.2` or
+`-e nativeVoiceModelId azure:gpt-live-1.1` alongside the existing disposable
 fixture arguments. The test requires that exact configured catalog entry and stops
 before placing a call if the requested provider is unavailable.
+
+Run `LiveCameraAcceptanceTest` on a disposable emulator with synthetic rear
+and front cameras. Add `-e liveCameraFixture true` to check frame capture,
+switching cameras and stopping on pause or reconnect without a provider call.
+The synthetic streaming test reports preview and H.264 frame counts over four
+seconds under the `GaiaCameraFixture` tag. It requests 30 fps by default.
+Repeat with `-e cameraFps 60` to test capability fallback. For codec
+inspection on a synthetic emulator only, add `-e exportSyntheticAvc true`
+to write the test clip to `cache/test-camera.h264` in the debug app.
+Switching between GPT Live 1.2 and 1.1 should update the camera hint before a call.
+
+For a paid WebSocket camera check, launch that emulator with
+`-camera-back imagefile:<path>` pointing to a synthetic test card. Verify
+the preview before testing. Run `NativeVoiceCameraAcceptanceTest` with
+`nativeVoiceBridge` set to the disposable loopback bridge,
+`-e nativeVoiceModelId openai:gpt-live-1.2 -e nativeVoiceInterruption true`
+and `-e nativeVoiceCameraMarker blue` for a blue object. The synthetic caller
+should ask about the object's color without naming it. The test waits for
+two video frames before speaking and checks that frames stop after opt-out.
 
 Run `NativeVoiceCadenceAcceptanceTest` before a paid Live test. Pass
 `-e nativeVoiceCadenceBridge http://127.0.0.1:<port>` to an isolated loopback
