@@ -98,9 +98,7 @@ internal class LiveCameraEncoder(
             if (index < 0) continue
             try {
                 if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
-                    val frame = accessUnit(checkNotNull(codec.getOutputBuffer(index)))
-                    if (frame != null) lastOutputUs = nowUs
-                    return frame
+                    return accessUnit(checkNotNull(codec.getOutputBuffer(index)), nowUs)
                 }
             } finally {
                 codec.releaseOutputBuffer(index, false)
@@ -108,7 +106,10 @@ internal class LiveCameraEncoder(
         }
     }
 
-    private fun accessUnit(buffer: ByteBuffer): VoiceVideoFrame.H264? {
+    private fun accessUnit(
+        buffer: ByteBuffer,
+        nowUs: Long,
+    ): VoiceVideoFrame.H264? {
         val number = sequence
         sequence = (sequence + 1) and Int.MAX_VALUE
         // Some older encoders mark intra pictures as sync frames even when they don't reset the decoder.
@@ -124,6 +125,7 @@ internal class LiveCameraEncoder(
         buffer.get(bytes, headerBytes, info.size)
         require(bytes.nalOffset(headerBytes) < bytes.size)
         waitingForKey = false
+        lastOutputUs = nowUs
         return VoiceVideoFrame.H264(bytes, info.presentationTimeUs / 1_000, number, key)
     }
 
