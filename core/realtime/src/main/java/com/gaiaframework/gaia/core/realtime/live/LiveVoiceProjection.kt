@@ -8,6 +8,8 @@ import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.model.VoiceTypedInput
 import com.gaiaframework.gaia.core.network.dto.VoiceCaptionDto
 import com.gaiaframework.gaia.core.network.voice.LiveVoiceEvent
+import com.gaiaframework.gaia.core.network.voice.allowsLiveVideo
+import com.gaiaframework.gaia.core.network.voice.liveVideoStreamFps
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -47,10 +49,16 @@ internal class LiveVoiceProjection(
         val textAllowed = (capabilities?.get("textContext") as? JsonPrimitive)?.booleanOrNull ?: true
         val recording = payload["recording"] as? JsonObject
         val active = recording?.boolean("fullCallActive") == true
+        val streamRate = payload.liveVideoStreamFps()
+        val compatibleVideo = (state.videoStreamFps == null) == (streamRate == null)
 
         return state.copy(
             captionPreviews = emptyList(),
-            videoConnection = state.videoConnection.takeIf { capabilities?.boolean("continuousVideo") == true },
+            videoConnection = state.videoConnection.takeIf { compatibleVideo && payload.allowsLiveVideo() },
+            videoStreamFps =
+                state.videoStreamFps?.takeIf { state.videoConnection != null && it > 0 }?.let { selected ->
+                    streamRate?.coerceAtMost(selected)
+                },
             textContext = state.textContext && textAllowed,
             recordingAllowed = recording?.boolean("allowed") == true,
             recordingActive = active,

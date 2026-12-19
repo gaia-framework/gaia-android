@@ -5,6 +5,9 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- New OpenAI calls default to GPT Live 1.2 when available. Saved model choices and Azure defaults stay unchanged.
+- Share H.264 video during GPT Live 1.2 calls on supported servers. The full-screen camera keeps captions and call controls in reach. Back stops sharing without ending the call.
+
 ## v1.14.0 - 2026-12-18
 
 - Select Meta Muse Realtime Voice on supported servers and choose tool handling for Live models that offer both modes.

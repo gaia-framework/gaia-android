@@ -69,9 +69,8 @@ internal fun VoiceActivity(
     sessionId: String?,
     review: VoiceReviewState,
     onReview: (VoiceReviewAction) -> Unit,
+    cameraDialog: @Composable ((() -> Unit)?) -> Unit,
 ) {
-    if (review.tasks.isEmpty()) return
-
     var open by rememberSaveable(sessionId) { mutableStateOf(false) }
     var selected by rememberSaveable(sessionId) { mutableStateOf<String?>(null) }
     var openedBefore by remember { mutableStateOf(false) }
@@ -80,14 +79,18 @@ internal fun VoiceActivity(
     val focus = remember { FocusRequester() }
     val active = review.tasks.filterNot { it.isFinished() }
     val attention = review.needsAttention()
+    val showActivity = {
+        selected = initialSelection(active, review.tasks, selected)
+        openedBefore = true
+        open = true
+    }
+    cameraDialog(showActivity.takeIf { attention })
+    if (review.tasks.isEmpty()) return
+
     LaunchedEffect(open) { if (!open && openedBefore) focus.requestFocus() }
     TextButton(
         modifier = Modifier.focusRequester(focus).semantics { contentDescription = "Call activity" },
-        onClick = {
-            selected = initialSelection(active, review.tasks, selected)
-            openedBefore = true
-            open = true
-        },
+        onClick = showActivity,
     ) {
         Text(activityLabel(active.size, attention))
     }
@@ -157,12 +160,14 @@ private fun VoiceActivityWindow(
     }
 }
 
-private fun VoiceReviewState.needsAttention(): Boolean =
-    subagents.values.any { it.needsAttention } ||
+private fun VoiceReviewState.needsAttention(): Boolean {
+    if (tasks.isEmpty()) return false
+    return subagents.values.any { it.needsAttention } ||
         tasks.any {
             !it.isFinished() &&
                 (it.pendingApproval != null || it.needsVoiceClarification() || it.run.id in unconfirmedDecisions || it.hasExecutionPause())
         }
+}
 
 private fun RunRecovery.hasExecutionPause(): Boolean = RunExecutionPause.from(run.status, statusDetail ?: run.statusDetail) != null
 

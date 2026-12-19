@@ -13,7 +13,7 @@ internal fun ChatsUiState.withComposerSettings(
 ): ChatsUiState {
     val apply = initialize && canApplyComposerDefaults
     val applyEffort = apply && selectedAssistantId == null
-    return copy(
+    return withVoiceSettings(settings, initialize).copy(
         composerDefaults = settings,
         selectedModel = composerDefaultModel(settings, apply, applyEffort),
         instructions = if (apply) settings.instructions else instructions,
@@ -25,10 +25,29 @@ internal fun ChatsUiState.withComposerSettings(
         showToolInvocations = settings.showToolInvocations,
         showRunStatusAndDuration = settings.showRunStatusAndDuration,
         selectedToolFunctions = settings.selectedToolFunctions,
+        speechVoice = settings.voice,
+    )
+}
+
+private fun ChatsUiState.withVoiceSettings(
+    settings: AppSettings,
+    initialize: Boolean,
+): ChatsUiState {
+    // Unrelated settings updates must not replace a model selected in the chat.
+    if (!initialize &&
+        settings.realtimeProvider == composerDefaults.realtimeProvider &&
+        settings.realtimeModel == composerDefaults.realtimeModel
+    ) {
+        val sameModel = settings.realtimeProvider == realtimeProvider && settings.realtimeModel == realtimeModel
+        val voiceChanged = settings.realtimeVoice != composerDefaults.realtimeVoice
+        return if (sameModel && voiceChanged) copy(realtimeVoice = settings.realtimeVoice) else this
+    }
+
+    return copy(
         realtimeProvider = settings.realtimeProvider,
         realtimeModel = settings.realtimeModel,
         realtimeVoice = settings.realtimeVoice,
-        speechVoice = settings.voice,
+        voiceDelegationMode = null,
     )
 }
 
