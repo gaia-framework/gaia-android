@@ -55,6 +55,13 @@ streaming interruption and recovery, notification routing, camera and photo
 permissions, the microphone foreground service, light and dark dynamic themes, large
 fonts, TalkBack, keyboard insets, rotation and widget actions.
 
+`NativeImageMediaAcceptanceTest#systemShareDeliversOriginalBytesToSeparateTestApp`
+shares a WebP through the Android Sharesheet. On a tablet or Android 17 phone,
+the first row may contain only suggested apps. The test expands the sheet when
+needed, selects the receiver in the separate test APK, and verifies a fresh
+receipt with the original MIME type and SHA-256 digest. A chooser preview alone
+doesn't verify that the receiving app can read the image.
+
 `NativeRunRecoveryAcceptanceTest` exercises a paused chat run after its event stream closes.
 The fixture acknowledges cancellation, then reports a terminal status through the HTTP API.
 The chat must reopen the composer and keep the partial response without sending a second cancellation.

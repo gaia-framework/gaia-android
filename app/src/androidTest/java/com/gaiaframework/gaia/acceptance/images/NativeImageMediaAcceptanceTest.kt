@@ -22,8 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -37,6 +39,7 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -282,27 +285,27 @@ class NativeImageMediaAcceptanceTest {
                 }
             }
         }
-        compose.waitUntil(5000) {
-            compose
-                .onAllNodes(
-                    androidx.compose.ui.test
-                        .hasContentDescription("first.png"),
-                ).fetchSemanticsNodes()
-                .isNotEmpty()
-        }
-        compose.onNodeWithContentDescription("first.png").performClick()
+        awaitDisplayedImage("first.png").performClick()
         compose.onNodeWithText("2 of 3").assertIsDisplayed()
         compose.onNodeWithContentDescription("Previous photo").performClick()
         compose.onNodeWithText("1 of 3").assertIsDisplayed()
         compose.onNodeWithContentDescription("Previous photo").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("third.png").performTouchInput { swipeLeft() }
+        awaitDisplayedImage("third.png").performTouchInput { swipeLeft() }
         compose.onNodeWithText("2 of 3").assertIsDisplayed()
         compose.onNodeWithContentDescription("Next photo").performClick()
         compose.onNodeWithText("3 of 3").assertIsDisplayed()
         compose.onNodeWithContentDescription("Next photo").assertIsNotEnabled()
+        awaitDisplayedImage("second.png")
         compose.onNodeWithContentDescription("Fit image").performClick()
         compose.onNodeWithContentDescription("Close image").performClick()
         compose.onNodeWithContentDescription("first.png").assertIsDisplayed()
+    }
+
+    private fun awaitDisplayedImage(name: String): SemanticsNodeInteraction {
+        // The page counter can change before the original finishes decoding.
+        val image = compose.onNodeWithContentDescription(name)
+        compose.waitUntil(5_000) { image.isDisplayed() }
+        return image
     }
 
     @Test
@@ -417,20 +420,8 @@ class NativeImageMediaAcceptanceTest {
                 .isNotEmpty()
         }
         compose.onNodeWithContentDescription("Share image").performClick()
-        var destination: UiObject2? = null
-
-        try {
-            // Export returns from real I/O onto Compose's queued dispatcher.
-            // Pump it while waiting for the separate system chooser.
-            compose.waitUntil(15_000) {
-                destination = device.findObject(By.textContains("GAIA image test"))
-                destination != null
-            }
-        } catch (timeout: ComposeTimeoutException) {
-            throw AssertionError("Share target unavailable (foreground package: ${device.currentPackageName})", timeout)
-        }
-
-        var target = checkNotNull(destination) { "System chooser did not expose the isolated receiver" }
+        val receiverPackage = InstrumentationRegistry.getInstrumentation().context.packageName
+        var target = findImageShareReceiver(device, receiverPackage)
         while (!target.isClickable && target.parent != null) target = target.parent
         target.clickAndWait(Until.newWindow(), 5_000)
         device.waitForIdle()
@@ -443,7 +434,7 @@ class NativeImageMediaAcceptanceTest {
             val receipt =
                 device
                     .executeShellCommand(
-                        "run-as com.gaiaframework.gaia.debug.test cat files/image-share-receipt.txt",
+                        "run-as $receiverPackage cat files/image-share-receipt.txt",
                     ).trim()
                     .split('|')
             received = receipt.size == 3 && (receipt[0].toLongOrNull() ?: 0) >= started && receipt[1] == "image/webp" && receipt[2] == hash
@@ -451,6 +442,34 @@ class NativeImageMediaAcceptanceTest {
         }
         assertTrue("The separate app must receive the original WebP through its temporary URI grant", received)
         device.pressBack()
+    }
+
+    private fun findImageShareReceiver(
+        device: UiDevice,
+        receiverPackage: String,
+    ): UiObject2 {
+        val sheet = By.res("android:id/contentPanel").scrollable(true).hasDescendant(By.res("android:id/resolver_list"))
+        var expanded = false
+        var destination: UiObject2? = null
+
+        try {
+            // Keep pumping Compose until the asynchronous export opens the system chooser.
+            compose.waitUntil(15_000) {
+                destination = device.findObject(By.text("GAIA image test receiver")) ?: device.findObject(By.text(receiverPackage))
+                if (destination == null && !expanded) {
+                    // On large screens and Android 17 the collapsed sheet can show only suggested apps.
+                    device.findObject(sheet)?.let {
+                        it.swipe(Direction.UP, 0.65f)
+                        expanded = true
+                    }
+                }
+                destination != null
+            }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("Share target unavailable (foreground package: ${device.currentPackageName})", timeout)
+        }
+
+        return checkNotNull(destination) { "System chooser did not expose the isolated receiver" }
     }
 
     @Test
