@@ -1,5 +1,11 @@
 # Each job runs on one fresh emulator. Gradle treats failed assumptions as
 # successful skips, so verify the individual results before accepting the job.
+param(
+    [Parameter(Mandatory)]
+    [ValidateSet('standard', 'fixtures')]
+    [string] $Suite
+)
+
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
@@ -27,21 +33,7 @@ function Assert-DeviceTestsPassed([string[]] $Expected) {
 $gradle = if ($IsWindows) { '.\gradlew.bat' } else { './gradlew' }
 $options = @('--no-daemon', '--stacktrace', '--max-workers=2', '-Dorg.gradle.jvmargs=-Xmx1536m')
 
-# Preserve the denied-permission assertions before the entry tests grant access.
-# Revoking POST_NOTIFICATIONS during instrumentation would kill the app process.
-& $gradle @options :app:connectedDevelopmentDebugAndroidTest `
-    '-Pandroid.testInstrumentationRunnerArguments.expectNotificationsDisabled=true' `
-    '-Pandroid.testInstrumentationRunnerArguments.class=com.gaiaframework.gaia.InsightPushDeliveryTest'
-Assert-DeviceTestsPassed @(
-    'InsightPushDeliveryTest#projectNeedsConsentAndOnlyCurrentEpisodeRecordsReceipt'
-    'InsightPushDeliveryTest#checksPermissionSessionAndTargetBeforePrivateDisplay'
-)
-
-& $gradle @options connectedDevelopmentDebugAndroidTest `
-    '-Pandroid.testInstrumentationRunnerArguments.gaiaNotificationFixture=true' `
-    '-Pandroid.testInstrumentationRunnerArguments.liveCameraFixture=true' `
-    '-Pandroid.testInstrumentationRunnerArguments.nativeStockImeSelection=true'
-Assert-DeviceTestsPassed @(
+$fixtures = @(
     'AdaptiveIdentityPresentationTest#settingsLayoutReference'
     'InsightNotificationEntryTest#accessWithdrawnAfterPostingBlocksTap'
     'InsightNotificationEntryTest#assignmentsArePrivateIndependentAndBoundToTheRestoredSession'
@@ -56,3 +48,23 @@ Assert-DeviceTestsPassed @(
     'LiveCameraAcceptanceTest#simulatedCameraStopsWhenPausedOrReconnected'
     'NativeStockImeSelectionTest#realWordSelectionSurvivesStockKeyboardDismissalRecreationAndCollapse'
 )
+
+# AndroidJUnitRunner accepts Class#method selectors for both class and notClass.
+# Keep notification grants and synthetic camera access off the standard device.
+$selection = ($fixtures | ForEach-Object { "com.gaiaframework.gaia.$_" }) -join ','
+if ($Suite -eq 'fixtures') {
+    & $gradle @options :app:connectedDevelopmentDebugAndroidTest `
+        "-Pandroid.testInstrumentationRunnerArguments.class=$selection" `
+        '-Pandroid.testInstrumentationRunnerArguments.gaiaNotificationFixture=true' `
+        '-Pandroid.testInstrumentationRunnerArguments.liveCameraFixture=true' `
+        '-Pandroid.testInstrumentationRunnerArguments.nativeStockImeSelection=true'
+    Assert-DeviceTestsPassed $fixtures
+} else {
+    & $gradle @options connectedDevelopmentDebugAndroidTest `
+        "-Pandroid.testInstrumentationRunnerArguments.notClass=$selection" `
+        '-Pandroid.testInstrumentationRunnerArguments.expectNotificationsDisabled=true'
+    Assert-DeviceTestsPassed @(
+        'InsightPushDeliveryTest#projectNeedsConsentAndOnlyCurrentEpisodeRecordsReceipt'
+        'InsightPushDeliveryTest#checksPermissionSessionAndTargetBeforePrivateDisplay'
+    )
+}

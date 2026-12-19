@@ -528,14 +528,18 @@ The **Adaptive and baseline profile** workflow runs weekly or on demand. Both th
 API 37 phone and API 36 Pixel Tablet jobs must pass alongside baseline-profile
 generation. They run separately from pull request checks.
 
-Each job uses a fresh emulator with synthetic front and rear cameras. It first
-runs `InsightPushDeliveryTest` with notifications disabled, then runs the full
-suite with the notification, camera and stock keyboard fixtures enabled.
-`scripts/ci/run-adaptive-tests.ps1` checks the JUnit reports for both runs.
-A missing or skipped test fails the job for the two initial delivery checks
-and the 13 required cases covering notification entry, camera sharing,
-keyboard selection and the Settings layout. Screenshot capture stays optional.
-These tests require no accounts, provider credentials or physical devices.
+Each device runs two suites on separate fresh emulators. The standard suite
+keeps notifications disabled and verifies both `InsightPushDeliveryTest` cases.
+The fixtures suite grants notification permission, uses synthetic front and
+rear cameras and exercises the stock keyboard. It requires all 13 tests for
+notification entry, camera sharing, text selection and the Settings layout
+to pass. Screenshot capture stays optional.
+
+Run `pwsh -File scripts/ci/run-adaptive-tests.ps1 -Suite standard` or use
+`-Suite fixtures` with the appropriate disposable emulator connected.
+The script uses the same list to split the tests and checks JUnit reports
+so a missing or skipped required case fails the job. No external accounts,
+provider credentials or physical devices are needed.
 
 Dependency review and CodeQL need GitHub Code Security on private repositories. They
 run only when the repository variable `GAIA_CODE_SECURITY_ENABLED` is `true`. CodeQL
