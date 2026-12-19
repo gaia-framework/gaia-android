@@ -20,8 +20,10 @@ import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import retrofit2.Retrofit
@@ -37,6 +39,12 @@ class InsightPushDeliveryTest {
     private val manager = context.getSystemService(NotificationManager::class.java)!!
     private val marker = "pi-test-notice"
     private val owner = AuthSessionState.SignedIn(Long.MAX_VALUE, 1, "test-session")
+
+    @Before fun verifyInitialPermission() {
+        if (InstrumentationRegistry.getArguments().getString("expectNotificationsDisabled") == "true") {
+            assertFalse("The delivery check requires a fresh install without notification permission", manager.areNotificationsEnabled())
+        }
+    }
 
     @Test fun projectNeedsConsentAndOnlyCurrentEpisodeRecordsReceipt() {
         MockWebServer().use { server ->

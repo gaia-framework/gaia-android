@@ -1,11 +1,13 @@
 package com.gaiaframework.gaia
 
+import android.Manifest
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -37,7 +39,15 @@ class InsightNotificationEntryTest {
         server.start(InetAddress.getByName("127.0.0.1"), 0)
         fixture = InsightNotificationFixture(app, server)
         app.registerActivityLifecycleCallbacks(fixture)
-        assumeTrue(manager.areNotificationsEnabled())
+        if (InstrumentationRegistry.getArguments().getString("gaiaNotificationFixture") == "true") {
+            check(Build.HARDWARE.startsWith("ranchu")) { "The notification fixture requires a disposable Android emulator." }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !manager.areNotificationsEnabled()) {
+                instrumentation.uiAutomation.grantRuntimePermission(app.packageName, Manifest.permission.POST_NOTIFICATIONS)
+            }
+            await("notification permission") { manager.areNotificationsEnabled() }
+        } else {
+            assumeTrue(manager.areNotificationsEnabled())
+        }
     }
 
     @After fun close() {

@@ -20,7 +20,6 @@ jobs:
   api-37-preview-canary:
     name: API 37 preview canary
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - name: Reclaim runner storage for emulator testing
@@ -54,10 +53,10 @@ jobs:
           heap-size: 512M
           disk-size: 8192M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated -no-snapshot -no-metrics
           script: |
             ANDROID_TEST_DEVICE_STABLE_CHECKS=3 bash scripts/ci/wait-for-android-test-device.sh 1020
-            ./gradlew --no-daemon --stacktrace -Dorg.gradle.jvmargs=-Xmx1536m connectedDevelopmentDebugAndroidTest
+            pwsh -NoProfile -File scripts/ci/run-adaptive-tests.ps1
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -78,6 +77,11 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '21' }
       - uses: gradle/actions/setup-gradle@v6
+      - name: Prepare device-test artifacts before starting the emulator
+        run: >-
+          ./gradlew --no-daemon --stacktrace
+          :app:assembleDevelopmentDebug
+          :app:assembleDevelopmentDebugAndroidTest
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -94,8 +98,15 @@ jobs:
           heap-size: 512M
           disk-size: 8192M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
-          script: ./gradlew --no-daemon connectedDevelopmentDebugAndroidTest
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated -no-snapshot -no-metrics
+          script: pwsh -NoProfile -File scripts/ci/run-adaptive-tests.ps1
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: tablet-reports
+          path: |
+            **/build/reports/androidTests/**
+            **/build/outputs/androidTest-results/**
 
   baseline-profile:
     runs-on: ubuntu-latest
