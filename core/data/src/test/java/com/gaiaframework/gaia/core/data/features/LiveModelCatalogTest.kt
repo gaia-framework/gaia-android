@@ -36,7 +36,10 @@ class LiveModelCatalogTest {
                   {"id":"openai:gpt-live-1","displayName":"GPT-Live","provider":"openai","providerModel":"gpt-live-1",
                    "runtime":"live","protocolVersion":1,"websocketRoute":"/live","availability":{"configured":true}},
                   {"id":"openai:gpt-live-1.1","displayName":"GPT Live 1.1","provider":"openai","providerModel":"gpt-live-1.1",
-                   "defaultDelegationMode":"client","runtime":"live","protocolVersion":1,"websocketRoute":"/live","availability":{"configured":true},"isDefault":true},
+                   "defaultDelegationMode":"client","runtime":"live","protocolVersion":1,"websocketRoute":"/live","availability":{"configured":true}},
+                  {"id":"openai:gpt-live-1.2","displayName":"GPT Live 1.2","provider":"openai","providerModel":"gpt-live-1.2",
+                   "runtime":"live","protocolVersion":1,"websocketRoute":"/live","availability":{"configured":true},"isDefault":true,
+                   "capabilities":{"continuousVideo":true,"textContext":true,"videoStreamFps":30,"delegationModes":["client","responses"]}},
                   {"id":"azure:gpt-live-1.1","displayName":"GPT Live 1.1","provider":"azure","providerModel":"gpt-live-1.1",
                    "defaultDelegationMode":"client","runtime":"live","protocolVersion":1,"websocketRoute":"/live","availability":{"configured":true}}
                 ]}
@@ -51,12 +54,18 @@ class LiveModelCatalogTest {
             assertTrue(models.first().continuousVideo)
             assertFalse(models.first().textContext)
             assertEquals(listOf("client"), models.first().delegationModes)
-            assertEquals("openai:gpt-live-1.1", resolveVoiceModel(models, "openai", "")?.id)
-            assertEquals("openai:gpt-live-1", resolveVoiceModel(models, "openai", "", "gpt-live-1")?.id)
+            assertEquals("openai:gpt-live-1.2", resolveVoiceModel(models, "openai", "")?.id)
+            assertEquals("openai:gpt-live-1.1", resolveVoiceModel(models, "openai", "gpt-live-1.1")?.id)
+            val camera = requireNotNull(resolveVoiceModel(models, "openai", "gpt-live-1.2"))
+            assertTrue(camera.continuousVideo && camera.textContext)
+            assertEquals(30, camera.videoStreamFps)
+            assertTrue(models.filter { it != camera }.all { it.videoStreamFps == null })
+            assertEquals(listOf("client", "responses"), camera.delegationModes)
+            assertEquals("openai:gpt-live-1", resolveVoiceModel(models, "openai", "gpt-live-1")?.id)
             assertEquals("azure:gpt-live-1.1", resolveVoiceModel(models, "azure", "gpt-live-1.1")?.id)
             assertEquals(null, resolveVoiceModel(models, "azure", "gemini-live-1"))
             assertEquals("client", models.first().resolveDelegationMode("responses"))
-            models.filter { it.provider != "google" }.forEach {
+            models.filter { it.provider != "google" && it != camera }.forEach {
                 assertFalse(it.continuousVideo)
                 assertTrue(it.textContext)
                 val choices = if (it.providerModel == "gpt-live-1") emptyList() else listOf("client", "responses")

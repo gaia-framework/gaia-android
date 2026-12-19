@@ -46,6 +46,22 @@ These checks establish device playback progress. They cannot establish audibilit
 the exact word a caller heard. Untagged audio has only the transport ordering
 guarantee. LiveKit room playout remains under the managed room transport.
 
+## GPT Live 1.2
+
+OpenAI calls default to **GPT Live 1.2** on supported servers unless you
+have chosen a model or the server marks another Live model as the default.
+You can still choose GPT Live 1.1 or Realtime. Azure defaults are unchanged.
+Speak, type or attach images during a GPT Live 1.2 call.
+Camera sharing starts off. The camera control is available with either tool
+handling option when the server enables video. GPT Live 1.1 calls do not offer
+camera sharing.
+
+With **Provider (Responses)**, OpenAI may share up to eight sampled frames
+per task with its reasoning model, including recent frames shortly after you
+stop sharing. With **GAIA (client)**, camera frames are not automatically
+included in delegated tasks. Attach an image if a task needs a specific view.
+See [OpenAI's delegation guide](https://developers.openai.com/api/docs/guides/live-delegation).
+
 ## Gemini Live
 
 Enable Google Live on your GAIA server, then open **Voice** or start a call from
@@ -60,18 +76,33 @@ tools and approvals through the same Activity controls as other Live calls. The
 client requests client delegation for models that require it. It never sends
 provider credentials or connects directly to a provider.
 
-### Share a camera
+## Share a camera
 
 When both the catalog and active session allow video, choose **Share camera**,
 select a rear or front camera, then confirm and grant camera permission. The
-preview shows the latest sampled frame. Android sends at most one JPEG per second
-over the authenticated GAIA control connection, with the long edge limited to
-640 pixels. Busy connections drop frames. Camera frames stay out of saved
-messages, the media library and Android storage.
+full-screen viewfinder updates independently of the network. The front camera
+preview mirrors your movements. GAIA sends the scene in its original orientation.
+The latest caption, microphone, speaker, switch camera and end call controls
+stay visible. In landscape, the controls move beside the viewfinder.
+Long captions keep the latest words in view. If a task needs attention,
+choose **Stop sharing to review** to turn off the camera and open Activity.
+The call stays connected and sharing stays off until you choose it again.
 
-Use the switch button below the preview to change cameras. Android stops the
+When both the catalog and session advertise a positive `videoStreamFps`,
+Android streams H.264 over the authenticated GAIA control connection. The
+maximum rate is the lower of the two values, capped at 60 fps. The camera,
+encoder and network can reduce the actual rate. A missed frame pauses the
+stream until the next key frame so the receiver can decode it cleanly.
+
+GPT Live 1.2 requires H.264. If the catalog and session disagree on streaming
+support, the camera stays off. If encoding fails, Android stops sharing and
+keeps the voice call connected. Only frame-based sessions such as Gemini Live
+send up to one JPEG per second with a maximum long edge of 640 pixels.
+Camera frames stay out of saved messages, the media library and Android storage.
+
+Use the switch camera button to change cameras. Android stops the
 current feed before you confirm the new lens. Canceling keeps both cameras off.
-Tap **Stop sharing camera** to stop sending frames. Leaving the screen, pausing
+Tap **Stop sharing** or press Back to return to the audio call. Leaving the screen, pausing
 the app, reconnecting or ending the call also stops sharing. Returning requires a
 fresh opt-in. Muting the microphone does not stop video, and camera sharing does
 not enable call recording. An unavailable camera leaves audio connected.

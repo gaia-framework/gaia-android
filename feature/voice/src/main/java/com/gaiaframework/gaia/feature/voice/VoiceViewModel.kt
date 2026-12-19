@@ -253,36 +253,19 @@ class VoiceViewModel
             persistedSettings = saved
             val models = (catalog ?: providers.flatMap { it.voiceModels() }).filter { it.configured && it.compatible }
             val name = initialVoiceProvider(models, providers, saved.realtimeProvider)
-            val sameProvider = name == saved.realtimeProvider
-            val preferred = providers.firstOrNull { it.name == name }?.defaultModel
-            val selection =
-                models.firstOrNull { sameProvider && it.provider == name && it.providerModel == saved.realtimeModel }
-                    ?: resolveVoiceModel(models, name, "", preferred)
-            val voice = saved.realtimeVoice.takeIf { value -> sameProvider && selection?.voices?.any { it.id == value } == true }
-
             mutableState.value =
                 VoiceUiState(
                     providers = providers,
                     models = models,
-                    selectedProvider = name,
-                    selectedModel = selection?.providerModel.orEmpty(),
-                    selectedVoice = voice ?: selection?.defaultVoice.orEmpty(),
                     completedTranslation = mutableState.value.completedTranslation,
                     instructions = saved.instructions,
                     loading = false,
-                )
+                ).withProvider(name, saved)
         }
 
         private fun selectProvider(name: String) {
             mutableState.update { state ->
-                val provider = state.providers.firstOrNull { it.name == name }
-                val model = resolveVoiceModel(state.models, name, "", provider?.defaultModel)
-                state.copy(
-                    selectedProvider = name,
-                    delegationMode = null,
-                    selectedModel = model?.providerModel ?: provider?.defaultModel.orEmpty(),
-                    selectedVoice = model?.defaultVoice ?: provider?.defaultVoice.orEmpty(),
-                )
+                if (state.selectedProvider == name) state else state.withProvider(name, persistedSettings)
             }
         }
 
@@ -388,6 +371,25 @@ private fun VoiceUiState.toConfiguration(
     delegationMode = delegationMode.takeUnless { mode == VoiceSessionMode.Translation },
     runtime = model?.runtime.takeUnless { mode == VoiceSessionMode.Translation } ?: "realtime",
 )
+
+private fun VoiceUiState.withProvider(
+    name: String,
+    saved: AppSettings,
+): VoiceUiState {
+    val preferred = providers.firstOrNull { it.name == name }?.defaultModel
+    val sameProvider = name == saved.realtimeProvider
+    val selection =
+        models.firstOrNull { sameProvider && it.provider == name && it.providerModel == saved.realtimeModel }
+            ?: resolveVoiceModel(models, name, "", preferred)
+    val voice = saved.realtimeVoice.takeIf { value -> sameProvider && selection?.voices?.any { it.id == value } == true }
+
+    return copy(
+        selectedProvider = name,
+        selectedModel = selection?.providerModel.orEmpty(),
+        selectedVoice = voice ?: selection?.defaultVoice.orEmpty(),
+        delegationMode = null,
+    )
+}
 
 private fun VoiceUiState.withModel(name: String): VoiceUiState {
     val selection = models.firstOrNull { it.provider == selectedProvider && it.providerModel == name }

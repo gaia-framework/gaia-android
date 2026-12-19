@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.core.domain.voice
 
 import com.gaiaframework.gaia.core.model.VoiceInputImage
+import com.gaiaframework.gaia.core.model.VoiceVideoFrame
 
 sealed interface VoiceControlAction {
     data class Microphone(
@@ -30,7 +31,7 @@ sealed interface VoiceControlAction {
     // Ephemeral. Do not give a frame a generated toString or put it into UI restoration state.
     class VideoFrame(
         val connection: Long,
-        val jpeg: ByteArray,
+        val frame: VoiceVideoFrame,
     ) : VoiceControlAction
 
     data object End : VoiceControlAction
