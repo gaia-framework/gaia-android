@@ -31,6 +31,10 @@ fun NativeToolSettings(
                 stringResource(R.string.gaia_settings_discovery_is_unavailable_saved_choices_are_preserved),
             )
         }
+        OutlinedButton(onClick = { showingPicker = true }, enabled = !state.isSaving) {
+            Text(stringResource(R.string.gaia_settings_choose_functions_value_selected, state.settings.selectedToolFunctions.size))
+        }
+
         GaiaChoicePicker(
             label = "Interactive answers",
             selected = state.settings.interactiveMode.name,
@@ -47,9 +51,6 @@ fun NativeToolSettings(
             style = MaterialTheme.typography.bodySmall,
         )
         Text("Applies to this sign-in. Interactive replies may need an extra model turn.", style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = { showingPicker = true }, enabled = !state.isSaving) {
-            Text(stringResource(R.string.gaia_settings_choose_functions_value_selected, state.settings.selectedToolFunctions.size))
-        }
         Text(stringResource(R.string.gaia_settings_save_settings_below_to_apply_your_choices), style = MaterialTheme.typography.bodySmall)
     }
     if (showingPicker) {

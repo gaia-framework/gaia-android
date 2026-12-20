@@ -6,6 +6,7 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 ## Unreleased
 
 - Opt in to interactive chat replies with native charts, forms and checklists. Resume private selections and compare revised answers.
+- Keep a slider's selected value when another model changes only its label in a revised answer.
 
 ## v1.15.0 - 2026-12-19
 

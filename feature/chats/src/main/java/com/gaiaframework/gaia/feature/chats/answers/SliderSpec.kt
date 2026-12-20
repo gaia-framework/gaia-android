@@ -64,6 +64,12 @@ internal fun List<Block>.encode(inputs: Map<String, String>) =
 
 private fun Block.uniqueIndex(label: String) = items.indices.singleOrNull { items[it].label == label }
 
+private fun Block.compatibleSetting(previous: Block): Boolean {
+    // The ID and kind already match. A reworded slider must keep its entire scale and default.
+    if (kind == "slider" && value == previous.value) return true
+    return label == previous.label && value.substringBefore('|') == previous.value.substringBefore('|')
+}
+
 private fun Block.carry(
     previous: Block,
     selected: String,
@@ -82,10 +88,7 @@ private fun Block.carry(
                 ?.takeIf { previous.uniqueIndex(it) != null }
                 ?.let(::uniqueIndex)
                 ?.let { items[it].value }
-        else ->
-            decode(selected)?.takeIf {
-                label == previous.label && value.substringBefore('|') == previous.value.substringBefore('|')
-            }
+        else -> decode(selected)?.takeIf { compatibleSetting(previous) }
     }
 
 internal fun List<Block>.inherit(

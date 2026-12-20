@@ -34,7 +34,9 @@ answer. Only checkboxes, completed checklist items, selected options and
 valid slider values sync. Text, dates, quiz progress and chart highlights stay in the
 current view. **Reset choices** clears saved selections. If another device
 updates the same answer, **Load latest** discards your unsaved selections.
-Compatible selections can carry over to the next revision.
+Compatible selections can carry over to the next revision, even if you switch
+models. A slider keeps your choice when the model rewords its label but keeps
+the same control ID, starting value, range and step size.
 
 Open account panels yourself to see your tasks, devices, workflows, pending
 chat approvals or media. Results stay out of the model context. Open an

@@ -28,11 +28,13 @@ class AnswerStoreTest {
     private val key = AnswerKey("chat", "answer", "call")
     private val part = Part("call", Document("Plan", nodes, false, 300, false), key)
 
-    private class Server : AnswerRepository {
+    private class Server(
+        private val history: Map<AnswerKey, AnswerSelections> = emptyMap(),
+    ) : AnswerRepository {
         var latest = AnswerSelections(0, emptyMap())
         var writes = 0
 
-        override suspend fun load(key: AnswerKey): AnswerSelections = latest
+        override suspend fun load(key: AnswerKey): AnswerSelections = history[key] ?: latest
 
         override suspend fun save(
             key: AnswerKey,
@@ -57,6 +59,47 @@ class AnswerStoreTest {
         val inherited = changed.inherit(nodes, nodes.restore(values))
         assertEquals(mapOf("check" to "true", "choice" to "b", "rate" to "6", "todo" to "01"), inherited)
         assertTrue(nodes.restore(mapOf("check" to "1", "rate" to "7", "choice" to "10", "todo" to "100")).isEmpty())
+    }
+
+    @Test fun modelRevisionKeepsFoodBudgetWhenOnlyTheSliderCaptionChanges() =
+        runTest {
+            val slider = Block("foodPerDay", "slider", "Daily Food · USD per day", "60|20|120|5")
+            val original = part.copy(document = part.document.copy(nodes = listOf(slider)))
+            val revised =
+                Part(
+                    "update",
+                    original.document.copy(nodes = listOf(slider.copy(label = "Daily food · USD")), revises = true),
+                    AnswerKey("chat", "revision", "update"),
+                )
+            val saved = AnswerSelections(1, mapOf("foodPerDay" to "70"))
+            val server = Server(mapOf(key to saved))
+            val store = AnswerStore(this, server)
+
+            store.connect(revised, listOf(original))
+            advanceUntilIdle()
+
+            assertEquals(ChoiceState(saved.values, SaveStatus.Saved), store.state.value)
+            assertEquals(saved, server.latest)
+            assertEquals(1, server.writes)
+        }
+
+    @Test fun rewordedSliderCannotCarryAcrossChangedIdentityOrScale() {
+        val original = Block("foodPerDay", "slider", "Daily food", "60|20|120|5")
+        val renamed = original.copy(label = "Daily meals")
+        val saved = mapOf(original.id to "70")
+
+        fun inherited(block: Block) = listOf(block).inherit(listOf(original), saved)
+
+        assertTrue(inherited(renamed.copy(id = "transport")).isEmpty())
+        assertTrue(inherited(renamed.copy(value = "65|20|120|5")).isEmpty())
+        assertTrue(inherited(renamed.copy(value = "60|10|120|5")).isEmpty())
+        assertTrue(inherited(renamed.copy(value = "60|20|150|5")).isEmpty())
+        assertTrue(inherited(renamed.copy(value = "60|20|120|10")).isEmpty())
+        assertEquals(saved, inherited(original.copy(value = "60|20|150|5")))
+        assertTrue(inherited(original.copy(value = "60|20|65|5")).isEmpty())
+
+        val changedFlag = nodes.first().copy(label = "Different flag")
+        assertTrue(listOf(changedFlag).inherit(nodes, mapOf("check" to "true")).isEmpty())
     }
 
     @Test fun hydrationAndSerializedSavesPreserveNewerEdits() =
