@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.desk.DeskBriefing
@@ -133,7 +134,7 @@ private fun BriefingCard(
 private fun dayLabel(weekdays: Boolean) = stringResource(if (weekdays) R.string.desk_briefing_weekdays else R.string.desk_briefing_daily)
 
 @Composable
-private fun lookbackLabel(hours: Int) = stringResource(R.string.desk_briefing_hours, hours)
+private fun lookbackLabel(hours: Int) = pluralStringResource(R.plurals.desk_briefing_hours, hours, hours)
 
 @Composable
 private fun briefingStatus(item: DeskBriefing): String {
@@ -141,7 +142,7 @@ private fun briefingStatus(item: DeskBriefing): String {
     return when {
         item.status == "scheduled" -> stringResource(R.string.desk_briefing_scheduled)
         item.status != "available" || count == null || count < 0 -> stringResource(R.string.desk_briefing_unavailable)
-        item.partial -> stringResource(R.string.desk_briefing_partial, count)
-        else -> stringResource(R.string.desk_briefing_unread, count)
+        item.partial -> pluralStringResource(R.plurals.desk_briefing_partial, count, count)
+        else -> pluralStringResource(R.plurals.desk_briefing_unread, count, count)
     }
 }

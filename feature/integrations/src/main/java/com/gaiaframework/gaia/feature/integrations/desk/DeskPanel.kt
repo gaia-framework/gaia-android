@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -101,6 +102,7 @@ internal fun DeskBody(
         Box(Modifier.safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 780.dp).fillMaxSize().padding(horizontal = 16.dp)) {
                 DeskHeader(state, back) { model.load(state.review?.id) }
+                HorizontalDivider()
                 state.issue?.let {
                     Text(
                         stringResource(deskIssues.getValue(it)),

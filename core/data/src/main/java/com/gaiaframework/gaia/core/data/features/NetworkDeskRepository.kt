@@ -99,7 +99,7 @@ class NetworkDeskRepository
         ): DeskItem {
             if (previous != null) verifyCurrent(previous)
             return api.prepare(input.dto(previous)).domain().also {
-                require(previous == null || previous.id == it.id)
+                it.verifyPreview(input, previous)
             }
         }
 
@@ -111,7 +111,7 @@ class NetworkDeskRepository
             verifyCurrent(reviewed)
             if (approve && !reviewed.canApprove(Instant.now())) throw DeskConflict()
             val decision = DeskDecisionDto(if (approve) "approve" else "cancel", reviewed.revision, reviewed.digest, reviewVersion = 1)
-            return api.decide(reviewed.id, decision).domain().also { require(it.id == reviewed.id) }
+            return api.decide(reviewed.id, decision).domain().also { it.verifyReceipt(reviewed, approve) }
         }
 
         private suspend fun verifyCurrent(reviewed: DeskItem) {
@@ -140,6 +140,27 @@ class NetworkDeskRepository
                 }
             }
     }
+
+private fun DeskItem.verifyPreview(
+    requested: DeskInput,
+    previous: DeskItem?,
+) {
+    val expected = if (requested.kind in setOf("compare", "summary")) "completed" else "pending"
+    val nextRevision = (previous?.revision ?: 0) + 1
+    val sameRecord = previous == null || previous.id == id
+    if (!sameRecord || revision != nextRevision || !hasValidIdentity()) throw DeskConflict()
+    if (status != expected || input != requested) throw DeskConflict()
+}
+
+private fun DeskItem.verifyReceipt(
+    reviewed: DeskItem,
+    approved: Boolean,
+) {
+    val validStatus = if (approved) status in setOf("completed", "dispatching", "unknown", "failed") else status == "cancelled"
+    // Only execution state, result and retention may change after a bound decision.
+    val expected = reviewed.copy(status = status, result = result, expiresAt = expiresAt)
+    if (!validStatus || this != expected) throw DeskConflict()
+}
 
 private fun DeskEntryDto.domain() = DeskEntry(id, title, detail, email, version, kind, phone, alias, followUpEmail)
 

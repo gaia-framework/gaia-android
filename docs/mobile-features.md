@@ -29,9 +29,11 @@ contacts. **New** starts an action. Use a server with Desk support.
   especially for similar names. Select a destination explicitly when offered.
 - Drafting and sending are separate. A draft in a mailbox stays there. Sending
   from a previous review uses the reviewed copy. Check the sender, To, Cc,
-  Bcc, subject, text and any attached private document. Outlook replies use
-  the original sender only. A provider accepting a message for sending does
-  not establish delivery.
+  Bcc, subject, text and any attached private document. Selecting a thread
+  replaces the subject and clears the previous recipients, including Cc and
+  Bcc. A Gmail reply keeps the original sender and lets you add recipients.
+  Outlook replies go only to the original sender. Choose **Clear selection**
+  to write a separate email. Provider acceptance does not establish delivery.
 - For mail organization select up to ten messages. Archive, mark read or
   unread, add or remove a custom Gmail label, or move mail to a supported
   Outlook folder. A selected-message summary shows source excerpts only.

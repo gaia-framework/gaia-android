@@ -166,8 +166,8 @@ private fun MailFields(
         return
     }
     Text(stringResource(R.string.desk_addresses), style = MaterialTheme.typography.bodySmall)
-    DeskField(R.string.desk_to, input.to?.joinToString(",")) { change(input.copy(to = it.split(','))) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    MailRecipients(input, change)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton({ select(Lookup.PERSON) }) { Text(stringResource(R.string.desk_lookup)) }
         DeviceEmailPicker { address -> change(input.copy(to = (input.to.orEmpty() + address).distinct())) }
     }
@@ -179,6 +179,25 @@ private fun MailFields(
         OutlinedButton({ select(Lookup.REPLY) }) { Text(stringResource(R.string.desk_reply)) }
     }
     DeskAttachments(state.home.items, input.attachmentId) { change(input.copy(attachmentId = it)) }
+}
+
+@Composable
+private fun MailRecipients(
+    input: DeskInput,
+    change: (DeskInput) -> Unit,
+) {
+    val sender = input.to?.firstOrNull()?.takeIf { input.isReply }
+    if (sender == null) {
+        DeskField(R.string.desk_to, input.to?.joinToString(",")) { change(input.copy(to = it.split(','))) }
+        return
+    }
+    Text(stringResource(R.string.desk_gmail_reply, sender), style = MaterialTheme.typography.bodyMedium)
+    val additional =
+        input.to
+            .orEmpty()
+            .drop(1)
+            .joinToString(",")
+    DeskField(R.string.desk_additional_to, additional) { change(input.copy(to = listOf(sender) + it.split(','))) }
 }
 
 @Composable

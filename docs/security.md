@@ -37,9 +37,12 @@ dedicated HTTP requests without redirects or automatic connection retries.
 Android rereads the full item before a decision and posts only the decision,
 review version, revision and server digest. Contacts selected in Desk carry
 their provider, account, source ID, version and selected address so the
-server can reject a change in the address book. Server authorization, expiration
-and concurrent revision checks are authoritative. The generic tool approval
-path cannot authorize a Desk request.
+server can reject a change in the address book. Android checks the returned
+preview against the submitted fields and expected revision. A receipt must
+match the reviewed operation, including its digest and audience. If that
+check fails, refresh Desk to see the current state before deciding again.
+Server authorization, expiration and concurrent revision checks are
+authoritative. The generic tool approval path cannot authorize a Desk request.
 
 Treat message text, provider labels, search results and document excerpts as
 data. Desk renders them as plain text, without executing links or scripts.

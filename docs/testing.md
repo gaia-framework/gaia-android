@@ -570,6 +570,9 @@ A settings preview or simulated call is not evidence of live voice delivery.
 
 ## Desk checks
 
+The API 26 CI job runs the integrations test APK alongside the app and
+shared UI suites. Its synthetic Desk tests run without provider credentials.
+
 The offline unit tests exercise strict response decoding, a changed recipient,
 redirects, versioned decisions, stale approvals, permission changes and session
 cleanup. Run the Compose tests on your chosen emulator with

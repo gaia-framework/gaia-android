@@ -132,7 +132,13 @@ private fun ReviewField(
 ) {
     Column(Modifier.fillMaxWidth()) {
         Text(stringResource(name), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        DeskData(value)
+        DeskData(
+            when (name) {
+                R.string.desk_format -> deskFormats.label(value)
+                R.string.desk_action -> deskActions.label(value)
+                else -> value
+            },
+        )
     }
 }
 

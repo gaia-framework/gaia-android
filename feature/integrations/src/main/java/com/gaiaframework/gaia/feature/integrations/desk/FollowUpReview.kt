@@ -91,7 +91,7 @@ private fun DeadlinePicker(
 ) {
     var date by remember { mutableStateOf(false) }
     var time by remember { mutableStateOf(false) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton({ date = true }) {
             Text(day?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) ?: stringResource(R.string.desk_follow_date))
         }

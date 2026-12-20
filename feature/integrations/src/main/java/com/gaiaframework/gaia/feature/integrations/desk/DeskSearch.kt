@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.desk.DeskEntry
@@ -58,7 +59,7 @@ private fun SearchFeedback(
     selected: Int,
     empty: Boolean,
 ) {
-    if (multiSelect) Text(stringResource(R.string.desk_count, selected))
+    if (multiSelect) Text(pluralStringResource(R.plurals.desk_count, selected, selected))
     if (lookup.results?.partial == true) Text(stringResource(R.string.desk_partial))
     if (lookup.results != null && empty) Text(stringResource(R.string.desk_none))
 }

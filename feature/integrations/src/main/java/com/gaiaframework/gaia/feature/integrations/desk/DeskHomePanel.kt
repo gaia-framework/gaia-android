@@ -16,7 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -33,7 +33,7 @@ internal fun DeskHomePanel(
     state: DeskState,
     model: DeskViewModel,
 ) {
-    var section by remember { mutableStateOf(R.string.desk_list) }
+    var section by remember { mutableIntStateOf(R.string.desk_list) }
     val pending = state.home.items.filter { it.status == "pending" }
     val history = state.home.items - pending.toSet()
     LazyColumn(contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -136,7 +136,7 @@ private fun DeskCreate(model: DeskViewModel) {
         Text(stringResource(R.string.desk_scope))
         categories.forEach { (label, kinds) ->
             SectionHeading(label)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 kinds.forEach { kind ->
                     OutlinedButton({ model.edit(DeskEditor(newDeskInput(kind))) }) { Text(deskKinds.label(kind)) }
                 }

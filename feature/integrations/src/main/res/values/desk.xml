@@ -37,6 +37,8 @@
     <string name="desk_phone">Phone</string>
     <string name="desk_alias">Nickname</string>
     <string name="desk_to">To</string>
+    <string name="desk_gmail_reply">Replying to %1$s. Clear the selection to change the original sender.</string>
+    <string name="desk_additional_to">Additional recipients</string>
     <string name="desk_cc">Cc</string>
     <string name="desk_bcc">Bcc</string>
     <string name="desk_addresses">Separate addresses with commas.</string>
@@ -119,7 +121,10 @@
     <string name="desk_target_clear">Clear selection</string>
     <string name="desk_cloud_copy">Prepare a cloud copy</string>
     <string name="desk_export">Saved to device</string>
-    <string name="desk_count">%1$d selected</string>
+    <plurals name="desk_count">
+        <item quantity="one">%1$d item selected</item>
+        <item quantity="other">%1$d items selected</item>
+    </plurals>
     <string name="desk_not_saved">Review creates a private request. Nothing is sent or saved to a provider until approval.</string>
     <string name="desk_contact_hint">Enter an email address or phone number.</string>
     <string name="desk_lookup_queries">Search in this account</string>
@@ -144,13 +149,22 @@
     <string name="desk_briefing_time">Check at %1$s · %2$s</string>
     <string name="desk_briefing_weekdays">Weekdays</string>
     <string name="desk_briefing_daily">Every day</string>
-    <string name="desk_briefing_hours">Last %1$d hours</string>
+    <plurals name="desk_briefing_hours">
+        <item quantity="one">Last %1$d hour</item>
+        <item quantity="other">Last %1$d hours</item>
+    </plurals>
     <string name="desk_briefing_consent">GAIA will count unread messages received in this Inbox during the selected period. Briefings show counts only. No email or notification is sent.</string>
     <string name="desk_briefing_start">Schedule briefing</string>
     <string name="desk_briefing_scheduled">Scheduled</string>
     <string name="desk_briefing_unavailable">Count unavailable. Check mailbox access and Insights settings.</string>
-    <string name="desk_briefing_partial">At least %1$d unread · partial count</string>
-    <string name="desk_briefing_unread">%1$d unread</string>
+    <plurals name="desk_briefing_partial">
+        <item quantity="one">At least %1$d unread message · partial count</item>
+        <item quantity="other">At least %1$d unread messages · partial count</item>
+    </plurals>
+    <plurals name="desk_briefing_unread">
+        <item quantity="one">%1$d unread message</item>
+        <item quantity="other">%1$d unread messages</item>
+    </plurals>
     <string name="desk_briefing_stop">Stop briefing</string>
     <string name="desk_briefing_confirm">Stop checking this Inbox for briefings? Mail and follow-ups stay unchanged.</string>
     <string name="desk_briefing_remove">Remove schedule</string>

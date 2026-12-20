@@ -66,6 +66,45 @@ class NetworkDeskRepositoryTest {
         }
 
     @Test
+    fun changedRecipientsAndReplayedRevisionsCannotReplaceTheRequestedPreview() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val desk = repository(server)
+                server.enqueue(MockResponse().setBody(pending))
+                val item = desk.item(id)
+                val next = pending.replace("\"revision\":2", "\"revision\":3")
+                for (response in listOf(pending, next.replace("sam@", "unknown@"), next.replace("pending", "completed"))) {
+                    server.enqueue(MockResponse().setBody(pending))
+                    server.enqueue(MockResponse().setBody(response))
+                    assertTrue(runCatching { desk.prepare(item.input, item) }.exceptionOrNull() is DeskConflict)
+                }
+                server.enqueue(MockResponse().setBody(pending))
+                server.enqueue(MockResponse().setBody(next))
+                assertEquals(3, desk.prepare(item.input, item).revision)
+            }
+        }
+
+    @Test
+    fun onlyTheReviewedOperationCanReportSuccessAndCancellationCannotBecomeASend() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val desk = repository(server)
+                server.enqueue(MockResponse().setBody(pending))
+                val item = desk.item(id)
+                val receipt = pending.replace("pending", "completed")
+                for (response in listOf(receipt.replace("sam@", "unknown@"), receipt.replace(hash, "b".repeat(64)))) {
+                    server.enqueue(MockResponse().setBody(pending))
+                    server.enqueue(MockResponse().setBody(response))
+                    assertTrue(runCatching { desk.decide(item, true) }.exceptionOrNull() is DeskConflict)
+                }
+                server.enqueue(MockResponse().setBody(pending))
+                server.enqueue(MockResponse().setBody(receipt))
+                assertTrue(runCatching { desk.decide(item, false) }.exceptionOrNull() is DeskConflict)
+                assertEquals(7, server.requestCount)
+            }
+        }
+
+    @Test
     fun changingEvenOneRecipientWithoutChangingDigestPreventsAPost() =
         runBlocking {
             MockWebServer().use { server ->
