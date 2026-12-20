@@ -184,7 +184,9 @@ Run `ActivityPlanningTest#planningLimitsAndOutcomesAreIndependentOfPermissions` 
 Run `InsightSituationTest#reviewChangedEvidenceBindsTheNewRevision` on the selected emulators. The test changes the relationship label and verifies the evidence revision in the request. Run `inspectConfirmExcludeAndRestoreLink` for the legacy server path. The live `isolatedOwnerPlansAndReviewsThenReusesAnOutcome` case also verifies planning settings and routine revision restoration when available.
 
 Run `InsightNotificationEntryTest` with permission to post notifications in a
-disposable emulator. Its assignment test injects data-only FCM messages locally,
+disposable emulator. Use `-e gaiaNotificationFixture true` to grant this permission
+on an Android 13+ emulator for the rest of the install.
+Its assignment test injects data-only FCM messages locally,
 including a duplicate and distinct IDs with colliding hashes. Verify generic
 text, separate posts, one-shot routing and one read under the restored account.
 It does not contact Firebase or register a device.
@@ -522,9 +524,22 @@ compilation), **APK assembly** and **Emulator API 26**, which also runs the
 `core:ui` instrumented tests. They need no secrets, so pull requests from forks run
 the same checks.
 
-The **Adaptive and baseline profile** workflow runs weekly or on demand. It includes
-a non-required API 37 preview canary, tablet and adaptive checks and baseline-profile
-generation.
+The **Adaptive and baseline profile** workflow runs weekly or on demand. Both the
+API 37 phone and API 36 Pixel Tablet jobs must pass alongside baseline-profile
+generation. They run separately from pull request checks.
+
+Each device runs two suites on separate fresh emulators. The standard suite
+keeps notifications disabled and verifies both `InsightPushDeliveryTest` cases.
+The fixtures suite grants notification permission, uses synthetic front and
+rear cameras and exercises the stock keyboard. It requires all 13 tests for
+notification entry, camera sharing, text selection and the Settings layout
+to pass. Screenshot capture stays optional.
+
+Run `pwsh -File scripts/ci/run-adaptive-tests.ps1 -Suite standard` or use
+`-Suite fixtures` with the appropriate disposable emulator connected.
+The script uses the same list to split the tests and checks JUnit reports
+so a missing or skipped required case fails the job. No external accounts,
+provider credentials or physical devices are needed.
 
 Dependency review and CodeQL need GitHub Code Security on private repositories. They
 run only when the repository variable `GAIA_CODE_SECURITY_ENABLED` is `true`. CodeQL

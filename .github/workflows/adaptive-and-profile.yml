@@ -17,10 +17,16 @@ env:
   GAIA_FIREBASE_SENDER_ID_PRODUCTION: ${{ vars.GAIA_FIREBASE_SENDER_ID_PRODUCTION || '999999999999' }}
 
 jobs:
-  api-37-preview-canary:
-    name: API 37 preview canary
+  adaptive:
+    name: ${{ matrix.device.name }} (${{ matrix.suite }})
+    strategy:
+      fail-fast: false
+      matrix:
+        device:
+          - { name: 'API 37 preview canary', api: '37.0', profile: pixel_6, artifact: api-37-preview-canary }
+          - { name: 'Pixel Tablet', api: '36', profile: pixel_tablet, artifact: tablet }
+        suite: [standard, fixtures]
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - name: Reclaim runner storage for emulator testing
@@ -44,58 +50,30 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: '37.0'
-          system-image-api-level: '37.0'
+          api-level: ${{ matrix.device.api }}
+          system-image-api-level: ${{ matrix.device.api }}
           target: google_apis
           arch: x86_64
-          profile: pixel_6
-          cores: 2
-          ram-size: 3072M
+          profile: ${{ matrix.device.profile }}
+          cores: 4
+          ram-size: 4096M
           heap-size: 512M
           disk-size: 8192M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -no-snapshot -no-metrics
+            ${{ matrix.suite == 'fixtures' && '-camera-front emulated -camera-back emulated' || '-camera-back none' }}
           script: |
             ANDROID_TEST_DEVICE_STABLE_CHECKS=3 bash scripts/ci/wait-for-android-test-device.sh 1020
-            ./gradlew --no-daemon --stacktrace -Dorg.gradle.jvmargs=-Xmx1536m connectedDevelopmentDebugAndroidTest
+            adb shell settings put system screen_off_timeout 7200000
+            pwsh -NoProfile -File scripts/ci/run-adaptive-tests.ps1 -Suite ${{ matrix.suite }}
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: api-37-preview-canary-reports
+          name: ${{ matrix.device.artifact }}-${{ matrix.suite }}-reports
           path: |
             **/build/reports/androidTests/**
             **/build/outputs/androidTest-results/**
-
-  tablet:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Reclaim runner storage for tablet testing
-        run: |
-          set -euo pipefail
-          sudo rm -rf -- /usr/share/dotnet /opt/ghc /usr/local/share/boost
-          df -h /
-      - uses: actions/setup-java@v6
-        with: { distribution: temurin, java-version: '21' }
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 36
-          target: google_apis
-          arch: x86_64
-          profile: pixel_tablet
-          cores: 2
-          ram-size: 3072M
-          heap-size: 512M
-          disk-size: 8192M
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
-          script: ./gradlew --no-daemon connectedDevelopmentDebugAndroidTest
 
   baseline-profile:
     runs-on: ubuntu-latest

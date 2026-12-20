@@ -222,7 +222,6 @@ class AdaptiveIdentityPresentationTest {
     }
 
     @Test fun settingsLayoutReference() {
-        assumeTrue(InstrumentationRegistry.getArguments().getString("gaiaIdentityScreens") == "true")
         compose.setContent {
             IdentitySurface {
                 SettingsContent(
@@ -231,7 +230,7 @@ class AdaptiveIdentityPresentationTest {
                 )
             }
         }
-        compose.onNodeWithText("Settings").assertExists()
+        compose.onNodeWithText("Settings").assertIsDisplayed()
         captureIfRequested("reference-settings")
     }
 
