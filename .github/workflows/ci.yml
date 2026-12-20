@@ -75,7 +75,7 @@ jobs:
           :app:lintDevelopmentDebug testDebugUnitTest
           :app:compileDevelopmentDebugAndroidTestKotlin
           :benchmark:compileBenchmarkReleaseKotlin
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: validation-reports
@@ -101,7 +101,7 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace :app:assembleDevelopmentDebug :app:assembleProductionRelease
       - name: Verify minified Proto DataStore contract
         run: bash scripts/ci/verify-proto-r8-contract.sh
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: android-apks
           path: app/build/outputs/apk/**/*.apk
@@ -156,7 +156,7 @@ jobs:
           script: bash scripts/ci/run-api26-tests.sh
 
       - name: Upload API 26 instrumentation reports
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: api26-instrumentation-reports
