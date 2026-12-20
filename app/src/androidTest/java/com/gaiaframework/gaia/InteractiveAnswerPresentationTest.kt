@@ -143,6 +143,7 @@ class InteractiveAnswerPresentationTest {
     }
 
     @Test fun switchPanelsAndInspectSortDirection() {
+        val title = "Weekend rail itinerary with transfers and overnight stops"
         showAnswer(
             """
             {"id":"tabs","kind":"tabs","parent":"","label":"","value":"","items":[]},
@@ -153,7 +154,10 @@ class InteractiveAnswerPresentationTest {
             {"id":"notes","kind":"accordion","parent":"places","label":"","value":"","items":[
               {"label":"Transfers","value":"One stop","detail":""}]}
             """.trimIndent(),
+            title = title,
         )
+        compose.onNodeWithText(title).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Text view").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Overnight stops").assertExists()
         compose.onNodeWithText("Stations and travel times").performScrollTo().performClick()
         compose.onNodeWithText("City ↕").performScrollTo().performClick()
@@ -180,7 +184,10 @@ class InteractiveAnswerPresentationTest {
         compose.onNodeWithText("Last stop").performScrollTo().assertIsDisplayed()
     }
 
-    private fun showAnswer(nodes: String) {
+    private fun showAnswer(
+        nodes: String,
+        title: String = "Weekend trip",
+    ) {
         val item =
             RunContent(
                 "tool_invocation",
@@ -188,7 +195,7 @@ class InteractiveAnswerPresentationTest {
                 functionName = "present_ui",
                 status = "completed",
                 toolInvocationId = "call",
-                displayResult = json.parseToJsonElement("""{"value":{"version":2,"title":"Weekend trip","nodes":[$nodes]}}"""),
+                displayResult = json.parseToJsonElement("""{"value":{"version":2,"title":"$title","nodes":[$nodes]}}"""),
             )
         val message = ConversationMessage("msg", 1, "assistant", null, listOf(item), null, "chat")
         compose.setContent {
