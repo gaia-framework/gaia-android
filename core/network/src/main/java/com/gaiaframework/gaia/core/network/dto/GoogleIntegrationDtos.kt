@@ -44,7 +44,11 @@ data class GoogleIntegrationAccountDto(
     val isDefaultFor: List<String> = emptyList(),
     val revocationPending: Boolean = false,
     val preferredCalendarId: String? = null,
-)
+    val missingCapabilities: List<String> = emptyList(),
+    val deskPermissions: DeskPermissionsDto? = null,
+) {
+    fun accountPermissions() = deskPermissions.mergeAccount(grantedCapabilities, enabledCapabilities, missingCapabilities, isDefaultFor)
+}
 
 @Serializable
 data class GoogleIntegrationAccountsDto(
@@ -55,6 +59,7 @@ data class GoogleIntegrationAccountsDto(
 @Serializable
 data class GoogleIntegrationCapabilitiesDto(
     val enabledCapabilities: List<String>,
+    val capabilityVersion: Int,
 )
 
 @Serializable

@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.feature.integrations
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gaiaframework.gaia.core.domain.features.MicrosoftIntegrationRepository
+import com.gaiaframework.gaia.core.model.ConnectedCapabilities
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
 import com.gaiaframework.gaia.core.model.IntegrationCalendar
 import com.gaiaframework.gaia.core.model.MicrosoftIntegrationAccount
@@ -91,6 +92,7 @@ class MicrosoftIntegrationsViewModel
             account: MicrosoftIntegrationAccount?,
             capabilities: List<String>,
         ) {
+            require(capabilities.all { it in ConnectedCapabilities.microsoft })
             val revision = sessionRevision
             if (account != null) {
                 val saved = runCatching { repository.capabilities(account.providerAccountId, capabilities) }

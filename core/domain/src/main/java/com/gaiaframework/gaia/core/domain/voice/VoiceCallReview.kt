@@ -5,9 +5,11 @@ import com.gaiaframework.gaia.core.domain.chat.RunRepository
 import com.gaiaframework.gaia.core.domain.chat.SubagentRepository
 import com.gaiaframework.gaia.core.domain.features.MediaRepository
 import com.gaiaframework.gaia.core.model.MediaExport
+import com.gaiaframework.gaia.core.model.PendingRunApproval
 import com.gaiaframework.gaia.core.model.RunRecovery
 import com.gaiaframework.gaia.core.model.RunStatus
 import com.gaiaframework.gaia.core.model.VoiceSessionState
+import com.gaiaframework.gaia.core.model.approvalPreviewErrors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -384,7 +386,7 @@ class VoiceCallReview(
             throw VoiceReviewConflict("Answer the current question before approving this task.")
         }
 
-        if (action !is VoiceReviewAction.Cancel) claimDecision(fresh, viewed, expected)
+        if (action !is VoiceReviewAction.Cancel) claimDecision(fresh, viewed, expected, action is VoiceReviewAction.Approve)
         runs.execute(action)
     }
 
@@ -392,6 +394,7 @@ class VoiceCallReview(
         fresh: RunRecovery,
         viewed: RunRecovery,
         expected: String,
+        approving: Boolean,
     ) {
         val approval = fresh.pendingApproval
 
@@ -399,6 +402,7 @@ class VoiceCallReview(
             throw VoiceReviewConflict("The approval changed. Review its current arguments before deciding.")
         }
 
+        if (approving) requireApprovalPreview(approval)
         if (!decisions.claim(viewed.run.id, approval.approvalRequestId)) {
             throw VoiceReviewConflict("An earlier approval decision is still awaiting confirmation.")
         }
@@ -533,4 +537,10 @@ private fun VoiceReviewState.canDecide(
         (action !is VoiceReviewAction.Approve || !task.needsVoiceClarification()) &&
         task.run.id !in unconfirmedDecisions &&
         task.pendingApproval?.approvalRequestId == approvalId
+}
+
+private fun requireApprovalPreview(approval: PendingRunApproval) {
+    if (approval.approvalPreviewErrors.isNotEmpty()) {
+        throw VoiceReviewConflict("A complete on-screen review is required for this task.")
+    }
 }

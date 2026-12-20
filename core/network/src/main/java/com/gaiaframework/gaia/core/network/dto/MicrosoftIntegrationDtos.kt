@@ -39,7 +39,11 @@ data class MicrosoftIntegrationAccountDto(
     val preferredCalendarId: String? = null,
     val tenantId: String? = null,
     val accountKind: String? = null,
-)
+    val missingCapabilities: List<String> = emptyList(),
+    val deskPermissions: DeskPermissionsDto? = null,
+) {
+    fun accountPermissions() = deskPermissions.mergeAccount(grantedCapabilities, enabledCapabilities, missingCapabilities, isDefaultFor)
+}
 
 @Serializable
 data class MicrosoftIntegrationAccountsDto(
@@ -50,6 +54,7 @@ data class MicrosoftIntegrationAccountsDto(
 @Serializable
 data class MicrosoftIntegrationCapabilitiesDto(
     val enabledCapabilities: List<String>,
+    val capabilityVersion: Int,
 )
 
 @Serializable

@@ -58,6 +58,7 @@ import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.ui.ChatTimelinePosition
 import com.gaiaframework.gaia.core.ui.ChatTimelineViewport
+import com.gaiaframework.gaia.core.ui.DeskShortcut
 import com.gaiaframework.gaia.core.ui.GaiaChoice
 import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
 import com.gaiaframework.gaia.core.ui.GaiaDialogContent
@@ -492,6 +493,7 @@ internal fun ChatConfigurationDialog(
         text = {
             GaiaDialogContent {
                 ConversationSubagentsOption(onDismiss)
+                DeskShortcut(beforeOpen = onDismiss)
                 ChatModelOptions(state, onAction)
                 val efforts = state.allowedReasoningEfforts()
                 if (efforts.isNotEmpty()) {

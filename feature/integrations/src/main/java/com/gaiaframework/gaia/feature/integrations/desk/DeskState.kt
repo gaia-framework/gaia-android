@@ -1,0 +1,264 @@
+package com.gaiaframework.gaia.feature.integrations.desk
+
+import com.gaiaframework.gaia.core.model.desk.DeskEntry
+import com.gaiaframework.gaia.core.model.desk.DeskHome
+import com.gaiaframework.gaia.core.model.desk.DeskInput
+import com.gaiaframework.gaia.core.model.desk.DeskItem
+import com.gaiaframework.gaia.core.model.desk.DeskRecipient
+import com.gaiaframework.gaia.core.model.desk.DeskResults
+import com.gaiaframework.gaia.core.model.desk.downloadable
+import com.gaiaframework.gaia.feature.integrations.GoogleIntegrationsState
+import com.gaiaframework.gaia.feature.integrations.MicrosoftIntegrationsState
+
+internal data class DeskState(
+    val open: Boolean = false,
+    val home: DeskHome = DeskHome(emptyList(), emptyList()),
+    val review: DeskItem? = null,
+    val editor: DeskEditor? = null,
+    val followUps: FollowUpState? = null,
+    val briefings: DeskBriefings? = null,
+    val issue: DeskIssue? = null,
+    val busy: Boolean = false,
+    val locked: Boolean = false,
+)
+
+internal enum class DeskIssue { LOAD, CHANGED, CHECK, SEARCH, SAVE, EXPORT, INVALID, FOLLOW_UP, BRIEFING }
+
+internal fun DeskHome.resolvesAttachment(id: String?) = id == null || items.singleOrNull { it.id == id && it.downloadable } != null
+
+internal data class DeskEditor(
+    val input: DeskInput,
+    val labels: Map<String, String> = emptyMap(),
+    val search: DeskLookup? = null,
+) {
+    fun changeAccount(account: DeskAccount): DeskEditor {
+        if (account.matches(input)) return this
+        val providerChanged = input.provider != account.provider
+        val connected = account.provider != "local"
+        val draft = input.clearSelection()
+        return DeskEditor(
+            draft.copy(
+                provider = account.provider,
+                providerAccountId = account.id,
+                to = draft.withoutRemoteRecipients(),
+                recipientSources = draft.recipientSources?.filter { it.provider == "local" }?.ifEmpty { null },
+                format = input.format?.takeUnless { providerChanged && it == "googleDoc" } ?: "text".takeIf { input.kind == "document" },
+                action = input.action?.takeUnless { providerChanged },
+                alias = input.alias?.takeUnless { connected },
+            ),
+        )
+    }
+
+    fun select(
+        entry: DeskEntry,
+        lookup: Lookup,
+    ): DeskEditor {
+        val value =
+            when (lookup) {
+                Lookup.PERSON -> input.addRecipient(entry, search?.account)
+                Lookup.DESTINATION, Lookup.FOLDER -> input.copy(destinationId = entry.id)
+                Lookup.RECORD ->
+                    input.copy(
+                        resourceId = entry.id,
+                        version = entry.version,
+                        title = entry.title,
+                        email = entry.email,
+                        phone = entry.phone,
+                        alias = entry.alias,
+                    )
+                Lookup.FILE ->
+                    input.copy(
+                        resourceId = entry.id,
+                        version = entry.version,
+                        title = if (input.usesSourceName) entry.title else input.title,
+                    )
+                Lookup.REPLY -> input.replyTo(entry)
+                Lookup.MESSAGES, Lookup.FILES -> input.toggle(entry)
+            }
+        val keepOpen = lookup == Lookup.MESSAGES || lookup == Lookup.FILES
+        return copy(
+            input = value,
+            labels = labels + (entry.id to listOf(entry.title, entry.detail).joinToString(" · ")),
+            search = search.takeIf { keepOpen },
+        )
+    }
+
+    fun preparedInput(): DeskInput =
+        input.copy(
+            title = input.title.trim(),
+            to = input.to?.recipients(),
+            recipientSources = input.activeRecipients(),
+            cc = input.cc?.recipients(),
+            bcc = input.bcc?.recipients(),
+            email = input.email?.trim()?.ifBlank { null },
+            alias = input.alias?.trim()?.ifBlank { null },
+            phone = input.phone?.trim()?.ifBlank { null },
+            destinationId = input.destinationId?.trim()?.ifBlank { null },
+        )
+}
+
+private fun DeskInput.withoutRemoteRecipients(): List<String>? {
+    val remote = recipientSources.orEmpty().filter { it.provider != "local" }.map { it.email }
+    return to?.filterNot { it.trim() in remote }?.ifEmpty { null }
+}
+
+private fun DeskInput.activeRecipients(): List<DeskRecipient>? {
+    val addresses = to?.recipients().orEmpty()
+    return recipientSources?.filter { it.email in addresses }?.ifEmpty { null }
+}
+
+private fun DeskInput.addRecipient(
+    entry: DeskEntry,
+    account: DeskAccount?,
+): DeskInput {
+    val address = entry.email ?: return this
+    val version = entry.version ?: return this
+    val source = DeskRecipient(account?.provider ?: "local", account?.id, entry.id, version, address)
+    val others = recipientSources.orEmpty().filterNot { it.email == address }
+    return copy(to = (to.orEmpty() + address).distinct(), recipientSources = others + source)
+}
+
+internal val DeskInput.usesSourceName get() = kind == "move" || kind == "edit"
+
+internal val DeskInput.isReply get() = resourceId != null && (kind == "draft" || kind == "send")
+
+internal fun DeskInput.clearSelection(): DeskInput {
+    val cleared = copy(resourceId = null, version = null, ids = null, destinationId = null)
+    return when {
+        isReply -> cleared.copy(to = null, cc = null, bcc = null, recipientSources = null)
+        usesSourceName -> cleared.copy(title = "")
+        else -> cleared
+    }
+}
+
+private fun DeskInput.replyTo(entry: DeskEntry): DeskInput =
+    copy(
+        resourceId = entry.id,
+        version = entry.version,
+        title = entry.title,
+        recipientSources = null,
+        to = listOfNotNull(entry.email),
+        cc = null,
+        bcc = null,
+        attachmentId = attachmentId.takeUnless { provider == "microsoft" },
+    )
+
+private fun List<String>.recipients() = map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { null }
+
+private fun DeskInput.toggle(entry: DeskEntry): DeskInput {
+    val selected = ids.orEmpty()
+    return copy(ids = if (entry.id in selected) selected - entry.id else selected + entry.id)
+}
+
+internal enum class Lookup(
+    val source: String,
+) {
+    PERSON("contacts"),
+    RECORD("contacts"),
+    REPLY("mail"),
+    MESSAGES("mail"),
+    FILE("files"),
+    FILES("files"),
+    FOLDER("files"),
+    DESTINATION("destinations"),
+}
+
+internal data class DeskLookup(
+    val purpose: Lookup,
+    val account: DeskAccount,
+    val query: String = "",
+    val results: DeskResults? = null,
+)
+
+internal data class DeskAccount(
+    val provider: String,
+    val id: String?,
+    val label: String,
+    val permissions: Set<String> = emptySet(),
+) {
+    private val mail get() = if (provider == "google") "gmail" else "outlook"
+    private val drive get() = if (provider == "google") "drive" else "onedrive"
+
+    fun canSelectFolder(input: DeskInput) =
+        input.kind in setOf("document", "folder", "move", "copy") &&
+            "$drive.read" in permissions &&
+            (provider == "google" || "onedrive.write" in permissions)
+
+    val canReadContacts get() = provider == "local" || "contacts.read" in permissions
+    val canReply get() = provider != "local" && "$mail.read" in permissions
+    val canUpdateContact get() = provider != "microsoft" && canReadContacts
+
+    fun accepts(input: DeskInput): Boolean {
+        if (!matches(input) || !allows(input.kind)) return false
+        return when (input.kind) {
+            "contact" -> input.resourceId == null || canUpdateContact
+            "draft", "send" -> input.resourceId == null || canReply
+            "folder", "document" -> acceptsFolder(input)
+            else -> true
+        }
+    }
+
+    private fun acceptsFolder(input: DeskInput) = if (input.destinationId != null) canSelectFolder(input) else canCreateHere
+
+    val canCreateHere get() = provider == "local" || "$drive.create" in permissions
+
+    fun matches(input: DeskInput) = provider == input.provider && id == input.providerAccountId
+
+    fun allows(kind: String): Boolean {
+        if (provider == "local") return kind in setOf("contact", "draft", "document", "compare")
+        return when (kind) {
+            "contact" -> "contacts.write" in permissions
+            "draft" -> "$mail.drafts" in permissions
+            "organize" -> permissions.containsAll(listOf("$mail.organize", "$mail.read"))
+            "send" -> "$mail.send" in permissions
+            "summary" -> "$mail.read" in permissions
+            "document", "folder" -> createsFiles()
+            else -> canManageFile(kind)
+        }
+    }
+
+    private fun createsFiles() =
+        "$drive.create" in permissions || (provider == "microsoft" && permissions.containsAll(listOf("onedrive.read", "onedrive.write")))
+
+    private fun canManageFile(kind: String): Boolean {
+        if ("$drive.read" !in permissions) return false
+        return when (kind) {
+            "compare" -> provider == "google"
+            "edit" -> provider == "google" && "drive.write" in permissions
+            "rename", "move" -> provider == "microsoft" && "onedrive.write" in permissions
+            "copy" -> "$drive.write" in permissions
+            else -> false
+        }
+    }
+}
+
+internal fun List<DeskAccount>.canReadSources(input: DeskInput): Boolean =
+    input.recipientSources.orEmpty().all { source ->
+        any { it.provider == source.provider && it.id == source.providerAccountId && it.canReadContacts }
+    }
+
+internal fun deskAccounts(
+    google: GoogleIntegrationsState,
+    microsoft: MicrosoftIntegrationsState,
+) = buildList {
+    google.accounts.accounts.filterNot { it.revocationPending || it.reconnectRequired }.forEach {
+        add(
+            DeskAccount(
+                "google",
+                it.providerAccountId,
+                "Google · " + (it.email ?: it.providerAccountUsername),
+                it.enabledCapabilities.intersect(it.grantedCapabilities.toSet()),
+            ),
+        )
+    }
+    microsoft.accounts.accounts.filterNot { it.revocationPending || it.reconnectRequired }.forEach {
+        add(
+            DeskAccount(
+                "microsoft",
+                it.providerAccountId,
+                "Microsoft · " + (it.email ?: it.providerAccountUsername),
+                it.enabledCapabilities.intersect(it.grantedCapabilities.toSet()),
+            ),
+        )
+    }
+}

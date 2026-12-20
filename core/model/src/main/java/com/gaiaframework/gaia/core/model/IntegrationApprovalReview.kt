@@ -40,6 +40,8 @@ private fun reviewCallValues(value: JsonElement?): List<JsonElement>? =
 private fun validReviewCall(value: JsonElement): Boolean {
     val call = value as? JsonObject ?: return false
     val name = call.text("toolName") ?: return false
+    // A Desk decision is accepted only through a fresh, authenticated review.
+    if (name == "prepare_desk_item" || call.containsKey("reviewId")) return false
     return !call.containsKey("gatedToolCalls") && name.isNotBlank() && name == name.trim()
 }
 

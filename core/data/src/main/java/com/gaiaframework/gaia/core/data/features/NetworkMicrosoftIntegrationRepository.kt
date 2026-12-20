@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.core.data.features
 import android.content.Context
 import androidx.core.content.FileProvider
 import com.gaiaframework.gaia.core.domain.features.MicrosoftIntegrationRepository
+import com.gaiaframework.gaia.core.model.ConnectedCapabilities
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
 import com.gaiaframework.gaia.core.model.IntegrationCalendar
 import com.gaiaframework.gaia.core.model.MediaExport
@@ -46,22 +47,26 @@ class NetworkMicrosoftIntegrationRepository
             val result = api.accounts()
             return MicrosoftIntegrationAccounts(
                 result.accounts.map {
+                    val permissions = it.accountPermissions()
                     MicrosoftIntegrationAccount(
                         it.providerAccountId,
                         it.providerAccountUsername,
                         it.email,
                         it.displayName,
-                        it.grantedCapabilities,
-                        it.enabledCapabilities,
+                        permissions.granted,
+                        permissions.enabled,
                         it.reconnectRequired,
-                        it.isDefaultFor,
+                        permissions.isDefaultFor,
                         it.revocationPending,
                         it.preferredCalendarId,
                         it.tenantId,
                         it.accountKind,
+                        reportedMissing = permissions.missing,
                     )
                 },
-                result.defaults,
+                result.defaults.withContactDefault(
+                    result.accounts.singleOrNull { it.deskPermissions?.isDefaultFor?.contains("contacts") == true }?.providerAccountId,
+                ),
             )
         }
 
@@ -70,7 +75,7 @@ class NetworkMicrosoftIntegrationRepository
             redirectUri: String,
             providerAccountId: String?,
         ): MicrosoftIntegrationStart {
-            val allowed = setOf("outlook.read", "outlook.send", "onedrive.read", "calendar.read", "calendar.write")
+            val allowed = ConnectedCapabilities.microsoft
             require(capabilities.isNotEmpty() && capabilities.all { it in allowed })
             val result = api.start(MicrosoftIntegrationStartDto(capabilities, redirectUri, providerAccountId))
             val url = java.net.URI(result.url)
@@ -88,7 +93,7 @@ class NetworkMicrosoftIntegrationRepository
         override suspend fun capabilities(
             id: String,
             enabledCapabilities: List<String>,
-        ) = api.capabilities(id, MicrosoftIntegrationCapabilitiesDto(enabledCapabilities))
+        ) = api.capabilities(id, MicrosoftIntegrationCapabilitiesDto(enabledCapabilities, capabilityVersion = 2))
 
         override suspend fun default(
             service: String,

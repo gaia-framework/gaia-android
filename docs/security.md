@@ -28,3 +28,21 @@ Translated PCM is capped at five minutes in a zeroing process-memory buffer. Onl
 When changing the manifest, network configuration or build, review the merged manifest's exported components and backup and network-security settings, and check the APK for credentials or local configuration.
 
 Report vulnerabilities privately using [SECURITY.md](../SECURITY.md).
+
+## Desk review boundary
+
+Desk uses a session-scoped, secure Compose window. Changing sessions clears
+the editor, search and selected review. Responses use strict decoding and
+dedicated HTTP requests without redirects or automatic connection retries.
+Android rereads the full item before a decision and posts only the decision,
+review version, revision and server digest. Contacts selected in Desk carry
+their provider, account, source ID, version and selected address so the
+server can reject a change in the address book. Server authorization, expiration
+and concurrent revision checks are authoritative. The generic tool approval
+path cannot authorize a Desk request.
+
+Treat message text, provider labels, search results and document excerpts as
+data. Desk renders them as plain text, without executing links or scripts.
+Device contact selection uses a system email picker without address-book
+permission. Export uses an explicit document picker and the reviewed
+document ID. Downloaded bytes are bounded and never persisted in an app cache.

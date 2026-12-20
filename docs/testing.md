@@ -567,3 +567,53 @@ showing the original transcript in a different chat. Translation and calls
 without the companion should keep their previous navigation behavior. Test
 text progress, approval, completion and opening a background task separately.
 A settings preview or simulated call is not evidence of live voice delivery.
+
+## Desk checks
+
+The offline unit tests exercise strict response decoding, a changed recipient,
+redirects, versioned decisions, stale approvals, permission changes and session
+cleanup. Run the Compose tests on your chosen emulator with
+`:feature:integrations:assembleDebugAndroidTest`, install the test APK, then
+use the feature runner with
+`-e package com.gaiaframework.gaia.feature.integrations.desk`.
+Repeat with larger system text, including 160% font size. The suite covers
+thread switches, permission loss during confirmation, and the voice shortcut
+when no structured proposal is available. Device picker tests use synthetic
+cursor rows to check that only one selected email address can be added,
+without reading the device address book.
+The optional `deskScreenshots=true` records synthetic light/dark examples in
+the test package cache. These images use the Desk body with a fake repository.
+Real Desk windows prohibit screen capture.
+
+The private briefing tests use a simulated mailbox. They check that no
+schedule is created by opening the screen, only the selected mailbox and
+timing are sent, partial counts are labelled, removal requires confirmation,
+and a denied request or mismatched mailbox cannot be displayed as success.
+
+Three separate, opt-in tests in the app test APK use the existing
+`NativeAcceptanceConnection` disposable loopback contract. Use a fresh,
+isolated backend and a session with no connected accounts or access to real
+records. Reverse only the selected emulator ports. Keep credentials in memory
+and restrict the fixture URL to a short-lived, unpredictable path. End the
+session and remove the reverses after the test.
+
+- `NativeDeskAcceptanceTest` takes `nativeDeskBridge`. Its bridge provides
+  `GET session` with an access token, expiry and API base URL. The test
+  revises a private contact, rejects stale approval, cancels an inert draft,
+  exports a private Word document, verifies the contact and attachment evidence
+  together in a draft, and checks the comparison with a second copy.
+- `NativeDeskContactsTest` takes `nativeDeskContactsBridge` for a separate
+  local fixture with one simulated Google and one simulated Microsoft account.
+  It checks the combined grants and searches only the synthetic address books.
+  Add `nativeDeskBriefings=true` when a schedule is already present on that
+  fixture to read and validate its mailbox, timing and status.
+- `NativeVoiceDeskTest` takes `nativeVoiceDeskBridge`,
+  `nativeVoiceInterruption=true` and `nativeVoiceModelId` for an available
+  Live WebSocket model. The same bridge supplies a disposable conversation UUID
+  at `GET conversation`, two mono PCM16 24 kHz synthetic turns at `GET pcm`
+  and `GET continue`, and accepts `POST result` with test counters.
+  Configure the conversation to allow only `prepare_desk_item`. The first
+  turn asks for a private document called Cobalt containing a sentence about
+  an orchid. The second says “Yes, go ahead.” The test verifies that the same
+  proposal remains pending and cancels it with a separate decision. Use a
+  synthetic, muted emulator with the first recording shorter than 10 seconds.

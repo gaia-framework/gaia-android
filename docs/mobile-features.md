@@ -13,6 +13,54 @@ section titles help TalkBack users move between groups. On **More → Settings**
 tap the label or switch for a General or Notifications preference. Check the
 status beside **Save settings** and save to apply the change.
 
+## Contacts, mail and files in Desk
+
+Open **Desk** in Activity, Integrations, chat options or a call. Its **Activity**
+tab shows pending requests and receipts. **People** lists your private GAIA
+contacts. **New** starts an action. Use a server with Desk support.
+
+- **Private in GAIA** stores contacts, aliases, email drafts and documents in
+  your signed-in account. These records are independent of chat history and
+  available across your clients. Local device contacts stay on the device
+  until you choose a single address with the system picker.
+- In **Integrations**, enable the permissions you need for a particular Google
+  or Microsoft account. Reconnect if the provider still needs to grant a scope.
+  Search results can be partial. Check actual addresses and the account label,
+  especially for similar names. Select a destination explicitly when offered.
+- Drafting and sending are separate. A draft in a mailbox stays there. Sending
+  from a previous review uses the reviewed copy. Check the sender, To, Cc,
+  Bcc, subject, text and any attached private document. Outlook replies use
+  the original sender only. A provider accepting a message for sending does
+  not establish delivery.
+- For mail organization select up to ten messages. Archive, mark read or
+  unread, add or remove a custom Gmail label, or move mail to a supported
+  Outlook folder. A selected-message summary shows source excerpts only.
+- **Follow-ups** uses your personal Insights settings. Enable Insights, the
+  follow-up category and the mailbox, then select a sent message with a
+  single eligible recipient. Confirm the address and choose a future date
+  and time within 90 days. GAIA checks that thread only. Changes in another
+  thread are unknown. Return here to review or stop tracking. This does
+  not send a message.
+- **Inbox briefings** uses those same Insights permissions and mailbox
+  read access. Pick the account, check time in your displayed time zone,
+  weekdays or every day, and a 12- or 24-hour lookback. Choose **Schedule
+  briefing** to opt in. Each mailbox can have one schedule, up to five
+  total. Check the unread count and last check here. A partial count is
+  a lower bound. No message text or notifications are included. Choose
+  **Stop briefing → Remove schedule** to stop checks or change the schedule.
+- Save plain text, Markdown or Word documents, export a private copy with the
+  system file picker, or select a cloud account. Compare two private documents
+  or two Google Docs by text. Review the existing text and full replacement
+  when editing a supported Google Doc. Open complex files in the native editor.
+  File operations vary by provider and require the indicated permissions.
+
+For supported conversations, a chat or voice request can prepare a **private**
+review. To approve an action, open it in Desk, check the information and use
+the explicit button on screen. Sending requires an additional confirmation.
+If a review changes or expires, refresh and check again. If a decision is
+unconfirmed, check Activity and the destination first. An interrupted request
+is not a reason to send the same email again.
+
 ## Review insights
 
 Updates appear in your private **Insights** inbox without starting a chat.

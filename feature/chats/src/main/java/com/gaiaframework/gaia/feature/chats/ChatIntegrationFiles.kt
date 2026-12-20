@@ -29,6 +29,7 @@ import com.gaiaframework.gaia.core.model.IntegrationDownload
 import com.gaiaframework.gaia.core.model.IntegrationFileAction
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.integrationFileActions
+import com.gaiaframework.gaia.core.ui.DeskReviews
 import com.gaiaframework.gaia.core.ui.LocalMarkdownAppLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,7 @@ fun ChatIntegrationFiles(
     openLink: (String) -> Unit,
     content: @Composable ((String) -> Unit) -> Unit,
 ) {
+    DeskReviews(items)
     val repository = LocalIntegrationFiles.current
     val actions = remember(items, repository) { repository?.let { integrationFileActions(items, it.endpoint) }.orEmpty() }
     if (repository == null || actions.isEmpty()) {

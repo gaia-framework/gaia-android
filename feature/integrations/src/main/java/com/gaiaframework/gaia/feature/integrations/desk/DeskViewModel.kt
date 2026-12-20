@@ -1,0 +1,213 @@
+package com.gaiaframework.gaia.feature.integrations.desk
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.gaiaframework.gaia.core.domain.features.DeskConflict
+import com.gaiaframework.gaia.core.domain.features.DeskRepository
+import com.gaiaframework.gaia.core.model.desk.DeskEntry
+import com.gaiaframework.gaia.core.model.desk.DeskHome
+import com.gaiaframework.gaia.core.model.desk.DeskInput
+import com.gaiaframework.gaia.core.model.desk.DeskItem
+import com.gaiaframework.gaia.core.model.desk.DeskResults
+import com.gaiaframework.gaia.core.model.desk.canApprove
+import com.gaiaframework.gaia.core.model.desk.downloadable
+import com.gaiaframework.gaia.core.model.desk.validReview
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.time.Instant
+import javax.inject.Inject
+
+@HiltViewModel
+internal class DeskViewModel
+    @Inject
+    constructor(
+        private val repository: DeskRepository,
+    ) : ViewModel() {
+        private val mutable = MutableStateFlow(DeskState())
+        val state = mutable.asStateFlow()
+        private val current get() = mutable.value
+        private var owner: Long? = null
+
+        fun session(generation: Long?) {
+            if (generation == owner) return
+            close()
+            owner = generation
+        }
+
+        fun isVisible(generation: Long?) = owner != null && generation == owner
+
+        fun close() {
+            viewModelScope.coroutineContext.cancelChildren()
+            mutable.value = DeskState()
+        }
+
+        fun open(id: String?) {
+            if (owner == null || current.busy) return
+            mutable.value = DeskState(open = true)
+            load(id)
+        }
+
+        fun load(id: String?) {
+            if (current.briefings != null) return briefing(BriefingAction.Refresh)
+            if (current.followUps != null) return follow(FollowAction.Refresh)
+            if (current.editor != null) return
+            perform(DeskIssue.LOAD) {
+                val next = if (id == null) null else repository.item(id)
+                val home = repository.home()
+                DeskState(open = true, home = home, review = next)
+            }
+        }
+
+        fun back() {
+            if (current.busy) return
+            if (current.followUps != null || current.briefings != null) {
+                mutable.value = current.copy(followUps = null, briefings = null, issue = null, locked = false)
+                return
+            }
+            val draft = current.editor
+            when {
+                draft?.search != null -> edit(draft.copy(search = null))
+                draft != null -> mutable.value = current.copy(editor = null, issue = null)
+                current.review != null -> {
+                    mutable.value = current.copy(review = null, issue = null, locked = false)
+                    load(null)
+                }
+                else -> close()
+            }
+        }
+
+        fun edit(draft: DeskEditor) {
+            if (!current.busy) mutable.value = current.copy(editor = draft, issue = null)
+        }
+
+        fun briefing(action: BriefingAction) {
+            if (!current.canManageSchedules || current.followUps != null) return
+            if ((current.briefings == null || current.locked) && action != BriefingAction.Refresh) return
+            if (current.briefings == null) mutable.value = current.copy(briefings = DeskBriefings())
+            perform(DeskIssue.BRIEFING) {
+                copy(briefings = requireNotNull(briefings).apply(action, repository), locked = false)
+            }
+        }
+
+        fun follow(action: FollowAction) {
+            if (!current.canManageSchedules || current.briefings != null) return
+            if ((current.followUps == null || current.locked) && action != FollowAction.Refresh) return
+            if (current.followUps == null) mutable.value = current.copy(followUps = FollowUpState())
+            perform(DeskIssue.FOLLOW_UP) {
+                copy(followUps = requireNotNull(followUps).apply(action, repository), locked = false)
+            }
+        }
+
+        fun search() {
+            val draft = current.editor ?: return
+            val lookup = draft.search ?: return
+            val account = lookup.account
+            perform(DeskIssue.SEARCH) {
+                val results =
+                    if (account.provider == "local") {
+                        val query = lookup.query.trim()
+                        home.privateLookup(lookup.purpose, query)
+                    } else {
+                        repository.search(lookup.purpose.source, account.provider, requireNotNull(account.id), lookup.query.trim())
+                    }
+                copy(editor = draft.copy(search = lookup.copy(results = results)))
+            }
+        }
+
+        fun prepare() {
+            val input = current.editor?.preparedInput() ?: return
+            if (!input.validReview() || !current.home.resolvesAttachment(input.attachmentId)) {
+                mutable.value = current.copy(issue = DeskIssue.INVALID)
+                return
+            }
+            perform(DeskIssue.SAVE) {
+                val item = repository.prepare(input, review?.takeIf { it.status == "pending" })
+                copy(review = item, editor = null, locked = false)
+            }
+        }
+
+        fun decide(
+            viewed: DeskItem,
+            approve: Boolean,
+        ) {
+            if (current.locked || viewed != current.review || current.editor != null) return
+            if (approve && !viewed.canApprove(Instant.now())) {
+                mutable.value = current.copy(issue = DeskIssue.INVALID)
+                return
+            }
+            perform(DeskIssue.CHECK) {
+                val result = repository.decide(viewed, approve)
+                copy(review = result, locked = result.status == "pending")
+            }
+        }
+
+        suspend fun download(viewed: DeskItem): ByteArray {
+            check(current.open && current.review == viewed)
+            return repository.download(viewed)
+        }
+
+        fun exportFailed() {
+            mutable.value = current.copy(issue = DeskIssue.EXPORT)
+        }
+
+        // Keep the reviewed data visible after a conflict. Never submit again on resume or reload.
+        private fun perform(
+            failure: DeskIssue,
+            task: suspend DeskState.() -> DeskState,
+        ) {
+            if (owner == null || !current.open || current.busy) return
+            val snapshot = current.copy(issue = null)
+            mutable.value = snapshot.copy(busy = true)
+            viewModelScope.launch {
+                val updated =
+                    runCatching { snapshot.task() }.getOrElse {
+                        if (it is CancellationException) throw it
+                        val error = if (it is DeskConflict) DeskIssue.CHANGED else failure
+                        snapshot.copy(
+                            issue = error,
+                            locked =
+                                failure in setOf(DeskIssue.CHECK, DeskIssue.FOLLOW_UP, DeskIssue.BRIEFING) || error == DeskIssue.CHANGED,
+                        )
+                    }
+                currentCoroutineContext().ensureActive()
+                mutable.value = updated.copy(busy = false)
+            }
+        }
+    }
+
+private val DeskState.canManageSchedules get() = open && !busy && editor == null && review == null
+
+private fun DeskHome.privateLookup(
+    purpose: Lookup,
+    query: String,
+): DeskResults {
+    val candidates =
+        when (purpose) {
+            Lookup.FILES ->
+                items.filter { it.downloadable }.map {
+                    DeskEntry(it.id, it.input.title, deskTime(it.createdAt), kind = "document")
+                }
+            Lookup.PERSON, Lookup.RECORD -> contacts
+            else -> emptyList()
+        }
+    return DeskResults(candidates.filter { it.matches(query) }, partial = false)
+}
+
+private fun DeskEntry.matches(query: String) =
+    listOfNotNull(title, detail, email, alias, phone).any {
+        it.contains(query, ignoreCase = true)
+    }
+
+internal fun newDeskInput(kind: String) =
+    DeskInput(
+        kind = kind,
+        provider = if (kind in setOf("contact", "draft", "document", "compare")) "local" else "",
+        title = "",
+        format = "text".takeIf { kind == "document" },
+    )

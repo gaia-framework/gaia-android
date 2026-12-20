@@ -13,9 +13,10 @@ data class MicrosoftIntegrationAccount(
     val preferredCalendarId: String? = null,
     val tenantId: String? = null,
     val accountKind: String? = null,
+    val reportedMissing: List<String> = emptyList(),
 ) {
     val hasCalendarAccess: Boolean get() = enabledCapabilities.intersect(grantedCapabilities.toSet()).any { it.startsWith("calendar.") }
-    val missingCapabilities: List<String> get() = enabledCapabilities - grantedCapabilities.toSet()
+    val missingCapabilities: List<String> get() = (enabledCapabilities - grantedCapabilities.toSet()).union(reportedMissing).toList()
 }
 
 data class MicrosoftIntegrationAccounts(

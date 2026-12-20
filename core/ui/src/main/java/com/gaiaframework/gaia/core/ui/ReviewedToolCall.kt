@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.core.ui
 
 import com.gaiaframework.gaia.core.model.PendingRunApproval
+import com.gaiaframework.gaia.core.model.approvalPreviewErrors
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -33,6 +34,7 @@ internal fun JsonArray?.hasCompleteToolIdentities(): Boolean {
 private fun JsonObject.identifier(key: String): String? = text(key)?.takeIf { it.isNotEmpty() && it == it.trim() }
 
 fun PendingRunApproval.canReviewSensitiveCalls(): Boolean {
+    if (approvalPreviewErrors.isNotEmpty()) return false
     val calls = reviewCalls() ?: return false
     return calls.hasCompleteToolIdentities() && calls.all { reviewedCall(it as JsonObject)?.complete != false }
 }

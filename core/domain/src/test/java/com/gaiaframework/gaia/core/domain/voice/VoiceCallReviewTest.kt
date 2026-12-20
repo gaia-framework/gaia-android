@@ -24,6 +24,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -37,6 +38,8 @@ class VoiceCallReviewTest {
     private val media = mockk<MediaRepository>()
     private val conversations = mockk<ConversationRepository>()
     private val decisions = Decisions()
+
+    private fun reviewFixture() = Json.parseToJsonElement("""{"toolName":"fixture","providerCallId":"call","summary":"Fixture"}""")
 
     @Test
     fun terminalContentReplacesPartialTextAndArtifactActionsUseOnlyTheCurrentTaskMedia() =
@@ -246,7 +249,7 @@ class VoiceCallReviewTest {
                     Run("run-a", "conversation-a", RunStatus.WAITING_FOR_APPROVAL),
                     5,
                     emptyList(),
-                    PendingRunApproval("approval-current", "Test action", null),
+                    PendingRunApproval("approval-current", "Test action", reviewFixture()),
                 )
             coEvery { runs.recovery("run-a") } returns current
             coEvery { runs.approve("run-a", "approval-current") } returns Unit
@@ -664,7 +667,7 @@ class VoiceCallReviewTest {
             Run("run-a", "conversation-a", RunStatus.WAITING_FOR_APPROVAL),
             5,
             emptyList(),
-            PendingRunApproval("approval-current", "Test action", JsonPrimitive("original")),
+            PendingRunApproval("approval-current", "Test action", reviewFixture()),
         )
 
     private fun savedSession() =
