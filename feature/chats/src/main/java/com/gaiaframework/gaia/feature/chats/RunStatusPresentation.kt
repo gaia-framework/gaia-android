@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.ImageResultProjection
+import com.gaiaframework.gaia.core.model.PresentationTool
 import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.RunStatus
@@ -131,10 +132,11 @@ private fun RunContent.visible(settings: ChatsUiState): Boolean =
         "reasoning_text" -> settings.showReasoning && !text.isNullOrBlank()
         "tool_invocation" ->
             settings.showToolInvocations ||
-                hasGeneratedMedia()
+                hasVisibleResult()
         "text" -> !text.isNullOrBlank()
         else -> true
     }
 
-private fun RunContent.hasGeneratedMedia() =
-    ImageResultProjection.images(this).isNotEmpty() || generatedVideoIds().isNotEmpty() || generatedMusicIds().isNotEmpty()
+private fun RunContent.hasVisibleResult() =
+    PresentationTool.completed(this) ||
+        ImageResultProjection.images(this).isNotEmpty() || generatedVideoIds().isNotEmpty() || generatedMusicIds().isNotEmpty()

@@ -1,0 +1,98 @@
+package com.gaiaframework.gaia.feature.chats.answers
+
+import com.gaiaframework.gaia.core.domain.chat.AnswerRepository
+import com.gaiaframework.gaia.core.model.AnswerKey
+import com.gaiaframework.gaia.core.model.AnswerSelections
+import com.gaiaframework.gaia.core.model.PendingReviews
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AnswerStoreTest {
+    private val items = listOf(AnswerItem("One", "a", ""), AnswerItem("Two", "b", ""))
+    private val nodes =
+        listOf(
+            Block("check", "checkbox", "Flag", "false"),
+            Block("rate", "slider", "Rate", "4|2|10|2"),
+            Block("choice", "select", "Pick", items = items),
+            Block("todo", "checklist", "Tasks", items = items),
+            Block("comment", "input", ""),
+            Block("date", "date", ""),
+        )
+    private val key = AnswerKey("chat", "answer", "call")
+    private val part = Part("call", Document("Plan", nodes, false, 300, false), key)
+
+    private class Server : AnswerRepository {
+        var latest = AnswerSelections(0, emptyMap())
+        var writes = 0
+
+        override suspend fun load(key: AnswerKey): AnswerSelections = latest
+
+        override suspend fun save(
+            key: AnswerKey,
+            selections: AnswerSelections,
+        ): AnswerSelections? {
+            delay(500)
+            writes++
+            if (latest.revision != selections.revision) return null
+            latest = selections.copy(revision = selections.revision + 1)
+            return latest
+        }
+
+        override suspend fun approvals(cursor: String?) = PendingReviews(emptyList(), null, false)
+    }
+
+    @Test fun persistOnlyValidatedSelectionsAndMatchRevisionsByLabel() {
+        val inputs =
+            mapOf("check" to "true", "rate" to "6", "choice" to "b", "todo" to "10", "comment" to "private", "date" to "2027-01-01")
+        val values = nodes.encode(inputs)
+        assertEquals(mapOf("check" to "true", "choice" to "1", "rate" to "6", "todo" to "10"), values)
+        val changed = nodes.map { it.copy(items = it.items.reversed()) }
+        val inherited = changed.inherit(nodes, nodes.restore(values))
+        assertEquals(mapOf("check" to "true", "choice" to "b", "rate" to "6", "todo" to "01"), inherited)
+        assertTrue(nodes.restore(mapOf("check" to "1", "rate" to "7", "choice" to "10", "todo" to "100")).isEmpty())
+    }
+
+    @Test fun hydrationAndSerializedSavesPreserveNewerEdits() =
+        runTest {
+            val server = Server()
+            val store = AnswerStore(this, server)
+            store.connect(part.copy(key = null), emptyList())
+            store.change("check", "true")
+            store.connect(part, emptyList())
+            advanceTimeBy(300)
+            store.change("rate", "6")
+            store.change("comment", "never sent")
+            advanceUntilIdle()
+            assertEquals(2, server.writes)
+            assertEquals(mapOf("check" to "true", "rate" to "6"), server.latest.values)
+            store.reset()
+            advanceUntilIdle()
+            assertTrue(server.latest.values.isEmpty())
+            assertEquals("never sent", store.state.value.inputs["comment"])
+        }
+
+    @Test fun conflictNeverRetriesOverAnotherClientsChanges() =
+        runTest {
+            val server = Server()
+            val store = AnswerStore(this, server)
+            store.connect(part, emptyList())
+            advanceUntilIdle()
+            server.latest = AnswerSelections(3, mapOf("rate" to "8"))
+            store.change("rate", "4")
+            advanceUntilIdle()
+            assertEquals(SaveStatus.Conflict, store.state.value.status)
+            store.change("rate", "2")
+            advanceUntilIdle()
+            store.retry()
+            advanceUntilIdle()
+            assertEquals("8", store.state.value.inputs["rate"])
+            assertEquals(1, server.writes)
+        }
+}

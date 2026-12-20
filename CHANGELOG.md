@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Opt in to interactive chat replies with native charts, forms and checklists. Resume private selections and compare revised answers.
+
 ## v1.15.0 - 2026-12-19
 
 - New OpenAI calls default to GPT Live 1.2 when available. Saved model choices and Azure defaults stay unchanged.

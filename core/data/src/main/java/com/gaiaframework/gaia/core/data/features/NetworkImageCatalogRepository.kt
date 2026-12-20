@@ -6,6 +6,7 @@ import com.gaiaframework.gaia.core.model.ChatInputLimits
 import com.gaiaframework.gaia.core.model.ImageCatalog
 import com.gaiaframework.gaia.core.model.ImageCustomSize
 import com.gaiaframework.gaia.core.model.ImageModelCapabilities
+import com.gaiaframework.gaia.core.model.PresentationTool
 import com.gaiaframework.gaia.core.model.ToolFunction
 import com.gaiaframework.gaia.core.model.VideoUnderstandingCapabilities
 import com.gaiaframework.gaia.core.network.ImageCatalogApi
@@ -26,7 +27,13 @@ class NetworkImageCatalogRepository
 
         private fun ToolCatalogDto.functions(): List<ToolFunction> =
             tools.flatMap { group ->
-                group.functions.map { ToolFunction(it.name, it.description, group.id, it.parameters, group.provider) }
+                if (PresentationTool.reserved(group.id)) {
+                    emptyList()
+                } else {
+                    group.functions
+                        .filterNot { PresentationTool.reserved(it.name) }
+                        .map { ToolFunction(it.name, it.description, group.id, it.parameters, group.provider) }
+                }
             }
 
         override suspend fun discover(): ImageCatalog {
@@ -45,6 +52,12 @@ class NetworkImageCatalogRepository
                 editingModels = editing?.models.orEmpty().map { it.model("image") },
                 tools =
                     tools?.functions().orEmpty().distinctBy { it.name },
+                offersInteractiveAnswers =
+                    tools?.tools?.any { group ->
+                        group.provider == "gaia-framework" &&
+                            group.id == PresentationTool.GROUP &&
+                            group.functions.any { it.name == PresentationTool.FUNCTION }
+                    } == true,
                 editingEnabled = editing?.enabled == true,
                 maximumReferences = (editing?.limits?.maxInputImages ?: 4).coerceIn(0, 4),
                 discoveryFailed = chats == null || images == null || tools == null || editing == null,

@@ -30,6 +30,7 @@ import coil3.compose.AsyncImage
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.ImageResultProjection
+import com.gaiaframework.gaia.core.model.PresentationTool
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.RunContentReconciliation
 import com.gaiaframework.gaia.core.model.SavedImageReference
@@ -48,6 +49,7 @@ import com.gaiaframework.gaia.core.ui.MessageSourcesMenu
 import com.gaiaframework.gaia.core.ui.ReasoningDetails
 import com.gaiaframework.gaia.core.ui.SavedImageCard
 import com.gaiaframework.gaia.core.ui.ToolInvocationDetails
+import com.gaiaframework.gaia.feature.chats.answers.AnswerAt
 
 @Composable
 internal fun ChatMessageCard(
@@ -80,6 +82,7 @@ internal fun ChatMessageCard(
                             onAction(ChatsAction.UseImageForEdit(image))
                         }
                     },
+                    message.id,
                 )
             }
             MessageSubagentActivity(message, settings, onOpenLink, subagents)
@@ -193,11 +196,13 @@ internal fun MessageContentItems(
     settings: ChatsUiState,
     onOpenLink: (String) -> Unit,
     onUseForEdit: ((SavedImageReference) -> Unit)? = null,
+    messageId: String? = null,
 ) {
     content.forEachIndexed { index, item ->
         key(RunContentReconciliation.identity(item) ?: "${item.type}:$index") {
             when {
                 item.type in TEXT_CONTENT_TYPES -> TextualContentItem(item, settings, onOpenLink)
+                messageId != null && PresentationTool.completed(item) -> AnswerAt(messageId, index)
                 item.type == "tool_invocation" -> ToolContentItem(item, settings.showToolInvocations, onUseForEdit)
                 item.type in MEDIA_CONTENT_TYPES -> MediaContentItem(item, onOpenLink, onUseForEdit)
                 else -> PlainContentItem(item)

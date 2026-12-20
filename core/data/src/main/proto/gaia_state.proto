@@ -39,6 +39,8 @@ message GaiaState {
   bool hide_run_status_and_duration = 32;
   // Older installations retain the default streaming behavior.
   bool disable_provider_streaming = 33;
+  string interactive_mode = 34;
+  string interactive_scope = 35;
 }
 
 message SpeechClipState {

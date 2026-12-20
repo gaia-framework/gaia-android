@@ -14,6 +14,7 @@ import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
 import com.gaiaframework.gaia.core.domain.voice.control
 import com.gaiaframework.gaia.core.model.AppSettings
 import com.gaiaframework.gaia.core.model.MediaExport
+import com.gaiaframework.gaia.core.model.PresentationTool
 import com.gaiaframework.gaia.core.model.RealtimeProvider
 import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
@@ -286,7 +287,7 @@ class VoiceViewModel
             mutableState.update { it.copy(completedTranslation = null) }
             persistSelection(state)
             val configuration = state.toConfiguration(mode, sessionProvider)
-            val selection = persistedSettings.selectedToolFunctions
+            val selection = persistedSettings.selectedToolFunctions.filterNot(PresentationTool::reserved)
             starting =
                 viewModelScope.launch {
                     val policy =
