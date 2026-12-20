@@ -66,18 +66,22 @@ doesn't verify that the receiving app can read the image.
 The fixture acknowledges cancellation, then reports a terminal status through the HTTP API.
 The chat must reopen the composer and keep the partial response without sending a second cancellation.
 
-## Interactive answer acceptance
+### Interactive answer acceptance
 
-`InteractiveAnswerPresentationTest` always exercises the transition from a
-running tool to a native checklist with diagnostics hidden. The remaining
-cases require synthetic data on an explicitly reversed loopback fixture.
+`InteractiveAnswerPresentationTest` exercises the transition from a running
+tool to a checklist with diagnostics hidden. The offline cases also verify
+checklist and choice states in **Text view**, recalculated chart values,
+tab changes, table sort direction and accordion state. Run them on a narrow
+phone with enlarged text as well as a standard phone.
+
+The live cases require synthetic data on an explicitly reversed loopback fixture.
 Supply `answerBridgePort` and the conversation IDs `plannerChat`, `overflowChat`,
 `controlsChat`, `chartChat` and `dashboardChat` to replay the fixtures named in
 the tests. The bridge must expose only those histories and allow changes
-only to the dedicated planner's private selections. Set answerReadPanels=true
+only to the dedicated planner's private selections. Set `answerReadPanels=true`
 to include read-only access to synthetic tasks, devices, media, workflows
-and pending approvals. Keep credentials on
-the host. `answerScreens=true` optionally captures synthetic views in the
+and pending approvals. Keep credentials on the host.
+`answerScreens=true` optionally captures synthetic views in the
 development app's private cache.
 
 The separate `livePersonalChatSend` case uses `answerSendPort` and

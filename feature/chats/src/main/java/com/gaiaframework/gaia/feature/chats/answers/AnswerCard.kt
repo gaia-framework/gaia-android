@@ -1,14 +1,13 @@
 package com.gaiaframework.gaia.feature.chats.answers
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -24,10 +23,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gaiaframework.gaia.core.ui.LocalChatContentInteraction
 
 @Composable
 internal fun Hint(value: String) {
@@ -49,6 +53,7 @@ internal fun AnswerCard(
     val session = LocalAnswers.current
     val scope = rememberCoroutineScope()
     val actions = LocalAnswerActions.current
+    val pauseFollowing = LocalChatContentInteraction.current
     var plain by remember(row, first.invocation) { mutableStateOf(false) }
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -58,8 +63,11 @@ internal fun AnswerCard(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                TextButton({ plain = !plain }) { Text(if (plain) "Interactive view" else "Text view") }
+            FlowRow {
+                TextButton({
+                    pauseFollowing()
+                    plain = !plain
+                }) { Text(if (plain) "Interactive view" else "Text view") }
                 surface.previous.firstOrNull()?.key?.messageId?.let { id ->
                     TextButton({ actions.jump(id) }) { Text("Previous version") }
                 }
@@ -89,9 +97,29 @@ internal fun AnswerCard(
 private fun AnswerText(resolved: List<Block>) {
     for (node in resolved) {
         Label(node.label)
-        if (node.value.isNotBlank()) Text(node.value)
-        node.items.forEach { Text(it.line()) }
+        when (node.kind) {
+            "checklist" ->
+                node.items.forEachIndexed { i, item ->
+                    Text((if (node.value.getOrNull(i) == '1') "Done · " else "To do · ") + item.line())
+                }
+            "checkbox" -> Text(if (node.value == "true") "Checked" else "Unchecked")
+            "options", "select" -> {
+                val selected = node.items.indexOfFirst { it.value == node.value }
+                node.items.forEachIndexed { index, item ->
+                    Text((if (index == selected) "Selected · " else "") + item.line())
+                }
+            }
+            else -> PlainValues(node)
+        }
     }
+}
+
+@Composable
+private fun PlainValues(node: Block) {
+    val layoutSize = node.kind in layouts && node.value.toIntOrNull() != null
+    val reminderAction = node.kind == "button" && node.value == "create_tasks"
+    if (node.value.isNotBlank() && !layoutSize && !reminderAction) Text(node.value)
+    node.items.forEach { Text(it.line()) }
 }
 
 private fun SaveStatus.notice(): String =
@@ -111,7 +139,16 @@ private fun SaveNotice(
     store: AnswerStore,
 ) {
     val status = state.status
-    Hint(status.notice())
+    if (status == SaveStatus.Conflict || status == SaveStatus.Error) {
+        Text(
+            status.notice(),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    } else {
+        Hint(status.notice())
+    }
     when (status) {
         SaveStatus.Conflict -> TextButton(store::retry) { Text("Load latest") }
         SaveStatus.Error -> TextButton(store::retry) { Text("Retry") }
@@ -204,7 +241,8 @@ private fun Cells(
     cell: @Composable (Int) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val available = (maxWidth.value / 148f).toInt().coerceIn(1, 3)
+        val minCell = 148f * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val available = ((maxWidth.value + 12f) / (minCell + 12f)).toInt().coerceIn(1, 3)
         val width = (requested ?: size).coerceIn(1, available)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (chunk in (0 until size).chunked(width)) {
@@ -223,21 +261,39 @@ private fun Panels(
     cell: @Composable (Int) -> Unit,
 ) {
     var selected by remember { mutableStateOf(0) }
-    var opened by remember { mutableStateOf(emptySet<Int>()) }
+    val pauseFollowing = LocalChatContentInteraction.current
 
     fun name(index: Int) = names[index].ifBlank { "Section " + (index + 1) }
     if (tabs) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            names.indices.forEach { index -> FilterChip(selected == index, { selected = index }, { Text(name(index)) }) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            names.indices.forEach { index ->
+                FilterChip(selected == index, {
+                    pauseFollowing()
+                    selected = index
+                }, { Text(name(index)) })
+            }
         }
         if (selected in names.indices) key(selected) { cell(selected) }
     } else {
-        names.indices.forEach { index ->
-            val expanded = index in opened
-            TextButton({ opened = if (expanded) opened - index else opened + index }) {
-                Text((if (expanded) "− " else "+ ") + name(index))
-            }
-            if (expanded) cell(index)
-        }
+        names.indices.forEach { index -> Disclosure(name(index)) { cell(index) } }
     }
+}
+
+@Composable
+private fun Disclosure(
+    name: String,
+    content: @Composable () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val pauseFollowing = LocalChatContentInteraction.current
+    TextButton(
+        {
+            pauseFollowing()
+            expanded = !expanded
+        },
+        Modifier.semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
+    ) {
+        Text((if (expanded) "− " else "+ ") + name)
+    }
+    if (expanded) content()
 }

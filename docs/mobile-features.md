@@ -25,12 +25,13 @@ Use a chat model with tool support on a server offering interactive answers.
 For the preview, the server operator enables `GAIA_A2UI_PREVIEW=true` on the
 backend and all Runs workers. The model can still reply in ordinary text.
 Try “Make a trip budget with a nightly rate slider and a chart of costs.”
-Use **Text view** to inspect the values or **Previous version** to revisit a
-plan after asking for a replacement.
+Use **Text view** to see values, selected options and which checklist items
+are done. Choose **Interactive view** to resume editing or **Previous version**
+to revisit a plan after asking for a replacement.
 
 In saved chats, the server stores private selections separately for each
-answer. Only checkbox states, checklist bits, option indexes and valid slider
-values sync. Text, dates, quiz progress and chart highlights stay in the
+answer. Only checkboxes, completed checklist items, selected options and
+valid slider values sync. Text, dates, quiz progress and chart highlights stay in the
 current view. **Reset choices** clears saved selections. If another device
 updates the same answer, **Load latest** discards your unsaved selections.
 Compatible selections can carry over to the next revision.

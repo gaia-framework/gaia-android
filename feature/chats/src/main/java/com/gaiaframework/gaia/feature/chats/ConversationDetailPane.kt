@@ -208,13 +208,14 @@ fun ConversationTimeline(
     val rows = state.timeline()
     val citedIndex = rows.citedIndex(state.sourceMessageId)
     val transcript = remember(rows, state.selectedConversationId) { AnswerTranscript(rows, state.selectedConversationId) }
-    var anchor by remember(state.selectedConversationId, state.sourceMessageId) { mutableStateOf<String?>(null) }
-    val actions = state.answerActions(onAction) { anchor = it }
+    val navigation = remember(state.selectedConversationId, state.sourceMessageId) { AnswerNavigation() }
+    val actions = state.answerActions(onAction, navigation::jump)
+    val position = navigation.position(rows, ChatTimelinePosition(latestRequest, state.sourceMessageId, citedIndex))
     CompositionLocalProvider(LocalTranscript provides transcript, LocalAnswerActions provides actions) {
         ChatTimelineViewport(
             conversationKey = state.selectedConversationId,
             ready = !state.isLoadingMessages,
-            position = timelinePosition(latestRequest, anchor, state, rows),
+            position = position,
             modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp),
         ) {
             if (state.isLoadingMessages) item { LoadingMessages() }
@@ -240,16 +241,6 @@ fun ConversationTimeline(
             runStatusItems(state, onAction)
         }
     }
-}
-
-private fun timelinePosition(
-    latest: Int,
-    anchor: String?,
-    state: ChatsUiState,
-    rows: List<ChatTimelineRow>,
-): ChatTimelinePosition {
-    val target = anchor ?: state.sourceMessageId
-    return ChatTimelinePosition(latest, target, rows.citedIndex(target))
 }
 
 private fun LazyListScope.messageItems(

@@ -1,12 +1,11 @@
 package com.gaiaframework.gaia.feature.chats.answers
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Bolt
@@ -34,6 +33,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -109,7 +110,7 @@ internal fun CopyBlock(node: Block) {
 private fun Paragraph(node: Block) {
     val value = node.value
     if (node.kind == "heading") {
-        Text(node.label.ifBlank { value }, style = MaterialTheme.typography.titleMedium)
+        Text(node.label.ifBlank { value }, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         if (node.label.isNotBlank() && value != node.label) Hint(value)
     } else {
         Label(node.label)
@@ -134,7 +135,7 @@ private fun Figure(node: Block) {
 internal fun Comparison(node: Block) {
     var chosen by remember { mutableStateOf(emptySet<Int>()) }
     Label(node.label)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         node.items.forEachIndexed { index, item ->
             val active = index in chosen
             FilterChip(active, { chosen = if (active) chosen - index else chosen + index }, { Text(item.label) })
@@ -162,7 +163,7 @@ internal fun Quiz(node: Block) {
     Text(item.label, style = MaterialTheme.typography.titleMedium)
     if (reveal) Text(listOf(item.value, item.detail).distinct().filter(String::isNotBlank).joinToString(" · "))
     TextButton({ reveal = !reveal }) { Text(if (reveal) "Hide answer" else "Reveal answer") }
-    Row {
+    FlowRow {
         TextButton({ position-- }, enabled = position > 0) { Text("Previous card") }
         TextButton({ position++ }, enabled = position < node.items.lastIndex) { Text("Next card") }
     }

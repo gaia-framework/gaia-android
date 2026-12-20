@@ -95,4 +95,15 @@ class AnswerStoreTest {
             assertEquals("8", store.state.value.inputs["rate"])
             assertEquals(1, server.writes)
         }
+
+    @Test fun openingSavedChoicesDoesNotRewriteUnknownSelections() =
+        runTest {
+            val server = Server()
+            server.latest = AnswerSelections(2, mapOf("check" to "true", "unknown" to "1"))
+            val store = AnswerStore(this, server)
+            store.connect(part, emptyList())
+            advanceUntilIdle()
+            assertEquals(0, server.writes)
+            assertEquals(ChoiceState(mapOf("check" to "true"), SaveStatus.Saved), store.state.value)
+        }
 }

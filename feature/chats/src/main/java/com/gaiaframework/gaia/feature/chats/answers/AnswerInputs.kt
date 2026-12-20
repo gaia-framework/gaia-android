@@ -2,12 +2,15 @@ package com.gaiaframework.gaia.feature.chats.answers
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
@@ -94,18 +97,24 @@ private fun Options(
         )
     } else {
         Label(node.label)
-        node.items.forEachIndexed { i, item ->
-            val checked = selected == i
-            Row(
-                Modifier.fillMaxWidth().selectable(checked, role = Role.RadioButton) { change(item.value) }.padding(vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(checked, null)
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text(item.label)
-                    if (item.value !in item.label && item.value !in item.detail) Hint(item.value)
-                    Hint(item.detail)
+        Column(Modifier.selectableGroup()) {
+            node.items.forEachIndexed { i, item ->
+                val checked = selected == i
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .selectable(checked, role = Role.RadioButton) { change(item.value) }
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(checked, null)
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(item.label)
+                        if (item.value !in item.label && item.value !in item.detail) Hint(item.value)
+                        Hint(item.detail)
+                    }
                 }
             }
         }
@@ -120,7 +129,11 @@ internal fun ToggleRow(
     toggle: (Boolean) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox, onValueChange = toggle).padding(vertical = 10.dp),
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(checked, role = Role.Checkbox, onValueChange = toggle)
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(checked, null)
@@ -140,7 +153,11 @@ private fun Checklist(
     val bits = node.value.padEnd(node.items.size, '0')
     val count = bits.count { it == '1' }
     Label(node.label)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
         Hint("$count of " + node.items.size + " done")
         TextButton({ change("0".repeat(bits.length)) }, enabled = count > 0) { Text("Reset checklist") }
     }
@@ -159,7 +176,9 @@ internal fun DateField(
 ) {
     var picking by remember { mutableStateOf(false) }
     Label(label)
-    OutlinedButton({ picking = true }) { Text(value.ifBlank { "Choose date" }) }
+    OutlinedButton({ picking = true }, Modifier.semantics { contentDescription = label.ifBlank { "Date" } }) {
+        Text(value.ifBlank { "Choose date" })
+    }
     if (picking) {
         val initial = runCatching { LocalDate.parse(value) }.getOrNull()?.takeIf { it.year in 1900..2100 }
         val state = rememberDatePickerState(initialSelectedDateMillis = initial?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli())

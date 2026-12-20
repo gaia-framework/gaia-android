@@ -139,4 +139,6 @@ private fun RunContent.visible(settings: ChatsUiState): Boolean =
 
 private fun RunContent.hasVisibleResult() =
     PresentationTool.completed(this) ||
-        ImageResultProjection.images(this).isNotEmpty() || generatedVideoIds().isNotEmpty() || generatedMusicIds().isNotEmpty()
+        ImageResultProjection.images(this).isNotEmpty() ||
+        generatedVideoIds().isNotEmpty() ||
+        generatedMusicIds().isNotEmpty()

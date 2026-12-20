@@ -113,15 +113,27 @@ internal class AnswerStore(
                     val nodes = current.document.nodes
                     val restored = if (snapshot.revision == 0L) inherited(nodes) else nodes.restore(snapshot.values)
                     if (current != part) return@launch
-                    remote = snapshot
-                    mutable.value = ChoiceState(restored + state.value.inputs, SaveStatus.Ready)
-                    schedule()
+                    applySnapshot(snapshot, restored, nodes)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
                     if (current == part) status(SaveStatus.Error)
                 }
             }
+    }
+
+    private fun applySnapshot(
+        snapshot: AnswerSelections,
+        restored: Map<String, String>,
+        nodes: List<Block>,
+    ) {
+        remote = snapshot
+        val local = state.value.inputs
+        val status = if (snapshot.revision > 0) SaveStatus.Saved else SaveStatus.Ready
+        mutable.value = ChoiceState(restored + local, status)
+        // Opening a saved answer is read-only. Save only a carried revision or an edit made while loading.
+        val carried = snapshot.revision == 0L && restored.isNotEmpty()
+        if (carried || nodes.encode(local).isNotEmpty()) schedule()
     }
 
     private fun schedule() {

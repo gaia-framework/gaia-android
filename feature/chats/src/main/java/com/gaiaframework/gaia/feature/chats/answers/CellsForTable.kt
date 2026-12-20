@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.chats.answers
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -18,6 +19,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 
 internal class CellsForTable(
@@ -85,7 +88,7 @@ internal fun AnswerTable(
     if (rows.isEmpty()) Hint("No matching rows")
     if (rows.size > 6) {
         Hint((offset + 1).toString() + "–" + minOf(rows.size, offset + 6) + " of " + rows.size)
-        Row {
+        FlowRow {
             TextButton({ page-- }, enabled = offset > 0) { Text("Previous page") }
             TextButton({ page++ }, enabled = offset + 6 < rows.size) { Text("Next page") }
         }
@@ -103,7 +106,13 @@ private fun TablePage(
     Column(Modifier.horizontalScroll(rememberScrollState())) {
         Row {
             table.headings.forEachIndexed { i, heading ->
-                TextButton({ onSort(i) }, Modifier.width(124.dp)) {
+                val sortState =
+                    when {
+                        sort != i -> "Unsorted"
+                        descending -> "Descending"
+                        else -> "Ascending"
+                    }
+                TextButton({ onSort(i) }, Modifier.width(124.dp).semantics { stateDescription = sortState }) {
                     Text(
                         heading +
                             if (sort != i) {
@@ -131,7 +140,10 @@ internal fun Steps(node: Block) {
     Label(node.label)
     node.items.forEachIndexed { index, item ->
         if (!diagram) Hint(item.value)
-        OutlinedButton({ open = if (open == index) -1 else index }) {
+        OutlinedButton(
+            { open = if (open == index) -1 else index },
+            Modifier.semantics { stateDescription = if (open == index) "Expanded" else "Collapsed" },
+        ) {
             Text((index + 1).toString() + " · " + item.label)
         }
         if (open == index) {

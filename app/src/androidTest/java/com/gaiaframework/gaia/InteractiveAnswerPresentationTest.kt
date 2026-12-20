@@ -14,9 +14,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -100,8 +104,98 @@ class InteractiveAnswerPresentationTest {
         compose.runOnIdle { current = current.copy(status = "completed") }
         compose.onNodeWithText("Water").performScrollTo().performClick()
         compose.onNodeWithText("1 of 2 done").assertExists()
+        capture("checklist")
         compose.onNodeWithText("Text view").performScrollTo().performClick()
-        compose.onNodeWithText("Interactive view").assertExists()
+        compose.onNodeWithText("Done · Water").assertExists()
+        compose.onNodeWithText("To do · Hat").assertExists()
+        compose.onNodeWithText("10").assertDoesNotExist()
+        capture("checklist-text")
+        compose.onNodeWithText("Interactive view").performScrollTo().performClick()
+        compose.onNodeWithText("Water").assertIsOn()
+        compose.onNodeWithText("Reset checklist").performScrollTo().performClick()
+        compose.onNodeWithText("0 of 2 done").assertExists()
+    }
+
+    @Test fun compareChoicesAndReadChartDetails() {
+        showAnswer(
+            """
+            {"id":"travel","kind":"options","parent":"","label":"Travel by","value":"20","items":[
+              {"label":"Train","value":"20","detail":"Direct service"},
+              {"label":"Ferry","value":"30","detail":"Harbor route"}]},
+            {"id":"extra","kind":"checkbox","parent":"","label":"Bring a bike","value":"false","items":[]},
+            {"id":"prices","kind":"bars","parent":"","label":"Trip costs","value":"USD","items":[
+              {"label":"Fare","value":"={travel} + {extra} * 5","detail":""},
+              {"label":"Lunch","value":"14","detail":""}]}
+            """.trimIndent(),
+        )
+        compose.onNodeWithText("Ferry").performScrollTo().performClick()
+        compose.onNodeWithText("Ferry").assertIsSelected()
+        compose.onNodeWithText("Bring a bike").performScrollTo().performClick()
+        compose.onNodeWithText("Bring a bike").assertIsOn()
+        compose.onNodeWithText("Fare").performScrollTo().performClick()
+        compose.onNodeWithText("Fare").assertIsSelected()
+        compose.onNodeWithText("$35").assertExists()
+        capture("costs")
+        compose.onNodeWithText("Text view").performScrollTo().performClick()
+        compose.onNodeWithText("Selected · Ferry", substring = true).assertExists()
+        compose.onNodeWithText("Checked").assertExists()
+        compose.onNodeWithText("Fare — 35").assertExists()
+    }
+
+    @Test fun switchPanelsAndInspectSortDirection() {
+        showAnswer(
+            """
+            {"id":"tabs","kind":"tabs","parent":"","label":"","value":"","items":[]},
+            {"id":"overview","kind":"text","parent":"tabs","label":"Overview","value":"Overnight stops","items":[]},
+            {"id":"places","kind":"column","parent":"tabs","label":"Stations and travel times","value":"","items":[]},
+            {"id":"trips","kind":"table","parent":"places","label":"","value":"City|Minutes","items":[
+              {"label":"Osaka","value":"30","detail":""},{"label":"Kyoto","value":"10","detail":""}]},
+            {"id":"notes","kind":"accordion","parent":"places","label":"","value":"","items":[
+              {"label":"Transfers","value":"One stop","detail":""}]}
+            """.trimIndent(),
+        )
+        compose.onNodeWithText("Overnight stops").assertExists()
+        compose.onNodeWithText("Stations and travel times").performScrollTo().performClick()
+        compose.onNodeWithText("City ↕").performScrollTo().performClick()
+        compose.onNodeWithText("City ↑").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Ascending"))
+        compose.onNodeWithText("+ Transfers").performScrollTo().performClick()
+        compose.onNodeWithText("− Transfers").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
+        compose.onNodeWithText("One stop").performScrollTo().assertIsDisplayed()
+        capture("stations")
+    }
+
+    @Test fun expandingLongSectionKeepsTheDisclosureVisible() {
+        val lines = "Travel notes. ".repeat(45)
+        showAnswer(
+            """
+            {"id":"plan","kind":"accordion","parent":"","label":"","value":"","items":[]},
+            {"id":"day","kind":"column","parent":"plan","label":"Day one","value":"","items":[]},
+            {"id":"first","kind":"text","parent":"day","label":"First stop","value":"$lines","items":[]},
+            {"id":"last","kind":"text","parent":"day","label":"Last stop","value":"$lines","items":[]}
+            """.trimIndent(),
+        )
+        compose.onNodeWithText("+ Day one").performClick()
+        compose.onNodeWithText("− Day one").assertIsDisplayed()
+        compose.onNodeWithText("First stop").assertIsDisplayed()
+        compose.onNodeWithText("Last stop").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun showAnswer(nodes: String) {
+        val item =
+            RunContent(
+                "tool_invocation",
+                toolId = "interactiveAnswers",
+                functionName = "present_ui",
+                status = "completed",
+                toolInvocationId = "call",
+                displayResult = json.parseToJsonElement("""{"value":{"version":2,"title":"Weekend trip","nodes":[$nodes]}}"""),
+            )
+        val message = ConversationMessage("msg", 1, "assistant", null, listOf(item), null, "chat")
+        compose.setContent {
+            Frame {
+                ConversationTimeline(ChatsUiState(selectedConversationId = "chat", messages = listOf(message)), 0, {}, {})
+            }
+        }
     }
 
     @Test fun livePlannerRevision() {
