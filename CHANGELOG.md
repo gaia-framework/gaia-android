@@ -5,6 +5,7 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Ask GAIA for email help from Desk. Review or revise a proposed send, change it to a draft and open the original email in Gmail or Outlook. Mail, People and Files group pending work separately.
 - Lock pending Desk decisions after a failed refresh and close expired send confirmations. Keep selected recipients and contact edits tied to their address book when switching accounts.
 - Keep Desk requests tied to the current sign-in and prevent automatic retries of submitted changes. Google and Microsoft access settings still work with servers that predate Desk.
 - Desk keeps your place when you return from a review or discard an edit. Pick a specific address in People to start a private email draft.

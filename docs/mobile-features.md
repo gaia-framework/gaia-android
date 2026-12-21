@@ -15,11 +15,18 @@ status beside **Save settings** and save to apply the change.
 
 ## Contacts, mail and files in Desk
 
-Open **Desk** in Activity, Integrations, chat options or a call. Its **Activity**
-tab shows pending requests, receipts and shortcuts to **Follow-ups** and
-**Inbox briefings**. **People** lists your private GAIA contacts. **New**
-starts an action. Use the back arrow to return to the same section or the
-refresh icon to check for changes. Use a server with Desk support.
+Open **Desk** in Activity, Integrations, chat options or a call. **Mail**
+groups reviews, saved drafts and recent activity. Use **People** for contacts
+and **Files** for documents, comparisons and cloud changes. The number next to
+each section counts pending reviews. Use the back arrow to return to the
+same section or refresh to check for changes.
+
+**Ask GAIA** opens a new chat with an editable, unsent starter. It copies no
+messages or addresses. Tap the sliders next to it to choose available Desk
+functions in Settings. Select only the functions you want, close the picker,
+then save your settings. Connected account permissions still apply separately.
+Use a regular chat or supported call to ask for help. Fresh and project-only
+contexts cannot create these Desk proposals.
 
 - **Private in GAIA** stores contacts, aliases, email drafts and documents in
   your signed-in account. These records are independent of chat history and
@@ -42,7 +49,11 @@ refresh icon to check for changes. Use a server with Desk support.
   Search results can be partial. Check actual addresses and the account label,
   especially for similar names. You can create Google and Microsoft contacts.
   To edit an existing Microsoft contact, open Outlook.
-- Drafting and sending are separate. A draft in a mailbox stays there. Sending
+- Ask GAIA to prepare an email, attach a saved file or change a pending
+  message. Choose **Review in Desk** in chat or voice. **Edit**,
+  **Save as draft instead** and **Prepare to send** open an editor. Review
+  the new revision before approving. A previous revision cannot be approved.
+  A draft in a mailbox stays there. Sending
   from a previous review uses the reviewed copy. Choose **Check mailbox draft**
   with read and draft permissions to check for external changes. This check
   is a snapshot. **Use as a new draft** creates a separate copy after review.
@@ -53,9 +64,12 @@ refresh icon to check for changes. Use a server with Desk support.
   Outlook replies go only to the original sender. Both keep an explicitly
   selected attachment. Choose **Clear selection**
   to write a separate email. Provider acceptance does not establish delivery.
-- For mail organization select up to ten messages. Archive, mark read or
+- Ask GAIA to organize up to ten messages. Archive, mark read or
   unread, add or remove a custom Gmail label, or move mail to a supported
-  Outlook folder. A selected-message summary shows source excerpts only.
+  Outlook folder. Use **View result in Desk** for excerpts or comparisons.
+  **Open original** retrieves a verified Gmail or Outlook link on demand
+  for a reply, mail action or follow-up. If the service cannot open the
+  message, check the original in your mailbox.
 - **Follow-ups** uses your personal Insights settings. Enable Insights, the
   follow-up category and the mailbox, then select a sent message with a
   single eligible recipient. Confirm the address and choose a future date
@@ -85,8 +99,8 @@ refresh icon to check for changes. Use a server with Desk support.
   browse My files or enter an exact path such as `/Reports/Plan.docx`.
   If the app folder is shared, explicitly choose a private destination.
 
-For supported conversations, a chat or voice request can prepare a **private**
-review. To approve an action, open it in Desk, check the information and use
+For supported conversations, chat and voice prepare a review for the
+selected private or connected account. Open it in Desk, check the information and use
 the explicit button on screen. Sending requires an additional confirmation.
 If a review expires, Desk closes the send confirmation. A failed refresh
 keeps the pending review visible but disables approval, editing and cancellation

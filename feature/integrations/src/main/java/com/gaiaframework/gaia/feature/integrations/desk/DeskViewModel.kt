@@ -36,7 +36,8 @@ internal class DeskViewModel
         private val mutable = MutableStateFlow(DeskState())
         val state = mutable.asStateFlow()
         private val current get() = mutable.value
-        private var owner: Long? = null
+        var owner: Long? = null
+            private set
         private var activeRepository: DeskRepository? = null
         private val repository get() = checkNotNull(activeRepository)
 
@@ -46,8 +47,6 @@ internal class DeskViewModel
             owner = generation
             activeRepository = generation?.let { repositories.get() }
         }
-
-        fun isVisible(generation: Long?) = owner != null && generation == owner
 
         fun close() {
             viewModelScope.coroutineContext.cancelChildren()
@@ -95,6 +94,19 @@ internal class DeskViewModel
         fun edit(draft: DeskEditor) {
             if (current.busy || (current.locked && current.editor == null)) return
             mutable.value = current.copy(editor = draft, issue = null)
+        }
+
+        suspend fun messageLink(
+            account: DeskAccount,
+            messageId: String,
+        ): String {
+            val snapshot = current
+            val source = repository
+            check(snapshot.open && !snapshot.busy && !snapshot.locked && account.canReply)
+            val result = source.messageLink(account.provider, requireNotNull(account.id), messageId)
+            currentCoroutineContext().ensureActive()
+            check(current === snapshot && activeRepository === source)
+            return result
         }
 
         fun addDeviceEmail(
@@ -153,6 +165,11 @@ internal class DeskViewModel
         fun prepare() {
             if (current.locked) return
             val draft = current.editor ?: return
+            val previous = current.review
+            if (previous?.status == "pending" && !previous.canApprove(Instant.now())) {
+                mutable.value = current.copy(issue = DeskIssue.CHANGED, locked = true)
+                return
+            }
             val input = draft.preparedInput()
             if (!input.validReview() || !current.home.resolvesAttachment(input.attachmentId) || draft.blockedMessages.isNotEmpty()) {
                 mutable.value = current.copy(issue = DeskIssue.INVALID)
@@ -239,6 +256,13 @@ private fun DeskState.requiresRefresh(
     }
 
 private val DeskState.canManageSchedules get() = open && !busy && editor == null && review == null
+
+internal fun DeskViewModel.leaveForMail(launch: () -> Unit) {
+    val current = state.value
+    if (!current.canManageSchedules || current.followUps != null || current.briefings != null) return
+    close()
+    launch()
+}
 
 private fun DeskHome.privateLookup(
     purpose: Lookup,

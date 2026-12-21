@@ -45,6 +45,41 @@ class NetworkDeskRepositoryTest {
     }
 
     @Test
+    fun opensOnlyOriginalMessagesFromTheSelectedMailProvider() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val desk = repository(server)
+                val allowed =
+                    mapOf(
+                        "google" to "https://mail.google.com/mail/#all/123",
+                        "microsoft" to "https://outlook.office.com:443/mail/id/abc",
+                    )
+                for ((provider, link) in allowed) {
+                    server.enqueue(MockResponse().setBody("""{"url":"$link"}"""))
+                    assertEquals(link, desk.messageLink(provider, "work", "abc"))
+                    val request = server.takeRequest()
+                    assertEquals("POST", request.method)
+                    assertEquals("/api/v1/integrations/desk/message-link", request.path)
+                    val expected = """{"provider":"$provider","providerAccountId":"work","messageId":"abc"}"""
+                    assertEquals(Json.parseToJsonElement(expected), Json.parseToJsonElement(request.body.readUtf8()))
+                }
+                val blocked =
+                    listOf(
+                        "https://outlook.office365.com/",
+                        "https://mail.google.com.example.test/",
+                        "https://foo@mail.google.com/",
+                        "https://mail.google.com:8888/",
+                        "http://mail.google.com/",
+                        "intent://mail.google.com/",
+                    )
+                for (link in blocked) {
+                    server.enqueue(MockResponse().setBody("""{"url":"$link"}"""))
+                    assertTrue(runCatching { desk.messageLink("google", "work", "abc") }.exceptionOrNull() is DeskConflict)
+                }
+            }
+        }
+
+    @Test
     fun checksDraftStatusExplicitlyWithoutMutatingOrSending() =
         runBlocking {
             MockWebServer().use { server ->

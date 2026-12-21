@@ -4,9 +4,12 @@ import android.graphics.Bitmap
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -38,6 +41,7 @@ import com.gaiaframework.gaia.core.model.desk.DeskItem
 import com.gaiaframework.gaia.core.model.desk.DeskRecipient
 import com.gaiaframework.gaia.core.model.desk.DeskResults
 import com.gaiaframework.gaia.core.model.desk.NewDeskFollowUp
+import com.gaiaframework.gaia.core.ui.LocalOpenToolSettings
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -52,7 +56,10 @@ class DeskReviewPresentationTest {
     private val repository = ReviewFixture()
     private val model = DeskViewModel { repository }
 
-    private fun open(existing: Boolean) {
+    private fun open(
+        existing: Boolean,
+        ask: (String) -> Unit = {},
+    ) {
         compose.runOnIdle {
             model.session(1)
             model.open(if (existing) repository.review.id else null)
@@ -60,7 +67,9 @@ class DeskReviewPresentationTest {
         compose.setContent {
             MaterialTheme {
                 val state = model.state.collectAsState().value
-                if (state.open) DeskPanel(state, model, listOf(local, google))
+                CompositionLocalProvider(LocalDeskChat provides ask) {
+                    if (state.open) DeskPanel(state, model, listOf(local, google))
+                }
             }
         }
     }
@@ -94,16 +103,19 @@ class DeskReviewPresentationTest {
         }
         compose.setContent {
             GaiaTheme(darkTheme = dark, dynamicColor = false) {
-                DeskBody(model.state.collectAsState().value, model, listOf(local, google), model::back)
+                CompositionLocalProvider(LocalDeskChat provides {}) {
+                    DeskBody(model.state.collectAsState().value, model, listOf(local, google), model::back)
+                }
             }
         }
         val suffix = if (dark) "dark" else "light"
+        scrollTo("Orchid release notes")
         compose.onNodeWithText("Orchid release notes").assertIsDisplayed()
         capture("home-$suffix")
         compose.onNodeWithText("Orchid release notes").performClick()
         scrollTo("sam@example.test")
         capture("review-$suffix")
-        scrollTo("Cancel")
+        scrollTo("Discard")
         capture("decide-$suffix")
         assertEquals(0, repository.decisions)
         compose.onNodeWithContentDescription("Back").performClick()
@@ -111,8 +123,9 @@ class DeskReviewPresentationTest {
     }
 
     private fun checkHomeActions(suffix: String) {
-        compose.onNodeWithText("New").performClick()
-        capture("new-$suffix")
+        scrollTo("Files")
+        compose.onNodeWithText("Files").performClick()
+        capture("files-$suffix")
         compose.onNodeWithText("Document").performScrollTo().performClick()
         compose.onNodeWithTag("Desk.Name").assertIsDisplayed()
         capture("document-$suffix")
@@ -124,8 +137,9 @@ class DeskReviewPresentationTest {
         compose.onNodeWithTag("Desk.To").performScrollTo().assertIsDisplayed()
         capture("draft-$suffix")
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.onNodeWithText("Activity").performClick()
-        compose.onNodeWithText("Follow-ups").performClick()
+        scrollTo("Mail")
+        compose.onNodeWithText("Mail").performClick()
+        compose.onNodeWithText("Follow-ups").performScrollTo().performClick()
         compose.onNodeWithText("Google · Work").performClick()
         capture("follow-ups-$suffix")
         compose.onNodeWithContentDescription("Back").performClick()
@@ -170,8 +184,8 @@ class DeskReviewPresentationTest {
     @Test
     fun privateContactCreatesOnlyAfterSeparateReview() {
         open(false)
-        compose.onNodeWithText("New").performClick()
-        compose.onNodeWithText("Contact").performClick()
+        compose.onNodeWithText("People").performClick()
+        compose.onNodeWithText("Create a new contact").performScrollTo().performClick()
         compose.onNodeWithTag("Desk.Name").performScrollTo().performTextInput("Sam")
         compose.onNodeWithTag("Desk.Email").performScrollTo().performTextInput("sam@example.test")
         closeSoftKeyboard()
@@ -185,11 +199,96 @@ class DeskReviewPresentationTest {
     }
 
     @Test
+    fun settingsShortcutClosesDeskWithoutStartingAChatOrChangingPermissions() {
+        var settings = 0
+        compose.runOnIdle {
+            model.session(1)
+            model.open(null)
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalDeskChat provides { error("Unexpected chat") }, LocalOpenToolSettings provides { settings++ }) {
+                MaterialTheme { DeskBody(model.state.collectAsState().value, model, listOf(local, google), model::back) }
+            }
+        }
+        compose.onNodeWithContentDescription("Choose Desk tools in Settings").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(1, settings)
+            assertEquals(false, model.state.value.open)
+            assertEquals(0, repository.decisions)
+        }
+    }
+
+    @Test
+    fun askOpensAnUnsentPromptWithoutCopyingAnyMessageData() {
+        val prompts = mutableListOf<String>()
+        open(false) { prompts.add(it) }
+        scrollTo(repository.review.input.title)
+        for (action in listOf("Email draft", "Organize mail", "Summarize mail")) {
+            compose.onNodeWithText(action).assertDoesNotExist()
+        }
+        scrollTo("Ask GAIA")
+        compose.onNodeWithText("Ask GAIA").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("Help me with my email. I’d like to "), prompts)
+            assertEquals(false, model.state.value.open)
+            assertEquals(0, repository.decisions)
+        }
+    }
+
+    @Test
+    fun switchingToDraftAndBackCreatesNewReviewsAndNeverApprovesThePreviousSend() {
+        val initial = repository.review
+        open(true)
+        scrollTo("Save as draft instead")
+        compose.onNodeWithText("Save as draft instead").performScrollTo().performClick()
+        reviewChanges()
+        scrollTo("Prepare to send")
+        val draft = repository.review
+        assertEquals(initial.input.copy(kind = "draft"), draft.input)
+        assertEquals(2, draft.revision)
+        compose.runOnIdle { model.decide(initial, true) }
+        compose.onNodeWithText("Prepare to send").performScrollTo().performClick()
+        reviewChanges()
+        compose.runOnIdle {
+            assertEquals(initial.input, repository.review.input)
+            assertEquals(3, repository.review.revision)
+            assertEquals(0, repository.decisions)
+        }
+    }
+
+    @Test
+    fun opensOnlyTheReviewedOriginalWithoutSending() {
+        val links = mutableListOf<String>()
+        val handler =
+            object : UriHandler {
+                override fun openUri(uri: String) {
+                    links.add(uri)
+                }
+            }
+        repository.review = repository.review.copy(input = repository.review.input.copy(resourceId = "ab12", version = "v1"))
+        compose.runOnIdle {
+            model.session(1)
+            model.open(repository.review.id)
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalUriHandler provides handler) {
+                MaterialTheme { DeskBody(model.state.collectAsState().value, model, listOf(local, google), model::back) }
+            }
+        }
+        scrollTo("Open original in Gmail")
+        compose.onNodeWithText("Open original in Gmail").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("https://mail.google.com/mail/#all/ab12"), links)
+            assertEquals(0, repository.decisions)
+        }
+    }
+
+    @Test
     fun injectedTextStaysInertAndSendingRequiresTwoExplicitSteps() {
         open(true)
         scrollTo(PAYLOAD)
         compose.onNodeWithText(PAYLOAD).assertIsDisplayed()
-        scrollTo("Cancel")
+        scrollTo("Discard")
         val send = hasText("Send email") and hasClickAction()
         compose.onNode(send).performScrollTo().performClick()
         compose.onNodeWithText("Send this email?").assertIsDisplayed()
@@ -204,14 +303,14 @@ class DeskReviewPresentationTest {
     fun expiryClosesSendConfirmationWithoutARefresh() {
         repository.review = repository.review.copy(expiresAt = Instant.now().plusSeconds(60).toString())
         open(true)
-        scrollTo("Cancel")
+        scrollTo("Discard")
         val send = hasText("Send email") and hasClickAction()
         compose.onNode(send).performScrollTo().performClick()
         compose.onNodeWithTag("Desk.ConfirmSend").assertIsDisplayed()
         compose.mainClock.advanceTimeBy(61_000)
         compose.onNodeWithTag("Desk.ConfirmSend").assertDoesNotExist()
         compose.onNode(send).assertDoesNotExist()
-        compose.onNodeWithText("Cancel").performScrollTo().assertIsEnabled()
+        compose.onNodeWithText("Discard").performScrollTo().assertIsEnabled()
         assertEquals(0, repository.decisions)
     }
 
@@ -219,18 +318,18 @@ class DeskReviewPresentationTest {
     fun failedRefreshLeavesReviewVisibleAndLocksAllDecisionsUntilFreshRead() {
         open(true)
         val send = hasText("Send email") and hasClickAction()
-        scrollTo("Cancel")
+        scrollTo("Discard")
         compose.onNode(send).performScrollTo().assertIsEnabled()
         compose.runOnIdle { repository.itemAvailable = false }
         compose.onNodeWithContentDescription("Refresh").performClick()
-        scrollTo("Cancel")
+        scrollTo("Discard")
         compose.onNode(send).performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Edit").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText("Cancel").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Discard").performScrollTo().assertIsNotEnabled()
         assertEquals(0, repository.decisions)
         compose.runOnIdle { repository.itemAvailable = true }
         compose.onNodeWithContentDescription("Refresh").performClick()
-        scrollTo("Cancel")
+        scrollTo("Discard")
         compose.onNode(send).performScrollTo().performClick()
         compose.onNodeWithTag("Desk.ConfirmSend").performClick()
         compose.waitForIdle()
@@ -282,7 +381,7 @@ class DeskReviewPresentationTest {
             MaterialTheme { DeskPanel(model.state.collectAsState().value, model, accounts.value) }
         }
         val send = hasText("Send email") and hasClickAction()
-        scrollTo("Cancel")
+        scrollTo("Discard")
         compose.onNode(send).performScrollTo().performClick()
         compose.onNodeWithTag("Desk.ConfirmSend").assertIsDisplayed()
         compose.runOnIdle { accounts.value = listOf(local, google, people.copy(permissions = emptySet())) }
@@ -450,9 +549,9 @@ class DeskReviewPresentationTest {
     fun missingDetailsCanOnlyBeCanceled() {
         repository.review = repository.review.copy(details = emptyList())
         open(true)
-        scrollTo("Cancel")
+        scrollTo("Discard")
         compose.onNode(hasText("Send email") and hasClickAction()).assertDoesNotExist()
-        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Discard").performClick()
         compose.waitForIdle()
         assertEquals("cancelled", repository.review.status)
     }
@@ -524,11 +623,18 @@ private class ReviewFixture : DeskRepository {
         return review
     }
 
+    override suspend fun messageLink(
+        provider: String,
+        accountId: String,
+        messageId: String,
+    ): String = "https://mail.google.com/mail/#all/$messageId"
+
     override suspend fun prepare(
         input: DeskInput,
         previous: DeskItem?,
     ): DeskItem {
-        review = review.copy(input = input)
+        if (previous != null) check(previous == review)
+        review = review.copy(input = input, revision = (previous?.revision ?: 0) + 1, status = "pending")
         return review
     }
 

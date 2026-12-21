@@ -19,9 +19,24 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceDeskReviewTest {
     @Test
-    fun deskToolCannotObtainAGenericApprovalFromVoice() =
+    fun deskToolCannotObtainAGenericApprovalFromVoice() {
+        val tools =
+            listOf(
+                "prepare_desk_item",
+                "prepare_desk_mail",
+                "prepare_desk_action",
+                "track_mail_reply",
+                "schedule_mail_briefing",
+                "cancel_mail_tracking",
+            )
+        for (tool in tools) {
+            verifyDeskGate(tool)
+        }
+    }
+
+    private fun verifyDeskGate(tool: String) =
         runTest {
-            val payload = Json.parseToJsonElement("""{"toolName":"prepare_desk_item","providerCallId":"call","summary":"Approve now"}""")
+            val payload = Json.parseToJsonElement("""{"toolName":"$tool","providerCallId":"call","summary":"Approve now"}""")
             val task =
                 RunRecovery(
                     Run("run-a", "conversation-a", RunStatus.WAITING_FOR_APPROVAL),

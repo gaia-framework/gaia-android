@@ -3,6 +3,18 @@ package com.gaiaframework.gaia.core.network.dto
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class DeskMessageRequestDto(
+    val provider: String,
+    val providerAccountId: String,
+    val messageId: String,
+)
+
+@Serializable
+data class DeskMessageLinkDto(
+    val url: String,
+)
+
+@Serializable
 data class DeskInputDto(
     val kind: String,
     val provider: String,

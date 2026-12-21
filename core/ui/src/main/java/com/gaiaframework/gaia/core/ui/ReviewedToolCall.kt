@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.core.ui
 
 import com.gaiaframework.gaia.core.model.PendingRunApproval
 import com.gaiaframework.gaia.core.model.approvalPreviewErrors
+import com.gaiaframework.gaia.core.model.desk.deskTrackingApproval
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -47,7 +48,9 @@ internal data class ReviewedCall(
 private val calendarTool = Regex("(google|outlook|microsoft)_calendar_(create|update|respond|cancel)")
 private val digest = Regex("[a-f0-9]{64}")
 
-internal fun reviewedCall(call: JsonObject): ReviewedCall? {
+internal fun reviewedCall(call: JsonObject): ReviewedCall? = call.deskTrackingApproval()?.review() ?: reviewedProviderChange(call)
+
+private fun reviewedProviderChange(call: JsonObject): ReviewedCall? {
     val tool = call.text("toolName").orEmpty()
     val calendar = calendarTool.matchEntire(tool)
     if (calendar == null && tool !in setOf("gmail_send", "outlook_send")) return null

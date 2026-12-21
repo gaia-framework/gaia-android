@@ -26,6 +26,12 @@ interface DeskRepository {
 
     suspend fun item(id: String): DeskItem
 
+    suspend fun messageLink(
+        provider: String,
+        accountId: String,
+        messageId: String,
+    ): String
+
     suspend fun search(
         source: String,
         provider: String,

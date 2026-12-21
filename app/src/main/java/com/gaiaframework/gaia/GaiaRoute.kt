@@ -128,6 +128,9 @@ internal sealed interface GaiaRoute : NavKey {
     data object Settings : GaiaRoute
 
     @Serializable
+    data object DeskTools : GaiaRoute
+
+    @Serializable
     data object ApiKeys : GaiaRoute
 }
 
@@ -164,6 +167,7 @@ internal fun GaiaRoute.topLevelDestination(): TopLevelDestination =
         is GaiaRoute.Activity,
         is GaiaRoute.Account,
         GaiaRoute.Settings,
+        GaiaRoute.DeskTools,
         GaiaRoute.Computers,
         is GaiaRoute.ComputerDesktop,
         GaiaRoute.ApiKeys,

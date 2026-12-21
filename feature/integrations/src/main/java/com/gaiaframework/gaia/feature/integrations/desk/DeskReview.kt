@@ -56,8 +56,12 @@ internal fun DeskReview(
     val fields = input.fields()
     LazyColumn(contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { DeskReviewHeader(item) }
-        item { ReviewField(R.string.desk_provider, account?.label ?: input.provider) }
+        item {
+            val label = if (input.kind == "send") R.string.desk_from else R.string.desk_provider
+            ReviewField(label, account?.label ?: input.provider)
+        }
         items(fields) { (name, value) -> ReviewField(name, value) }
+        messageLinks(input, account, model, !state.busy && !state.locked)
         if (item.details.isNotEmpty()) {
             item {
                 HorizontalDivider()
@@ -69,6 +73,7 @@ internal fun DeskReview(
             }
         }
         items(item.details) { detail -> DeskData(detail) }
+        item { ReviewReferences(input) }
         item.result?.let { item { ReviewField(R.string.desk_result, it) } }
         item {
             HorizontalDivider()
@@ -86,7 +91,13 @@ internal fun DeskReview(
 @Composable
 private fun DeskReviewHeader(item: DeskItem) {
     val input = item.input
-    Text(deskKinds.label(input.kind), style = MaterialTheme.typography.titleLarge)
+    val title =
+        when {
+            input.kind == "send" && item.status == "pending" -> stringResource(R.string.desk_review_email)
+            input.kind == "draft" && item.status == "pending" -> stringResource(R.string.desk_review_draft)
+            else -> deskKinds.label(input.kind)
+        }
+    Text(title, style = MaterialTheme.typography.titleLarge)
     val status = if (input.kind == "send" && item.status == "completed") R.string.desk_sent else deskStatus(item.status)
     Text(stringResource(status), color = MaterialTheme.colorScheme.primary)
     Text(
@@ -99,55 +110,16 @@ private fun DeskReviewHeader(item: DeskItem) {
     }
 }
 
-private val DeskInput.messageLabel get() = if (kind in setOf("draft", "send")) R.string.desk_body else R.string.desk_text
-
-private fun DeskInput.fields() =
-    buildList {
-        providerAccountId?.let { add(R.string.desk_account_id to it) }
-        add((if (kind in setOf("draft", "send")) R.string.desk_subject else R.string.desk_title) to title)
-        addAll(contactFields())
-        to?.forEach { add(R.string.desk_to to it) }
-        cc?.forEach { add(R.string.desk_cc to it) }
-        bcc?.forEach { add(R.string.desk_bcc to it) }
-        addAll(resourceFields())
-        addAll(recipientFields())
+@Composable
+private fun ReviewReferences(input: DeskInput) {
+    val fields = remember(input) { input.references() }
+    if (fields.isEmpty()) return
+    var expanded by remember(input) { mutableStateOf(!input.isPreparedEmail) }
+    TextButton({ expanded = !expanded }) {
+        Text(stringResource(if (expanded) R.string.desk_hide_references else R.string.desk_show_references))
     }
-
-private fun DeskInput.contactFields() =
-    buildList {
-        email?.let { add(R.string.desk_email to it) }
-        otherEmails?.forEach { add(R.string.desk_other_emails to it) }
-        relationship?.let { add(R.string.desk_relationship to it) }
-        importantDate?.let { add(R.string.desk_important_date to it) }
-        phone?.let { add(R.string.desk_phone to it) }
-        alias?.let { add(R.string.desk_alias to it) }
-    }
-
-private fun DeskInput.documentFields() =
-    buildList {
-        sourceDocumentId?.let { add(R.string.desk_source_copy to it) }
-        replySubject?.let { add(R.string.desk_reply_subject to it) }
-        replyBody?.let { add(R.string.desk_reply_body to it) }
-    }
-
-private fun DeskInput.recipientFields() =
-    recipientSources.orEmpty().map { source ->
-        val values = listOfNotNull(source.email, source.provider, source.providerAccountId, source.id, source.version)
-        R.string.desk_recipient_source to values.joinToString("\n")
-    }
-
-private fun DeskInput.resourceFields() =
-    buildList {
-        addAll(documentFields())
-        attachmentId?.let { add(R.string.desk_attachment to it) }
-        resourceId?.let { add(R.string.desk_resource to it) }
-        version?.let { add(R.string.desk_version to it) }
-        destinationId?.let { add(R.string.desk_destination to it) }
-        ids?.forEach { add(R.string.desk_ids to it) }
-        format?.let { add(R.string.desk_format to it) }
-        action?.let { add(R.string.desk_action to it) }
-        body?.let { add(messageLabel to it) }
-    }
+    if (expanded) fields.forEach { (name, value) -> ReviewField(name, value) }
+}
 
 @Composable
 private fun ReviewField(
@@ -225,9 +197,28 @@ private fun ReviewDecisions(
                 OutlinedButton({ model.edit(DeskEditor(item.input)) }, enabled = enabled) {
                     Text(stringResource(R.string.desk_edit_review))
                 }
+                MailAlternative(item, model, accounts, enabled)
             }
-            TextButton({ model.decide(item, false) }, enabled = enabled) { Text(stringResource(R.string.desk_cancel)) }
+            TextButton({ model.decide(item, false) }, enabled = enabled) {
+                Text(stringResource(if (item.input.isPreparedEmail) R.string.desk_drop else R.string.desk_cancel))
+            }
         }
+    }
+}
+
+@Composable
+private fun MailAlternative(
+    item: DeskItem,
+    model: DeskViewModel,
+    accounts: List<DeskAccount>,
+    enabled: Boolean,
+) {
+    if (!item.input.isPreparedEmail) return
+    val send = item.input.kind == "send"
+    val next = item.input.copy(kind = if (send) "draft" else "send")
+    if (accounts.none { it.offers(next) }) return
+    OutlinedButton(onClick = { model.edit(DeskEditor(next)) }, enabled = enabled) {
+        Text(stringResource(if (send) R.string.desk_switch_to_draft else R.string.desk_send_copy))
     }
 }
 
@@ -270,22 +261,25 @@ private fun CompletedActions(
     account: DeskAccount?,
 ) {
     val input = item.input
+    val enabled = !state.busy && !state.locked
     if (item.downloadable) {
         DeskExport(item, model)
-        OutlinedButton({ model.edit(DeskEditor(item.documentCopy(cloud = false))) }) {
+        OutlinedButton({ model.edit(DeskEditor(item.documentCopy(cloud = false))) }, enabled = enabled) {
             Text(stringResource(R.string.desk_revise_copy))
         }
-        OutlinedButton({ model.edit(DeskEditor(item.documentCopy(cloud = true))) }) {
+        OutlinedButton({ model.edit(DeskEditor(item.documentCopy(cloud = true))) }, enabled = enabled) {
             Text(stringResource(R.string.desk_cloud_copy))
         }
-        OutlinedButton({ model.edit(DeskEditor(item.attachmentDraft())) }) {
+        OutlinedButton({ model.edit(DeskEditor(item.attachmentDraft())) }, enabled = enabled) {
             Text(stringResource(R.string.desk_attach_draft))
         }
     }
     if (input.kind == "draft") {
         if (input.provider != "local") CheckMailboxDraft(item, model, state, account)
-        OutlinedButton({ model.edit(DeskEditor(input.copy(kind = "send"))) }) { Text(stringResource(R.string.desk_send_copy)) }
-        TextButton({ model.edit(DeskEditor(input)) }) { Text(stringResource(R.string.desk_copy_review)) }
+        OutlinedButton({ model.edit(DeskEditor(input.copy(kind = "send"))) }, enabled = enabled) {
+            Text(stringResource(R.string.desk_send_copy))
+        }
+        TextButton({ model.edit(DeskEditor(input)) }, enabled = enabled) { Text(stringResource(R.string.desk_copy_review)) }
     }
 }
 

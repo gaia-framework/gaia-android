@@ -273,9 +273,7 @@ internal fun SignedInShell(
                     ShellCompanion(navigation, Modifier.align(Alignment.BottomEnd), conversationDetail)
                 }
             }
-            imageDraft?.let { draft ->
-                NativeImageDraftChat(draft.first, draft.second, { imageDraft = null })
-            }
+            SignedInOverlays(navigation, imageDraft) { imageDraft = null }
         }
     }
 }
@@ -321,7 +319,8 @@ internal fun DestinationTheme(
 private fun GaiaRoute.contentWidth() =
     when (this) {
         GaiaRoute.Chats, is GaiaRoute.Chat, GaiaRoute.Media, is GaiaRoute.MediaItem,
-        GaiaRoute.Home, GaiaRoute.Create, GaiaRoute.More, GaiaRoute.Devices, GaiaRoute.Settings, GaiaRoute.Assistants, GaiaRoute.Prompts,
+        GaiaRoute.Home, GaiaRoute.Create, GaiaRoute.More, GaiaRoute.Devices, GaiaRoute.Settings, GaiaRoute.DeskTools,
+        GaiaRoute.Assistants, GaiaRoute.Prompts,
         -> 1600.dp
         GaiaRoute.Voice, is GaiaRoute.VoiceCall, is GaiaRoute.Cameras, is GaiaRoute.Insights -> 1120.dp
         GaiaRoute.Speech, GaiaRoute.Transcription,
@@ -474,6 +473,7 @@ private fun MoreRouteContent(
                     viewModel = hiltViewModel(viewModelStoreOwner = owner),
                     onOpenIdentity = { openRoute("identity") },
                     onOpenInsights = { openRoute("insight-settings") },
+                    openDeskTools = route == GaiaRoute.DeskTools,
                 )
             }
     }

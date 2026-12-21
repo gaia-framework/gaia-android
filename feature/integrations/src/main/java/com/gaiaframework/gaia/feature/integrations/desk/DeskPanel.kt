@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -50,6 +51,14 @@ import com.gaiaframework.gaia.feature.integrations.LocalGoogleIntegrations
 import com.gaiaframework.gaia.feature.integrations.LocalMicrosoftIntegrations
 import com.gaiaframework.gaia.feature.integrations.R
 
+private data class DeskSession(
+    val generation: Long,
+    val model: DeskViewModel,
+)
+
+private val LocalDeskSession = staticCompositionLocalOf<DeskSession?> { null }
+internal val LocalDeskChat = staticCompositionLocalOf<((String) -> Unit)?> { null }
+
 @Composable
 internal fun DeskSessionScope(
     generation: Long?,
@@ -57,15 +66,26 @@ internal fun DeskSessionScope(
 ) {
     val model = hiltViewModel<DeskViewModel>()
     LaunchedEffect(generation) { model.session(generation) }
-    val open = remember(model, generation) { { id: String? -> model.open(id) } }
-    CompositionLocalProvider(LocalDeskOpener provides open.takeIf { generation != null }) {
-        content()
-        val state by model.state.collectAsStateWithLifecycle()
-        if (model.isVisible(generation) && state.open) {
-            val google by requireNotNull(LocalGoogleIntegrations.current).state.collectAsStateWithLifecycle()
-            val microsoft by requireNotNull(LocalMicrosoftIntegrations.current).state.collectAsStateWithLifecycle()
-            val local = DeskAccount("local", null, stringResource(R.string.desk_private))
-            key(generation) { DeskPanel(state, model, listOf(local) + deskAccounts(google, microsoft)) }
+    val open = remember(model, generation) { { id: String? -> if (model.owner == generation) model.open(id) } }
+    CompositionLocalProvider(
+        LocalDeskOpener provides open.takeIf { generation != null },
+        LocalDeskSession provides generation?.let { DeskSession(it, model) },
+        content = content,
+    )
+}
+
+/** Render inside the signed-in navigation guard, while provider state also observes sign-out. */
+@Composable
+fun DeskOverlay(ask: (String) -> Unit) {
+    val (generation, model) = LocalDeskSession.current ?: return
+    val state by model.state.collectAsStateWithLifecycle()
+    if (model.owner != generation || !state.open) return
+    val google by requireNotNull(LocalGoogleIntegrations.current).state.collectAsStateWithLifecycle()
+    val microsoft by requireNotNull(LocalMicrosoftIntegrations.current).state.collectAsStateWithLifecycle()
+    val local = DeskAccount("local", null, stringResource(R.string.desk_private))
+    key(generation) {
+        CompositionLocalProvider(LocalDeskChat provides ask) {
+            DeskPanel(state, model, listOf(local) + deskAccounts(google, microsoft))
         }
     }
 }
@@ -135,7 +155,7 @@ private fun DeskContent(
     val homeState = rememberSaveableStateHolder()
     when {
         state.briefings != null -> MailBriefings(state, accounts, model::briefing)
-        state.followUps != null -> FollowUps(state, accounts, model::follow)
+        state.followUps != null -> FollowUps(state, accounts, model, model::follow)
         editor?.search != null -> DeskSearch(editor, state.home, model, accounts, state.busy)
         editor != null -> DeskEdit(state, editor, model, accounts)
         state.review != null -> key(state.review.id, state.review.revision) { DeskReview(state, state.review, model, accounts) }

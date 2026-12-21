@@ -1,5 +1,8 @@
 package com.gaiaframework.gaia.core.model
 
+import com.gaiaframework.gaia.core.model.desk.DeskTrackingApproval
+import com.gaiaframework.gaia.core.model.desk.deskPreparationTools
+import com.gaiaframework.gaia.core.model.desk.deskTrackingApproval
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -41,14 +44,18 @@ private fun validReviewCall(value: JsonElement): Boolean {
     val call = value as? JsonObject ?: return false
     val name = call.text("toolName") ?: return false
     // A Desk decision is accepted only through a fresh, authenticated review.
-    if (name == "prepare_desk_item" || call.containsKey("reviewId")) return false
+    if (name in deskPreparationTools || call.containsKey("reviewId") || call.containsKey("deskReviewId")) return false
     return !call.containsKey("gatedToolCalls") && name.isNotBlank() && name == name.trim()
 }
 
 val PendingRunApproval.mailPreviewErrors: List<String>
     get() =
         gatedCallsForReview.mapNotNull { call ->
-            mailApprovalPreviewError(call.text("toolName").orEmpty(), call["requestedPayloadPreview"])
+            if (call.deskTrackingApproval() == DeskTrackingApproval.Incomplete) {
+                "The mail tracking preview is incomplete. Request a fresh review before continuing."
+            } else {
+                mailApprovalPreviewError(call.text("toolName").orEmpty(), call["requestedPayloadPreview"])
+            }
         }
 
 val PendingRunApproval.approvalPreviewErrors: List<String>

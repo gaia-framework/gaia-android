@@ -49,6 +49,21 @@ import java.io.IOException
 @OptIn(ExperimentalCoroutinesApi::class)
 @Suppress("LargeClass") // Related recovery cases share one deterministic repository and dispatcher fixture.
 class ChatsViewModelTest {
+    @Test
+    fun `mail prompt opens a new unsent chat without saving over another draft`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubFoundation(emptyList())
+            coEvery { drafts.read() } returns ChatDraft(null, "Earlier work")
+            val vm = viewModel()
+            vm.onAction(ChatsAction.Initialize("chat/new?prompt=Help%20me%20with%20my%20email.%20I%E2%80%99d%20like%20to%20", 43L))
+            advanceUntilIdle()
+            assertEquals("Help me with my email. I’d like to ", vm.state.value.draft)
+            assertNull(vm.state.value.selectedConversationId)
+            assertFalse(vm.state.value.showConversationList)
+            coVerify(exactly = 0) { runStarter.start(any()) }
+            coVerify(exactly = 0) { drafts.write(any()) }
+        }
+
     @Test fun `paused cancellation acknowledgement retains the Run until a terminal event confirms settlement`() =
         runTest(mainDispatcherRule.dispatcher) {
             stubFoundation(emptyList())

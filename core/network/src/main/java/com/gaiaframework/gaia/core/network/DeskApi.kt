@@ -11,6 +11,8 @@ import com.gaiaframework.gaia.core.network.dto.DeskFollowUpsDto
 import com.gaiaframework.gaia.core.network.dto.DeskHomeDto
 import com.gaiaframework.gaia.core.network.dto.DeskInputDto
 import com.gaiaframework.gaia.core.network.dto.DeskItemDto
+import com.gaiaframework.gaia.core.network.dto.DeskMessageLinkDto
+import com.gaiaframework.gaia.core.network.dto.DeskMessageRequestDto
 import com.gaiaframework.gaia.core.network.dto.DeskResultsDto
 import com.gaiaframework.gaia.core.network.dto.DeskSearchDto
 import com.gaiaframework.gaia.core.network.dto.NewDeskFollowUpDto
@@ -67,6 +69,11 @@ interface DeskApi {
     suspend fun search(
         @Body request: DeskSearchDto,
     ): DeskResultsDto
+
+    @POST("integrations/desk/message-link")
+    suspend fun messageLink(
+        @Body request: DeskMessageRequestDto,
+    ): DeskMessageLinkDto
 
     @POST("integrations/desk/prepare")
     suspend fun prepare(

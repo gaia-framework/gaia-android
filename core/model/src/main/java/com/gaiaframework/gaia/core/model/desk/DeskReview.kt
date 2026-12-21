@@ -1,8 +1,5 @@
 package com.gaiaframework.gaia.core.model.desk
 
-import com.gaiaframework.gaia.core.model.RunContent
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 
 private val reviewIdPattern = Regex("(?i)[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}")
@@ -27,13 +24,6 @@ private val supportedFormats = setOf("docx", "text", "markdown", "googleDoc")
 private val supportedActions = setOf("archive", "read", "unread", "label", "unlabel", "move")
 
 fun isDeskId(id: String): Boolean = reviewIdPattern.matches(id)
-
-fun RunContent.deskReviewId(): String? {
-    if (type != "tool_invocation" || status != "completed" || functionName != "prepare_desk_item") return null
-    val value = (displayResult as? JsonObject)?.get("value") as? JsonObject ?: return null
-    if (value["status"] != JsonPrimitive("pending")) return null
-    return (value["reviewId"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf(::isDeskId)
-}
 
 fun DeskItem.hasValidIdentity() = isDeskId(id) && revision > 0 && digestPattern.matches(digest)
 

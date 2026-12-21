@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.desk.DeskInput
 import com.gaiaframework.gaia.feature.integrations.R
 
+private fun DeskState.convertingTo(kind: String) = review?.status == "pending" && review.input.kind != kind
+
 @Composable
 internal fun DeskEdit(
     state: DeskState,
@@ -33,6 +35,9 @@ internal fun DeskEdit(
     val account = choices.firstOrNull { it.matches(input) }
     LazyColumn(contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
+            if (state.convertingTo(input.kind)) {
+                DeskGuidance(R.string.desk_change_kind)
+            }
             DeskAccountPicker(choices, account, !state.busy) { model.edit(editor.changeAccount(it)) }
             if (account == null && input.providerAccountId != null) {
                 Text(stringResource(R.string.desk_reselect_account), color = MaterialTheme.colorScheme.error)
@@ -45,15 +50,7 @@ internal fun DeskEdit(
                 val authorized = recipientsAvailable && state.allowsReview(account, input) && editor.blockedMessages.isEmpty()
                 if (!recipientsAvailable) Text(stringResource(R.string.desk_check_contacts), color = MaterialTheme.colorScheme.error)
                 Text(
-                    stringResource(
-                        if (input.kind == "compare" ||
-                            input.kind == "summary"
-                        ) {
-                            R.string.desk_inspect_hint
-                        } else {
-                            R.string.desk_not_saved
-                        },
-                    ),
+                    stringResource(if (input.kind in setOf("compare", "summary")) R.string.desk_inspect_hint else R.string.desk_not_saved),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

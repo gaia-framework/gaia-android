@@ -1,6 +1,26 @@
 <resources>
     <string name="desk_panel_title">Desk</string>
-    <string name="desk_subtitle">Contacts, email and documents</string>
+    <string name="desk_mail_hint">Ask GAIA to draft replies, find messages or organize mail in a regular chat or call with Desk tools enabled.</string>
+    <string name="desk_waiting_count">%1$d awaiting review</string>
+    <string name="desk_show_references">Show verification details</string>
+    <string name="desk_hide_references">Hide verification details</string>
+    <string name="desk_ask">Ask GAIA</string>
+    <string name="desk_tools">Choose Desk tools in Settings</string>
+    <string name="desk_ask_prompt">"Help me with my email. I’d like to "</string>
+    <string name="desk_saved_drafts">Saved drafts</string>
+    <string name="desk_saved_files">Saved documents</string>
+    <string name="desk_from">From</string>
+    <string name="desk_summary_to">To %1$s</string>
+    <string name="desk_review_email">Review email</string>
+    <string name="desk_review_draft">Review draft</string>
+    <string name="desk_switch_to_draft">Save as draft instead</string>
+    <string name="desk_change_kind">Check the account and review this version. It replaces the previous request without sending or saving an email.</string>
+    <string name="desk_gmail">Gmail</string>
+    <string name="desk_outlook">Outlook</string>
+    <string name="desk_open_mail">Open original in %1$s</string>
+    <string name="desk_open_message">Open message %1$d in %2$s</string>
+    <string name="desk_opening_mail">Opening %1$s…</string>
+    <string name="desk_mail_unavailable">Couldn’t open this message. Check your account in %1$s.</string>
     <string name="desk_people">People</string>
     <string name="desk_back">Back</string>
     <string name="desk_close">Close</string>
@@ -10,7 +30,7 @@
     <string name="desk_discard_hint">These edits have not been saved. Any earlier version on the server stays unchanged.</string>
     <string name="desk_keep">Keep editing</string>
     <string name="desk_drop">Discard</string>
-    <string name="desk_pending">Needs review</string>
+    <string name="desk_pending">Awaiting your review</string>
     <string name="desk_completed">Completed</string>
     <string name="desk_dispatching">In progress</string>
     <string name="desk_failed">Failed</string>
@@ -29,7 +49,6 @@
     <string name="desk_review_hint">Check the account, audience and every change. Only the action you choose below will be performed.</string>
     <string name="desk_review_invalid">This review is incomplete or expired. Refresh or cancel this request.</string>
     <string name="desk_decision_pending">Check the provider before taking further action. GAIA will not submit this request again.</string>
-    <string name="desk_scope">Choose an account and review changes before saving or sending. Desk is separate from chat history.</string>
     <string name="desk_provider">Account</string>
     <string name="desk_destination">Destination</string>
     <string name="desk_subject">Subject</string>
@@ -80,8 +99,6 @@
     <string name="desk_unlabel">Remove label</string>
     <string name="desk_label">Apply label</string>
     <string name="desk_move_mail">Move to folder</string>
-    <string name="desk_tab_new">New</string>
-    <string name="desk_list">Activity</string>
     <string name="desk_next">Review changes</string>
     <string name="desk_lookup">Find a person</string>
     <string name="desk_update_contact">Update a contact</string>
@@ -98,7 +115,7 @@
     <string name="desk_done">Done</string>
     <string name="desk_confirm_send">Send this email?</string>
     <string name="desk_confirm_send_hint">Recipients will receive the exact message and attachments shown. Sending cannot be undone.</string>
-    <string name="desk_mail">Email</string>
+    <string name="desk_mail">Mail</string>
     <string name="desk_files">Files</string>
     <string name="desk_contacts">Contacts</string>
     <string name="desk_downloads">Save a copy on device</string>

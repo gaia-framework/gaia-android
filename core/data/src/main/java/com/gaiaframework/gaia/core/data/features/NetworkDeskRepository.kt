@@ -25,6 +25,7 @@ import com.gaiaframework.gaia.core.network.dto.DeskEntryDto
 import com.gaiaframework.gaia.core.network.dto.DeskFollowUpDto
 import com.gaiaframework.gaia.core.network.dto.DeskInputDto
 import com.gaiaframework.gaia.core.network.dto.DeskItemDto
+import com.gaiaframework.gaia.core.network.dto.DeskMessageRequestDto
 import com.gaiaframework.gaia.core.network.dto.DeskRecipientDto
 import com.gaiaframework.gaia.core.network.dto.DeskSearchDto
 import com.gaiaframework.gaia.core.network.dto.NewDeskFollowUpDto
@@ -33,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.net.URI
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
@@ -84,6 +86,26 @@ class NetworkDeskRepository
         override suspend fun item(id: String): DeskItem {
             require(isDeskId(id))
             return api.item(id).domain().also { require(it.id == id) }
+        }
+
+        override suspend fun messageLink(
+            provider: String,
+            accountId: String,
+            messageId: String,
+        ): String {
+            val allowed =
+                when (provider) {
+                    "google" -> setOf("mail.google.com")
+                    "microsoft" -> setOf("outlook.office.com", "outlook.office365.com", "outlook.live.com")
+                    else -> throw DeskConflict()
+                }
+            require(accountId.isNotBlank() && messageId.isNotBlank())
+            val response = api.messageLink(DeskMessageRequestDto(provider, accountId, messageId))
+            // Parse the whole authority to exclude userinfo and non-default ports on all Android versions.
+            val link = runCatching { URI(response.url) }.getOrNull() ?: throw DeskConflict()
+            val authority = link.rawAuthority?.lowercase()?.removeSuffix(":443")
+            if (link.scheme != "https" || authority !in allowed || link.host?.lowercase() !in allowed) throw DeskConflict()
+            return response.url
         }
 
         override suspend fun search(

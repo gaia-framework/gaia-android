@@ -13,6 +13,39 @@ import org.junit.Test
 
 class ReviewedToolCallTest {
     private val digest = "a".repeat(64)
+
+    @Test
+    fun mailTrackingRequiresTheSameCompleteArgumentsForDisplayAndApproval() {
+        val account = """"provider":"google","providerAccountId":"personal","timeZone":"America/New_York""""
+        val reply = """{$account,"messageId":"thread","version":"v1","expectedEmail":"name@example.test","dueAt":"2030-04-20T10:15:00Z"}"""
+        val schedule = """{$account,"lookbackHours":12,"localTime":"09:30","weekdaysOnly":false}"""
+        val stop = """{"type":"followUp","id":"3ebb960e-dde5-45a5-9882-0782d1f02b14"}"""
+        val cases =
+            listOf(
+                call("track_mail_reply", reply) to ("Waiting for" to "name@example.test"),
+                call("schedule_mail_briefing", schedule) to ("When" to "Every day"),
+                call("cancel_mail_tracking", stop) to ("Action" to "Stop watching for a reply"),
+            )
+        for ((request, expected) in cases) {
+            val args = request.getValue("requestedPayloadPreview")
+            val shown = JsonObject(mapOf("value" to args))
+            val exact = JsonObject(request + ("displayArguments" to shown))
+            val hidden = JsonObject(shown + ("redactions" to JsonArray(listOf(JsonPrimitive("recipient")))))
+            val blocked =
+                listOf(
+                    JsonObject(request + ("displayArguments" to hidden)),
+                    JsonObject(request + ("requestedPayloadPreview" to JsonObject(emptyMap()))),
+                    JsonObject(exact + ("requestedPayloadPreview" to JsonObject(emptyMap()))),
+                )
+            assertTrue(PendingRunApproval("r", "Review", exact).canReviewSensitiveCalls())
+            assertTrue(expected in requireNotNull(reviewedCall(exact)).fields)
+            for (invalid in blocked) {
+                assertFalse(PendingRunApproval("r", "Review", invalid).canReviewSensitiveCalls())
+                assertFalse(requireNotNull(reviewedCall(invalid)).complete)
+            }
+        }
+    }
+
     private val email = """{"providerAccountId":"acct","senderAccount":{"email":"from@example.test","providerAccountId":"acct"},
         "digest":"$digest","to":["to@example.test"],"cc":[],"bcc":["private@example.test"],"subject":"Meeting","body":"Agenda",
         "attachments":[{"name":"agenda.pdf","downloadId":"id","sha256":"$digest","size":20,"mimeType":"application/pdf"}]}"""

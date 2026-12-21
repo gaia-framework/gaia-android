@@ -639,6 +639,11 @@ session and remove the reverses after the test.
   It checks the combined grants and searches only the synthetic address books.
   Add `nativeDeskBriefings=true` when a schedule is already present on that
   fixture to read and validate its mailbox, timing and status.
+  With both simulated mailboxes configured, add `nativeDeskMail=true` and
+  `nativeDeskOutlookMessage` with the synthetic Outlook message ID. This
+  checks email-to-draft revisions, cancellation, Gmail search and both
+  provider link responses. Restrict the bridge to cancellation on provider
+  proposals. The test never approves a send or opens an external account.
 - `NativeVoiceDeskTest` takes `nativeVoiceDeskBridge`,
   `nativeVoiceInterruption=true` and `nativeVoiceModelId` for an available
   Live WebSocket model. The same bridge supplies a disposable conversation UUID

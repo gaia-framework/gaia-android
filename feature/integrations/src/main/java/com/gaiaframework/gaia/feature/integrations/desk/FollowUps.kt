@@ -32,6 +32,7 @@ import java.time.format.FormatStyle
 internal fun FollowUps(
     state: DeskState,
     accounts: List<DeskAccount>,
+    model: DeskViewModel,
     action: (FollowAction) -> Unit,
 ) {
     val tracking = requireNotNull(state.followUps)
@@ -55,7 +56,7 @@ internal fun FollowUps(
             if (rows.isEmpty()) Text(stringResource(R.string.desk_follow_empty))
         }
         items(rows, key = { it.id }) { row ->
-            FollowUpCard(row, accounts, enabled) { action(FollowAction.Stop(row)) }
+            FollowUpCard(row, accounts, enabled, model) { action(FollowAction.Stop(row)) }
         }
     }
 }
@@ -91,6 +92,7 @@ private fun FollowUpCard(
     row: DeskFollowUp,
     accounts: List<DeskAccount>,
     enabled: Boolean,
+    model: DeskViewModel,
     stop: () -> Unit,
 ) {
     var confirm by remember(row) { mutableStateOf(false) }
@@ -102,6 +104,7 @@ private fun FollowUpCard(
             Text(stringResource(followUpLabel(row.status)), color = MaterialTheme.colorScheme.primary)
             Text(deadline(row))
             row.checkedAt?.let { Text(stringResource(R.string.desk_follow_checked, deskTime(it))) }
+            if (!confirm && sender != null) DeskMessageLink(sender, row.messageId, model, enabled)
             if (confirm) {
                 Text(stringResource(R.string.desk_follow_stop_confirm))
                 Button(stop, enabled = enabled) { Text(stringResource(R.string.desk_follow_stop)) }

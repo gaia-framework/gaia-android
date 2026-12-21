@@ -12,7 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.res.stringResource
 import com.gaiaframework.gaia.core.model.RunContent
-import com.gaiaframework.gaia.core.model.desk.deskReviewId
+import com.gaiaframework.gaia.core.model.desk.deskReviewTarget
 
 val LocalDeskOpener = staticCompositionLocalOf<((String?) -> Unit)?> { null }
 
@@ -45,11 +45,12 @@ fun DeskReviews(
     voice: Boolean = false,
 ) {
     val open = LocalDeskOpener.current ?: return
-    val ids = content.mapNotNull { it.deskReviewId() }.distinct()
-    ids.forEach { id ->
-        TextButton(onClick = { open(id) }) { Text(stringResource(R.string.desk_review)) }
+    val targets = content.mapNotNull { it.deskReviewTarget() }.distinctBy { it.id }
+    targets.forEach { target ->
+        val label = if (target.awaitingReview) R.string.desk_review else R.string.desk_view_result
+        TextButton(onClick = { open(target.id) }) { Text(stringResource(label)) }
     }
-    if (voice && ids.isEmpty()) {
+    if (voice && targets.isEmpty()) {
         TextButton(onClick = { open(null) }) { Text(stringResource(R.string.desk_voice)) }
     }
 }
