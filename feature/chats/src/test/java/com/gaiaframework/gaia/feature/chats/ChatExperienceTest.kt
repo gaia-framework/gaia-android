@@ -124,7 +124,12 @@ class ChatExperienceTest {
             metrics.visible = true
             metrics.approving("run", "a")
             now += 3
-            metrics.recovered(snapshot(RunStatus.RUNNING).copy(statusDetail = "waiting_for_budget"))
+            val running = snapshot(RunStatus.RUNNING)
+            metrics.recovered(running.copy(statusDetail = "waiting_for_budget"))
+            metrics.recovered(running.copy(statusDetail = "waiting_for_recovery"))
+            metrics.recovered(running.copy(statusDetail = "waiting_for_approval"))
+            metrics.recovered(running.copy(run = running.run.copy(statusDetail = "waiting_for_approval")))
+            metrics.recovered(running.copy(statusDetail = "cancelling"))
             metrics.recovered(snapshot(RunStatus.WAITING_FOR_APPROVAL))
             metrics.recovered(snapshot(RunStatus.COMPLETED, id = "stale"))
             now += 6
@@ -140,6 +145,23 @@ class ChatExperienceTest {
                 listOf(ExperienceSample("approval_resume", 9), ExperienceSample("approval_resume", 4)),
                 samples,
             )
+        }
+
+    @Test
+    fun failedOrCancelledApprovalsNeverProduceResumeSamples() =
+        runTest {
+            val posts = mutableListOf<List<ExperienceSample>>()
+            val metrics = ChatExperience(this, 1.0) { posts.add(it) }
+            metrics.visible = true
+
+            metrics.approving("run", "a")
+            metrics.recovered(snapshot(RunStatus.FAILED))
+            metrics.resumed("run", "message.delta")
+            metrics.approving("run", "b")
+            metrics.resumed("run", "run.cancelled")
+            metrics.recovered(snapshot(RunStatus.RUNNING))
+            testScheduler.advanceUntilIdle()
+            assertTrue(posts.isEmpty())
         }
 
     private fun snapshot(

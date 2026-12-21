@@ -115,13 +115,21 @@ internal class ChatExperience(
     fun recovered(snapshot: RunRecovery) {
         val run = snapshot.run
         val challenge = snapshot.pendingApproval
-        if (challenge != null) {
-            approvalReceived(run.id, challenge.approvalRequestId)
-        } else if (run.status == RunStatus.COMPLETED ||
-            (run.status == RunStatus.RUNNING && RunExecutionPause.from(run.status, snapshot.statusDetail ?: run.statusDetail) == null)
-        ) {
-            finishResume(run.id)
+        when {
+            run.status == RunStatus.FAILED || run.status == RunStatus.CANCELLED -> abandonResume(run.id)
+            challenge != null -> approvalReceived(run.id, challenge.approvalRequestId)
+            run.status == RunStatus.COMPLETED || snapshot.confirmedRunning() -> finishResume(run.id)
         }
+    }
+
+    private fun RunRecovery.confirmedRunning(): Boolean {
+        val detail = statusDetail ?: run.statusDetail
+        if (detail == "waiting_for_approval" || detail == "cancelling") return false
+        return run.status == RunStatus.RUNNING && RunExecutionPause.from(run.status, detail) == null
+    }
+
+    private fun abandonResume(runId: String) {
+        if (resuming?.runId == runId) resuming = null
     }
 
     fun resumed(
@@ -131,6 +139,7 @@ internal class ChatExperience(
         if (resuming == null) return
         when (event) {
             "run.resumed", "run.completed", "tool_call" -> finishResume(runId)
+            "run.failed", "run.cancelled", "error" -> abandonResume(runId)
             else -> if (event.startsWith("message.")) finishResume(runId)
         }
     }
