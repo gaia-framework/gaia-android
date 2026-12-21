@@ -21,9 +21,11 @@ next personal chat reply. The chip clears when a run starts. **Automatic**
 lets the model choose a layout. The preference applies to this server and
 sign-in. Existing interactive answers remain available in every mode.
 
-Use a chat model with tool support on a server offering interactive answers.
-For the preview, the server operator enables `GAIA_A2UI_PREVIEW=true` on the
-backend and all Runs workers. The model can still reply in ordinary text.
+The standard GAIA backend offers interactive answers by default. Administrators
+can disable them by setting `tools.capabilities.interactiveAnswers.enabled` to
+`false` in the YAML configuration for the API and all Runs workers.
+
+Choose a chat model that supports tools. It can still reply in ordinary text.
 Try “Make a trip budget with a nightly rate slider and a chart of costs.”
 Use **Text view** to see values, selected options and which checklist items
 are done. Choose **Interactive view** to resume editing or **Previous version**
