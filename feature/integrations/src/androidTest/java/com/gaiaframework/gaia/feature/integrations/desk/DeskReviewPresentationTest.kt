@@ -21,9 +21,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
 import com.gaiaframework.gaia.core.domain.features.DeskRepository
+import com.gaiaframework.gaia.core.domain.features.DraftStatus
 import com.gaiaframework.gaia.core.model.desk.DeskBriefing
 import com.gaiaframework.gaia.core.model.desk.DeskBriefingSchedule
 import com.gaiaframework.gaia.core.model.desk.DeskEntry
@@ -43,7 +45,7 @@ class DeskReviewPresentationTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val local = DeskAccount("local", null, "Private in GAIA")
-    private val google = DeskAccount("google", "work", "Google · Work", setOf("gmail.send", "gmail.read"))
+    private val google = DeskAccount("google", "work", "Google · Work", setOf("gmail.send", "gmail.read", "gmail.drafts", "contacts.read"))
     private val repository = ReviewFixture()
     private val model = DeskViewModel(repository)
 
@@ -61,6 +63,12 @@ class DeskReviewPresentationTest {
     }
 
     private fun scrollTo(text: String) = compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
+
+    private fun reviewChanges() {
+        scrollTo("Review changes")
+        val button = compose.onNodeWithText("Review changes").performScrollTo()
+        button.assertIsDisplayed().performClick()
+    }
 
     @Test
     fun privateReviewFromHistoryInLightTheme() = reviewScreen(false)
@@ -116,8 +124,8 @@ class DeskReviewPresentationTest {
         compose.onNodeWithText("Contact").performClick()
         compose.onNodeWithTag("Desk.Name").performScrollTo().performTextInput("Sam")
         compose.onNodeWithTag("Desk.Email").performScrollTo().performTextInput("sam@example.test")
-        scrollTo("Review changes")
-        compose.onNodeWithText("Review changes").performClick()
+        closeSoftKeyboard()
+        reviewChanges()
         scrollTo("Save contact")
         assertEquals(0, repository.decisions)
         compose.onNodeWithText("Save contact").performClick()
@@ -159,8 +167,7 @@ class DeskReviewPresentationTest {
         compose.onNodeWithText("Review changes").assertIsNotEnabled()
         scrollTo("Remove")
         compose.onNodeWithText("Remove").performClick()
-        scrollTo("Review changes")
-        compose.onNodeWithText("Review changes").performClick()
+        reviewChanges()
         compose.waitForIdle()
         assertEquals("work", repository.review.input.providerAccountId)
         assertEquals(null, repository.review.input.attachmentId)
@@ -208,8 +215,8 @@ class DeskReviewPresentationTest {
         scrollTo("Replying to chosen@example.test. Clear the selection to change the original sender.")
         compose.onNodeWithTag("Desk.To").assertDoesNotExist()
         compose.onNodeWithTag("Desk.Additional recipients").performScrollTo().performTextInput("added@example.test")
-        scrollTo("Review changes")
-        compose.onNodeWithText("Review changes").performClick()
+        closeSoftKeyboard()
+        reviewChanges()
         compose.waitForIdle()
         val reply = repository.review.input
         assertEquals("chosen", reply.resourceId)
@@ -263,6 +270,87 @@ class DeskReviewPresentationTest {
         scrollTo("Add a briefing")
         assertEquals(0, repository.schedules.size)
         assertEquals(0, repository.decisions)
+    }
+
+    @Test
+    fun secondaryAddressSelectionBindsOnlyTheChosenEmailToAPrivateNickname() {
+        open(false)
+        val account = google
+        val entry =
+            DeskEntry(
+                "entry",
+                "Sam",
+                "Private address book",
+                email = "home@example.test",
+                version = "v1",
+                otherEmails = listOf("work@example.test"),
+            )
+        val results = DeskResults(listOf(entry), partial = true)
+        val lookup = DeskLookup(Lookup.ALIAS, account, results = results)
+        compose.runOnIdle { model.edit(DeskEditor(newDeskInput("contact"), search = lookup)) }
+        scrollTo("work@example.test")
+        compose.onNodeWithText("work@example.test").performClick()
+        scrollTo("Nickname")
+        compose.onNodeWithTag("Desk.Nickname").performScrollTo().performTextInput("Dad")
+        compose.waitForIdle()
+        val input = requireNotNull(model.state.value.editor).preparedInput()
+        assertEquals("work@example.test", input.email)
+        assertEquals("Dad", input.alias)
+        assertEquals("work", input.recipientSources?.single()?.providerAccountId)
+        assertEquals(0, repository.decisions)
+    }
+
+    @Test
+    fun checkingAnEditedMailboxDraftDoesNotSendOrOverwrite() {
+        repository.review = repository.review.copy(status = "completed", input = repository.review.input.copy(kind = "draft"))
+        open(true)
+        scrollTo("Check mailbox draft")
+        compose.onNodeWithText("Check mailbox draft").performClick()
+        scrollTo("The mailbox draft changed. Check it before using this earlier copy.")
+        scrollTo("Use as a new draft")
+        compose.onNodeWithText("Use as a new draft").performClick()
+        compose.waitForIdle()
+        assertEquals(
+            repository.review.input,
+            model.state.value.editor
+                ?.input,
+        )
+        assertEquals(0, repository.decisions)
+    }
+
+    @Test
+    fun documentProposalBecomesOnlyAPrivateDraftAfterExplicitAttachmentSelection() {
+        val document =
+            DeskInput(
+                "document",
+                "local",
+                "Quarterly report",
+                body = PAYLOAD,
+                format = "docx",
+                replySubject = "Proposed subject",
+                replyBody = "Proposed message",
+            )
+        repository.review = repository.review.copy(input = document)
+        open(true)
+        scrollTo("Proposed subject")
+        scrollTo("Proposed message")
+        scrollTo("Save document")
+        compose.onNodeWithText("Save document").performClick()
+        scrollTo("Attach to a new draft")
+        compose.onNodeWithText("Attach to a new draft").performClick()
+        compose.waitForIdle()
+        val expected = DeskInput("draft", "local", "Proposed subject", body = "Proposed message", attachmentId = repository.review.id)
+        assertEquals(
+            expected,
+            model.state.value.editor
+                ?.input,
+        )
+        assertEquals(1, repository.decisions)
+        assertEquals(
+            true,
+            model.state.value.home
+                .resolvesAttachment(expected.attachmentId),
+        )
     }
 
     @Test
@@ -348,6 +436,8 @@ private class ReviewFixture : DeskRepository {
             DeskEntry("message", "Single recipient", "Sent message", kind = "mail", version = "v1", followUpEmail = "sam@example.test")
         return DeskResults(listOf(sourceEntry, sourceEntry.copy(id = "other", title = "Multiple recipients", followUpEmail = null)), false)
     }
+
+    override suspend fun checkDraft(reviewed: DeskItem) = DraftStatus.CHANGED
 
     override suspend fun download(reviewed: DeskItem): ByteArray = error("Unexpected download")
 }

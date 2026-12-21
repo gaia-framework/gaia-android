@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.core.data.features
 
 import com.gaiaframework.gaia.core.domain.features.DeskConflict
 import com.gaiaframework.gaia.core.domain.features.DeskRepository
+import com.gaiaframework.gaia.core.domain.features.DraftStatus
 import com.gaiaframework.gaia.core.model.desk.DeskBriefing
 import com.gaiaframework.gaia.core.model.desk.DeskBriefingSchedule
 import com.gaiaframework.gaia.core.model.desk.DeskEntry
@@ -27,10 +28,12 @@ import com.gaiaframework.gaia.core.network.dto.DeskItemDto
 import com.gaiaframework.gaia.core.network.dto.DeskRecipientDto
 import com.gaiaframework.gaia.core.network.dto.DeskSearchDto
 import com.gaiaframework.gaia.core.network.dto.NewDeskFollowUpDto
+import com.gaiaframework.gaia.core.network.mappedApiCall
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
@@ -89,7 +92,7 @@ class NetworkDeskRepository
             accountId: String,
             query: String,
         ): DeskResults {
-            val value = api.search(DeskSearchDto(source, provider, accountId, query))
+            val value = mappedApiCall { api.search(DeskSearchDto(source, provider, accountId, query)) }
             return DeskResults(value.entries.map { it.domain() }, value.partial)
         }
 
@@ -98,7 +101,7 @@ class NetworkDeskRepository
             previous: DeskItem?,
         ): DeskItem {
             if (previous != null) verifyCurrent(previous)
-            return api.prepare(input.dto(previous)).domain().also {
+            return mappedApiCall { api.prepare(input.dto(previous)) }.domain().also {
                 it.verifyPreview(input, previous)
             }
         }
@@ -119,6 +122,17 @@ class NetworkDeskRepository
             coroutineContext.ensureActive()
         }
 
+        override suspend fun checkDraft(reviewed: DeskItem): DraftStatus {
+            require(reviewed.status == "completed" && reviewed.input.kind == "draft")
+            require(reviewed.input.provider in setOf("google", "microsoft"))
+            verifyCurrent(reviewed)
+            return when (api.checkDraft(reviewed.id).status) {
+                "unchanged" -> DraftStatus.UNCHANGED
+                "changed" -> DraftStatus.CHANGED
+                else -> DraftStatus.UNAVAILABLE
+            }
+        }
+
         override suspend fun download(reviewed: DeskItem): ByteArray =
             withContext(Dispatchers.IO) {
                 require(reviewed.downloadable)
@@ -136,10 +150,24 @@ class NetworkDeskRepository
                         output.write(buffer, 0, count)
                     }
                     require(output.size() > 0)
-                    output.toByteArray()
+                    checkedExport(reviewed, output.toByteArray())
                 }
             }
     }
+
+private fun checkedExport(
+    reviewed: DeskItem,
+    bytes: ByteArray,
+): ByteArray {
+    val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    val evidence = reviewed.details.getOrNull(1)
+    val matches = evidence?.endsWith(" · ${bytes.size} bytes · SHA-256 $hash") == true
+    if (reviewed.details.firstOrNull() != "Private to your GAIA account" || !matches) {
+        bytes.fill(0)
+        throw DeskConflict()
+    }
+    return bytes
+}
 
 private fun DeskItem.verifyPreview(
     requested: DeskInput,
@@ -162,7 +190,23 @@ private fun DeskItem.verifyReceipt(
     if (!validStatus || this != expected) throw DeskConflict()
 }
 
-private fun DeskEntryDto.domain() = DeskEntry(id, title, detail, email, version, kind, phone, alias, followUpEmail)
+private fun DeskEntryDto.domain() =
+    DeskEntry(
+        id = id,
+        title = title,
+        detail = detail,
+        email = email,
+        version = version,
+        kind = kind,
+        phone = phone,
+        alias = alias,
+        followUpEmail = followUpEmail,
+        otherEmails = otherEmails,
+        importantDate = importantDate,
+        relationship = relationship,
+        mailState = mailState,
+        canReply = canReply,
+    )
 
 private fun DeskItemDto.domain(): DeskItem {
     require(isDeskId(id))
@@ -189,6 +233,12 @@ private fun DeskInputDto.domain() =
         action = action,
         ids = ids,
         attachmentId = attachmentId,
+        otherEmails = otherEmails,
+        importantDate = importantDate,
+        relationship = relationship,
+        sourceDocumentId = sourceDocumentId,
+        replySubject = replySubject,
+        replyBody = replyBody,
         recipientSources = recipientSources?.map { DeskRecipient(it.provider, it.providerAccountId, it.id, it.version, it.email) },
     )
 
@@ -212,6 +262,12 @@ private fun DeskInput.dto(previous: DeskItem?) =
         action = action,
         ids = ids,
         attachmentId = attachmentId,
+        otherEmails = otherEmails,
+        importantDate = importantDate,
+        relationship = relationship,
+        sourceDocumentId = sourceDocumentId,
+        replySubject = replySubject,
+        replyBody = replyBody,
         recipientSources = recipientSources?.map { DeskRecipientDto(it.provider, it.providerAccountId, it.id, it.version, it.email) },
         id = previous?.id,
         revision = previous?.revision,

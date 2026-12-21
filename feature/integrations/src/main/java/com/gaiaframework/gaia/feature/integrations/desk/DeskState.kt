@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.feature.integrations.desk
 
+import com.gaiaframework.gaia.core.domain.features.DraftStatus
 import com.gaiaframework.gaia.core.model.desk.DeskEntry
 import com.gaiaframework.gaia.core.model.desk.DeskHome
 import com.gaiaframework.gaia.core.model.desk.DeskInput
@@ -14,6 +15,7 @@ internal data class DeskState(
     val open: Boolean = false,
     val home: DeskHome = DeskHome(emptyList(), emptyList()),
     val review: DeskItem? = null,
+    val draftStatus: DraftStatus? = null,
     val editor: DeskEditor? = null,
     val followUps: FollowUpState? = null,
     val briefings: DeskBriefings? = null,
@@ -22,7 +24,7 @@ internal data class DeskState(
     val locked: Boolean = false,
 )
 
-internal enum class DeskIssue { LOAD, CHANGED, CHECK, SEARCH, SAVE, EXPORT, INVALID, FOLLOW_UP, BRIEFING }
+internal enum class DeskIssue { LOAD, CHANGED, CHECK, SEARCH, SAVE, EXPORT, INVALID, FOLLOW_UP, BRIEFING, DRAFT, PEOPLE, DOCS, DRIVE }
 
 internal fun DeskHome.resolvesAttachment(id: String?) = id == null || items.singleOrNull { it.id == id && it.downloadable } != null
 
@@ -30,12 +32,14 @@ internal data class DeskEditor(
     val input: DeskInput,
     val labels: Map<String, String> = emptyMap(),
     val search: DeskLookup? = null,
+    val selectedMail: Map<String, String> = emptyMap(),
 ) {
     fun changeAccount(account: DeskAccount): DeskEditor {
         if (account.matches(input)) return this
         val providerChanged = input.provider != account.provider
         val connected = account.provider != "local"
         val draft = input.clearSelection()
+        val carryPrivateFields = !connected && draft.kind == "contact"
         return DeskEditor(
             draft.copy(
                 provider = account.provider,
@@ -44,7 +48,11 @@ internal data class DeskEditor(
                 recipientSources = draft.recipientSources?.filter { it.provider == "local" }?.ifEmpty { null },
                 format = input.format?.takeUnless { providerChanged && it == "googleDoc" } ?: "text".takeIf { input.kind == "document" },
                 action = input.action?.takeUnless { providerChanged },
-                alias = input.alias?.takeUnless { connected },
+                alias = input.alias?.takeIf { carryPrivateFields },
+                relationship = input.relationship?.takeIf { carryPrivateFields },
+                importantDate = input.importantDate?.takeIf { carryPrivateFields },
+                replySubject = draft.replySubject?.takeUnless { connected },
+                replyBody = draft.replyBody?.takeUnless { connected },
             ),
         )
     }
@@ -52,40 +60,44 @@ internal data class DeskEditor(
     fun select(
         entry: DeskEntry,
         lookup: Lookup,
+        home: DeskHome? = null,
     ): DeskEditor {
-        val value =
-            when (lookup) {
-                Lookup.PERSON -> input.addRecipient(entry, search?.account)
-                Lookup.DESTINATION, Lookup.FOLDER -> input.copy(destinationId = entry.id)
-                Lookup.RECORD ->
-                    input.copy(
-                        resourceId = entry.id,
-                        version = entry.version,
-                        title = entry.title,
-                        email = entry.email,
-                        phone = entry.phone,
-                        alias = entry.alias,
-                    )
-                Lookup.FILE ->
-                    input.copy(
-                        resourceId = entry.id,
-                        version = entry.version,
-                        title = if (input.usesSourceName) entry.title else input.title,
-                    )
-                Lookup.REPLY -> input.replyTo(entry)
-                Lookup.MESSAGES, Lookup.FILES -> input.toggle(entry)
-            }
+        val value = selection(entry, lookup, home)
         val keepOpen = lookup == Lookup.MESSAGES || lookup == Lookup.FILES
         return copy(
             input = value,
             labels = labels + (entry.id to listOf(entry.title, entry.detail).joinToString(" · ")),
             search = search.takeIf { keepOpen },
+            selectedMail = if (lookup == Lookup.MESSAGES) selectedMail.updateMail(value, entry) else selectedMail,
         )
     }
 
+    private fun selection(
+        entry: DeskEntry,
+        lookup: Lookup,
+        home: DeskHome?,
+    ): DeskInput =
+        when (lookup) {
+            Lookup.PERSON -> input.addRecipient(entry, search?.account)
+            Lookup.ALIAS -> input.linkContact(entry, requireNotNull(search).account)
+            Lookup.DESTINATION, Lookup.FOLDER -> input.copy(destinationId = entry.id)
+            Lookup.RECORD -> input.editContact(entry, home)
+            Lookup.FILE ->
+                input.copy(
+                    resourceId = entry.id,
+                    version = entry.version,
+                    title = if (input.usesSourceName) entry.title else input.title,
+                )
+            Lookup.REPLY -> input.replyTo(entry)
+            Lookup.MESSAGES, Lookup.FILES -> input.toggle(entry)
+        }
+
     fun preparedInput(): DeskInput =
         input.copy(
-            title = input.title.trim(),
+            title = if (input.cloudCopy) input.title else input.title.trim(),
+            otherEmails = input.otherEmails?.recipients(),
+            relationship = input.relationship?.trim()?.ifBlank { null },
+            importantDate = input.importantDate?.trim()?.ifBlank { null },
             to = input.to?.recipients(),
             recipientSources = input.activeRecipients(),
             cc = input.cc?.recipients(),
@@ -97,12 +109,29 @@ internal data class DeskEditor(
         )
 }
 
+private fun DeskInput.editContact(
+    entry: DeskEntry,
+    home: DeskHome?,
+) = copy(
+    resourceId = entry.id,
+    version = entry.version,
+    title = entry.title,
+    email = entry.email,
+    phone = entry.phone,
+    alias = entry.alias,
+    otherEmails = entry.otherEmails,
+    relationship = entry.relationship,
+    importantDate = entry.importantDate,
+    recipientSources = home?.privateLink(entry)?.takeIf { provider == "local" },
+)
+
 private fun DeskInput.withoutRemoteRecipients(): List<String>? {
     val remote = recipientSources.orEmpty().filter { it.provider != "local" }.map { it.email }
     return to?.filterNot { it.trim() in remote }?.ifEmpty { null }
 }
 
 private fun DeskInput.activeRecipients(): List<DeskRecipient>? {
+    if (kind == "contact") return recipientSources
     val addresses = to?.recipients().orEmpty()
     return recipientSources?.filter { it.email in addresses }?.ifEmpty { null }
 }
@@ -140,7 +169,6 @@ private fun DeskInput.replyTo(entry: DeskEntry): DeskInput =
         to = listOfNotNull(entry.email),
         cc = null,
         bcc = null,
-        attachmentId = attachmentId.takeUnless { provider == "microsoft" },
     )
 
 private fun List<String>.recipients() = map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { null }
@@ -154,6 +182,7 @@ internal enum class Lookup(
     val source: String,
 ) {
     PERSON("contacts"),
+    ALIAS("contacts"),
     RECORD("contacts"),
     REPLY("mail"),
     MESSAGES("mail"),
@@ -188,8 +217,15 @@ internal data class DeskAccount(
     val canReply get() = provider != "local" && "$mail.read" in permissions
     val canUpdateContact get() = provider != "microsoft" && canReadContacts
 
+    fun offers(input: DeskInput): Boolean {
+        if (!allows(input.kind)) return false
+        if (input.sourceDocumentId == null) return true
+        // Revisions must be saved privately before their exact bytes can be copied to a connected account.
+        return if (input.cloudCopy) provider != "local" else provider == "local"
+    }
+
     fun accepts(input: DeskInput): Boolean {
-        if (!matches(input) || !allows(input.kind)) return false
+        if (!matches(input) || !offers(input)) return false
         return when (input.kind) {
             "contact" -> input.resourceId == null || canUpdateContact
             "draft", "send" -> input.resourceId == null || canReply

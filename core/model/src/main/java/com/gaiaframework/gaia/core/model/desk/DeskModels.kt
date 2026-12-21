@@ -20,6 +20,12 @@ data class DeskInput(
     val ids: List<String>? = null,
     val attachmentId: String? = null,
     val recipientSources: List<DeskRecipient>? = null,
+    val otherEmails: List<String>? = null,
+    val importantDate: String? = null,
+    val relationship: String? = null,
+    val sourceDocumentId: String? = null,
+    val replySubject: String? = null,
+    val replyBody: String? = null,
 )
 
 data class DeskItem(
@@ -44,6 +50,11 @@ data class DeskEntry(
     val phone: String? = null,
     val alias: String? = null,
     val followUpEmail: String? = null,
+    val otherEmails: List<String>? = null,
+    val importantDate: String? = null,
+    val relationship: String? = null,
+    val mailState: String? = null,
+    val canReply: Boolean? = null,
 )
 
 data class DeskHome(

@@ -22,17 +22,30 @@ contacts. **New** starts an action. Use a server with Desk support.
 - **Private in GAIA** stores contacts, aliases, email drafts and documents in
   your signed-in account. These records are independent of chat history and
   available across your clients. Local device contacts stay on the device
-  until you choose a single address with the system picker.
+  until you choose a single address with the system picker. In **People**,
+  choose an address before starting a draft. You can keep a relationship,
+  nickname and important date with a private contact. Enter a complete
+  calendar date such as 2028-02-29. Saving a date does not create a reminder.
+- Choose **Link a nickname to an address book** to bind a nickname to one
+  connected account and address. Select that address explicitly and enter
+  a nickname. If the contact changes at the provider, choose it again.
+  For an unlinked contact, enter a primary address and up to nine additional
+  addresses, or up to two additional addresses for Outlook.
 - In **Integrations**, enable the permissions you need for a particular Google
   or Microsoft account. Reconnect if the provider still needs to grant a scope.
   Search results can be partial. Check actual addresses and the account label,
-  especially for similar names. Select a destination explicitly when offered.
+  especially for similar names. You can create Google and Microsoft contacts.
+  To edit an existing Microsoft contact, open Outlook.
 - Drafting and sending are separate. A draft in a mailbox stays there. Sending
-  from a previous review uses the reviewed copy. Check the sender, To, Cc,
+  from a previous review uses the reviewed copy. Choose **Check mailbox draft**
+  with read and draft permissions to check for external changes. This check
+  is a snapshot. **Use as a new draft** creates a separate copy after review.
+  Check the sender, To, Cc,
   Bcc, subject, text and any attached private document. Selecting a thread
   replaces the subject and clears the previous recipients, including Cc and
   Bcc. A Gmail reply keeps the original sender and lets you add recipients.
-  Outlook replies go only to the original sender. Choose **Clear selection**
+  Outlook replies go only to the original sender. Both keep an explicitly
+  selected attachment. Choose **Clear selection**
   to write a separate email. Provider acceptance does not establish delivery.
 - For mail organization select up to ten messages. Archive, mark read or
   unread, add or remove a custom Gmail label, or move mail to a supported
@@ -51,10 +64,20 @@ contacts. **New** starts an action. Use a server with Desk support.
   a lower bound. No message text or notifications are included. Choose
   **Stop briefing → Remove schedule** to stop checks or change the schedule.
 - Save plain text, Markdown or Word documents, export a private copy with the
-  system file picker, or select a cloud account. Compare two private documents
-  or two Google Docs by text. Review the existing text and full replacement
-  when editing a supported Google Doc. Open complex files in the native editor.
-  File operations vary by provider and require the indicated permissions.
+  system file picker, or select a cloud account. A cloud copy of a completed
+  private document uses that document unchanged. To revise it, choose **Edit a
+  private copy** and review the differences first. **Attach to a new draft**
+  uses the saved document and any separate suggested subject and message
+  from a voice or chat proposal. You still choose recipients, review the
+  draft and initiate the separate send. Compare two private documents
+  or two Google Docs by text. For a simple Google Doc with one tab, enter the
+  full text as you want it to read. Review the original and the changed range
+  before saving. Formatting within that range may change.
+- You can copy supported private files within Google Drive or OneDrive. Rename
+  and move are available in OneDrive. Choose a private folder in the same
+  drive for a copy or move. In OneDrive search, leave the query blank to
+  browse My files or enter an exact path such as `/Reports/Plan.docx`.
+  If the app folder is shared, explicitly choose a private destination.
 
 For supported conversations, a chat or voice request can prepare a **private**
 review. To approve an action, open it in Desk, check the information and use

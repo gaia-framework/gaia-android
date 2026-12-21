@@ -43,7 +43,11 @@ interface DeskRepository {
         approve: Boolean,
     ): DeskItem
 
+    suspend fun checkDraft(reviewed: DeskItem): DraftStatus
+
     suspend fun download(reviewed: DeskItem): ByteArray
 }
+
+enum class DraftStatus { UNCHANGED, CHANGED, UNAVAILABLE }
 
 class DeskConflict : IllegalStateException()

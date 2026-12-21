@@ -25,6 +25,12 @@ data class DeskInputDto(
     val recipientSources: List<DeskRecipientDto>? = null,
     val id: String? = null,
     val revision: Int? = null,
+    val otherEmails: List<String>? = null,
+    val importantDate: String? = null,
+    val relationship: String? = null,
+    val sourceDocumentId: String? = null,
+    val replySubject: String? = null,
+    val replyBody: String? = null,
 )
 
 @Serializable
@@ -51,6 +57,11 @@ data class DeskEntryDto(
     val phone: String? = null,
     val alias: String? = null,
     val followUpEmail: String? = null,
+    val otherEmails: List<String>? = null,
+    val importantDate: String? = null,
+    val relationship: String? = null,
+    val mailState: String? = null,
+    val canReply: Boolean? = null,
 )
 
 @Serializable
@@ -63,6 +74,11 @@ data class DeskHomeDto(
 data class DeskResultsDto(
     val entries: List<DeskEntryDto>,
     val partial: Boolean,
+)
+
+@Serializable
+data class DeskDraftCheckDto(
+    val status: String,
 )
 
 @Serializable

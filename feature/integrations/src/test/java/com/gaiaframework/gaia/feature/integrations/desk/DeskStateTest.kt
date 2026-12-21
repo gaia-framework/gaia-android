@@ -88,7 +88,7 @@ class DeskStateTest {
             assertNull(reply.cc)
             assertNull(reply.bcc)
             assertNull(reply.recipientSources)
-            assertEquals(if (provider == "google") item.id else null, reply.attachmentId)
+            assertEquals(item.id, reply.attachmentId)
             assertEquals(reply, updated.changeAccount(DeskAccount(provider, "work", "Work")).preparedInput())
             val changed = DeskEditor(edited).changeAccount(DeskAccount(provider, "home", "Home"))
             assertEquals(edited.clearSelection().copy(providerAccountId = "home"), changed.input)
@@ -127,6 +127,27 @@ class DeskStateTest {
     }
 
     @Test
+    fun loadingAReviewStartsTheIndependentReadsTogetherAndClearsThemOnSignOut() =
+        runTest {
+            val home = CompletableDeferred<DeskHome>()
+            val selected = CompletableDeferred<DeskItem>()
+            coEvery { repository.home() } coAnswers { home.await() }
+            coEvery { repository.item(item.id) } coAnswers { selected.await() }
+            val model = DeskViewModel(repository)
+            model.session(1)
+            model.open(item.id)
+            runCurrent()
+            coVerify(exactly = 1) { repository.item(item.id) }
+            coVerify(exactly = 1) { repository.home() }
+            assertTrue(model.state.value.busy)
+            model.session(null)
+            home.complete(DeskHome(listOf(item), emptyList()))
+            selected.complete(item)
+            runCurrent()
+            assertEquals(DeskState(), model.state.value)
+        }
+
+    @Test
     fun outlookReplyUsesOriginalSenderOnly() {
         val source = DeskEntry("one", "Subject", "Unexpected content", email = "sam@example.test", version = "v1")
         val input =
@@ -139,7 +160,7 @@ class DeskStateTest {
         val chosen = DeskEditor(input).select(source, Lookup.REPLY)
         assertEquals(listOf(source.email), chosen.input.to)
         assertNull(chosen.input.bcc)
-        assertNull(chosen.input.attachmentId)
+        assertEquals(item.id, chosen.input.attachmentId)
         val account = DeskAccount("microsoft", "work", "Team", setOf("outlook.drafts"))
         assertFalse(account.accepts(chosen.input))
         assertTrue(account.copy(permissions = account.permissions + "outlook.read").accepts(chosen.input))

@@ -29,7 +29,7 @@ internal fun DeskEdit(
     accounts: List<DeskAccount>,
 ) {
     val input = editor.input
-    val choices = accounts.filter { it.allows(input.kind) }
+    val choices = accounts.filter { it.offers(input) }
     val account = choices.firstOrNull { it.matches(input) }
     LazyColumn(contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -39,10 +39,10 @@ internal fun DeskEdit(
             }
         }
         if (account != null) {
-            item { DeskFields(state, editor, account, model, accounts.first { it.provider == "local" }) }
+            item { DeskFields(state, editor, account, model, accounts) }
             item {
                 val recipientsAvailable = accounts.canReadSources(editor.preparedInput())
-                val authorized = recipientsAvailable && state.allowsReview(account, input)
+                val authorized = recipientsAvailable && state.allowsReview(account, input) && editor.blockedMessages.isEmpty()
                 if (!recipientsAvailable) Text(stringResource(R.string.desk_need_access), color = MaterialTheme.colorScheme.error)
                 Text(
                     stringResource(
@@ -81,24 +81,32 @@ private fun deskNextAction(kind: String) =
         else -> R.string.desk_next
     }
 
+private fun List<DeskAccount>.connectedDirectory() = firstOrNull { it.provider != "local" && it.canReadContacts }
+
 @Composable
 private fun DeskFields(
     state: DeskState,
     editor: DeskEditor,
     account: DeskAccount,
     model: DeskViewModel,
-    privateAccount: DeskAccount,
+    accounts: List<DeskAccount>,
 ) {
     val input = editor.input
     val change = { next: DeskInput -> model.edit(editor.copy(input = next)) }
+    val directory = accounts.connectedDirectory()
     val select = { type: Lookup ->
-        val source = if (type == Lookup.PERSON && !account.canReadContacts) privateAccount else account
+        val source =
+            when {
+                type == Lookup.ALIAS -> requireNotNull(directory)
+                type == Lookup.PERSON && !account.canReadContacts -> accounts.first { it.provider == "local" }
+                else -> account
+            }
         model.edit(editor.copy(search = DeskLookup(type, source)))
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         DeskTitle(input, change)
         when (input.kind) {
-            "contact" -> ContactFields(input, account.canUpdateContact, select, change)
+            "contact" -> ContactFields(input, account.canUpdateContact, directory != null, select, change)
             "draft", "send" -> MailFields(state, input, account.canReply, select, change)
             "summary", "organize" -> OrganizeFields(input, select, change)
             else -> FileFields(input, account, select, change)
@@ -112,7 +120,7 @@ private fun DeskTitle(
     input: DeskInput,
     change: (DeskInput) -> Unit,
 ) {
-    if (input.isReply || input.usesSourceName) {
+    if (input.isReply || input.usesSourceName || input.cloudCopy) {
         if (input.title.isNotBlank()) Text(input.title, style = MaterialTheme.typography.titleMedium)
         return
     }
@@ -131,25 +139,12 @@ private fun SelectedResources(
     if (ids.isEmpty()) return
     Text(stringResource(R.string.desk_selection), style = MaterialTheme.typography.titleSmall)
     ids.forEach { id -> Text(editor.labels[id] ?: id, style = MaterialTheme.typography.bodySmall) }
+    if (editor.blockedMessages.isNotEmpty()) {
+        Text(stringResource(R.string.desk_choose_another), color = MaterialTheme.colorScheme.error)
+    }
     TextButton({ change(input.clearSelection()) }) {
         Text(stringResource(R.string.desk_target_clear))
     }
-}
-
-@Composable
-private fun ContactFields(
-    input: DeskInput,
-    canUpdate: Boolean,
-    select: (Lookup) -> Unit,
-    change: (DeskInput) -> Unit,
-) {
-    if (canUpdate) {
-        OutlinedButton({ select(Lookup.RECORD) }) { Text(stringResource(R.string.desk_update_contact)) }
-    }
-    Text(stringResource(R.string.desk_contact_hint))
-    DeskField(R.string.desk_email, input.email) { change(input.copy(email = it)) }
-    DeskField(R.string.desk_phone, input.phone) { change(input.copy(phone = it)) }
-    if (input.provider == "local") DeskField(R.string.desk_alias, input.alias) { change(input.copy(alias = it)) }
 }
 
 @Composable
@@ -163,6 +158,7 @@ private fun MailFields(
     if (input.provider == "microsoft" && input.resourceId != null) {
         Text(stringResource(R.string.desk_outlook_reply, input.to?.singleOrNull().orEmpty()))
         DeskField(R.string.desk_body, input.body, multiline = true) { change(input.copy(body = it)) }
+        DeskAttachments(state.home.items, input.attachmentId) { change(input.copy(attachmentId = it)) }
         return
     }
     Text(stringResource(R.string.desk_addresses), style = MaterialTheme.typography.bodySmall)
@@ -206,10 +202,12 @@ private fun OrganizeFields(
     select: (Lookup) -> Unit,
     change: (DeskInput) -> Unit,
 ) {
+    if (input.kind == "organize") {
+        val choices = deskActions - if (input.provider == "google") setOf("move") else setOf("label", "unlabel")
+        DeskOptions(choices, input.action) { change(input.copy(action = it, destinationId = null)) }
+        Text(stringResource(R.string.desk_selected_mail), style = MaterialTheme.typography.bodySmall)
+    }
     OutlinedButton({ select(Lookup.MESSAGES) }) { Text(stringResource(R.string.desk_find_messages)) }
-    if (input.kind == "summary") return
-    val choices = deskActions - if (input.provider == "google") setOf("move") else setOf("label", "unlabel")
-    DeskOptions(choices, input.action) { change(input.copy(action = it, destinationId = null)) }
     if (input.action in setOf("label", "unlabel", "move")) {
         val label = if (input.action == "move") R.string.desk_action_folder else R.string.desk_action_label
         OutlinedButton({ select(Lookup.DESTINATION) }) { Text(stringResource(label)) }
@@ -223,6 +221,10 @@ private fun FileFields(
     select: (Lookup) -> Unit,
     change: (DeskInput) -> Unit,
 ) {
+    if (input.cloudCopy) {
+        ExactCopyFields(input, account, select)
+        return
+    }
     when (input.kind) {
         "document" -> {
             val formats = if (input.provider == "google") deskFormats else deskFormats - "googleDoc"
@@ -239,12 +241,25 @@ private fun FileFields(
 }
 
 @Composable
+private fun ExactCopyFields(
+    input: DeskInput,
+    account: DeskAccount,
+    select: (Lookup) -> Unit,
+) {
+    Text(stringResource(R.string.desk_cloud_exact), style = MaterialTheme.typography.bodyMedium)
+    Text(deskFormats.label(input.format ?: "text"), style = MaterialTheme.typography.titleSmall)
+    Text(input.body.orEmpty(), maxLines = 6)
+    if (account.canSelectFolder(input)) FolderOption(input, account, select)
+}
+
+@Composable
 private fun FolderOption(
     input: DeskInput,
     account: DeskAccount,
     select: (Lookup) -> Unit,
 ) {
     Column {
+        if (account.provider == "microsoft") Text(stringResource(R.string.desk_private_destination))
         if (!account.canCreateHere && input.destinationId == null) Text(stringResource(R.string.desk_required_folder))
         OutlinedButton({ select(Lookup.FOLDER) }) { Text(stringResource(R.string.desk_choose_folder)) }
     }
@@ -264,7 +279,7 @@ private fun DeskOptions(
 }
 
 @Composable
-private fun DeskField(
+internal fun DeskField(
     label: Int,
     text: String?,
     multiline: Boolean = false,

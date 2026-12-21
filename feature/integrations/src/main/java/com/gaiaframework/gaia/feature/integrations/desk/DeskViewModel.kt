@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gaiaframework.gaia.core.domain.features.DeskConflict
 import com.gaiaframework.gaia.core.domain.features.DeskRepository
+import com.gaiaframework.gaia.core.model.GaiaServiceException
 import com.gaiaframework.gaia.core.model.desk.DeskEntry
 import com.gaiaframework.gaia.core.model.desk.DeskHome
 import com.gaiaframework.gaia.core.model.desk.DeskInput
@@ -14,7 +15,9 @@ import com.gaiaframework.gaia.core.model.desk.downloadable
 import com.gaiaframework.gaia.core.model.desk.validReview
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,9 +61,10 @@ internal class DeskViewModel
             if (current.followUps != null) return follow(FollowAction.Refresh)
             if (current.editor != null) return
             perform(DeskIssue.LOAD) {
-                val next = if (id == null) null else repository.item(id)
-                val home = repository.home()
-                DeskState(open = true, home = home, review = next)
+                coroutineScope {
+                    val selected = id?.let { async { repository.item(it) } }
+                    DeskState(open = true, home = repository.home(), review = selected?.await())
+                }
             }
         }
 
@@ -120,15 +124,22 @@ internal class DeskViewModel
             }
         }
 
+        fun checkDraft(item: DeskItem) {
+            if (current.review != item || current.editor != null || current.busy) return
+            mutable.value = current.copy(draftStatus = null)
+            perform(DeskIssue.DRAFT) { copy(draftStatus = repository.checkDraft(item)) }
+        }
+
         fun prepare() {
-            val input = current.editor?.preparedInput() ?: return
-            if (!input.validReview() || !current.home.resolvesAttachment(input.attachmentId)) {
+            val draft = current.editor ?: return
+            val input = draft.preparedInput()
+            if (!input.validReview() || !current.home.resolvesAttachment(input.attachmentId) || draft.blockedMessages.isNotEmpty()) {
                 mutable.value = current.copy(issue = DeskIssue.INVALID)
                 return
             }
             perform(DeskIssue.SAVE) {
                 val item = repository.prepare(input, review?.takeIf { it.status == "pending" })
-                copy(review = item, editor = null, locked = false)
+                copy(review = item, editor = null, locked = false, draftStatus = null)
             }
         }
 
@@ -143,7 +154,15 @@ internal class DeskViewModel
             }
             perform(DeskIssue.CHECK) {
                 val result = repository.decide(viewed, approve)
-                copy(review = result, locked = result.status == "pending")
+                val updated =
+                    if (result.downloadable) {
+                        home.copy(
+                            items = listOf(result) + home.items.filterNot { it.id == result.id },
+                        )
+                    } else {
+                        home
+                    }
+                copy(review = result, home = updated, locked = result.status == "pending")
             }
         }
 
@@ -168,7 +187,7 @@ internal class DeskViewModel
                 val updated =
                     runCatching { snapshot.task() }.getOrElse {
                         if (it is CancellationException) throw it
-                        val error = if (it is DeskConflict) DeskIssue.CHANGED else failure
+                        val error = it.deskIssue(failure)
                         snapshot.copy(
                             issue = error,
                             locked =
@@ -180,6 +199,17 @@ internal class DeskViewModel
             }
         }
     }
+
+internal fun Throwable.deskIssue(fallback: DeskIssue): DeskIssue {
+    if (this is DeskConflict) return DeskIssue.CHANGED
+    if (this !is GaiaServiceException || statusCode !in setOf(400, 403)) return fallback
+    return when (errorCode) {
+        "desk_google_people_disabled" -> DeskIssue.PEOPLE
+        "desk_google_docs_disabled" -> DeskIssue.DOCS
+        "desk_onedrive_license_required" -> DeskIssue.DRIVE
+        else -> fallback
+    }
+}
 
 private val DeskState.canManageSchedules get() = open && !busy && editor == null && review == null
 
@@ -200,7 +230,7 @@ private fun DeskHome.privateLookup(
 }
 
 private fun DeskEntry.matches(query: String) =
-    listOfNotNull(title, detail, email, alias, phone).any {
+    (listOfNotNull(title, detail, email, alias, phone, relationship) + otherEmails.orEmpty()).any {
         it.contains(query, ignoreCase = true)
     }
 

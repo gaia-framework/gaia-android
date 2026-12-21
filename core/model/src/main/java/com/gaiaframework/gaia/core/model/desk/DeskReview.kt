@@ -39,7 +39,7 @@ fun DeskItem.hasValidIdentity() = isDeskId(id) && revision > 0 && digestPattern.
 
 fun DeskItem.canApprove(now: Instant): Boolean {
     if (!hasValidIdentity() || status != "pending" || details.none { it.isNotBlank() }) return false
-    if (input.attachmentId != null && !hasAttachmentEvidence()) return false
+    if ((input.attachmentId != null || input.sourceDocumentId != null) && !hasAttachmentEvidence()) return false
     val validUntil = runCatching { Instant.parse(expiresAt) }.getOrNull() ?: return false
     return validUntil.isAfter(now) && input.validReview()
 }
@@ -67,6 +67,7 @@ fun DeskInput.validReview(): Boolean =
         title.isNotBlank() &&
         validProvider() &&
         validParameters() &&
+        validExtensions() &&
         validIdentifiers() &&
         validSelection() &&
         validRecipients() &&

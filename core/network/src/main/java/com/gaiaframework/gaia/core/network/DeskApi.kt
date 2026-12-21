@@ -5,6 +5,7 @@ import com.gaiaframework.gaia.core.network.dto.DeskBriefingDto
 import com.gaiaframework.gaia.core.network.dto.DeskBriefingScheduleDto
 import com.gaiaframework.gaia.core.network.dto.DeskBriefingsDto
 import com.gaiaframework.gaia.core.network.dto.DeskDecisionDto
+import com.gaiaframework.gaia.core.network.dto.DeskDraftCheckDto
 import com.gaiaframework.gaia.core.network.dto.DeskFollowUpDto
 import com.gaiaframework.gaia.core.network.dto.DeskFollowUpsDto
 import com.gaiaframework.gaia.core.network.dto.DeskHomeDto
@@ -55,6 +56,12 @@ interface DeskApi {
     suspend fun item(
         @Path("id") id: String,
     ): DeskItemDto
+
+    @POST("integrations/desk/items/{id}/check-draft")
+    suspend fun checkDraft(
+        @Path("id") id: String,
+        @Body request: Map<String, String> = emptyMap(),
+    ): DeskDraftCheckDto
 
     @POST("integrations/desk/search")
     suspend fun search(

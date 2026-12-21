@@ -602,9 +602,11 @@ session and remove the reverses after the test.
 
 - `NativeDeskAcceptanceTest` takes `nativeDeskBridge`. Its bridge provides
   `GET session` with an access token, expiry and API base URL. The test
-  revises a private contact, rejects stale approval, cancels an inert draft,
-  exports a private Word document, verifies the contact and attachment evidence
-  together in a draft, and checks the comparison with a second copy.
+  revises a private contact with two addresses, a relationship and an important
+  date, rejects stale approval and cancels an inert draft. It prepares a private
+  Word document with a separate email suggestion, exports it, verifies the
+  secondary address and attachment evidence together in a draft, and compares
+  a separate revision to its source.
 - `NativeDeskContactsTest` takes `nativeDeskContactsBridge` for a separate
   local fixture with one simulated Google and one simulated Microsoft account.
   It checks the combined grants and searches only the synthetic address books.

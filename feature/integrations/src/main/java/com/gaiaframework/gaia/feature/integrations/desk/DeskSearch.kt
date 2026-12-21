@@ -20,11 +20,14 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.desk.DeskEntry
+import com.gaiaframework.gaia.core.model.desk.DeskHome
+import com.gaiaframework.gaia.core.model.desk.DeskInput
 import com.gaiaframework.gaia.feature.integrations.R
 
 @Composable
 internal fun DeskSearch(
     editor: DeskEditor,
+    home: DeskHome,
     model: DeskViewModel,
     accounts: List<DeskAccount>,
     busy: Boolean,
@@ -45,8 +48,9 @@ internal fun DeskSearch(
         }
         items(results) { entry ->
             val selected = entry.id in selections
-            val enabled = !busy && (!multiSelect || selected || selections.size < limit)
-            SearchResult(entry, selected, enabled) { model.edit(editor.select(entry, lookup.purpose)) }
+            val reason = entry.unavailableReason(lookup.purpose, editor.input).takeUnless { selected }
+            val enabled = !busy && (!multiSelect || selected || selections.size < limit) && reason == null
+            SearchResult(entry, selected, enabled, reason) { model.edit(editor.select(entry, lookup.purpose, home)) }
         }
         if (multiSelect) item { Button(model::back, enabled = !busy) { Text(stringResource(R.string.desk_done)) } }
     }
@@ -64,9 +68,23 @@ private fun SearchFeedback(
     if (lookup.results != null && empty) Text(stringResource(R.string.desk_none))
 }
 
-private fun DeskLookup.selectableEntries(action: String) =
-    results?.entries.orEmpty().filter {
-        it.selectable(purpose, action, account.provider)
+private fun DeskLookup.selectableEntries(action: String): List<DeskEntry> {
+    val entries = results?.entries.orEmpty()
+    if (purpose == Lookup.PERSON || purpose == Lookup.ALIAS) {
+        return entries.filterNot { it.version.isNullOrBlank() }.flatMap { it.addressOptions() }
+    }
+    return entries.filter { it.selectable(purpose, action, account.provider) }
+}
+
+internal fun DeskEntry.unavailableReason(
+    purpose: Lookup,
+    input: DeskInput,
+): Int? =
+    when {
+        purpose == Lookup.REPLY && (canReply == false || mailState == "draft" || !selectablePerson) -> R.string.desk_no_reply
+        purpose != Lookup.MESSAGES || !input.mailBlocked(mailState) -> null
+        mailState == "draft" -> R.string.desk_no_drafts
+        else -> R.string.desk_already_marked
     }
 
 private fun DeskEntry.selectable(
@@ -79,14 +97,14 @@ private fun DeskEntry.selectable(
         Lookup.DESTINATION -> kind in setOf("folder", "label")
         Lookup.FILE -> validSource(action)
         Lookup.FILES -> isComparable(provider)
-        Lookup.PERSON -> selectablePerson
+        Lookup.PERSON, Lookup.ALIAS -> selectablePerson
         Lookup.RECORD -> version != null
-        Lookup.REPLY -> canReply
+        Lookup.REPLY -> hasReplySource
         Lookup.MESSAGES -> kind == "mail"
     }
 
+private val DeskEntry.hasReplySource get() = kind == "mail" && selectablePerson
 private val DeskEntry.selectablePerson get() = !email.isNullOrBlank() && !version.isNullOrBlank()
-private val DeskEntry.canReply get() = kind == "mail" && selectablePerson
 
 private fun DeskEntry.validSource(action: String) =
     !version.isNullOrBlank() && (kind == "googleDoc" || (kind == "file" && action != "edit"))
@@ -102,16 +120,17 @@ private fun SearchOptions(
     search: () -> Unit,
     change: (DeskLookup) -> Unit,
 ) {
-    if (lookup.purpose == Lookup.PERSON) {
-        val choices = accounts.filter { it.canReadContacts }
+    if (lookup.purpose == Lookup.PERSON || lookup.purpose == Lookup.ALIAS) {
+        val choices = accounts.filter { it.canReadContacts && (it.provider != "local" || lookup.purpose == Lookup.PERSON) }
         DeskAccountPicker(choices, lookup.account, !busy) { change(DeskLookup(lookup.purpose, it)) }
     } else {
         Text(lookup.account.label, style = MaterialTheme.typography.titleMedium)
     }
     if (lookup.purpose == Lookup.FILES) Text(stringResource(R.string.desk_choose_two))
+    val pathSearch = lookup.account.provider == "microsoft" && lookup.purpose.source == "files"
     OutlinedTextField(
         value = lookup.query,
-        supportingText = { Text(stringResource(R.string.desk_intro_search)) },
+        supportingText = { Text(stringResource(if (pathSearch) R.string.desk_drive_path else R.string.desk_intro_search)) },
         onValueChange = { change(lookup.copy(query = it.take(200), results = null)) },
         singleLine = true,
         enabled = !busy,
@@ -147,6 +166,7 @@ private fun SearchResult(
     entry: DeskEntry,
     selected: Boolean,
     enabled: Boolean,
+    reason: Int?,
     choose: () -> Unit,
 ) {
     OutlinedCard(
@@ -156,11 +176,11 @@ private fun SearchResult(
     ) {
         Column(Modifier.padding(14.dp)) {
             Text(entry.title, style = MaterialTheme.typography.titleMedium)
-            Text(entry.detail)
-            entry.email?.let { Text(it) }
+            if (entry.detail.isNotBlank()) Text(entry.detail)
+            entry.email?.takeIf { it != entry.title }?.let { Text(it) }
             Text(
-                stringResource(if (selected) R.string.desk_remove else R.string.desk_choose),
-                color = MaterialTheme.colorScheme.primary,
+                stringResource(reason ?: if (selected) R.string.desk_remove else R.string.desk_choose),
+                color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge,
             )
         }

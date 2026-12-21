@@ -127,7 +127,7 @@ private fun DeskContent(
     when {
         state.briefings != null -> MailBriefings(state, accounts, model::briefing)
         state.followUps != null -> FollowUps(state, accounts, model::follow)
-        editor?.search != null -> DeskSearch(editor, model, accounts, state.busy)
+        editor?.search != null -> DeskSearch(editor, state.home, model, accounts, state.busy)
         editor != null -> DeskEdit(state, editor, model, accounts)
         state.review != null -> key(state.review.id, state.review.revision) { DeskReview(state, state.review, model, accounts) }
         else -> DeskHomePanel(state, model)

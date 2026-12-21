@@ -44,6 +44,10 @@ internal val deskActions =
 
 internal val deskIssues =
     mapOf(
+        DeskIssue.PEOPLE to R.string.desk_people_disabled,
+        DeskIssue.DOCS to R.string.desk_docs_disabled,
+        DeskIssue.DRIVE to R.string.desk_drive_license,
+        DeskIssue.DRAFT to R.string.desk_draft_unavailable,
         DeskIssue.BRIEFING to R.string.desk_briefing_issue,
         DeskIssue.FOLLOW_UP to R.string.desk_follow_issue,
         DeskIssue.LOAD to R.string.desk_error_load,

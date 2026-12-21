@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.desk.DeskEntry
+import com.gaiaframework.gaia.core.model.desk.DeskHome
 import com.gaiaframework.gaia.core.model.desk.DeskItem
 import com.gaiaframework.gaia.feature.integrations.R
 
@@ -59,7 +60,7 @@ internal fun DeskHomePanel(
             R.string.desk_tab_new -> item { DeskCreate(model) }
             R.string.desk_people -> {
                 item { PeopleHeader(state.home.contacts.isEmpty(), model) }
-                items(state.home.contacts) { contact -> PersonCard(contact, model) }
+                items(state.home.contacts) { contact -> PersonCard(contact, state.home, model) }
             }
             else -> {
                 if (state.home.items.isEmpty() && !state.busy) item { Text(stringResource(R.string.desk_empty)) }
@@ -84,21 +85,23 @@ private fun PeopleHeader(
 @Composable
 private fun PersonCard(
     entry: DeskEntry,
+    home: DeskHome,
     model: DeskViewModel,
 ) {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             Text(entry.title, style = MaterialTheme.typography.titleMedium)
-            Text(entry.detail)
-            entry.email?.let { address ->
-                Text(address)
-                TextButton({ model.edit(DeskEditor(newDeskInput("draft")).select(entry, Lookup.PERSON)) }) {
+            val details = listOfNotNull(entry.alias, entry.relationship, entry.phone, entry.importantDate)
+            if (details.isNotEmpty()) Text(details.joinToString(" · "))
+            entry.addressOptions().forEach { option ->
+                Text(option.email.orEmpty())
+                TextButton({ model.edit(DeskEditor(newDeskInput("draft")).select(option, Lookup.PERSON)) }) {
                     Text(stringResource(R.string.desk_new_mail))
                 }
             }
             if (entry.version != null) {
                 TextButton({
-                    model.edit(DeskEditor(newDeskInput("contact")).select(entry, Lookup.RECORD))
+                    model.edit(DeskEditor(newDeskInput("contact")).select(entry, Lookup.RECORD, home))
                 }) { Text(stringResource(R.string.desk_update_contact)) }
             }
         }

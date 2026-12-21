@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
+import com.gaiaframework.gaia.core.domain.features.DraftStatus
 import com.gaiaframework.gaia.core.model.desk.DeskInput
 import com.gaiaframework.gaia.core.model.desk.DeskItem
 import com.gaiaframework.gaia.core.model.desk.canApprove
@@ -67,7 +68,7 @@ internal fun DeskReview(
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (item.status) {
                     "pending" -> ReviewDecisions(state, item, model, account?.accepts(input) == true && accounts.canReadSources(input))
-                    "completed" -> CompletedActions(item, model)
+                    "completed" -> CompletedActions(item, model, state, account)
                     "dispatching", "unknown" -> Text(stringResource(R.string.desk_decision_pending))
                 }
             }
@@ -97,14 +98,29 @@ private fun DeskInput.fields() =
     buildList {
         providerAccountId?.let { add(R.string.desk_account_id to it) }
         add((if (kind in setOf("draft", "send")) R.string.desk_subject else R.string.desk_title) to title)
-        email?.let { add(R.string.desk_email to it) }
-        phone?.let { add(R.string.desk_phone to it) }
-        alias?.let { add(R.string.desk_alias to it) }
+        addAll(contactFields())
         to?.forEach { add(R.string.desk_to to it) }
         cc?.forEach { add(R.string.desk_cc to it) }
         bcc?.forEach { add(R.string.desk_bcc to it) }
         addAll(resourceFields())
         addAll(recipientFields())
+    }
+
+private fun DeskInput.contactFields() =
+    buildList {
+        email?.let { add(R.string.desk_email to it) }
+        otherEmails?.forEach { add(R.string.desk_other_emails to it) }
+        relationship?.let { add(R.string.desk_relationship to it) }
+        importantDate?.let { add(R.string.desk_important_date to it) }
+        phone?.let { add(R.string.desk_phone to it) }
+        alias?.let { add(R.string.desk_alias to it) }
+    }
+
+private fun DeskInput.documentFields() =
+    buildList {
+        sourceDocumentId?.let { add(R.string.desk_source_copy to it) }
+        replySubject?.let { add(R.string.desk_reply_subject to it) }
+        replyBody?.let { add(R.string.desk_reply_body to it) }
     }
 
 private fun DeskInput.recipientFields() =
@@ -115,6 +131,7 @@ private fun DeskInput.recipientFields() =
 
 private fun DeskInput.resourceFields() =
     buildList {
+        addAll(documentFields())
         attachmentId?.let { add(R.string.desk_attachment to it) }
         resourceId?.let { add(R.string.desk_resource to it) }
         version?.let { add(R.string.desk_version to it) }
@@ -213,18 +230,57 @@ private fun AcceptDeskRequest(
 private fun CompletedActions(
     item: DeskItem,
     model: DeskViewModel,
+    state: DeskState,
+    account: DeskAccount?,
 ) {
     val input = item.input
     if (item.downloadable) {
         DeskExport(item, model)
-        OutlinedButton({ model.edit(DeskEditor(input)) }) { Text(stringResource(R.string.desk_revise_copy)) }
-        OutlinedButton({ model.edit(DeskEditor(input.copy(provider = ""))) }) { Text(stringResource(R.string.desk_cloud_copy)) }
+        OutlinedButton({ model.edit(DeskEditor(item.documentCopy(cloud = false))) }) {
+            Text(stringResource(R.string.desk_revise_copy))
+        }
+        OutlinedButton({ model.edit(DeskEditor(item.documentCopy(cloud = true))) }) {
+            Text(stringResource(R.string.desk_cloud_copy))
+        }
+        OutlinedButton({ model.edit(DeskEditor(item.attachmentDraft())) }) {
+            Text(stringResource(R.string.desk_attach_draft))
+        }
     }
     if (input.kind == "draft") {
+        if (input.provider != "local") CheckMailboxDraft(item, model, state, account)
         OutlinedButton({ model.edit(DeskEditor(input.copy(kind = "send"))) }) { Text(stringResource(R.string.desk_send_copy)) }
-        Text(stringResource(R.string.desk_existing_draft), style = MaterialTheme.typography.bodySmall)
         TextButton({ model.edit(DeskEditor(input)) }) { Text(stringResource(R.string.desk_copy_review)) }
     }
+}
+
+@Composable
+private fun CheckMailboxDraft(
+    item: DeskItem,
+    model: DeskViewModel,
+    state: DeskState,
+    account: DeskAccount?,
+) {
+    Text(stringResource(R.string.desk_existing_draft), style = MaterialTheme.typography.bodySmall)
+    if (account?.canReply == true && account.allows("draft")) {
+        OutlinedButton({ model.checkDraft(item) }, enabled = !state.busy) {
+            Text(stringResource(R.string.desk_check_draft))
+        }
+        state.draftStatus?.let { DraftStatusMessage(it) }
+    } else {
+        Text(stringResource(R.string.desk_draft_permissions))
+    }
+}
+
+@Composable
+private fun DraftStatusMessage(status: DraftStatus) {
+    val label =
+        when (status) {
+            DraftStatus.UNCHANGED -> R.string.desk_draft_ok
+            DraftStatus.CHANGED -> R.string.desk_draft_changed
+            DraftStatus.UNAVAILABLE -> R.string.desk_draft_unavailable
+        }
+    val color = if (status == DraftStatus.UNCHANGED) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error
+    Text(stringResource(label), color = color)
 }
 
 @Composable

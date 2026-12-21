@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.core.data.features
 
 import com.gaiaframework.gaia.core.domain.features.DeskConflict
+import com.gaiaframework.gaia.core.domain.features.DraftStatus
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
 import com.gaiaframework.gaia.core.model.desk.DeskBriefingSchedule
 import com.gaiaframework.gaia.core.model.desk.NewDeskFollowUp
@@ -42,6 +43,82 @@ class NetworkDeskRepositoryTest {
         val client = OkHttpClient.Builder().callTimeout(3, TimeUnit.SECONDS).build()
         return NetworkDeskRepository(DeskNetworkModule.desk(config, client))
     }
+
+    @Test
+    fun checksDraftStatusExplicitlyWithoutMutatingOrSending() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val desk = repository(server)
+                val draft = pending.replace("pending", "completed").replace("\"send\"", "\"draft\"")
+                server.enqueue(MockResponse().setBody(draft))
+                val item = desk.item(id)
+                server.takeRequest()
+                assertTrue(runCatching { desk.checkDraft(item.copy(status = "pending")) }.isFailure)
+                val checks =
+                    mapOf(
+                        "changed" to DraftStatus.CHANGED,
+                        "unchanged" to DraftStatus.UNCHANGED,
+                        "unknown" to DraftStatus.UNAVAILABLE,
+                    )
+                for ((value, expected) in checks) {
+                    server.enqueue(MockResponse().setBody(draft))
+                    server.enqueue(MockResponse().setBody("""{"status":"$value"}"""))
+                    assertEquals(expected, desk.checkDraft(item))
+                    assertEquals("GET", server.takeRequest().method)
+                    val request = server.takeRequest()
+                    assertEquals("POST", request.method)
+                    assertEquals("/api/v1/integrations/desk/items/$id/check-draft", request.path)
+                    assertEquals("{}", request.body.readUtf8())
+                }
+            }
+        }
+
+    @Test
+    fun understandsStructuredContactAndMailMetadata() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val desk = repository(server)
+                val results = """{"entries":[{"id":"x","title":"Sam","detail":"Sam","otherEmails":["two@example.test"],
+                    "importantDate":"2026-12-20","relationship":"Owner"},{"id":"y","title":"Draft","detail":"Untrusted",
+                    "mailState":"draft","canReply":false}],"partial":true}"""
+                server.enqueue(MockResponse().setBody(results))
+                val response = desk.search("contacts", "google", "work", "")
+                assertTrue(response.partial)
+                assertEquals(
+                    "two@example.test",
+                    response.entries
+                        .first()
+                        .otherEmails
+                        ?.single(),
+                )
+                assertEquals("2026-12-20", response.entries.first().importantDate)
+                assertEquals("Owner", response.entries.first().relationship)
+                assertEquals("draft", response.entries.last().mailState)
+                assertEquals(false, response.entries.last().canReply)
+            }
+        }
+
+    @Test
+    fun privateDocumentDownloadComparesBytesToTheReviewedEvidence() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val desk = repository(server)
+                val sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+                val review =
+                    """{"id":"$id","revision":1,"digest":"$hash","status":"completed",
+                    "createdAt":"2026-01-01T12:00:00Z","expiresAt":"2099-01-01T12:00:00Z",
+                    "details":["Private to your GAIA account","Memo.txt · 3 bytes · SHA-256 $sha"],
+                    "input":{"kind":"document","provider":"local","title":"Memo","body":"abc"}}"""
+                server.enqueue(MockResponse().setBody(review))
+                val item = desk.item(id)
+                for (body in listOf("abc", "adc")) {
+                    server.enqueue(MockResponse().setBody(review))
+                    server.enqueue(MockResponse().setBody(body))
+                }
+                assertEquals("abc", desk.download(item).decodeToString())
+                assertTrue(runCatching { desk.download(item) }.exceptionOrNull() is DeskConflict)
+            }
+        }
 
     @Test
     fun approvalRechecksEveryFieldAndOnlyPostsTheBoundDecision() =
