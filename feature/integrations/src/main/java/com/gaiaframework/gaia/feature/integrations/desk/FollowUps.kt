@@ -22,8 +22,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.desk.DeskEntry
 import com.gaiaframework.gaia.core.model.desk.DeskFollowUp
+import com.gaiaframework.gaia.core.model.desk.mailDeadline
 import com.gaiaframework.gaia.feature.integrations.R
-import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -118,7 +118,7 @@ private fun FollowUpCard(
 
 private fun deadline(row: DeskFollowUp) =
     runCatching {
-        val local = Instant.parse(row.dueAt).atZone(ZoneId.of(row.timeZone))
+        val local = requireNotNull(mailDeadline(row.dueAt)).atZone(ZoneId.of(row.timeZone))
         local.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)) + " · " + row.timeZone
     }.getOrDefault(row.dueAt)
 

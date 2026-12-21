@@ -36,8 +36,8 @@ import com.gaiaframework.gaia.core.domain.features.DraftStatus
 import com.gaiaframework.gaia.core.model.desk.DeskInput
 import com.gaiaframework.gaia.core.model.desk.DeskItem
 import com.gaiaframework.gaia.core.model.desk.canApprove
+import com.gaiaframework.gaia.core.model.desk.canDecide
 import com.gaiaframework.gaia.core.model.desk.downloadable
-import com.gaiaframework.gaia.core.model.desk.hasValidIdentity
 import com.gaiaframework.gaia.feature.integrations.R
 import kotlinx.coroutines.delay
 import java.time.Duration
@@ -61,7 +61,7 @@ internal fun DeskReview(
             ReviewField(label, account?.label ?: input.provider)
         }
         items(fields) { (name, value) -> ReviewField(name, value) }
-        messageLinks(input, account, model, !state.busy && !state.locked)
+        messageLinks(input, account, model, state.actionsEnabled)
         if (item.details.isNotEmpty()) {
             item {
                 HorizontalDivider()
@@ -159,13 +159,13 @@ private fun DeskData(value: String) {
 }
 
 @Composable
-private fun reviewValid(item: DeskItem): Boolean {
+private fun reviewOpen(item: DeskItem): Boolean {
     val owner = LocalLifecycleOwner.current
-    var valid by remember(item) { mutableStateOf(item.canApprove(Instant.now())) }
+    var valid by remember(item) { mutableStateOf(item.canDecide(false, Instant.now())) }
     LaunchedEffect(item, owner) {
         owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val now = Instant.now()
-            valid = item.canApprove(now)
+            valid = item.canDecide(false, now)
             if (valid) {
                 delay(Duration.between(now, Instant.parse(item.expiresAt)).toKotlinDuration())
                 valid = false
@@ -175,6 +175,8 @@ private fun reviewValid(item: DeskItem): Boolean {
     return valid
 }
 
+private val DeskState.actionsEnabled get() = !locked && !busy
+
 @Composable
 private fun ReviewDecisions(
     state: DeskState,
@@ -183,15 +185,16 @@ private fun ReviewDecisions(
     account: DeskAccount?,
     accounts: List<DeskAccount>,
 ) {
-    val valid = reviewValid(item)
-    val enabled = !state.locked && !state.busy
+    val open = reviewOpen(item)
+    val valid = open && item.canApprove(Instant.now())
+    val enabled = state.actionsEnabled
     val blocked = state.accessIssue(item.input, account, accounts)
     if (blocked != null) Text(stringResource(blocked))
     if (!valid) Text(stringResource(R.string.desk_review_invalid), color = MaterialTheme.colorScheme.error)
     if (valid && blocked == null) {
         AcceptDeskRequest(item, model, enabled)
     }
-    if (item.hasValidIdentity()) {
+    if (open) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (valid) {
                 OutlinedButton({ model.edit(DeskEditor(item.input)) }, enabled = enabled) {
@@ -261,9 +264,9 @@ private fun CompletedActions(
     account: DeskAccount?,
 ) {
     val input = item.input
-    val enabled = !state.busy && !state.locked
+    val enabled = state.actionsEnabled
     if (item.downloadable) {
-        DeskExport(item, model)
+        DeskExport(item, model, enabled)
         OutlinedButton({ model.edit(DeskEditor(item.documentCopy(cloud = false))) }, enabled = enabled) {
             Text(stringResource(R.string.desk_revise_copy))
         }
@@ -292,7 +295,7 @@ private fun CheckMailboxDraft(
 ) {
     Text(stringResource(R.string.desk_existing_draft), style = MaterialTheme.typography.bodySmall)
     if (account?.canReply == true && account.allows("draft")) {
-        OutlinedButton({ model.checkDraft(item) }, enabled = !state.busy) {
+        OutlinedButton({ model.checkDraft(item) }, enabled = state.actionsEnabled) {
             Text(stringResource(R.string.desk_check_draft))
         }
         state.draftStatus?.let { DraftStatusMessage(it) }

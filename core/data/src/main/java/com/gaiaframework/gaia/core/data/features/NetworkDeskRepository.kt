@@ -13,10 +13,11 @@ import com.gaiaframework.gaia.core.model.desk.DeskItem
 import com.gaiaframework.gaia.core.model.desk.DeskRecipient
 import com.gaiaframework.gaia.core.model.desk.DeskResults
 import com.gaiaframework.gaia.core.model.desk.NewDeskFollowUp
-import com.gaiaframework.gaia.core.model.desk.canApprove
+import com.gaiaframework.gaia.core.model.desk.canDecide
 import com.gaiaframework.gaia.core.model.desk.downloadable
 import com.gaiaframework.gaia.core.model.desk.hasValidIdentity
 import com.gaiaframework.gaia.core.model.desk.isDeskId
+import com.gaiaframework.gaia.core.model.desk.mailDeadline
 import com.gaiaframework.gaia.core.network.DeskApi
 import com.gaiaframework.gaia.core.network.dto.DeskBriefingDto
 import com.gaiaframework.gaia.core.network.dto.DeskBriefingScheduleDto
@@ -69,7 +70,7 @@ class NetworkDeskRepository
             val created = api.track(request.dto()).domain()
             check(created.provider == request.provider && created.providerAccountId == request.providerAccountId)
             check(created.messageId == request.messageId && created.expectedEmail.equals(request.expectedEmail, ignoreCase = true))
-            check(Instant.parse(created.dueAt) == Instant.parse(request.dueAt) && created.timeZone == request.timeZone)
+            check(requireNotNull(mailDeadline(created.dueAt)) == mailDeadline(request.dueAt) && created.timeZone == request.timeZone)
             return created
         }
 
@@ -134,7 +135,7 @@ class NetworkDeskRepository
         ): DeskItem {
             require(reviewed.status == "pending" && reviewed.hasValidIdentity())
             verifyCurrent(reviewed)
-            if (approve && !reviewed.canApprove(Instant.now())) throw DeskConflict()
+            if (!reviewed.canDecide(approve, Instant.now())) throw DeskConflict()
             val decision = DeskDecisionDto(if (approve) "approve" else "cancel", reviewed.revision, reviewed.digest, reviewVersion = 1)
             return api.decide(reviewed.id, decision).domain().also { it.verifyReceipt(reviewed, approve) }
         }

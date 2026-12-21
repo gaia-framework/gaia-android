@@ -2,7 +2,7 @@ package com.gaiaframework.gaia.core.ui
 
 import com.gaiaframework.gaia.core.model.desk.DeskTrackingApproval
 import com.gaiaframework.gaia.core.model.desk.NewDeskFollowUp
-import java.time.Instant
+import com.gaiaframework.gaia.core.model.desk.mailDeadline
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -52,7 +52,7 @@ private fun mailbox(
 
 private fun NewDeskFollowUp.localDeadline(): String =
     runCatching {
-        val due = Instant.parse(dueAt).atZone(ZoneId.of(timeZone))
+        val due = requireNotNull(mailDeadline(dueAt)).atZone(ZoneId.of(timeZone))
         val formatted = due.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM))
         "$formatted\n$dueAt"
     }.getOrDefault(dueAt)

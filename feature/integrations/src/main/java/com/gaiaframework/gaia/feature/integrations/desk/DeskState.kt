@@ -41,14 +41,12 @@ internal data class DeskEditor(
         }
         val providerChanged = input.provider != account.provider
         val connected = account.provider != "local"
-        val draft = input.clearSelection()
+        val draft = input.clearSelection().forNewAccount()
         val carryPrivateFields = !connected && draft.kind == "contact"
         return DeskEditor(
             draft.copy(
                 provider = account.provider,
                 providerAccountId = account.id,
-                to = draft.withoutRemoteRecipients(),
-                recipientSources = draft.recipientSources?.filter { it.provider == "local" }?.ifEmpty { null },
                 format = input.format?.takeUnless { providerChanged && it == "googleDoc" } ?: "text".takeIf { input.kind == "document" },
                 action = input.action?.takeUnless { providerChanged },
                 alias = input.alias?.takeIf { carryPrivateFields },
@@ -142,9 +140,15 @@ private fun DeskInput.selectedAddresses(): List<String>? {
     return addresses.map { selected[it.mailboxKey()]?.email ?: it }
 }
 
-private fun DeskInput.withoutRemoteRecipients(): List<String>? {
-    val remote = recipientSources.orEmpty().filter { it.provider != "local" }.map { it.email.mailboxKey() }
-    return to?.filterNot { it.trim().mailboxKey() in remote }?.ifEmpty { null }
+private fun DeskInput.forNewAccount(): DeskInput {
+    // Choosing the first sender for a private draft must retain the selected contacts and their proofs.
+    if (provider == "local") return this
+    val (local, connected) = recipientSources?.partition { it.provider == "local" } ?: return this
+    val remote = connected.map { it.email.mailboxKey() }
+    return copy(
+        to = to?.filterNot { it.trim().mailboxKey() in remote }?.ifEmpty { null },
+        recipientSources = local.ifEmpty { null },
+    )
 }
 
 private fun DeskInput.activeRecipients(addresses: List<String>?): List<DeskRecipient>? {

@@ -11,6 +11,7 @@ import com.gaiaframework.gaia.core.model.desk.DeskInput
 import com.gaiaframework.gaia.core.model.desk.DeskItem
 import com.gaiaframework.gaia.core.model.desk.DeskResults
 import com.gaiaframework.gaia.core.model.desk.canApprove
+import com.gaiaframework.gaia.core.model.desk.canDecide
 import com.gaiaframework.gaia.core.model.desk.downloadable
 import com.gaiaframework.gaia.core.model.desk.validReview
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,6 +23,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Instant
 import javax.inject.Inject
@@ -186,7 +188,7 @@ internal class DeskViewModel
             approve: Boolean,
         ) {
             if (current.locked || viewed != current.review || current.editor != null) return
-            if (approve && !viewed.canApprove(Instant.now())) {
+            if (!viewed.canDecide(approve, Instant.now())) {
                 mutable.value = current.copy(issue = DeskIssue.INVALID)
                 return
             }
@@ -205,8 +207,15 @@ internal class DeskViewModel
         }
 
         suspend fun download(viewed: DeskItem): ByteArray {
-            check(current.open && current.review == viewed)
-            return repository.download(viewed)
+            val snapshot = current
+            val source = repository
+            check(snapshot.open && !snapshot.busy && !snapshot.locked && snapshot.review == viewed)
+            val bytes = source.download(viewed)
+            if (current !== snapshot || activeRepository !== source || !currentCoroutineContext().isActive) {
+                bytes.fill(0)
+                throw CancellationException("The export review is no longer active.")
+            }
+            return bytes
         }
 
         fun exportFailed() {

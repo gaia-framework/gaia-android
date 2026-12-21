@@ -111,10 +111,24 @@ internal fun DeskAttachments(
     }
 }
 
+private suspend fun ContentResolver.writeExport(
+    uri: Uri,
+    bytes: ByteArray,
+) {
+    try {
+        withContext(Dispatchers.IO) {
+            requireNotNull(openOutputStream(uri, "wt")).use { it.write(bytes) }
+        }
+    } finally {
+        bytes.fill(0)
+    }
+}
+
 @Composable
 internal fun DeskExport(
     item: DeskItem,
     model: DeskViewModel,
+    enabled: Boolean,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -131,21 +145,16 @@ internal fun DeskExport(
             if (uri == null) return@rememberLauncherForActivityResult
             scope.launch {
                 saving = true
-                runCatching {
-                    require(uri.scheme == ContentResolver.SCHEME_CONTENT && uri.authority != context.packageName + ".files")
-                    val bytes = model.download(item)
-                    try {
-                        withContext(Dispatchers.IO) {
-                            requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
-                        }
-                    } finally {
-                        bytes.fill(0)
+                val result =
+                    runCatching {
+                        require(uri.scheme == ContentResolver.SCHEME_CONTENT && uri.authority != context.packageName + ".files")
+                        context.contentResolver.writeExport(uri, model.download(item))
                     }
-                }.onSuccess { saved = true }.onFailure {
+                saving = false
+                result.onSuccess { saved = true }.onFailure {
                     if (it is CancellationException) throw it
                     model.exportFailed()
                 }
-                saving = false
             }
         }
     Button(onClick = {
@@ -155,6 +164,6 @@ internal fun DeskExport(
                 .replace(Regex("[^\\p{L}\\p{N} _-]"), "_")
                 .take(100) + extension
         runCatching { picker.launch(safeName) }.onFailure { model.exportFailed() }
-    }, enabled = !saving) { Text(stringResource(R.string.desk_downloads)) }
+    }, enabled = enabled && !saving) { Text(stringResource(R.string.desk_downloads)) }
     if (saved) Text(stringResource(R.string.desk_export))
 }

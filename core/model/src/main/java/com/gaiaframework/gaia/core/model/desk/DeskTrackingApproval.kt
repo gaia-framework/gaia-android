@@ -1,11 +1,11 @@
 package com.gaiaframework.gaia.core.model.desk
 
+import com.gaiaframework.gaia.core.model.insights.InsightTimeZones
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
-import java.time.Instant
 
 sealed interface DeskTrackingApproval {
     data class Reply(
@@ -25,6 +25,9 @@ sealed interface DeskTrackingApproval {
 }
 
 private val trackingTools = setOf("track_mail_reply", "schedule_mail_briefing", "cancel_mail_tracking")
+private val messageIdentifier = Regex("[A-Za-z0-9_=+@.~!-]+")
+private val emailAddress = Regex("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
+private val hiddenCharacters = Regex("[\\p{Cc}\\p{Cf}]")
 
 /** The voice and chat decision paths must agree on the complete action the caller can review. */
 fun JsonObject.deskTrackingApproval(): DeskTrackingApproval? {
@@ -43,21 +46,30 @@ fun JsonObject.deskTrackingApproval(): DeskTrackingApproval? {
 }
 
 private fun JsonObject.trackingArguments(): JsonObject? {
-    val preview = get("requestedPayloadPreview")
-    val display = get("displayArguments") ?: return preview as? JsonObject
-    if (display !is JsonObject || display.hasHiddenFields()) return null
-    val shown = display["value"] as? JsonObject ?: return null
-    return shown.takeIf { preview == null || preview == it }
+    if (containsKey("approvalCategory") && get("approvalCategory") != JsonPrimitive("automation")) return null
+    val preview = get("requestedPayloadPreview") as? JsonObject ?: return null
+    return when (val display = get("displayArguments")) {
+        null -> preview
+        is JsonObject -> preview.takeIf { !display.hasHiddenFields() && display["value"] == it }
+        else -> null
+    }
 }
 
 private fun JsonObject.hasHiddenFields() =
     listOf("redactions", "collapsed").any { field -> get(field)?.let { it !is JsonArray || it.isNotEmpty() } == true }
 
-private fun JsonObject.field(name: String): String {
+private fun JsonObject.field(
+    name: String,
+    limit: Int = 200,
+): String {
     val value = requireNotNull(get(name) as? JsonPrimitive)
     require(value.isString && value.content.isNotBlank() && value.content == value.content.trim())
+    require(value.content.length <= limit && !hiddenCharacters.containsMatchIn(value.content))
+    require(value.content.uppercase() !in setOf("[REDACTED]", "[COLLAPSED]"))
     return value.content
 }
+
+private fun JsonObject.zone() = field("timeZone", 80).also { require(InsightTimeZones.resolve(it) != null) }
 
 private fun JsonObject.reply(): NewDeskFollowUp {
     require(keys == setOf("provider", "providerAccountId", "messageId", "version", "expectedEmail", "dueAt", "timeZone"))
@@ -65,14 +77,15 @@ private fun JsonObject.reply(): NewDeskFollowUp {
         NewDeskFollowUp(
             field("provider"),
             field("providerAccountId"),
-            field("messageId"),
-            field("version"),
-            field("expectedEmail"),
+            field("messageId", 512),
+            field("version", 1024),
+            field("expectedEmail", 254),
             field("dueAt"),
-            field("timeZone"),
+            zone(),
         )
     require(request.provider == "google" || request.provider == "microsoft")
-    require('@' in request.expectedEmail && runCatching { Instant.parse(request.dueAt) }.isSuccess)
+    require(request.messageId !in setOf(".", "..") && messageIdentifier.matches(request.messageId))
+    require(emailAddress.matches(request.expectedEmail) && mailDeadline(request.dueAt) != null)
     return request
 }
 
@@ -84,7 +97,7 @@ private fun JsonObject.briefing(): DeskBriefingSchedule {
     return DeskBriefingSchedule(
         field("provider"),
         field("providerAccountId"),
-        field("timeZone"),
+        zone(),
         field("localTime"),
         requireNotNull(hours.intOrNull),
         requireNotNull(weekdays.booleanOrNull),

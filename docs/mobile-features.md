@@ -102,14 +102,17 @@ contexts cannot create these Desk proposals.
 For supported conversations, chat and voice prepare a review for the
 selected private or connected account. Open it in Desk, check the information and use
 the explicit button on screen. Sending requires an additional confirmation.
-If a review expires, Desk closes the send confirmation. A failed refresh
+If a review expires, Desk closes the send confirmation and removes the
+decision controls. Ask for a new review to proceed. A failed refresh
 keeps the pending review visible but disables approval, editing and cancellation
 until both the review and Desk data reload. Refresh and check the latest
 details before deciding. If a decision is unconfirmed, check Activity and
 the destination first. Avoid resending an email after an interrupted request.
 
-Switching accounts removes connected recipients even if you changed the
-capitalization of their email domain. Switching accounts while editing a saved
+Choosing the first sender for a private draft keeps its recipients and
+their contact verification. Switching away from that mailbox removes
+connected recipients even if you changed the capitalization of their
+email domain. Switching accounts while editing a saved
 contact starts a blank form so you don’t copy details to another address book.
 
 ## Interactive answers

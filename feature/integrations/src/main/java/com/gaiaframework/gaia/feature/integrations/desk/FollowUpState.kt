@@ -5,6 +5,7 @@ import com.gaiaframework.gaia.core.model.desk.DeskEntry
 import com.gaiaframework.gaia.core.model.desk.DeskFollowUp
 import com.gaiaframework.gaia.core.model.desk.DeskResults
 import com.gaiaframework.gaia.core.model.desk.NewDeskFollowUp
+import com.gaiaframework.gaia.core.model.desk.mailDeadline
 import java.time.Instant
 
 internal sealed interface FollowAction {
@@ -60,7 +61,7 @@ internal data class FollowUpState(
         check(request.provider == sender.provider && request.providerAccountId == sender.id)
         val source = requireNotNull(sent).entries.single { it.id == request.messageId }
         check(source.followable() && source.followUpEmail == request.expectedEmail && source.version == request.version)
-        check(Instant.parse(request.dueAt).isAfter(Instant.now()))
+        check(requireNotNull(mailDeadline(request.dueAt)).isAfter(Instant.now()))
         return FollowUpState(listOf(repository.track(request)) + requireNotNull(items))
     }
 }

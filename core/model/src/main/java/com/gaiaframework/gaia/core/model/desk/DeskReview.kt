@@ -27,12 +27,23 @@ fun isDeskId(id: String): Boolean = reviewIdPattern.matches(id)
 
 fun DeskItem.hasValidIdentity() = isDeskId(id) && revision > 0 && digestPattern.matches(digest)
 
-fun DeskItem.canApprove(now: Instant): Boolean {
-    if (!hasValidIdentity() || status != "pending" || details.none { it.isNotBlank() }) return false
-    if ((input.attachmentId != null || input.sourceDocumentId != null) && !hasAttachmentEvidence()) return false
+fun DeskItem.canDecide(
+    approve: Boolean,
+    now: Instant,
+): Boolean {
+    if (!hasValidIdentity() || status != "pending") return false
     val validUntil = runCatching { Instant.parse(expiresAt) }.getOrNull() ?: return false
-    return validUntil.isAfter(now) && input.validReview()
+    return validUntil.isAfter(now) && (!approve || hasCompletePreview)
 }
+
+fun DeskItem.canApprove(now: Instant) = canDecide(approve = true, now = now)
+
+private val DeskItem.hasCompletePreview: Boolean
+    get() {
+        if (details.none { it.isNotBlank() }) return false
+        if ((input.attachmentId != null || input.sourceDocumentId != null) && !hasAttachmentEvidence()) return false
+        return input.validReview()
+    }
 
 // The preview lists private scope, selected contacts and then file evidence, before any provider-supplied text.
 private fun DeskItem.hasAttachmentEvidence(): Boolean {

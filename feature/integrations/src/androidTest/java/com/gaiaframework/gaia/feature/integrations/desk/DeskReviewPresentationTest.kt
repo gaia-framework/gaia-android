@@ -310,7 +310,8 @@ class DeskReviewPresentationTest {
         compose.mainClock.advanceTimeBy(61_000)
         compose.onNodeWithTag("Desk.ConfirmSend").assertDoesNotExist()
         compose.onNode(send).assertDoesNotExist()
-        compose.onNodeWithText("Discard").performScrollTo().assertIsEnabled()
+        compose.onNodeWithText("Discard").assertDoesNotExist()
+        compose.onNodeWithText("This review is incomplete or expired. Refresh to check its status.").performScrollTo().assertIsDisplayed()
         assertEquals(0, repository.decisions)
     }
 

@@ -58,6 +58,39 @@ class DeskChoicesTest {
     }
 
     @Test
+    fun firstSenderKeepsPrivateDraftRecipientsAndRequiresTheirAddressBook() {
+        val selected = contact.addressOptions().last()
+        val draft = DeskInput("draft", "local", "Subject", body = "Body")
+        val prepared = DeskEditor(draft, search = DeskLookup(Lookup.PERSON, account)).select(selected, Lookup.PERSON).preparedInput()
+        val sender = DeskAccount("microsoft", "home", "Home", setOf("outlook.send"))
+        val send = DeskEditor(prepared.copy(kind = "send")).changeAccount(sender).preparedInput()
+        val home = DeskHome(emptyList(), emptyList())
+        assertTrue(send.validReview())
+        assertEquals(listOf(address), send.to)
+        assertEquals(prepared.recipientSources, send.recipientSources)
+        assertTrue(listOf(sender, account).canReadSources(send, home))
+        assertFalse(listOf(sender).canReadSources(send, home))
+        val switched = DeskEditor(send).changeAccount(sender.copy(id = "another")).preparedInput()
+        assertNull(switched.to)
+        assertNull(switched.recipientSources)
+    }
+
+    @Test
+    fun gmailReplyKeepsTheSenderFirstAndUsesTheExactAddressFromTheSelectedContact() {
+        val sender = contact.copy(id = "thread", email = "home@EXAMPLE.test", kind = "mail")
+        val reply = DeskEditor(DeskInput("send", "google", "Subject", "work", "Body")).select(sender, Lookup.REPLY)
+        val addresses = listOf(sender.email.orEmpty(), "Home@example.test", address)
+        val edit = reply.copy(input = reply.input.copy(to = addresses), search = DeskLookup(Lookup.PERSON, account))
+        val selected = edit.select(contact, Lookup.PERSON).preparedInput()
+        assertEquals(listOf(contact.email, "Home@example.test", address), selected.to)
+        val proof = requireNotNull(selected.recipientSources).single()
+        assertEquals(contact.email, proof.email)
+        assertEquals(contact.version, proof.version)
+        assertEquals(sender.id, selected.resourceId)
+        assertTrue(selected.validReview())
+    }
+
+    @Test
     fun privateNicknameStillRequiresTheLinkedAddressBookAndMatchingContactVersion() {
         val id = "89da4be3-3c81-4367-9eb5-cbc4a761963b"
         val digest = "f".repeat(64)

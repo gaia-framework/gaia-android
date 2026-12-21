@@ -34,6 +34,8 @@ class ReviewedToolCallTest {
             val blocked =
                 listOf(
                     JsonObject(request + ("displayArguments" to hidden)),
+                    JsonObject(exact - "requestedPayloadPreview"),
+                    JsonObject(exact + ("approvalCategory" to JsonPrimitive("other"))),
                     JsonObject(request + ("requestedPayloadPreview" to JsonObject(emptyMap()))),
                     JsonObject(exact + ("requestedPayloadPreview" to JsonObject(emptyMap()))),
                 )
@@ -43,6 +45,32 @@ class ReviewedToolCallTest {
                 assertFalse(PendingRunApproval("r", "Review", invalid).canReviewSensitiveCalls())
                 assertFalse(requireNotNull(reviewedCall(invalid)).complete)
             }
+        }
+    }
+
+    @Test
+    fun replyTrackingAcceptsUtcMinutesButRejectsHiddenOrUnreviewableValues() {
+        val reply =
+            """{
+                "provider":"google","providerAccountId":"work","messageId":"thread","version":"v1",
+                "expectedEmail":"name@example.test","dueAt":"2030-04-20T10:15Z","timeZone":"America/New_York"
+            }"""
+        val review = requireNotNull(reviewedCall(call("track_mail_reply", reply)))
+        assertTrue(review.complete)
+        val deadline = review.fields.toMap().getValue("Check by")
+        assertTrue(deadline.endsWith("\n2030-04-20T10:15Z"))
+        val blocked =
+            listOf(
+                reply.replace("thread", ".."),
+                reply.replace("v1", "[REDACTED]"),
+                reply.replace("work", "work\\u202E"),
+                reply.replace("America/New_York", "+03:00"),
+                reply.replace("10:15Z", "10:15+01:00"),
+                reply.replace("name@example.test", "name@@example.test"),
+            )
+        for (invalid in blocked) {
+            val request = call("track_mail_reply", invalid)
+            assertFalse(PendingRunApproval("r", "Review", request).canReviewSensitiveCalls())
         }
     }
 

@@ -47,7 +47,7 @@
     <string name="desk_need_access">Enable access for this action in Integrations, then return here.</string>
     <string name="desk_check_contacts">A selected contact is unavailable or has changed. Check address book access in Integrations, then choose the address again.</string>
     <string name="desk_review_hint">Check the account, audience and every change. Only the action you choose below will be performed.</string>
-    <string name="desk_review_invalid">This review is incomplete or expired. Refresh or cancel this request.</string>
+    <string name="desk_review_invalid">This review is incomplete or expired. Refresh to check its status.</string>
     <string name="desk_decision_pending">Check the provider before taking further action. GAIA will not submit this request again.</string>
     <string name="desk_provider">Account</string>
     <string name="desk_destination">Destination</string>
