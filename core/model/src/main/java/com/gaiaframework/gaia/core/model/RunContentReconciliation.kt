@@ -97,9 +97,23 @@ object RunContentReconciliation {
             functionName = incoming.functionName ?: existing.functionName,
             status = incoming.status ?: existing.status,
             displayArguments = incoming.displayArguments?.takeUnless { it is JsonNull } ?: existing.displayArguments,
-            displayResult = incoming.displayResult?.takeUnless { it is JsonNull } ?: existing.displayResult,
+            displayResult = mergeResult(existing, incoming),
             pendingApproval = mergeApproval(existing, incoming),
         )
+
+    private fun mergeResult(
+        existing: RunContent,
+        incoming: RunContent,
+    ) = when {
+        // Never promote streamed partial content into a completed presentation.
+        (incoming.functionName ?: existing.functionName) == PresentationTool.FUNCTION ->
+            when {
+                incoming.status == "completed" -> incoming.displayResult
+                PresentationTool.completed(existing) -> existing.displayResult
+                else -> null
+            }
+        else -> incoming.displayResult?.takeUnless { it is JsonNull } ?: existing.displayResult
+    }
 
     private fun mergeApproval(
         existing: RunContent,

@@ -21,6 +21,7 @@ import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.ImageCatalog
 import com.gaiaframework.gaia.core.model.MessageWebSources
 import com.gaiaframework.gaia.core.model.PendingRunApproval
+import com.gaiaframework.gaia.core.model.PresentationTool
 import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.RunExecutionPause
@@ -36,6 +37,7 @@ import com.gaiaframework.gaia.core.model.resolveVoiceModel
 import com.gaiaframework.gaia.core.model.voiceTools
 import com.gaiaframework.gaia.core.notifications.ActiveConversationTracker
 import com.gaiaframework.gaia.core.ui.companion.CompanionSubmission
+import com.gaiaframework.gaia.feature.chats.answers.AnswerSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -94,6 +96,7 @@ data class ChatsUiState(
     val fastModels: Set<String> = emptySet(),
     val imageCatalog: ImageCatalog = ImageCatalog(discoveryFailed = true),
     val selectedToolFunctions: List<String> = emptyList(),
+    val interactiveRequested: Boolean = false,
     val imageSelectionVersion: Int = 0,
     val presentationRunId: String? = null,
     val resultMessageId: String? = null,
@@ -207,6 +210,15 @@ sealed interface ChatsAction {
     ) : Navigation
 
     data object BackToList : Navigation
+
+    sealed interface AnswerAction : ChatsAction
+
+    data object ToggleInteractive : AnswerAction
+
+    data class AddAnswerDraft(
+        val conversationId: String,
+        val value: String,
+    ) : AnswerAction
 
     data class DraftChanged(
         val value: String,
@@ -352,6 +364,14 @@ class ChatsViewModel
         private val imageCatalog: ImageCatalogRepository = UnavailableImageCatalog,
     ) : ViewModel() {
         private val mutableState = MutableStateFlow(ChatsUiState())
+        private var currentAnswers: AnswerSession? = null
+
+        internal val answers: (String?) -> AnswerSession = { conversation ->
+            currentAnswers?.takeIf { it.conversation == conversation }
+                ?: AnswerSession(conversation, viewModelScope, dependencies.answers?.repository, dependencies.answers)
+                    .also { currentAnswers = it }
+        }
+
         private val imageDiscovery = ChatImageDiscovery()
         private val delegation = ChatDelegationUpdater(dependencies.conversations)
         private val assistantPolicy = ChatAssistantPolicyLoader(dependencies.assistants)
@@ -1020,7 +1040,7 @@ internal fun VoiceSessions.startInlineVoice(
             catalogModelId = model?.id.takeIf { model?.isLive == true },
             runtime = model?.runtime ?: "realtime",
             delegationMode = snapshot.voiceDelegationMode,
-            toolNames = snapshot.selectedToolFunctions.voiceTools(snapshot.fresh),
+            toolNames = snapshot.selectedToolFunctions.filterNot(PresentationTool::reserved).voiceTools(snapshot.fresh),
             supportsSubagents = supportsSubagents,
         ),
     )
@@ -1083,6 +1103,7 @@ private fun selectedConversationState(
         configurationEdited = false,
         messages = emptyList(),
         runs = emptyList(),
+        interactiveRequested = false,
         draft = draft.takeIf { it.conversationId == id }?.text.orEmpty(),
         attachments = emptyList(),
         videoReview = MediaReviewDraft(),
@@ -1152,6 +1173,7 @@ internal fun optimisticRunState(
         presentationRunId = started.runId,
         resultMessageId = null,
         // An upload can take minutes. Clear only the draft that was actually submitted.
+        interactiveRequested = false,
         draft = state.draft.takeUnless { it == submittedDraft }.orEmpty(),
         attachments = emptyList(),
         videoReview = MediaReviewDraft(),

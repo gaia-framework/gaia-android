@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,6 +34,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -74,6 +76,10 @@ import com.gaiaframework.gaia.core.ui.companion.rememberCompanionSubmission
 import com.gaiaframework.gaia.core.ui.voice.CallVoicePicker
 import com.gaiaframework.gaia.core.ui.voice.LiveDelegationPicker
 import com.gaiaframework.gaia.core.ui.voice.LiveModelHint
+import com.gaiaframework.gaia.feature.chats.answers.AnswerTranscript
+import com.gaiaframework.gaia.feature.chats.answers.LocalAnswerActions
+import com.gaiaframework.gaia.feature.chats.answers.LocalTranscript
+import com.gaiaframework.gaia.feature.chats.answers.answerActions
 
 private fun VoiceSessionState.activeForConversation(selectedId: String?): Boolean =
     selectedId != null &&
@@ -201,33 +207,39 @@ fun ConversationTimeline(
     val companionRun = activeCompanionRun(state.selectedConversationId)
     val rows = state.timeline()
     val citedIndex = rows.citedIndex(state.sourceMessageId)
-    ChatTimelineViewport(
-        conversationKey = state.selectedConversationId,
-        ready = !state.isLoadingMessages,
-        position = ChatTimelinePosition(latestRequest, state.sourceMessageId, citedIndex),
-        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp),
-    ) {
-        if (state.isLoadingMessages) item { LoadingMessages() }
-        if (!state.isLoadingMessages && state.messages.isEmpty() && state.streamedContent.isEmpty()) {
-            item { NewChatIntro(state) }
-        }
+    val transcript = remember(rows, state.selectedConversationId) { AnswerTranscript(rows, state.selectedConversationId) }
+    val navigation = remember(state.selectedConversationId, state.sourceMessageId) { AnswerNavigation() }
+    val actions = state.answerActions(onAction, navigation::jump)
+    val position = navigation.position(rows, ChatTimelinePosition(latestRequest, state.sourceMessageId, citedIndex))
+    CompositionLocalProvider(LocalTranscript provides transcript, LocalAnswerActions provides actions) {
+        ChatTimelineViewport(
+            conversationKey = state.selectedConversationId,
+            ready = !state.isLoadingMessages,
+            position = position,
+            modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        ) {
+            if (state.isLoadingMessages) item { LoadingMessages() }
+            if (!state.isLoadingMessages && state.messages.isEmpty() && state.streamedContent.isEmpty()) {
+                item { NewChatIntro(state) }
+            }
 
-        messageItems(state, rows, state.statusAnchors(rows, companionRun), onOpenLink, onAction)
-        missingCitation(state, citedIndex)
+            messageItems(state, rows, state.statusAnchors(rows, companionRun), onOpenLink, onAction)
+            missingCitation(state, citedIndex)
 
-        val unanchored = state.unanchoredSubagentParents()
-        items(unanchored.size, key = { "unanchored-subagents:${unanchored[it]}" }) { index ->
-            UnanchoredSubagentActivity(state, unanchored[index], onOpenLink)
-        }
+            val unanchored = state.unanchoredSubagentParents()
+            items(unanchored.size, key = { "unanchored-subagents:${unanchored[it]}" }) { index ->
+                UnanchoredSubagentActivity(state, unanchored[index], onOpenLink)
+            }
 
-        if (state.showReasoning && state.reasoning.isNotBlank()) {
-            item(key = "transient-reasoning") {
-                key(state.selectedConversationId, state.presentationRunId ?: state.activeRunId) {
-                    ReasoningDetails(state.reasoning, onOpenLink)
+            if (state.showReasoning && state.reasoning.isNotBlank()) {
+                item(key = "transient-reasoning") {
+                    key(state.selectedConversationId, state.presentationRunId ?: state.activeRunId) {
+                        ReasoningDetails(state.reasoning, onOpenLink)
+                    }
                 }
             }
+            runStatusItems(state, onAction)
         }
-        runStatusItems(state, onAction)
     }
 }
 
@@ -399,6 +411,14 @@ private fun ChatComposer(
     Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val issue = if (live) state.voiceMediaIssue else state.mediaIssue
         ChatAttachmentTray(state, issue, attachments.files.importing, live, onAction)
+        if (!live && state.showInteractiveRequest) {
+            FilterChip(
+                selected = state.interactiveRequested,
+                onClick = { onAction(ChatsAction.ToggleInteractive) },
+                enabled = !state.isSending,
+                label = { Text(if (state.interactiveRequested) "Interactive · next reply" else "Interactive") },
+            )
+        }
         val allowRecording = !live && state.acceptsInput("audio")
         key(state.selectedConversationId) {
             ComputerPicker(

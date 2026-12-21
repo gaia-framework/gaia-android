@@ -112,6 +112,7 @@ internal object ChatActionReducer {
     ): ChatReduction =
         when (action) {
             is ChatsAction.Navigation -> reduceNavigation(state, action, restoredDraft)
+            is ChatsAction.AnswerAction -> reduceAnswer(state, action)
             is ChatsAction.Composer -> reduceComposer(state, action)
             ChatsAction.RefreshChatDefaults -> ChatReduction(state.copy(chatDefaults = null), ChatCommand.Remote.RefreshChatDefaults)
             is ChatsAction.FreshChanged -> reduceChatFresh(state, action.fresh)
@@ -130,6 +131,7 @@ internal object ChatActionReducer {
 
         return state.copy(
             selectedConversationId = null,
+            interactiveRequested = false,
             sourceMessageId = null,
             computerTarget = null,
             selectedAssistantId = launch.assistantId,
@@ -238,6 +240,20 @@ internal object ChatActionReducer {
             is ChatsAction.InstructionsChanged -> ChatReduction(state.copy(instructions = action.value, configurationEdited = true))
             is ChatsAction.VoiceSelection -> reduceVoiceSelection(state, action)
             is ChatsAction.ChooseComputer -> reduceComputerChoice(state, action.target)
+        }
+
+    private fun reduceAnswer(
+        state: ChatsUiState,
+        action: ChatsAction.AnswerAction,
+    ): ChatReduction =
+        when (action) {
+            ChatsAction.ToggleInteractive -> ChatReduction(state.copy(interactiveRequested = !state.interactiveRequested))
+            is ChatsAction.AddAnswerDraft ->
+                if (action.conversationId == state.selectedConversationId && state.canAddAnswerDraft) {
+                    reduceComposer(state, ChatsAction.DraftChanged(action.value))
+                } else {
+                    ChatReduction(state)
+                }
         }
 
     private fun reduceModelChoice(

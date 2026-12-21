@@ -13,6 +13,41 @@ section titles help TalkBack users move between groups. On **More → Settings**
 tap the label or switch for a General or Notifications preference. Check the
 status beside **Save settings** and save to apply the change.
 
+## Interactive answers
+
+Go to **More → Settings → Tools → Interactive answers** and save your choice.
+**Off** is the default. **On request** shows an **Interactive** chip for the
+next personal chat reply. The chip clears when a run starts. **Automatic**
+lets the model choose a layout. The preference applies to this server and
+sign-in. Existing interactive answers remain available in every mode.
+
+Use a chat model with tool support on a server offering interactive answers.
+For the preview, the server operator enables `GAIA_A2UI_PREVIEW=true` on the
+backend and all Runs workers. The model can still reply in ordinary text.
+Try “Make a trip budget with a nightly rate slider and a chart of costs.”
+Use **Text view** to see values, selected options and which checklist items
+are done. Choose **Interactive view** to resume editing or **Previous version**
+to revisit a plan after asking for a replacement.
+
+In saved chats, the server stores private selections separately for each
+answer. Only checkboxes, completed checklist items, selected options and
+valid slider values sync. Text, dates, quiz progress and chart highlights stay in the
+current view. **Reset choices** clears saved selections. If another device
+updates the same answer, **Load latest** discards your unsaved selections.
+Compatible selections can carry over to the next revision, even if you switch
+models. A slider keeps your choice when the model rewords its label but keeps
+the same control ID, starting value, range and step size.
+Use the arrow keys to adjust a focused slider. For a slider with just two
+values, a large number of choices or uneven stops, use the **Increase**
+and **Decrease** buttons to move one step at a time.
+
+Open account panels yourself to see your tasks, devices, workflows, pending
+chat approvals or media. Results stay out of the model context. Open an
+approval in its normal chat. Review suggested messages before adding them
+to an empty composer and send them yourself. To save a suggested one-time
+reminder, review its text and choose a future date and local time. If the
+result is uncertain, check Tasks before trying again.
+
 ## Review insights
 
 Updates appear in your private **Insights** inbox without starting a chat.

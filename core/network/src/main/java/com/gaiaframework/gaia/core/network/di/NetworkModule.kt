@@ -7,6 +7,7 @@ import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
 import com.gaiaframework.gaia.core.network.AccountAccessApi
 import com.gaiaframework.gaia.core.network.AccountApi
 import com.gaiaframework.gaia.core.network.ActivityApi
+import com.gaiaframework.gaia.core.network.AnswerApi
 import com.gaiaframework.gaia.core.network.ApiKeysApi
 import com.gaiaframework.gaia.core.network.AssistantApi
 import com.gaiaframework.gaia.core.network.ConnectedDeviceApi
@@ -245,6 +246,13 @@ object NetworkProviders {
 @Module
 @InstallIn(SingletonComponent::class)
 object ScheduledTaskApiProvider {
+    @Provides
+    fun answerApi(
+        retrofit: Retrofit,
+        @AuthenticatedHttpClient client: OkHttpClient,
+        sessions: SessionManager,
+    ): AnswerApi = sessionRetrofit(retrofit, client, sessions).create(AnswerApi::class.java)
+
     @Provides
     fun workflowApi(
         retrofit: Retrofit,

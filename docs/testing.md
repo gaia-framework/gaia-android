@@ -66,6 +66,31 @@ doesn't verify that the receiving app can read the image.
 The fixture acknowledges cancellation, then reports a terminal status through the HTTP API.
 The chat must reopen the composer and keep the partial response without sending a second cancellation.
 
+### Interactive answer acceptance
+
+`InteractiveAnswerPresentationTest` exercises the transition from a running
+tool to a checklist with diagnostics hidden. The offline cases also verify
+checklist and choice states in **Text view**, recalculated chart values,
+keyboard slider steps, two-value slider buttons, tab changes, table sort
+direction and accordion state. Run them on a narrow
+phone with enlarged text as well as a standard phone.
+
+The live cases require synthetic data on an explicitly reversed loopback fixture.
+Supply `answerBridgePort` and the conversation IDs `plannerChat`, `overflowChat`,
+`controlsChat`, `chartChat` and `dashboardChat` to replay the fixtures named in
+the tests. The bridge must expose only those histories and allow changes
+only to the dedicated planner's private selections. Set `answerReadPanels=true`
+to include read-only access to synthetic tasks, devices, media, workflows
+and pending approvals. Keep credentials on the host.
+`answerScreens=true` optionally captures synthetic views in the
+development app's private cache.
+
+The separate `livePersonalChatSend` case uses `answerSendPort` and
+`answerModel` with the existing native acceptance session bridge. It creates
+one personal chat and sends a short checklist request. This calls a real
+provider and should use a disposable QA account. It does not send suggested
+follow-ups, approve tools or schedule reminders.
+
 ### Managed voice models
 
 Run `VoiceSetupPresentationTest` with normal and enlarged text. With only an Azure Live catalog, verify that a regular call is available while translation explains that OpenAI Realtime is unavailable. Without a model, no call should request microphone access. In **Advanced call options**, enter a conversation ID to enable the inline call. Clearing the ID should disable it again. Add `-e gaiaVoiceScreenshots true` to save synthetic setup captures in the debug cache.

@@ -42,7 +42,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /** Disclosures pause following before changing the height of visible content. */
-internal val LocalChatContentInteraction = staticCompositionLocalOf<() -> Unit> { {} }
+val LocalChatContentInteraction = staticCompositionLocalOf<() -> Unit> { {} }
 
 data class ChatTimelinePosition(
     val latestRequest: Int = 0,
