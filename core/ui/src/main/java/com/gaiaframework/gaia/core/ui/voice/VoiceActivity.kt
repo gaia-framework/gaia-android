@@ -30,6 +30,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -203,7 +204,10 @@ private fun VoiceActivityContent(
             }
 
             if (task != null) {
-                VoiceActivityTask(task, review, onReview, Modifier.weight(1f), onInspect)
+                // Changing requests must cancel a press already in progress and start at the new preview.
+                key(task.run.id, task.pendingApproval) {
+                    VoiceActivityTask(task, review, onReview, Modifier.weight(1f), onInspect)
+                }
             }
         }
     }

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
 import android.provider.ContactsContract
-import android.util.Patterns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
@@ -24,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.gaiaframework.gaia.core.model.desk.DeskItem
 import com.gaiaframework.gaia.core.model.desk.downloadable
+import com.gaiaframework.gaia.core.model.desk.validDeskEmail
 import com.gaiaframework.gaia.feature.integrations.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -40,8 +40,7 @@ private fun Cursor.singleEmail(): String? {
     if (count != 1 || !moveToFirst()) return null
     if (getString(1) != ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE) return null
     val address = getString(0) ?: return null
-    val pattern = Patterns.EMAIL_ADDRESS
-    return address.takeIf { pattern.matcher(it).matches() }
+    return address.takeIf(::validDeskEmail)
 }
 
 internal fun selectedDeviceEmail(

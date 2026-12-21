@@ -37,6 +37,39 @@ class DeskReviewTest {
     }
 
     @Test
+    fun contactAndMessageAddressesMatchTheDeskContract() {
+        val valid = "o'connor+test@sub.example.test"
+        val contact = DeskInput("contact", "local", "Sam", email = valid)
+        val mail = DeskInput("send", "google", "Memo", "work", to = listOf(valid), body = "Hello")
+        assertTrue(contact.validReview())
+        assertTrue(contact.copy(email = null, phone = "555").validReview())
+        assertTrue(mail.validReview())
+        assertTrue(mail.copy(cc = List(25) { "alias+$it@example.test" }).validReview())
+        assertFalse(mail.copy(cc = List(26) { "alias+$it@example.test" }).validReview())
+        assertTrue(validDeskEmail("a".repeat(241) + "@example.test"))
+        val invalid =
+            listOf(
+                "person@company",
+                "a..b@example.com",
+                "a@-bad.test",
+                "a@x.a",
+                ".a@example.com",
+                "a.@example.com",
+                "a'@example.test",
+                "a@example..test",
+                "x@@example.com",
+                "a".repeat(242) + "@example.test",
+            )
+        for (bad in invalid) {
+            assertFalse(contact.copy(email = bad).validReview())
+            assertFalse(contact.copy(otherEmails = listOf(bad)).validReview())
+            assertFalse(mail.copy(to = listOf(bad)).validReview())
+            assertFalse(mail.copy(kind = "draft", cc = listOf(bad)).validReview())
+            assertFalse(review.copy(input = mail.copy(bcc = listOf(bad))).canApprove(now))
+        }
+    }
+
+    @Test
     fun attachedMailRequiresACompleteDocumentFingerprint() {
         val mail = DeskInput("draft", "local", "Memo", attachmentId = otherId)
         val pending = review.copy(input = mail)

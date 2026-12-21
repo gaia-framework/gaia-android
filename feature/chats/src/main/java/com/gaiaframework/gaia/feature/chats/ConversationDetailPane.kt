@@ -282,13 +282,16 @@ private fun LazyListScope.runStatusItems(
 ) {
     if (state.runDiscoveryPending) item { Text("Checking conversation run status…") }
     state.pendingApproval?.let { approval ->
+        val runId = state.activeRunId ?: return@let
         item {
-            RunApprovalCard(
-                approval = approval,
-                submitting = state.approvalSubmitting,
-                onApprove = { onAction(if (it == null) ChatsAction.Approve else ChatsAction.ApproveSchedule(it)) },
-                onReject = { onAction(ChatsAction.Reject) },
-            )
+            key(runId, approval) {
+                RunApprovalCard(
+                    approval = approval,
+                    submitting = state.approvalSubmitting,
+                    onApprove = { onAction(ChatsAction.DecideApproval(runId, approval, approved = true, schedules = it)) },
+                    onReject = { onAction(ChatsAction.DecideApproval(runId, approval, approved = false)) },
+                )
+            }
         }
     }
     state.executionPause?.let { pause -> item { Text(pause.notice, style = MaterialTheme.typography.bodyMedium) } }

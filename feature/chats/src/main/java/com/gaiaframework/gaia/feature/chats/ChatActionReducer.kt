@@ -1,6 +1,5 @@
 package com.gaiaframework.gaia.feature.chats
 
-import com.gaiaframework.gaia.core.domain.features.VerifiedDeskSchedules
 import com.gaiaframework.gaia.core.model.ChatDraft
 import com.gaiaframework.gaia.core.model.SavedImageReference
 import com.gaiaframework.gaia.core.model.WorkUpdates
@@ -88,8 +87,7 @@ internal sealed interface ChatCommand {
         data object RecoverApproval : Remote
 
         data class DecideApproval(
-            val approved: Boolean,
-            val schedules: VerifiedDeskSchedules? = null,
+            val decision: ChatsAction.DecideApproval,
         ) : Remote
 
         data class StartInlineVoice(
@@ -364,9 +362,7 @@ internal object ChatActionReducer {
         ChatReduction(
             state,
             when (action) {
-                ChatsAction.Approve -> ChatCommand.Remote.DecideApproval(true)
-                is ChatsAction.ApproveSchedule -> ChatCommand.Remote.DecideApproval(true, action.schedules)
-                ChatsAction.Reject -> ChatCommand.Remote.DecideApproval(false)
+                is ChatsAction.DecideApproval -> ChatCommand.Remote.DecideApproval(action)
                 ChatsAction.RecoverApproval -> ChatCommand.Remote.RecoverApproval
             },
         )

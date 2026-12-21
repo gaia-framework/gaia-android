@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Keep chat and voice decisions tied to the request you reviewed. If another device advances the run, the previous card cannot approve or reject the new request.
+- Check email addresses against the Desk requirements before requesting a review or approving reply tracking.
 - Ask GAIA for email help from Desk. Review or revise a proposed send, change it to a draft and open the original email in Gmail or Outlook. Mail, People and Files group pending work separately.
 - Lock pending Desk decisions after a failed refresh and close expired reviews. Keep verified recipients when choosing the first sender for a private draft. Recheck the active session before exporting a private document.
 - Keep Desk requests tied to the current sign-in and prevent automatic retries of submitted changes. Google and Microsoft access settings still work with servers that predate Desk.

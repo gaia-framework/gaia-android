@@ -28,7 +28,6 @@ sealed interface DeskTrackingApproval {
 
 private val trackingTools = setOf("track_mail_reply", "schedule_mail_briefing", "cancel_mail_tracking")
 private val messageIdentifier = Regex("[A-Za-z0-9_=+@.~!-]+")
-private val emailAddress = Regex("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
 private val hiddenCharacters = Regex("[\\p{Cc}\\p{Cf}]")
 
 val PendingRunApproval.scheduleCancellations: List<DeskTrackingApproval.Cancel>
@@ -90,7 +89,7 @@ private fun JsonObject.reply(): NewDeskFollowUp {
         )
     require(request.provider == "google" || request.provider == "microsoft")
     require(request.messageId !in setOf(".", "..") && messageIdentifier.matches(request.messageId))
-    require(emailAddress.matches(request.expectedEmail) && mailDeadline(request.dueAt) != null)
+    require(validDeskEmail(request.expectedEmail) && mailDeadline(request.dueAt) != null)
     return request
 }
 

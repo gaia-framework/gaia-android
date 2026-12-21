@@ -44,6 +44,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso.onView
@@ -459,6 +460,7 @@ class VoiceActivityUiTest {
 
         compose.onNodeWithContentDescription("Call activity").performClick()
         compose.onNodeWithText("Multiply numbers").performClick()
+        compose.onNodeWithText("Approve").performScrollTo().performTouchInput { down(center) }
         compose.runOnIdle {
             review =
                 review.copy(
@@ -470,6 +472,8 @@ class VoiceActivityUiTest {
                 )
         }
 
+        compose.onNodeWithText("Approve").performTouchInput { up() }
+        compose.runOnIdle { assertTrue(decisions.isEmpty()) }
         compose.onNodeWithText("Approve").performScrollTo().performClick()
 
         assertEquals(listOf(VoiceReviewAction.Approve("calculator", "revised-approval")), decisions)

@@ -65,6 +65,8 @@ class ReviewedToolCallTest {
                 reply.replace("America/New_York", "+03:00"),
                 reply.replace("10:15Z", "10:15+01:00"),
                 reply.replace("name@example.test", "name@@example.test"),
+                reply.replace("name@example.test", "a..b@example.test"),
+                reply.replace("name@example.test", "name@company"),
             )
         for (invalid in blocked) {
             val request = call("track_mail_reply", invalid)

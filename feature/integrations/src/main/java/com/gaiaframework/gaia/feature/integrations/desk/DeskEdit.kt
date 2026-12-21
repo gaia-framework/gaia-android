@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.desk.DeskInput
+import com.gaiaframework.gaia.core.model.desk.validDeskAddresses
 import com.gaiaframework.gaia.feature.integrations.R
 
 private fun DeskState.convertingTo(kind: String) = review?.status == "pending" && review.input.kind != kind
@@ -45,24 +46,32 @@ internal fun DeskEdit(
         }
         if (account != null) {
             item { DeskFields(state, editor, account, model, accounts) }
-            item {
-                val recipientsAvailable = accounts.canReadSources(editor.preparedInput(), state.home)
-                val authorized = recipientsAvailable && state.allowsReview(account, input) && editor.blockedMessages.isEmpty()
-                if (!recipientsAvailable) Text(stringResource(R.string.desk_check_contacts), color = MaterialTheme.colorScheme.error)
-                Text(
-                    stringResource(if (input.kind in setOf("compare", "summary")) R.string.desk_inspect_hint else R.string.desk_not_saved),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Button(
-                    onClick = model::prepare,
-                    enabled = authorized,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(deskNextAction(input.kind)))
-                }
-            }
+            item { ReviewChanges(state, editor, account, accounts, model::prepare) }
         }
+    }
+}
+
+@Composable
+private fun ReviewChanges(
+    state: DeskState,
+    editor: DeskEditor,
+    account: DeskAccount,
+    accounts: List<DeskAccount>,
+    prepare: () -> Unit,
+) {
+    val input = editor.preparedInput()
+    val validAddresses = input.validDeskAddresses()
+    val recipientsAvailable = accounts.canReadSources(input, state.home)
+    val authorized = recipientsAvailable && state.allowsReview(account, input) && editor.blockedMessages.isEmpty()
+    if (!validAddresses) Text(stringResource(R.string.desk_invalid_address), color = MaterialTheme.colorScheme.error)
+    if (!recipientsAvailable) Text(stringResource(R.string.desk_check_contacts), color = MaterialTheme.colorScheme.error)
+    Text(
+        stringResource(if (input.kind in setOf("compare", "summary")) R.string.desk_inspect_hint else R.string.desk_not_saved),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Button(onClick = prepare, enabled = authorized && validAddresses, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(deskNextAction(input.kind)))
     }
 }
 

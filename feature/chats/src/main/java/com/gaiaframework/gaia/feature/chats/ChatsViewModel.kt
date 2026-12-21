@@ -324,13 +324,12 @@ sealed interface ChatsAction {
 
     data object CancelRun : Run
 
-    data object Approve : Approval
-
-    data class ApproveSchedule(
-        val schedules: VerifiedDeskSchedules,
+    data class DecideApproval(
+        val runId: String,
+        val reviewed: PendingRunApproval,
+        val approved: Boolean,
+        val schedules: VerifiedDeskSchedules? = null,
     ) : Approval
-
-    data object Reject : Approval
 
     data object RecoverApproval : Approval
 
@@ -599,7 +598,7 @@ class ChatsViewModel
                             1
                     }
                 ChatCommand.Remote.CancelRun -> cancelRun()
-                is ChatCommand.Remote.DecideApproval -> decideApproval(command)
+                is ChatCommand.Remote.DecideApproval -> decideApproval(command.decision)
                 ChatCommand.Remote.RecoverApproval -> retryApprovalRecovery()
                 is ChatCommand.Remote.Voice -> {
                     voiceSessions.executeInlineVoice(command, mutableState.value, voice.supportsSubagents)?.let { error ->
@@ -872,10 +871,10 @@ class ChatsViewModel
             }
         }
 
-        private fun decideApproval(command: ChatCommand.Remote.DecideApproval) {
-            val approved = command.approved
+        private fun decideApproval(decision: ChatsAction.DecideApproval) {
+            val approved = decision.approved
             val snapshot = mutableState.value
-            val (runId, approvalId) = snapshot.approvalTarget(approved, command.schedules) ?: return
+            val (runId, approvalId) = snapshot.approvalTarget(decision) ?: return
             val generation = selectionGeneration
             approvalObserver.invalidate()
             mutableState.update { it.copy(approvalSubmitting = true) }

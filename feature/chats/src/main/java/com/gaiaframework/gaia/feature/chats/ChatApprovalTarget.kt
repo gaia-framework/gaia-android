@@ -74,6 +74,12 @@ internal fun ChatsUiState.withRunRecoveryRequired(): ChatsUiState =
         errorMessage = "The run connection was interrupted. Refresh its status before sending again.",
     )
 
+// The observer can replace a request before the rendered card receives its final tap.
+internal fun ChatsUiState.approvalTarget(decision: ChatsAction.DecideApproval): Pair<String, String>? {
+    if (activeRunId != decision.runId || pendingApproval != decision.reviewed) return null
+    return approvalTarget(decision.approved, decision.schedules)
+}
+
 internal fun ChatsUiState.approvalTarget(
     approved: Boolean = false,
     schedules: VerifiedDeskSchedules? = null,

@@ -187,7 +187,7 @@ class ChatsViewModelTest {
             )
             vm.onAction(ChatsAction.DraftChanged("do not send this"))
             vm.onAction(ChatsAction.Send())
-            vm.onAction(ChatsAction.Approve)
+            vm.onAction(decision(approved = true))
             advanceUntilIdle()
             coVerify(exactly = 1) { runStarter.start(any()) }
             coVerify(exactly = 0) { runs.approve(any(), any()) }
@@ -261,7 +261,7 @@ class ChatsViewModelTest {
             coEvery { runs.approve("run", "approval-one") } returns Unit
             every { runs.events("run", any()) } returns flow { throw IOException("stream timeout") }
             coEvery { runs.recovery("run") } returns completedRecovery()
-            vm.onAction(ChatsAction.Approve)
+            vm.onAction(decision(approved = true))
             advanceUntilIdle()
             assertFalse(vm.state.value.runWriteBlocked)
             assertEquals(null, vm.state.value.pendingApproval)
@@ -531,9 +531,9 @@ class ChatsViewModelTest {
             every { runs.events("run", 1) } returns flowOf(RunEvent("run.completed", 2, Json.parseToJsonElement("{}")))
             val vm = viewModel()
             advanceUntilIdle()
-            vm.onAction(ChatsAction.Approve)
-            vm.onAction(ChatsAction.Approve)
-            vm.onAction(ChatsAction.Reject)
+            vm.onAction(decision(approved = true))
+            vm.onAction(decision(approved = true))
+            vm.onAction(decision(approved = false))
             runCurrent()
 
             assertTrue(vm.state.value.approvalSubmitting)
@@ -553,7 +553,7 @@ class ChatsViewModelTest {
             advanceUntilIdle()
             coEvery { runs.approve("run", "approval-one") } throws IllegalStateException("Connection lost")
             coEvery { runs.recovery("run") } returns completedRecovery()
-            vm.onAction(ChatsAction.Approve)
+            vm.onAction(decision(approved = true))
             advanceUntilIdle()
             val recoveredImage =
                 vm.state.value.streamedContent
@@ -573,13 +573,13 @@ class ChatsViewModelTest {
             advanceUntilIdle()
             coEvery { runs.approve("run", "approval-one") } throws IllegalStateException("Connection lost")
             coEvery { runs.recovery("run") } throws IllegalStateException("Offline")
-            vm.onAction(ChatsAction.Approve)
+            vm.onAction(decision(approved = true))
             advanceUntilIdle()
 
             assertTrue(vm.state.value.approvalRecoveryRequired)
             assertEquals(null, vm.state.value.pendingApproval)
-            vm.onAction(ChatsAction.Approve)
-            vm.onAction(ChatsAction.Reject)
+            vm.onAction(decision(approved = true))
+            vm.onAction(decision(approved = false))
             vm.onAction(ChatsAction.DraftChanged("Continue"))
             vm.onAction(ChatsAction.Send())
             advanceUntilIdle()
@@ -610,7 +610,7 @@ class ChatsViewModelTest {
             advanceUntilIdle()
             coEvery { runs.approve("run", "approval-one") } throws IllegalStateException("Lost acknowledgment")
             coEvery { runs.recovery("run") } coAnswers { recovery.await() }
-            vm.onAction(ChatsAction.Approve)
+            vm.onAction(decision(approved = true))
             runCurrent()
             vm.onAction(ChatsAction.NewChat)
             recovery.completeExceptionally(IllegalStateException("Offline"))
@@ -632,12 +632,12 @@ class ChatsViewModelTest {
             coEvery { runs.approve("run", "approval-one") } throws IllegalStateException("Lost acknowledgment")
             coEvery { runs.recovery("run") } returns approvalRecovery("approval-two")
             coEvery { runs.reject("run", "approval-two") } returns Unit
-            vm.onAction(ChatsAction.Approve)
+            vm.onAction(decision(approved = true))
             advanceUntilIdle()
             val nextApproval = vm.state.value.pendingApproval
 
             assertEquals("approval-two", nextApproval?.approvalRequestId)
-            vm.onAction(ChatsAction.Reject)
+            vm.onAction(decision(approved = false, requestId = "approval-two"))
             advanceUntilIdle()
             coVerify(exactly = 1) { runs.reject("run", "approval-two") }
             coVerify(exactly = 0) { runs.approve("run", "approval-two") }
@@ -665,6 +665,38 @@ class ChatsViewModelTest {
             assertEquals(null, vm.state.value.activeRunId)
             coVerify(exactly = 1) { runs.cancel("run") }
         }
+
+    @Test
+    fun `a stale card cannot approve or reject the latest request even when its ID is reused`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubApproval()
+            val vm = viewModel()
+            advanceUntilIdle()
+            val displayed = requireNotNull(vm.state.value.pendingApproval)
+            val oldPayload =
+                Json.parseToJsonElement(
+                    """[{"toolName":"schedule_mail_briefing","providerCallId":"brief","summary":"Check inbox",
+                        "requestedPayloadPreview":{"provider":"google","providerAccountId":"work","timeZone":"UTC",
+                        "localTime":"09:00","lookbackHours":24,"weekdaysOnly":true}}]""",
+                )
+            for (approved in listOf(true, false)) {
+                val action = decision(approved)
+                vm.onAction(action.copy(runId = "old-run"))
+                vm.onAction(action.copy(reviewed = displayed.copy(approvalRequestId = "old-approval")))
+                vm.onAction(action.copy(reviewed = displayed.copy(payload = oldPayload)))
+            }
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { runs.approve(any(), any()) }
+            coVerify(exactly = 0) { runs.reject(any(), any()) }
+            assertEquals(displayed, vm.state.value.pendingApproval)
+            assertFalse(vm.state.value.approvalSubmitting)
+        }
+
+    private fun decision(
+        approved: Boolean,
+        requestId: String = "approval-one",
+    ) = ChatsAction.DecideApproval("run", requireNotNull(approvalRecovery(requestId).pendingApproval), approved)
 
     private fun stubApproval() {
         stubFoundation(listOf(conversation("one")))

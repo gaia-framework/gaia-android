@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -26,7 +27,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import androidx.test.espresso.Espresso.closeSoftKeyboard
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions
+import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
 import com.gaiaframework.gaia.core.domain.features.DeskRepository
@@ -75,6 +80,10 @@ class DeskReviewPresentationTest {
     }
 
     private fun scrollTo(text: String) = compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
+
+    private fun closeEditorKeyboard() {
+        onView(isRoot()).inRoot(isDialog()).perform(ViewActions.closeSoftKeyboard())
+    }
 
     private fun reviewChanges() {
         scrollTo("Review changes")
@@ -187,8 +196,13 @@ class DeskReviewPresentationTest {
         compose.onNodeWithText("People").performClick()
         compose.onNodeWithText("Create a new contact").performScrollTo().performClick()
         compose.onNodeWithTag("Desk.Name").performScrollTo().performTextInput("Sam")
-        compose.onNodeWithTag("Desk.Email").performScrollTo().performTextInput("sam@example.test")
-        closeSoftKeyboard()
+        compose.onNodeWithTag("Desk.Email").performScrollTo().performTextInput("sam@example")
+        closeEditorKeyboard()
+        scrollTo("Review changes")
+        compose.onNodeWithText("Review changes").assertIsNotEnabled()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("Desk.Email"))
+        compose.onNodeWithTag("Desk.Email").performScrollTo().performTextReplacement("sam@example.test")
+        closeEditorKeyboard()
         reviewChanges()
         scrollTo("Save contact")
         assertEquals(0, repository.decisions)
@@ -408,7 +422,7 @@ class DeskReviewPresentationTest {
         scrollTo("Replying to chosen@example.test. Clear the selection to change the original sender.")
         compose.onNodeWithTag("Desk.To").assertDoesNotExist()
         compose.onNodeWithTag("Desk.Additional recipients").performScrollTo().performTextInput("added@example.test")
-        closeSoftKeyboard()
+        closeEditorKeyboard()
         reviewChanges()
         compose.waitForIdle()
         val reply = repository.review.input

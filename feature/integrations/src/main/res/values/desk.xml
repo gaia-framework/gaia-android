@@ -63,6 +63,7 @@
     <string name="desk_cc">Cc</string>
     <string name="desk_bcc">Bcc</string>
     <string name="desk_addresses">Separate addresses with commas.</string>
+    <string name="desk_invalid_address">Check each email address, such as name@example.com. To, CC and BCC allow 25 addresses each.</string>
     <string name="desk_text">Text</string>
     <string name="desk_format">Format</string>
     <string name="desk_selection">Selection</string>

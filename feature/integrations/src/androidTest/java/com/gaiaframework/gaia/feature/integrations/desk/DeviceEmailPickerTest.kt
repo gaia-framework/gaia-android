@@ -43,6 +43,9 @@ class DeviceEmailPickerTest {
         assertNull(selectedDeviceEmail(selected) { _, _ -> null })
         assertNull(read(emptyList()))
         assertNull(read(listOf(address, "extra@example.test")))
+        assertNull(read(listOf("person@company")))
+        assertNull(read(listOf("a..b@example.com")))
+        assertEquals("o'connor+test@example.com", read(listOf("o'connor+test@example.com")))
         assertNull(read(listOf(address), ContactsContract.CommonDataKinds.Note.CONTENT_ITEM_TYPE))
         assertNull(read(listOf("$address\nBcc: extra@example.test")))
     }
