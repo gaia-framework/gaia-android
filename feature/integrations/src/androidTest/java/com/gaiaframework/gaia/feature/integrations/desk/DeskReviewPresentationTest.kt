@@ -438,8 +438,16 @@ class DeskReviewPresentationTest {
 
     @Test
     fun switchingToAThreadUsesOnlyItsSenderAndRequiresNewReview() {
-        open(false)
-        val input = repository.review.input.copy(cc = listOf("old@example.test"), bcc = listOf("hidden@example.test"))
+        val sender = DeskRecipient("google", "work", "chosen-person", "v1", "chosen@EXAMPLE.test")
+        val input =
+            repository.review.input.copy(
+                to = listOf(sender.email),
+                cc = listOf("old@example.test"),
+                bcc = listOf("hidden@example.test"),
+                recipientSources = listOf(sender),
+            )
+        repository.review = repository.review.copy(input = input)
+        open(true)
         val row = DeskEntry("chosen", "Chosen thread", PAYLOAD, email = "chosen@example.test", version = "v2", kind = "mail")
         val unreadable = row.copy(id = "unknown", title = "Missing sender", email = null)
         val lookup = DeskLookup(Lookup.REPLY, google, results = DeskResults(listOf(unreadable, row), false))
@@ -456,7 +464,9 @@ class DeskReviewPresentationTest {
         val reply = repository.review.input
         assertEquals("chosen", reply.resourceId)
         assertEquals("v2", reply.version)
-        assertEquals(listOf(row.email, "added@example.test"), reply.to)
+        assertEquals(listOf(sender.email, "added@example.test"), reply.to)
+        assertEquals(listOf(sender), reply.recipientSources)
+        assertEquals(2, repository.review.revision)
         assertEquals(null, reply.cc)
         assertEquals(null, reply.bcc)
         assertEquals(0, repository.decisions)

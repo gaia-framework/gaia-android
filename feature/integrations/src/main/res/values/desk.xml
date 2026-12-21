@@ -1,7 +1,10 @@
 <resources>
     <string name="desk_panel_title">Desk</string>
     <string name="desk_mail_hint">Ask GAIA to draft replies, find messages or organize mail in a regular chat or call with Desk tools enabled.</string>
-    <string name="desk_waiting_count">%1$d awaiting review</string>
+    <plurals name="desk_waiting_count">
+        <item quantity="one">%1$d awaiting review</item>
+        <item quantity="other">%1$d awaiting review</item>
+    </plurals>
     <string name="desk_show_references">Show verification details</string>
     <string name="desk_hide_references">Hide verification details</string>
     <string name="desk_ask">Ask GAIA</string>

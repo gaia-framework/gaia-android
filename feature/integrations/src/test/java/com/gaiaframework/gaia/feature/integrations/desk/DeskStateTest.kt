@@ -6,6 +6,7 @@ import com.gaiaframework.gaia.core.model.desk.DeskEntry
 import com.gaiaframework.gaia.core.model.desk.DeskHome
 import com.gaiaframework.gaia.core.model.desk.DeskInput
 import com.gaiaframework.gaia.core.model.desk.DeskItem
+import com.gaiaframework.gaia.core.model.desk.DeskRecipient
 import com.gaiaframework.gaia.core.model.desk.validReview
 import com.gaiaframework.gaia.core.testing.MainDispatcherRule
 import io.mockk.coEvery
@@ -166,7 +167,7 @@ class DeskStateTest {
             assertEquals(item.id, reply.attachmentId)
             assertEquals(reply, updated.changeAccount(DeskAccount(provider, "work", "Work")).preparedInput())
             val changed = DeskEditor(edited).changeAccount(DeskAccount(provider, "home", "Home"))
-            assertEquals(edited.clearSelection().copy(providerAccountId = "home"), changed.input)
+            assertEquals(edited.clearSelection().copy(providerAccountId = "home", recipientSources = null), changed.input)
             assertNull(changed.input.to)
             assertNull(changed.input.cc)
             assertNull(changed.input.bcc)
@@ -319,6 +320,61 @@ class DeskStateTest {
         val changed = edited.changeAccount(DeskAccount("google", "other", "Other")).preparedInput()
         assertEquals(listOf("sam@example.test"), changed.to)
         assertNull(changed.recipientSources)
+    }
+
+    @Test
+    fun switchingMailboxesRestoresPrivateVerificationForReenteredRecipientsOfAPendingReply() =
+        runTest(dispatcher.dispatcher) {
+            val local = DeskRecipient("local", null, "4d34ba77-5530-4e64-a468-684e87391fb1", "v1", "Sam@EXAMPLE.test")
+            val linked = DeskRecipient("google", "work", "person", "v2", "Alex@EXAMPLE.test")
+            val input =
+                item.input.copy(
+                    resourceId = "thread",
+                    version = "mail-v1",
+                    to = listOf(local.email),
+                    bcc = listOf(linked.email),
+                    recipientSources = listOf(local, linked),
+                )
+            val pending = item.copy(input = input)
+            val changed = DeskEditor(input).changeAccount(DeskAccount("google", "other", "Other"))
+            val typed = changed.input.copy(bcc = listOf(" Sam@example.test "))
+            val expected = typed.copy(bcc = listOf(local.email), recipientSources = listOf(local))
+            coEvery { repository.home() } returns DeskHome(listOf(pending), emptyList())
+            coEvery { repository.item(pending.id) } returns pending
+            coEvery { repository.prepare(expected, pending) } returns pending.copy(input = expected, revision = 2)
+            val model = DeskViewModel { repository }
+            model.session(1)
+            model.open(pending.id)
+            runCurrent()
+            model.edit(DeskEditor(typed))
+            model.prepare()
+            runCurrent()
+            val reviewed = model.state.value.review
+            assertEquals(expected, reviewed?.input)
+            coVerify(exactly = 1) { repository.prepare(expected, pending) }
+            coVerify(exactly = 0) { repository.decide(any(), any()) }
+        }
+
+    @Test
+    fun restoringAPendingContactAfterSwitchingBackRespectsMailboxAndExplicitReselection() {
+        val old = DeskRecipient("google", "work", "person", "v1", "Sam@EXAMPLE.test")
+        val pending = item.copy(input = item.input.copy(to = listOf(old.email), recipientSources = listOf(old)))
+        val work = DeskAccount("google", "work", "Work")
+        val sender = DeskAccount("microsoft", "work", "Other")
+        val switched = DeskEditor(pending.input).changeAccount(sender)
+        val typed = switched.copy(input = switched.input.copy(bcc = listOf("Sam@example.test")))
+        assertNull(typed.preparedInput(pending).recipientSources)
+        val returned = typed.changeAccount(work)
+        val revised = returned.preparedInput(pending)
+        assertEquals(listOf(old), revised.recipientSources)
+        assertEquals(listOf(old.email), revised.bcc)
+        assertNull(revised.to)
+        assertNull(returned.preparedInput(pending.copy(status = "completed")).recipientSources)
+        val newer = DeskEntry(old.id, "Sam", "", email = "Sam@example.test", version = "v2")
+        val selected = returned.copy(search = DeskLookup(Lookup.PERSON, work)).select(newer, Lookup.PERSON).preparedInput(pending)
+        assertEquals(listOf(old.copy(email = "Sam@example.test", version = "v2")), selected.recipientSources)
+        assertEquals(listOf(newer.email), selected.bcc)
+        assertNull(selected.to)
     }
 
     @Test

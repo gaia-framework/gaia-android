@@ -113,6 +113,31 @@ class DeskChoicesTest {
     }
 
     @Test
+    fun changingOrClearingTheThreadKeepsVerificationOnlyForAddressesStillUsed() {
+        val source = DeskLookup(Lookup.PERSON, account)
+        val person = contact.copy(id = "sam", email = "Sam@EXAMPLE.test")
+        val other = contact.copy(id = "other", email = address)
+        val thread = contact.copy(id = "thread", kind = "mail", email = "Sam@example.test", version = "thread-v1")
+        for (provider in listOf("google", "microsoft")) {
+            val mail = DeskInput("send", provider, "Subject", "work", "Body", bcc = listOf(address))
+            val editor = DeskEditor(mail, search = source).select(person, Lookup.PERSON).copy(search = source).select(other, Lookup.PERSON)
+            val original = editor.preparedInput()
+            val proof = requireNotNull(original.recipientSources).first()
+            val reply = DeskEditor(original).select(thread, Lookup.REPLY).preparedInput()
+            assertEquals(listOf(proof), reply.recipientSources)
+            assertEquals(listOf(person.email), reply.to)
+            assertNull(reply.bcc)
+            assertTrue(reply.validReview())
+            val cleared = reply.clearSelection()
+            assertNull(DeskEditor(cleared).preparedInput().recipientSources)
+            val separate = DeskEditor(cleared.copy(cc = listOf(requireNotNull(thread.email)))).preparedInput()
+            assertEquals(listOf(proof), separate.recipientSources)
+            assertEquals(listOf(person.email), separate.cc)
+            assertNull(separate.to)
+        }
+    }
+
+    @Test
     fun gmailReplyKeepsTheSenderFirstAndUsesTheExactAddressFromTheSelectedContact() {
         val sender = contact.copy(id = "thread", email = "home@EXAMPLE.test", kind = "mail")
         val reply = DeskEditor(DeskInput("send", "google", "Subject", "work", "Body")).select(sender, Lookup.REPLY)

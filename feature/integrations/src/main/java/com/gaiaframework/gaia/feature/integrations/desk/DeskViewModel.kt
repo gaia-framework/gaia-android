@@ -180,7 +180,7 @@ internal class DeskViewModel
                 mutable.value = current.copy(issue = DeskIssue.CHANGED, locked = true)
                 return
             }
-            val input = draft.preparedInput()
+            val input = draft.preparedInput(previous)
             if (!input.validReview() || !current.home.resolvesAttachment(input.attachmentId) || draft.blockedMessages.isNotEmpty()) {
                 mutable.value = current.copy(issue = DeskIssue.INVALID)
                 return

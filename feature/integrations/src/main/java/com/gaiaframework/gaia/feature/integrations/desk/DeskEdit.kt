@@ -59,7 +59,7 @@ private fun ReviewChanges(
     accounts: List<DeskAccount>,
     prepare: () -> Unit,
 ) {
-    val input = editor.preparedInput()
+    val input = editor.preparedInput(state.review)
     val validAddresses = input.validDeskAddresses()
     val recipientsAvailable = accounts.canReadSources(input, state.home)
     val authorized = recipientsAvailable && state.allowsReview(account, input) && editor.blockedMessages.isEmpty()

@@ -94,11 +94,13 @@ internal data class DeskEditor(
             Lookup.MESSAGES, Lookup.FILES -> input.toggle(entry)
         }
 
-    fun preparedInput(): DeskInput {
-        val selected = input.recipientSources.orEmpty().associateBy { it.email.mailboxKey() }
+    fun preparedInput(review: DeskItem? = null): DeskInput {
+        val sources = input.contactsForRevision(review)
+        val selected = sources.orEmpty().associateBy { it.email.mailboxKey() }
         return input
             .copy(
                 title = if (input.cloudCopy) input.title else input.title.trim(),
+                recipientSources = sources,
                 otherEmails = input.otherEmails?.recipients(),
                 relationship = input.relationship?.trim()?.ifBlank { null },
                 importantDate = input.importantDate?.trim()?.ifBlank { null },
@@ -138,9 +140,20 @@ private fun String.mailboxKey(): String {
 private fun List<String>.selectedAddresses(selected: Map<String, DeskRecipient>) =
     recipients()?.map { selected[it.mailboxKey()]?.email ?: it }
 
+// The server retains checks when an address reappears in a pending revision.
+// Current selections take precedence, and withActiveRecipients removes unused contacts.
+private fun DeskInput.contactsForRevision(review: DeskItem?): List<DeskRecipient>? {
+    val previous = review?.takeIf { it.status == "pending" }?.input ?: return recipientSources
+    if (!isPreparedEmail || !previous.isPreparedEmail) return recipientSources
+    val sameSender = previous.provider == "local" || (provider == previous.provider && providerAccountId == previous.providerAccountId)
+    val retained = previous.recipientSources.orEmpty().filter { it.provider == "local" || sameSender }
+    return (recipientSources.orEmpty() + retained).distinctBy { it.email.mailboxKey() }.ifEmpty { null }
+}
+
 private fun DeskInput.forNewAccount(): DeskInput {
     // Choosing the first sender for a private draft must retain the selected contacts and their proofs.
     if (provider == "local") return this
+    if (to == null && cc == null && bcc == null) return copy(recipientSources = null)
     val (local, connected) = recipientSources?.partition { it.provider == "local" } ?: return this
     val remote = connected.map { it.email.mailboxKey() }.toSet()
     return copy(
@@ -182,10 +195,12 @@ internal val DeskInput.usesSourceName get() = kind == "move" || kind == "edit"
 
 internal val DeskInput.isReply get() = resourceId != null && (kind == "draft" || kind == "send")
 
+// A thread change resets the audience. Keep contact versions in the editor so preparedInput
+// can match the server's verification for any address still used in this revision.
 internal fun DeskInput.clearSelection(): DeskInput {
     val cleared = copy(resourceId = null, version = null, ids = null, destinationId = null)
     return when {
-        isReply -> cleared.copy(to = null, cc = null, bcc = null, recipientSources = null)
+        isReply -> cleared.copy(to = null, cc = null, bcc = null)
         usesSourceName -> cleared.copy(title = "")
         else -> cleared
     }
@@ -196,7 +211,6 @@ private fun DeskInput.replyTo(entry: DeskEntry): DeskInput =
         resourceId = entry.id,
         version = entry.version,
         title = entry.title,
-        recipientSources = null,
         to = listOfNotNull(entry.email),
         cc = null,
         bcc = null,

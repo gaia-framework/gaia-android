@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -99,7 +100,7 @@ private fun DeskSections(
 
 @Composable
 private fun AwaitingCount(count: Int) {
-    val label = stringResource(R.string.desk_waiting_count, count)
+    val label = pluralStringResource(R.plurals.desk_waiting_count, count, count)
     Text(count.toString(), Modifier.clearAndSetSemantics { contentDescription = label })
 }
 

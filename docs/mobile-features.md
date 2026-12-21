@@ -60,7 +60,8 @@ contexts cannot create these Desk proposals.
   Check the sender, To, Cc,
   Bcc, subject, text and any attached private document. Selecting a thread
   replaces the subject and clears the previous recipients, including Cc and
-  Bcc. A Gmail reply keeps the original sender and lets you add recipients.
+  Bcc. If you use the same contact address in the revised message, Desk
+  keeps its verification. A Gmail reply keeps the original sender and lets you add recipients.
   Outlook replies go only to the original sender. Both keep an explicitly
   selected attachment. Choose **Clear selection**
   to write a separate email. Provider acceptance does not establish delivery.
@@ -118,7 +119,9 @@ Bcc keeps the contact and version visible under **Show verification details**.
 Choosing the same address again keeps it in its current field, so a Bcc
 recipient stays hidden. Switching away from that mailbox removes
 connected recipients even if you changed the capitalization of their
-email domain. Switching accounts while editing a saved
+email domain. If you re-enter an address from a pending review, Desk
+keeps the private contact check. For a connected contact, select it again
+for a different mailbox. Switching accounts while editing a saved
 contact starts a blank form so you don’t copy details to another address book.
 
 ## Interactive answers
