@@ -48,7 +48,7 @@ class DeskReviewPresentationTest {
     private val local = DeskAccount("local", null, "Private in GAIA")
     private val google = DeskAccount("google", "work", "Google · Work", setOf("gmail.send", "gmail.read", "gmail.drafts", "contacts.read"))
     private val repository = ReviewFixture()
-    private val model = DeskViewModel(repository)
+    private val model = DeskViewModel { repository }
 
     private fun open(existing: Boolean) {
         compose.runOnIdle {
@@ -223,11 +223,17 @@ class DeskReviewPresentationTest {
     }
 
     @Test
-    fun losingContactAccessClosesSendConfirmationUntilReviewedAgain() {
+    fun losingContactAccessClosesSendConfirmationUntilReviewedAgain() = checkContactAccess(linked = false)
+
+    @Test
+    fun losingLinkedAddressBookAccessAlsoClosesSendConfirmation() = checkContactAccess(linked = true)
+
+    private fun checkContactAccess(linked: Boolean) {
         val people = DeskAccount("microsoft", "team", "Microsoft · Team", setOf("contacts.read"))
         val accounts = mutableStateOf(listOf(local, google, people))
-        val source = DeskRecipient("microsoft", "team", "person", "v1", "sam@example.test")
+        val remote = DeskRecipient("microsoft", "team", "person", "v1", "sam@example.test")
         val original = repository.review
+        val source = if (linked) repository.linkNickname(remote) else remote
         repository.review = original.copy(input = original.input.copy(recipientSources = listOf(source)))
         compose.runOnIdle {
             model.session(1)
@@ -430,6 +436,15 @@ private class ReviewFixture : DeskRepository {
         )
 
     var schedules = emptyList<DeskBriefing>()
+    private var contacts = emptyList<DeskItem>()
+
+    fun linkNickname(remote: DeskRecipient): DeskRecipient {
+        val id = "86f2de63-a4e4-4e79-b413-24ab2123b833"
+        val input = DeskInput("contact", "local", "Sam", email = remote.email, alias = "Dad", recipientSources = listOf(remote))
+        val item = review.copy(id = id, status = "completed", input = input, digest = "c".repeat(64))
+        contacts = listOf(item)
+        return DeskRecipient("local", null, id, item.digest, remote.email)
+    }
 
     override suspend fun briefings() = schedules
 
@@ -461,7 +476,7 @@ private class ReviewFixture : DeskRepository {
                 version = "v1",
                 otherEmails = listOf("sam.work@example.test"),
             )
-        return DeskHome(listOf(review), listOf(person))
+        return DeskHome(listOf(review) + contacts, listOf(person))
     }
 
     override suspend fun item(id: String) = review

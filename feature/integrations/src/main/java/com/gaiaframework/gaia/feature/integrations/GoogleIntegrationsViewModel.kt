@@ -95,7 +95,7 @@ class GoogleIntegrationsViewModel
             require(capabilities.all { it in ConnectedCapabilities.google })
             val revision = sessionRevision
             if (account != null) {
-                val saved = runCatching { repository.capabilities(account.providerAccountId, capabilities) }
+                val saved = runCatching { updateAccess(account, capabilities) }
                 reload()
                 if (revision != sessionRevision) return
                 saved.getOrThrow()
@@ -145,7 +145,7 @@ class GoogleIntegrationsViewModel
         ) {
             if (account.revocationPending || mutableState.value.busy) return
             val selected = account.enabledCapabilities.toSet().let { if (enabled) it + capability else it - capability }
-            mutate { repository.capabilities(account.providerAccountId, selected.toList()) }
+            saveCapabilities(account, selected)
         }
 
         fun saveCapabilities(
@@ -153,7 +153,18 @@ class GoogleIntegrationsViewModel
             selected: Set<String>,
         ) {
             if (account.revocationPending || mutableState.value.busy) return
-            mutate { repository.capabilities(account.providerAccountId, selected.toList()) }
+            mutate { updateAccess(account, selected.toList()) }
+        }
+
+        private suspend fun updateAccess(
+            account: GoogleIntegrationAccount,
+            selected: List<String>,
+        ) {
+            val id = account.providerAccountId
+            val saved =
+                mutableState.value.accounts.accounts
+                    .singleOrNull { it.providerAccountId == id } ?: account
+            repository.capabilities(id, selected, includeDesk = ConnectedCapabilities.editsDesk(saved.enabledCapabilities, selected))
         }
 
         fun loadCalendars(account: GoogleIntegrationAccount) {

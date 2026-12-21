@@ -54,7 +54,7 @@ data class MicrosoftIntegrationAccountsDto(
 @Serializable
 data class MicrosoftIntegrationCapabilitiesDto(
     val enabledCapabilities: List<String>,
-    val capabilityVersion: Int,
+    val capabilityVersion: Int? = null,
 )
 
 @Serializable

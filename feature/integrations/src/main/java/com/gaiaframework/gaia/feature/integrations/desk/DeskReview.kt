@@ -67,7 +67,7 @@ internal fun DeskReview(
             HorizontalDivider()
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (item.status) {
-                    "pending" -> ReviewDecisions(state, item, model, account?.accepts(input) == true && accounts.canReadSources(input))
+                    "pending" -> ReviewDecisions(state, item, model, account, accounts)
                     "completed" -> CompletedActions(item, model, state, account)
                     "dispatching", "unknown" -> Text(stringResource(R.string.desk_decision_pending))
                 }
@@ -184,13 +184,20 @@ private fun ReviewDecisions(
     state: DeskState,
     item: DeskItem,
     model: DeskViewModel,
-    allowed: Boolean,
+    account: DeskAccount?,
+    accounts: List<DeskAccount>,
 ) {
     val valid = item.canApprove(Instant.now())
     val enabled = !state.locked && !state.busy
-    if (!allowed) Text(stringResource(R.string.desk_need_access))
+    val allowed = account?.accepts(item.input) == true
+    val recipientsAvailable = accounts.canReadSources(item.input, state.home)
+    if (!allowed) {
+        Text(stringResource(R.string.desk_need_access))
+    } else if (!recipientsAvailable) {
+        Text(stringResource(R.string.desk_check_contacts))
+    }
     if (!valid) Text(stringResource(R.string.desk_review_invalid), color = MaterialTheme.colorScheme.error)
-    if (valid && allowed) {
+    if (valid && allowed && recipientsAvailable) {
         AcceptDeskRequest(item, model, enabled)
     }
     if (item.hasValidIdentity()) {

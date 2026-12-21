@@ -30,12 +30,15 @@ refresh icon to check for changes. Use a server with Desk support.
   calendar date such as 2028-02-29. Saving a date does not create a reminder.
 - Choose **Link a nickname to an address book** to bind a nickname to one
   connected account and address. Select that address explicitly and enter
-  a nickname. Linked nicknames stay private to GAIA. If the contact changes
-  at the provider, choose it again.
+  a nickname. Linked nicknames stay private to GAIA. Using one still needs
+  permission to read its address book. If the contact changes at the provider,
+  choose it again.
   For an unlinked contact, enter a primary address and up to nine additional
   addresses, or up to two additional addresses for Outlook.
 - In **Integrations**, enable the permissions you need for a particular Google
   or Microsoft account. Reconnect if the provider still needs to grant a scope.
+  On older servers, you can still manage existing permissions and reconnect
+  accounts. Desk features require a server that offers them.
   Search results can be partial. Check actual addresses and the account label,
   especially for similar names. You can create Google and Microsoft contacts.
   To edit an existing Microsoft contact, open Outlook.
@@ -86,8 +89,9 @@ For supported conversations, a chat or voice request can prepare a **private**
 review. To approve an action, open it in Desk, check the information and use
 the explicit button on screen. Sending requires an additional confirmation.
 If a review changes or expires, refresh and check again. If a decision is
-unconfirmed, check Activity and the destination first. An interrupted request
-is not a reason to send the same email again.
+unconfirmed, check Activity and the destination first. A failed refresh keeps
+the decision disabled until Desk can load the latest review. Avoid sending the
+same email again after an interrupted request.
 
 ## Interactive answers
 

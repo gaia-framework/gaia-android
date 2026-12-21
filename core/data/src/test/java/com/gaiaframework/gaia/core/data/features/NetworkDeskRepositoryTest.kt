@@ -187,6 +187,22 @@ class NetworkDeskRepositoryTest {
         }
 
     @Test
+    fun immediateServiceRetryCannotReplayADecisionOrScheduleRemoval() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val desk = repository(server)
+                repeat(2) { server.enqueue(MockResponse().setBody(pending)) }
+                repeat(2) { server.enqueue(MockResponse().setResponseCode(503).setHeader("Retry-After", "0")) }
+                server.enqueue(MockResponse().setBody("""{"cancelled":true}"""))
+                val reviewed = desk.item(id)
+                assertTrue(runCatching { desk.decide(reviewed, true) }.isFailure)
+                assertEquals(3, server.requestCount)
+                assertTrue(runCatching { desk.removeBriefing(id) }.isFailure)
+                assertEquals(4, server.requestCount)
+            }
+        }
+
+    @Test
     fun changingEvenOneRecipientWithoutChangingDigestPreventsAPost() =
         runBlocking {
             MockWebServer().use { server ->

@@ -59,7 +59,7 @@ data class GoogleIntegrationAccountsDto(
 @Serializable
 data class GoogleIntegrationCapabilitiesDto(
     val enabledCapabilities: List<String>,
-    val capabilityVersion: Int,
+    val capabilityVersion: Int? = null,
 )
 
 @Serializable

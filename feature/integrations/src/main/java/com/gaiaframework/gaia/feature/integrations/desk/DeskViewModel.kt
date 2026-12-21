@@ -25,22 +25,26 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.Instant
 import javax.inject.Inject
+import javax.inject.Provider
 
 @HiltViewModel
 internal class DeskViewModel
     @Inject
     constructor(
-        private val repository: DeskRepository,
+        private val repositories: Provider<DeskRepository>,
     ) : ViewModel() {
         private val mutable = MutableStateFlow(DeskState())
         val state = mutable.asStateFlow()
         private val current get() = mutable.value
         private var owner: Long? = null
+        private var activeRepository: DeskRepository? = null
+        private val repository get() = checkNotNull(activeRepository)
 
         fun session(generation: Long?) {
             if (generation == owner) return
             close()
             owner = generation
+            activeRepository = generation?.let { repositories.get() }
         }
 
         fun isVisible(generation: Long?) = owner != null && generation == owner
@@ -77,7 +81,9 @@ internal class DeskViewModel
             val draft = current.editor
             when {
                 draft?.search != null -> edit(draft.copy(search = null))
-                draft != null -> mutable.value = current.copy(editor = null, issue = null)
+                draft != null -> {
+                    mutable.value = current.copy(editor = null, issue = null, locked = current.locked && current.review != null)
+                }
                 current.review != null -> {
                     mutable.value = current.copy(review = null, issue = null, locked = false)
                     load(null)
@@ -88,6 +94,19 @@ internal class DeskViewModel
 
         fun edit(draft: DeskEditor) {
             if (!current.busy) mutable.value = current.copy(editor = draft, issue = null)
+        }
+
+        fun addDeviceEmail(
+            target: DeskInput,
+            address: String,
+        ) {
+            val draft = current.editor ?: return
+            val input = draft.input
+            // A device lookup may finish after more typing or a change of mailbox or thread.
+            if (draft.search != null || input.kind != target.kind || input.kind !in setOf("draft", "send")) return
+            if (input.provider != target.provider || input.providerAccountId != target.providerAccountId) return
+            if (input.resourceId != target.resourceId || input.version != target.version) return
+            edit(draft.copy(input = input.copy(to = (input.to.orEmpty() + address).distinct())))
         }
 
         fun briefing(action: BriefingAction) {
@@ -131,6 +150,7 @@ internal class DeskViewModel
         }
 
         fun prepare() {
+            if (current.locked) return
             val draft = current.editor ?: return
             val input = draft.preparedInput()
             if (!input.validReview() || !current.home.resolvesAttachment(input.attachmentId) || draft.blockedMessages.isNotEmpty()) {
@@ -191,7 +211,9 @@ internal class DeskViewModel
                         snapshot.copy(
                             issue = error,
                             locked =
-                                failure in setOf(DeskIssue.CHECK, DeskIssue.FOLLOW_UP, DeskIssue.BRIEFING) || error == DeskIssue.CHANGED,
+                                snapshot.locked ||
+                                    failure in setOf(DeskIssue.CHECK, DeskIssue.FOLLOW_UP, DeskIssue.BRIEFING) ||
+                                    error == DeskIssue.CHANGED,
                         )
                     }
                 currentCoroutineContext().ensureActive()

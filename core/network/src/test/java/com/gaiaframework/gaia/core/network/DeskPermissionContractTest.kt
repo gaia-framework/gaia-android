@@ -1,7 +1,9 @@
 package com.gaiaframework.gaia.core.network
 
 import com.gaiaframework.gaia.core.network.dto.GoogleIntegrationAccountDto
+import com.gaiaframework.gaia.core.network.dto.GoogleIntegrationCapabilitiesDto
 import com.gaiaframework.gaia.core.network.dto.MicrosoftIntegrationAccountDto
+import com.gaiaframework.gaia.core.network.dto.MicrosoftIntegrationCapabilitiesDto
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,6 +39,17 @@ class DeskPermissionContractTest {
         assertEquals(listOf("calendar.read", "contacts.read", "contacts.write"), google.enabled)
         assertEquals(listOf("contacts.write"), google.missing)
         assertEquals(listOf("calendar", "contacts"), google.isDefaultFor)
+    }
+
+    @Test
+    fun legacyPermissionWritesOmitVersionAndDeskRemovalSendsItEvenWithNoEnabledScopes() {
+        val old = """{"enabledCapabilities":["calendar.read"]}"""
+        val removal = """{"enabledCapabilities":[],"capabilityVersion":2}"""
+        val legacy = listOf("calendar.read")
+        assertEquals(old, Json.encodeToString(GoogleIntegrationCapabilitiesDto(legacy)))
+        assertEquals(old, Json.encodeToString(MicrosoftIntegrationCapabilitiesDto(legacy)))
+        assertEquals(removal, Json.encodeToString(GoogleIntegrationCapabilitiesDto(emptyList(), 2)))
+        assertEquals(removal, Json.encodeToString(MicrosoftIntegrationCapabilitiesDto(emptyList(), 2)))
     }
 
     @Test

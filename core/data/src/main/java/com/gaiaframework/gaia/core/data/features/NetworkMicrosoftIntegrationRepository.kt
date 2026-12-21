@@ -93,7 +93,8 @@ class NetworkMicrosoftIntegrationRepository
         override suspend fun capabilities(
             id: String,
             enabledCapabilities: List<String>,
-        ) = api.capabilities(id, MicrosoftIntegrationCapabilitiesDto(enabledCapabilities, capabilityVersion = 2))
+            includeDesk: Boolean,
+        ) = api.capabilities(id, MicrosoftIntegrationCapabilitiesDto(enabledCapabilities, capabilityVersion = if (includeDesk) 2 else null))
 
         override suspend fun default(
             service: String,

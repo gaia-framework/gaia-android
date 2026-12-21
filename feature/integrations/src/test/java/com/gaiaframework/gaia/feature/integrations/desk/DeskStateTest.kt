@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.feature.integrations.desk
 
+import com.gaiaframework.gaia.core.domain.features.DeskConflict
 import com.gaiaframework.gaia.core.domain.features.DeskRepository
 import com.gaiaframework.gaia.core.model.desk.DeskEntry
 import com.gaiaframework.gaia.core.model.desk.DeskHome
@@ -133,7 +134,7 @@ class DeskStateTest {
             val selected = CompletableDeferred<DeskItem>()
             coEvery { repository.home() } coAnswers { home.await() }
             coEvery { repository.item(item.id) } coAnswers { selected.await() }
-            val model = DeskViewModel(repository)
+            val model = DeskViewModel { repository }
             model.session(1)
             model.open(item.id)
             runCurrent()
@@ -174,7 +175,7 @@ class DeskStateTest {
             val ready = item.copy(status = "completed", input = newDeskInput("document").copy(title = "Before", body = "Hello"))
             val pending = ready.copy(status = "pending")
             coEvery { repository.home() } returns DeskHome(listOf(ready, pending, item), emptyList())
-            val model = DeskViewModel(repository)
+            val model = DeskViewModel { repository }
             model.session(1)
             model.open(null)
             runCurrent()
@@ -196,7 +197,7 @@ class DeskStateTest {
             coEvery { repository.home() } returns DeskHome(listOf(item), emptyList())
             val response = CompletableDeferred<DeskItem>()
             coEvery { repository.decide(item, true) } coAnswers { response.await() }
-            val model = DeskViewModel(repository)
+            val model = DeskViewModel { repository }
             model.session(1)
             model.open(item.id)
             runCurrent()
@@ -207,9 +208,77 @@ class DeskStateTest {
             runCurrent()
             assertEquals(DeskIssue.CHECK, model.state.value.issue)
             assertTrue(model.state.value.locked)
+            coEvery { repository.item(item.id) } throws IOException("refresh timeout")
+            model.load(item.id)
+            runCurrent()
+            assertEquals(DeskIssue.LOAD, model.state.value.issue)
+            assertTrue(model.state.value.locked)
             model.decide(item, true)
             runCurrent()
             coVerify(exactly = 1) { repository.decide(any(), any()) }
+            coEvery { repository.item(item.id) } returns item.copy(status = "completed")
+            model.load(item.id)
+            runCurrent()
+            assertFalse(model.state.value.locked)
+            assertEquals(
+                "completed",
+                model.state.value.review
+                    ?.status,
+            )
+        }
+
+    @Test
+    fun discardingAConflictingEditKeepsItsExistingReviewLockedWithoutBlockingUnrelatedDrafts() =
+        runTest(dispatcher.dispatcher) {
+            coEvery { repository.home() } returns DeskHome(listOf(item), emptyList())
+            coEvery { repository.item(item.id) } returns item
+            coEvery { repository.prepare(any(), any()) } throws DeskConflict()
+            val model = DeskViewModel { repository }
+            model.session(1)
+            for (id in listOf(item.id, null)) {
+                model.open(id)
+                runCurrent()
+                model.edit(DeskEditor(item.input))
+                model.prepare()
+                runCurrent()
+                assertTrue(model.state.value.locked)
+                model.prepare()
+                runCurrent()
+                model.back()
+                assertEquals(id != null, model.state.value.locked)
+            }
+            coVerify(exactly = 2) { repository.prepare(any(), any()) }
+        }
+
+    @Test
+    fun delayedDeviceSelectionPreservesNewEditsAndDoesNotFollowAnAccountOrThreadChange() =
+        runTest(dispatcher.dispatcher) {
+            coEvery { repository.home() } returns DeskHome(emptyList(), emptyList())
+            val model = DeskViewModel { repository }
+            model.session(1)
+            model.open(null)
+            runCurrent()
+            val initial = item.input
+            val typed = initial.copy(body = "New text", to = listOf("first@example.test"))
+            model.edit(DeskEditor(typed))
+            model.addDeviceEmail(initial, "second@example.test")
+            val expected = typed.copy(to = listOf("first@example.test", "second@example.test"))
+            assertEquals(
+                expected,
+                model.state.value.editor
+                    ?.input,
+            )
+            val otherMailbox = initial.copy(providerAccountId = "home")
+            val otherThread = initial.copy(resourceId = "thread", version = "v1")
+            for (changed in listOf(otherMailbox, otherThread)) {
+                model.edit(DeskEditor(changed))
+                model.addDeviceEmail(initial, "second@example.test")
+                assertEquals(
+                    changed,
+                    model.state.value.editor
+                        ?.input,
+                )
+            }
         }
 
     @Test
@@ -218,7 +287,10 @@ class DeskStateTest {
             val response = CompletableDeferred<DeskItem>()
             coEvery { repository.item(item.id) } coAnswers { response.await() }
             coEvery { repository.home() } returns DeskHome(listOf(item), emptyList())
-            val model = DeskViewModel(repository)
+            val replacement = mockk<DeskRepository>()
+            coEvery { replacement.home() } returns DeskHome(emptyList(), emptyList())
+            val owners = listOf(repository, replacement).iterator()
+            val model = DeskViewModel { owners.next() }
             model.session(1)
             model.open(item.id)
             runCurrent()
@@ -228,5 +300,12 @@ class DeskStateTest {
             assertEquals(DeskState(), model.state.value)
             model.decide(item, true)
             coVerify(exactly = 0) { repository.decide(any(), any()) }
+            model.open(null)
+            runCurrent()
+            coVerify(exactly = 1) { replacement.home() }
+            assertTrue(
+                model.state.value.home.items
+                    .isEmpty(),
+            )
         }
 }

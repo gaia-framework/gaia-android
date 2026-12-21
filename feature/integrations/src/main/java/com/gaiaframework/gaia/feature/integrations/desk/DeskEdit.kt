@@ -41,9 +41,9 @@ internal fun DeskEdit(
         if (account != null) {
             item { DeskFields(state, editor, account, model, accounts) }
             item {
-                val recipientsAvailable = accounts.canReadSources(editor.preparedInput())
+                val recipientsAvailable = accounts.canReadSources(editor.preparedInput(), state.home)
                 val authorized = recipientsAvailable && state.allowsReview(account, input) && editor.blockedMessages.isEmpty()
-                if (!recipientsAvailable) Text(stringResource(R.string.desk_need_access), color = MaterialTheme.colorScheme.error)
+                if (!recipientsAvailable) Text(stringResource(R.string.desk_check_contacts), color = MaterialTheme.colorScheme.error)
                 Text(
                     stringResource(
                         if (input.kind == "compare" ||
@@ -107,7 +107,7 @@ private fun DeskFields(
         DeskTitle(input, change)
         when (input.kind) {
             "contact" -> ContactFields(input, account.canUpdateContact, directory != null, select, change)
-            "draft", "send" -> MailFields(state, input, account.canReply, select, change)
+            "draft", "send" -> MailFields(state, account.canReply, select, change, model::addDeviceEmail)
             "summary", "organize" -> OrganizeFields(input, select, change)
             else -> FileFields(input, account, select, change)
         }
@@ -150,11 +150,12 @@ private fun SelectedResources(
 @Composable
 private fun MailFields(
     state: DeskState,
-    input: DeskInput,
     canReply: Boolean,
     select: (Lookup) -> Unit,
     change: (DeskInput) -> Unit,
+    addDeviceEmail: (DeskInput, String) -> Unit,
 ) {
+    val input = requireNotNull(state.editor).input
     if (input.provider == "microsoft" && input.resourceId != null) {
         Text(stringResource(R.string.desk_outlook_reply, input.to?.singleOrNull().orEmpty()))
         DeskField(R.string.desk_body, input.body, multiline = true) { change(input.copy(body = it)) }
@@ -165,7 +166,7 @@ private fun MailFields(
     MailRecipients(input, change)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton({ select(Lookup.PERSON) }) { Text(stringResource(R.string.desk_lookup)) }
-        DeviceEmailPicker { address -> change(input.copy(to = (input.to.orEmpty() + address).distinct())) }
+        DeviceEmailPicker { address -> addDeviceEmail(input, address) }
     }
     DeskField(R.string.desk_cc, input.cc?.joinToString(",")) { change(input.copy(cc = it.split(','))) }
     DeskField(R.string.desk_bcc, input.bcc?.joinToString(",")) { change(input.copy(bcc = it.split(','))) }

@@ -32,8 +32,11 @@ Report vulnerabilities privately using [SECURITY.md](../SECURITY.md).
 ## Desk review boundary
 
 Desk uses a session-scoped, secure Compose window. Changing sessions clears
-the editor, search and selected review. Responses use strict decoding and
+the editor, search and selected review. Queued requests and token refreshes
+check the sign-in that opened Desk. Responses use strict decoding and
 dedicated HTTP requests without redirects or automatic connection retries.
+Desk blocks a second transmission of a write even if a server asks the
+HTTP client to retry immediately.
 Android rereads the full item before a decision and posts only the decision,
 review version, revision and server digest. Contacts selected in Desk carry
 their provider, account, source ID, version and selected address so the

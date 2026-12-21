@@ -6,6 +6,7 @@ import com.gaiaframework.gaia.core.model.GoogleIntegrationAccounts
 import com.gaiaframework.gaia.core.model.MicrosoftIntegrationAccount
 import com.gaiaframework.gaia.core.model.MicrosoftIntegrationAccounts
 import com.gaiaframework.gaia.core.model.desk.DeskEntry
+import com.gaiaframework.gaia.core.model.desk.DeskHome
 import com.gaiaframework.gaia.core.model.desk.DeskInput
 import com.gaiaframework.gaia.core.model.desk.DeskItem
 import com.gaiaframework.gaia.core.model.desk.validReview
@@ -54,6 +55,24 @@ class DeskChoicesTest {
         assertEquals(listOf(address), draft.to)
         assertEquals(listOf(original), draft.recipientSources)
         assertTrue(draft.validReview())
+    }
+
+    @Test
+    fun privateNicknameStillRequiresTheLinkedAddressBookAndMatchingContactVersion() {
+        val id = "89da4be3-3c81-4367-9eb5-cbc4a761963b"
+        val digest = "f".repeat(64)
+        val person = contact.addressOptions().last()
+        val alias = DeskInput("contact", "local", "Sam", alias = "Dad").linkContact(person, account)
+        val record = DeskItem(id, 1, "completed", "", "", alias, emptyList(), digest)
+        val local = person.copy(id = id, version = digest)
+        val home = DeskHome(listOf(record), listOf(local))
+        val message = DeskEditor(newDeskInput("draft")).select(local, Lookup.PERSON).preparedInput()
+        assertTrue(listOf(account).canReadSources(message, home))
+        assertFalse(listOf(account.copy(id = "other")).canReadSources(message, home))
+        assertFalse(listOf(account.copy(permissions = emptySet())).canReadSources(message, home))
+        assertFalse(listOf(account).canReadSources(message, home.copy(items = listOf(record.copy(digest = "a".repeat(64))))))
+        val unlinked = record.copy(input = alias.copy(recipientSources = null))
+        assertTrue(emptyList<DeskAccount>().canReadSources(message, home.copy(items = listOf(unlinked))))
     }
 
     @Test

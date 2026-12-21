@@ -7,16 +7,36 @@ import com.gaiaframework.gaia.core.model.desk.DeskItem
 import com.gaiaframework.gaia.core.model.desk.DeskRecipient
 import com.gaiaframework.gaia.core.model.desk.downloadable
 
-internal fun DeskHome.privateLink(entry: DeskEntry): List<DeskRecipient>? =
+internal fun DeskHome.privateContact(
+    id: String,
+    version: String?,
+): DeskInput? =
     items
         .singleOrNull {
-            it.id == entry.id &&
-                it.digest == entry.version &&
+            it.id == id &&
+                it.digest == version &&
                 it.status == "completed" &&
                 it.input.kind == "contact" &&
-                it.input.provider == "local"
+                it.input.provider == "local" &&
+                it.input.resourceId == null
         }?.input
-        ?.recipientSources
+
+internal fun List<DeskAccount>.canReadSources(
+    input: DeskInput,
+    home: DeskHome,
+): Boolean =
+    input.recipientSources.orEmpty().all { source ->
+        if (source.provider != "local") return@all canReadContact(source)
+        val contact = home.privateContact(source.id, source.version) ?: return@all false
+        if (source.email != contact.email && source.email !in contact.otherEmails.orEmpty()) return@all false
+        // A private nickname can still depend on a particular connected address book.
+        contact.recipientSources.orEmpty().all { linked ->
+            linked.provider != "local" && linked.email == source.email && canReadContact(linked)
+        }
+    }
+
+private fun List<DeskAccount>.canReadContact(source: DeskRecipient) =
+    any { it.provider == source.provider && it.id == source.providerAccountId && it.canReadContacts }
 
 internal fun DeskEntry.addressOptions(): List<DeskEntry> =
     (listOfNotNull(email) + otherEmails.orEmpty())

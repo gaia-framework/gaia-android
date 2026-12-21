@@ -122,7 +122,7 @@ private fun DeskInput.editContact(
     otherEmails = entry.otherEmails,
     relationship = entry.relationship,
     importantDate = entry.importantDate,
-    recipientSources = home?.privateLink(entry)?.takeIf { provider == "local" },
+    recipientSources = home?.privateContact(entry.id, entry.version)?.recipientSources?.takeIf { provider == "local" },
 )
 
 private fun DeskInput.withoutRemoteRecipients(): List<String>? {
@@ -268,11 +268,6 @@ internal data class DeskAccount(
         }
     }
 }
-
-internal fun List<DeskAccount>.canReadSources(input: DeskInput): Boolean =
-    input.recipientSources.orEmpty().all { source ->
-        any { it.provider == source.provider && it.id == source.providerAccountId && it.canReadContacts }
-    }
 
 internal fun deskAccounts(
     google: GoogleIntegrationsState,

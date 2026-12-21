@@ -8,6 +8,7 @@ import com.gaiaframework.gaia.core.model.AuthSessionState
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
 import com.gaiaframework.gaia.core.model.OAuthTokenSet
 import com.gaiaframework.gaia.core.model.StoredRefreshCredential
+import com.gaiaframework.gaia.core.network.di.DeskNetworkModule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -134,6 +135,28 @@ class SessionHttpBoundaryTest {
 
         assertSame(network, failure)
     }
+
+    @Test
+    fun deskRequestsRemainBoundToTheSignInThatOpenedTheReview() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val sessions = mockk<SessionManager>()
+                val state = kotlinx.coroutines.flow.MutableStateFlow<AuthSessionState>(AuthSessionState.SignedIn(100, 1))
+                io.mockk.every { sessions.state } returns state
+                coEvery { sessions.accessToken() } returns "replacement-fixture"
+                val config = CONFIGURATION.copy(apiBaseUrl = server.url("/api/v1/").toString())
+                val client = client(sessions)
+                val previous = DeskNetworkModule.sessionDesk(config, client, sessions)
+                state.value = AuthSessionState.SignedIn(200, 2)
+                server.enqueue(MockResponse().setBody("""{"items":[],"contacts":[]}"""))
+                assertTrue(runCatching { previous.home() }.exceptionOrNull() is IOException)
+                coVerify(exactly = 0) { sessions.accessToken() }
+                assertEquals(0, server.requestCount)
+                val current = DeskNetworkModule.sessionDesk(config, client, sessions)
+                assertTrue(current.home().items.isEmpty())
+                assertEquals(1, server.requestCount)
+            }
+        }
 
     @Test
     fun `a closed origin cannot refresh a request under a replacement session`() {

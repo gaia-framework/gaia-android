@@ -5,13 +5,14 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Keep Desk requests tied to the current sign-in and prevent automatic retries of submitted changes. Google and Microsoft access settings still work with servers that predate Desk.
 - Desk keeps your place when you return from a review or discard an edit. Pick a specific address in People to start a private email draft.
 - Opt into private Inbox unread counts on a daily or weekday schedule in Desk. Track replies to individually selected sent messages through Insights.
 - Open Desk from Activity, Integrations, chats and calls to review contacts, drafts, mail changes and documents. Preview exact recipients and files before making a change. Google and Microsoft permissions remain separate for each account.
 - Gmail replies keep the original sender visible while you add other recipients. Desk checks each receipt against the reviewed action.
 - Desk explains which Google Docs text changes, where to edit Microsoft contacts and which file destinations are supported.
 - Choose between contact addresses, link a private nickname, record dates and relationships, and check mailbox drafts for outside changes. Keep attachments on Outlook replies. Review a document revision separately and start a private draft with the saved file.
-- Keep linked nicknames private when switching accounts and pause connected actions until refreshed permissions are available.
+- Keep linked nicknames private when switching accounts. Desk closes the send confirmation if access to the linked address book is lost.
 - Opt in to interactive chat replies with native charts, forms and checklists. Resume private selections and compare revised answers.
 - Keep a slider's selected value when another model changes only its label in a revised answer.
 - Adjust interactive sliders one step at a time using the keyboard or accessible increment and decrement buttons.
