@@ -189,15 +189,10 @@ private fun ReviewDecisions(
 ) {
     val valid = item.canApprove(Instant.now())
     val enabled = !state.locked && !state.busy
-    val allowed = account?.accepts(item.input) == true
-    val recipientsAvailable = accounts.canReadSources(item.input, state.home)
-    if (!allowed) {
-        Text(stringResource(R.string.desk_need_access))
-    } else if (!recipientsAvailable) {
-        Text(stringResource(R.string.desk_check_contacts))
-    }
+    val blocked = state.accessIssue(item.input, account, accounts)
+    if (blocked != null) Text(stringResource(blocked))
     if (!valid) Text(stringResource(R.string.desk_review_invalid), color = MaterialTheme.colorScheme.error)
-    if (valid && allowed && recipientsAvailable) {
+    if (valid && blocked == null) {
         AcceptDeskRequest(item, model, enabled)
     }
     if (item.hasValidIdentity()) {
@@ -210,6 +205,16 @@ private fun ReviewDecisions(
             TextButton({ model.decide(item, false) }, enabled = enabled) { Text(stringResource(R.string.desk_cancel)) }
         }
     }
+}
+
+private fun DeskState.accessIssue(
+    input: DeskInput,
+    account: DeskAccount?,
+    accounts: List<DeskAccount>,
+) = when {
+    account?.accepts(input) != true -> R.string.desk_need_access
+    !accounts.canReadSources(input, home) -> R.string.desk_check_contacts
+    else -> null
 }
 
 @Composable
