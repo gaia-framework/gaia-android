@@ -395,13 +395,16 @@ private fun TopLevelRouteContent(
         )
     when (route) {
         GaiaRoute.Home -> NativeHomeScreen(openRoute)
-        GaiaRoute.Chats -> ChatsScreen(navigation = chatNavigation)
-        is GaiaRoute.Chat ->
-            ChatsScreen(
-                initialRoute = route.initialRoute,
-                initialRouteGeneration = route.requestGeneration,
-                navigation = chatNavigation,
-            )
+        GaiaRoute.Chats, is GaiaRoute.Chat ->
+            SessionContent { owner ->
+                val chat = route as? GaiaRoute.Chat
+                ChatsScreen(
+                    initialRoute = chat?.initialRoute,
+                    initialRouteGeneration = chat?.requestGeneration ?: 0L,
+                    navigation = chatNavigation,
+                    viewModel = hiltViewModel(viewModelStoreOwner = owner),
+                )
+            }
         GaiaRoute.Voice, is GaiaRoute.VoiceCall ->
             SessionContent { owner ->
                 VoiceScreen(
@@ -465,7 +468,14 @@ private fun MoreRouteContent(
                 externalReturn = route.externalReturn,
                 onOpenApiKeys = { openRoute("api-keys") },
             )
-        else -> SettingsScreen(onOpenIdentity = { openRoute("identity") }, onOpenInsights = { openRoute("insight-settings") })
+        else ->
+            SessionContent { owner ->
+                SettingsScreen(
+                    viewModel = hiltViewModel(viewModelStoreOwner = owner),
+                    onOpenIdentity = { openRoute("identity") },
+                    onOpenInsights = { openRoute("insight-settings") },
+                )
+            }
     }
 }
 

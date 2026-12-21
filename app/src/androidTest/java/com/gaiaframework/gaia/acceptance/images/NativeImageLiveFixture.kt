@@ -28,6 +28,7 @@ import com.gaiaframework.gaia.feature.chats.ChatVoiceCoordinator
 import com.gaiaframework.gaia.feature.chats.ChatsViewModel
 import com.gaiaframework.gaia.feature.chats.ComputerPickerViewModel
 import com.gaiaframework.gaia.feature.chats.SubagentsViewModel
+import com.gaiaframework.gaia.feature.chats.answers.AnswerAccount
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import okhttp3.OkHttpClient
@@ -76,6 +77,7 @@ internal class NativeImageLiveFixture private constructor(
             model: String,
             selectedFunctions: List<String> = listOf("generate_image", "edit_image"),
             voiceCoordinator: ChatVoiceCoordinator? = null,
+            answers: AnswerAccount? = null,
         ): NativeImageLiveFixture {
             val connection = NativeAcceptanceConnection.create(bridge)
             val configuration = connection.configuration
@@ -135,6 +137,7 @@ internal class NativeImageLiveFixture private constructor(
 
                         if (name == "getPlaybackActive") MutableStateFlow(false) else error("Audio is outside image acceptance")
                     },
+                    answers = answers,
                 )
             return NativeImageLiveFixture(
                 dependencies,

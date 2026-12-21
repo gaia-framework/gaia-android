@@ -10,6 +10,9 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 - Gmail replies keep the original sender visible while you add other recipients. Desk checks each receipt against the reviewed action.
 - Desk explains which Google Docs text changes, where to edit Microsoft contacts and which file destinations are supported.
 - Choose between contact addresses, link a private nickname, record dates and relationships, and check mailbox drafts for outside changes. Keep attachments on Outlook replies. Review a document revision separately and start a private draft with the saved file.
+- Opt in to interactive chat replies with native charts, forms and checklists. Resume private selections and compare revised answers.
+- Keep a slider's selected value when another model changes only its label in a revised answer.
+- Adjust interactive sliders one step at a time using the keyboard or accessible increment and decrement buttons.
 
 ## v1.15.0 - 2026-12-19
 

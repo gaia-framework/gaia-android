@@ -45,7 +45,7 @@ internal fun NativeImageDraftChat(
     val owner = remember(id) { ImageDraftOwner(parent) }
     DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
     val viewModel: ChatsViewModel = hiltViewModel(viewModelStoreOwner = owner, key = "image-draft:$id")
-    NativeImageDraftContent(image, viewModel, close)
+    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { NativeImageDraftContent(image, viewModel, close) }
 }
 
 @Composable

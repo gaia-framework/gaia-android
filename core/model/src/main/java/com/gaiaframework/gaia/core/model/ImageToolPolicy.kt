@@ -12,7 +12,7 @@ object ImageToolPolicy {
         if (model?.supportsTools != true || model.supportsConversationalImageEditing == true) return emptyList()
         val available = catalog.tools.map { it.name }.toSet()
         return selected.distinct().filter { name ->
-            name in available && (name != "edit_image" || catalog.editingEnabled)
+            !PresentationTool.reserved(name) && name in available && (name != "edit_image" || catalog.editingEnabled)
         }
     }
 
