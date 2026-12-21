@@ -5,6 +5,7 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Only the Android app can establish the remote desktop viewer’s connection. The viewer ignores connection requests from the page itself.
 - Opt in to interactive chat replies with native charts, forms and checklists. Resume private selections and compare revised answers.
 - Keep a slider's selected value when another model changes only its label in a revised answer.
 - Adjust interactive sliders one step at a time using the keyboard or accessible increment and decrement buttons.
