@@ -12,10 +12,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,30 +55,49 @@ internal fun InputBlock(
 ) {
     val value = node.value
     when (node.kind) {
-        "slider" -> {
-            val spec = sliderSpec(original.value)
-            val amount = value.toDoubleOrNull() ?: spec.initial
-            Label(node.label)
-            Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-            Slider(
-                value = ((amount - spec.min) / (spec.max - spec.min)).toFloat().coerceIn(0f, 1f),
-                onValueChange = { change(spec.fromFraction(it)) },
-                modifier =
-                    Modifier.semantics {
-                        contentDescription = node.label
-                        stateDescription = value
-                    },
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Hint(spec.min.display())
-                Hint(spec.max.display())
-            }
-        }
+        "slider" -> AnswerSlider(node, sliderSpec(original.value), change)
         "input" -> OutlinedTextField(value, change, Modifier.fillMaxWidth(), label = { Text(node.label) })
         "date" -> DateField(node.label, value, change)
         "options", "select" -> Options(node, change)
         "checkbox" -> ToggleRow(node.label, "", value == "true") { change(it.toString()) }
         "checklist" -> Checklist(node, change)
+    }
+}
+
+@Composable
+private fun AnswerSlider(
+    node: Block,
+    spec: SliderSpec,
+    change: (String) -> Unit,
+) {
+    val amount = node.value.toDoubleOrNull() ?: spec.initial
+    Label(node.label)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(node.value, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        if (spec.materialSteps == 0) {
+            val previous = spec.adjacent(amount, increase = false)
+            val next = spec.adjacent(amount, increase = true)
+            IconButton({ previous?.let(change) }, enabled = previous != null) {
+                Icon(Icons.Outlined.Remove, "Decrease " + node.label)
+            }
+            IconButton({ next?.let(change) }, enabled = next != null) {
+                Icon(Icons.Outlined.Add, "Increase " + node.label)
+            }
+        }
+    }
+    Slider(
+        value = ((amount - spec.min) / (spec.max - spec.min)).toFloat().coerceIn(0f, 1f),
+        onValueChange = { change(spec.fromFraction(it)) },
+        steps = spec.materialSteps,
+        modifier =
+            Modifier.semantics {
+                contentDescription = node.label
+                stateDescription = node.value
+            },
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Hint(spec.min.display())
+        Hint(spec.max.display())
     }
 }
 

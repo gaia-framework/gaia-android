@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -27,9 +28,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.data.chat.NetworkAnswerRepository
@@ -114,6 +117,40 @@ class InteractiveAnswerPresentationTest {
         compose.onNodeWithText("Water").assertIsOn()
         compose.onNodeWithText("Reset checklist").performScrollTo().performClick()
         compose.onNodeWithText("0 of 2 done").assertExists()
+    }
+
+    @Test fun keyboardAdvancesBudgetByOneStepAndRecalculatesTheTotal() {
+        showAnswer(
+            """
+            {"id":"food","kind":"slider","parent":"","label":"Daily food","value":"70|20|120|5","items":[]},
+            {"id":"total","kind":"metric","parent":"","label":"Seven days","value":"={food}*7","items":[]}
+            """.trimIndent(),
+        )
+        val slider = compose.onNodeWithContentDescription("Daily food")
+        slider.performScrollTo().performSemanticsAction(SemanticsActions.RequestFocus)
+        slider.performKeyInput { pressKey(Key.DirectionRight) }
+        compose.onNodeWithText("75").assertExists()
+        compose.onNodeWithText("525").assertExists()
+        slider.performKeyInput { pressKey(Key.DirectionLeft) }
+        compose.onNodeWithText("70").assertExists()
+        compose.onNodeWithText("490").assertExists()
+    }
+
+    @Test fun twoStopSliderHasAccessibleOneStepButtons() {
+        showAnswer(
+            """
+            {"id":"days","kind":"slider","parent":"","label":"Travel days","value":"1|1|2|1","items":[]},
+            {"id":"fare","kind":"metric","parent":"","label":"Fare","value":"={days}*50","items":[]}
+            """.trimIndent(),
+        )
+        val increase = compose.onNodeWithContentDescription("Increase Travel days")
+        val decrease = compose.onNodeWithContentDescription("Decrease Travel days")
+        decrease.assertIsNotEnabled()
+        increase.performScrollTo().performClick()
+        compose.onNodeWithText("100").assertExists()
+        increase.assertIsNotEnabled()
+        decrease.performScrollTo().performClick()
+        compose.onNodeWithText("50").assertExists()
     }
 
     @Test fun compareChoicesAndReadChartDetails() {

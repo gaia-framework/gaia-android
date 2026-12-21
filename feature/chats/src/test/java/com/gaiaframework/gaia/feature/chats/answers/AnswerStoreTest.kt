@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,6 +49,24 @@ class AnswerStoreTest {
         }
 
         override suspend fun approvals(cursor: String?) = PendingReviews(emptyList(), null, false)
+    }
+
+    @Test fun discreteSliderUsesNativeStopsAndBoundsLargeScales() {
+        assertEquals(19, sliderSpec("70|20|120|5").materialSteps)
+        assertEquals(2, sliderSpec("0.2|0|0.3|0.1").materialSteps)
+
+        val dense = sliderSpec("500000|0|1000000|1")
+        assertEquals(0, dense.materialSteps)
+        assertEquals("500001", dense.adjacent(dense.initial, increase = true))
+        assertEquals("499999", dense.adjacent(dense.initial, increase = false))
+
+        val uneven = sliderSpec("0.5|0|1|0.3")
+        assertEquals(0, uneven.materialSteps)
+        assertEquals("0.6", uneven.adjacent(uneven.initial, increase = true))
+        assertEquals("0.3", uneven.adjacent(uneven.initial, increase = false))
+        assertEquals("0.9", uneven.fromFraction(1f))
+        assertNull(uneven.adjacent(0.9, increase = true))
+        assertNull(uneven.adjacent(0.0, increase = false))
     }
 
     @Test fun persistOnlyValidatedSelectionsAndMatchRevisionsByLabel() {

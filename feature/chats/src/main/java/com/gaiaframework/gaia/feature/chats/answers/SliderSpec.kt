@@ -2,6 +2,8 @@ package com.gaiaframework.gaia.feature.chats.answers
 
 import java.math.BigDecimal
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.round
 
 internal data class SliderSpec(
@@ -10,14 +12,30 @@ internal data class SliderSpec(
     val max: Double,
     val step: Double,
 ) {
-    fun fromFraction(fraction: Float): String {
-        val ticks = round(fraction * (max - min) / step).coerceAtMost(kotlin.math.floor((max - min) / step + 1e-9))
-        return BigDecimal
+    private val intervals = (max - min) / step
+    private val last = floor(intervals + 1e-9)
+
+    // Material allocates a tick for every stop. Keep dense or uneven ranges continuous and
+    // offer one-step buttons there and for two-value ranges (zero steps means continuous).
+    val materialSteps = if (last in 2.0..100.0 && abs(intervals - last) <= 1e-9) last.toInt() - 1 else 0
+
+    fun fromFraction(fraction: Float): String = atTick(round(fraction * intervals).coerceIn(0.0, last))
+
+    fun adjacent(
+        amount: Double,
+        increase: Boolean,
+    ): String? {
+        val position = (amount - min) / step
+        val tick = if (increase) floor(position + 1e-7) + 1 else ceil(position - 1e-7) - 1
+        return tick.takeIf { it in 0.0..last }?.let(::atTick)
+    }
+
+    private fun atTick(ticks: Double): String =
+        BigDecimal
             .valueOf(min)
             .add(BigDecimal.valueOf(step).multiply(BigDecimal.valueOf(ticks)))
             .stripTrailingZeros()
             .toPlainString()
-    }
 
     fun valid(value: String): Boolean {
         val number = value.toDoubleOrNull()?.takeIf { it in min..max } ?: return false

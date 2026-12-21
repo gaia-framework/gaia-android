@@ -71,7 +71,8 @@ The chat must reopen the composer and keep the partial response without sending 
 `InteractiveAnswerPresentationTest` exercises the transition from a running
 tool to a checklist with diagnostics hidden. The offline cases also verify
 checklist and choice states in **Text view**, recalculated chart values,
-tab changes, table sort direction and accordion state. Run them on a narrow
+keyboard slider steps, two-value slider buttons, tab changes, table sort
+direction and accordion state. Run them on a narrow
 phone with enlarged text as well as a standard phone.
 
 The live cases require synthetic data on an explicitly reversed loopback fixture.

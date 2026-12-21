@@ -37,6 +37,9 @@ updates the same answer, **Load latest** discards your unsaved selections.
 Compatible selections can carry over to the next revision, even if you switch
 models. A slider keeps your choice when the model rewords its label but keeps
 the same control ID, starting value, range and step size.
+Use the arrow keys to adjust a focused slider. For a slider with just two
+values, a large number of choices or uneven stops, use the **Increase**
+and **Decrease** buttons to move one step at a time.
 
 Open account panels yourself to see your tasks, devices, workflows, pending
 chat approvals or media. Results stay out of the model context. Open an
