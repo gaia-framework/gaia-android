@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.domain.chat.ChatDraftStore
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
+import com.gaiaframework.gaia.core.domain.chat.RunInspectionRepository
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
 import com.gaiaframework.gaia.core.domain.features.AssistantRepository
 import com.gaiaframework.gaia.core.domain.features.SettingsRepository
@@ -26,6 +27,7 @@ class ChatDependencies
         val settings: SettingsRepository,
         val speech: SpeechRepository,
         val answers: AnswerAccount? = null,
+        val inspection: RunInspectionRepository? = null,
     )
 
 internal data class ChatRunStart(

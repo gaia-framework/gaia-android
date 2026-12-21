@@ -66,6 +66,28 @@ doesn't verify that the receiving app can read the image.
 The fixture acknowledges cancellation, then reports a terminal status through the HTTP API.
 The chat must reopen the composer and keep the partial response without sending a second cancellation.
 
+### Run inspector
+
+`NativeRunInspectionTest` uses a local HTTP fixture by default. Check both the
+phone sheet and the two-pane dialog at 840 dp or wider. For a live check, supply
+`runInspectionBridge` pointing at a disposable reversed loopback acceptance
+bridge. The test posts one synthetic message and feedback. Use only an isolated
+account and synthetic model. Pass a saved fixture ID in
+`runInspectionConversation` to inspect existing history without generating a
+reply or rating it. Set `runInspectionApproval` to `synthetic_check` only
+when using the synthetic model with its matching no-argument test tool. For a
+manual check of Android's file picker, set `runInspectionExport` to `true` and
+choose a local destination on a disposable emulator within one minute.
+
+Client timing tests use a monotonic clock. Check that initial visible chat
+activity, text and terminal reply are measured from send, and approval display
+from challenge reception. Approval resumption requires an authoritative event.
+Catch-up measures recovery to local state reconciliation. Foreground draws are
+required for display measurements. PCM playback is the first observed playback
+head crossing a nonzero sample after queueing, including polling latency. It is
+not proof of audible output. No substitute is reported for an unobserved
+playback head, silent or discarded audio, or an RTC path without PCM evidence.
+
 ### Interactive answer acceptance
 
 `InteractiveAnswerPresentationTest` exercises the transition from a running

@@ -29,6 +29,7 @@ internal data class RunStreamResult(
 
 internal suspend fun Flow<RunEvent>.observeRunEvents(
     state: MutableStateFlow<ChatsUiState>,
+    experience: ChatExperience? = null,
     isCurrent: () -> Boolean,
 ): RunStreamResult {
     var terminal = false
@@ -36,7 +37,14 @@ internal suspend fun Flow<RunEvent>.observeRunEvents(
         takeWhile { event ->
             if (!isCurrent()) return@takeWhile false
             if (ChatRunEventReducer.alreadyReceived(state.value, event)) return@takeWhile true
+            val active = state.value.activeRunId
             state.update { ChatRunEventReducer.reduce(it, event) }
+            if (active != null && experience != null) {
+                experience.resumed(active, event.name)
+                if (event.name == "approval.required") {
+                    experience.approvalReceived(state.value.pendingApproval?.approvalRequestId)
+                }
+            }
             terminal = event.isTerminal
             !event.isExecutionPaused && !terminal
         }.collectOrReportInterruption()

@@ -364,6 +364,7 @@ class ChatsViewModel
         private val imageCatalog: ImageCatalogRepository = UnavailableImageCatalog,
     ) : ViewModel() {
         private val mutableState = MutableStateFlow(ChatsUiState())
+        internal val inspector = dependencies.inspection?.let { RunInspectorController(it, viewModelScope, voice.sessions.state) }
         private var currentAnswers: AnswerSession? = null
 
         internal val answers: (String?) -> AnswerSession = { conversation ->
@@ -386,6 +387,7 @@ class ChatsViewModel
         val stopVoiceEntryPlayback: () -> Unit = { voice.entryPlayback?.stop() }
         val voiceEntryPlaybackEnded: (Long) -> Unit = { voice.entryPlayback?.ended(it) }
         val voiceSessionState = voice.sessions.state
+
         val voiceReviewState = voice.reviewState
         val voiceHistoryState = voice.historyState
         val voiceHistoryVisible = voice.historyVisible
@@ -424,6 +426,7 @@ class ChatsViewModel
             } else {
                 val generation = selectionGeneration
                 mutableState.update { it.withRecoveredRun(snapshot) }
+                inspector?.experience?.approvalReceived(snapshot.pendingApproval?.approvalRequestId)
                 publishActiveConversation()
                 if (snapshot.run.status.name in TERMINAL_STATUSES) {
                     finishRun()
@@ -734,6 +737,7 @@ class ChatsViewModel
 
             val generation = selectionGeneration
             runStartGeneration += 1
+            val startedAt = inspector?.experience?.beginTurn()
             mutableState.update { it.copy(isSending = true, errorMessage = null) }
             viewModelScope.launch {
                 runCatching { submission.start(snapshot) { generation == selectionGeneration } }
@@ -741,6 +745,7 @@ class ChatsViewModel
                         // A newly admitted run can already be in the background after a slow upload.
                         started.run?.let { companion?.admit(it, snapshot.draft.isNotBlank()) }
                         if (generation != selectionGeneration) return@onSuccess
+                        startedAt?.invoke(started.runId)
                         val next = mutableState.updateAndGet { optimisticRunState(it, started, snapshot.draft) }
                         restoredDraft = ChatDraft(next.selectedConversationId, next.draft)
                         runMetadata.refresh(started.runId)
@@ -762,7 +767,7 @@ class ChatsViewModel
         ) {
             val runGeneration = runStartGeneration
             val result =
-                dependencies.runs.events(runId, after).observeRunEvents(mutableState) {
+                dependencies.runs.events(runId, after).observeRunEvents(mutableState, inspector?.experience) {
                     ownsRunRecovery(generation, runGeneration) && mutableState.value.activeRunId == runId
                 }
             if (!ownsRunRecovery(generation, runGeneration)) return
@@ -782,6 +787,7 @@ class ChatsViewModel
         ) {
             val recovery = ++recoveryGeneration
             val activeRun = mutableState.value.activeRunId
+            val caughtUp = inspector?.experience?.recover(runId, activeRun, lookup)
             mutableState.update { it.copy(runReconnecting = true) }
             val runGeneration = runStartGeneration
             val snapshot = dependencies.runs.recovery(runId)
@@ -794,6 +800,8 @@ class ChatsViewModel
             require(snapshot.run.id == runId) { "Run recovery identity did not match." }
             if (!snapshot.matches(lookup)) return
             mutableState.update { delegation.restore(it.withRecoveredRun(snapshot)).copy(runDiscoveryPending = false) }
+            inspector?.experience?.approvalReceived(snapshot.pendingApproval?.approvalRequestId)
+            caughtUp?.invoke()
             runMetadata.onRecovery(snapshot.run, resumeEvents)
             publishActiveConversation()
             if (snapshot.run.status.name in TERMINAL_STATUSES) {
@@ -870,6 +878,7 @@ class ChatsViewModel
         private fun decideApproval(approved: Boolean) {
             val snapshot = mutableState.value
             val (runId, approvalId) = snapshot.approvalTarget(approved) ?: return
+            if (approved) inspector?.experience?.approving(runId)
             val generation = selectionGeneration
             approvalObserver.invalidate()
             mutableState.update { it.copy(approvalSubmitting = true) }
@@ -930,49 +939,9 @@ class ChatsViewModel
             }
         }
 
-        private fun speakMessage(id: String) {
-            val snapshot = mutableState.value
-            val message = snapshot.messages.firstOrNull { it.id == id } ?: return
-
-            if (message.voice?.kind == "spoken") {
-                voice.entryPlayback?.play(viewModelScope, message)
-                return
-            }
-
-            val text =
-                message.content
-                    .filter { it.type == "text" }
-                    .mapNotNull { it.text?.trim()?.takeIf(String::isNotBlank) }
-                    .joinToString("\n")
-            val configuredVoice = snapshot.speechVoice.trim()
-
-            if (text.isBlank() || configuredVoice.isBlank()) {
-                mutableState.update {
-                    it.copy(errorMessage = "Choose a default speech voice in Settings before playing message speech.")
-                }
-
-                return
-            }
-
-            val provider = configuredVoice.substringBefore(':', DEFAULT_SPEECH_PROVIDER)
-            val voice = configuredVoice.substringAfter(':', configuredVoice)
-            viewModelScope.launch {
-                mutableState.update { it.copy(speakingMessageId = id, errorMessage = null) }
-                runCatching {
-                    dependencies.speech.speak(
-                        text = text,
-                        voiceName = voice,
-                        provider = provider,
-                        model = null,
-                        instructions = null,
-                    )
-                }.onFailure { error -> mutableState.showError(error, "Message speech is unavailable.") }
-            }
-        }
-
         private val executeSpeech: (ChatCommand.Remote.Speech) -> Unit = { command ->
             when (command) {
-                is ChatCommand.Remote.SpeakMessage -> speakMessage(command.id)
+                is ChatCommand.Remote.SpeakMessage -> mutableState.speakMessage(command.id, voice, dependencies, viewModelScope)
                 ChatCommand.Remote.StopSpeech -> {
                     voice.entryPlayback?.stop()
                     viewModelScope.launch { dependencies.speech.stop() }
@@ -1003,6 +972,7 @@ class ChatsViewModel
         }
 
         private fun publishActiveConversation() {
+            inspector?.visible = visibleScreenOwners.isNotEmpty()
             val visibleConversationId = mutableState.value.visibleConversationId(visibleScreenOwners.isNotEmpty())
             activeConversation.setActive(visibleConversationId)
             runMetadata.show(visibleConversationId)
@@ -1010,10 +980,54 @@ class ChatsViewModel
 
         private companion object {
             const val DRAFT_WRITE_DELAY_MILLIS = 350L
-            const val DEFAULT_SPEECH_PROVIDER = "openai"
             val TERMINAL_STATUSES = setOf("COMPLETED", "FAILED", "CANCELLED")
         }
     }
+
+private fun MutableStateFlow<ChatsUiState>.speakMessage(
+    id: String,
+    voice: ChatVoiceCoordinator,
+    dependencies: ChatDependencies,
+    viewModelScope: CoroutineScope,
+) {
+    val snapshot = value
+    val message = snapshot.messages.firstOrNull { it.id == id } ?: return
+
+    if (message.voice?.kind == "spoken") {
+        voice.entryPlayback?.play(viewModelScope, message)
+        return
+    }
+
+    val text =
+        message.content
+            .filter { it.type == "text" }
+            .mapNotNull { it.text?.trim()?.takeIf(String::isNotBlank) }
+            .joinToString("\n")
+    val configuredVoice = snapshot.speechVoice.trim()
+
+    if (text.isBlank() || configuredVoice.isBlank()) {
+        update {
+            it.copy(errorMessage = "Choose a default speech voice in Settings before playing message speech.")
+        }
+
+        return
+    }
+
+    val provider = configuredVoice.substringBefore(':', "openai")
+    val voiceName = configuredVoice.substringAfter(':', configuredVoice)
+    viewModelScope.launch {
+        update { it.copy(speakingMessageId = id, errorMessage = null) }
+        runCatching {
+            dependencies.speech.speak(
+                text = text,
+                voiceName = voiceName,
+                provider = provider,
+                model = null,
+                instructions = null,
+            )
+        }.onFailure { error -> showError(error, "Message speech is unavailable.") }
+    }
+}
 
 private data class ChatInitialization(
     val route: String?,

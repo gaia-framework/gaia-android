@@ -1,6 +1,8 @@
 package com.gaiaframework.gaia.core.network
 
+import com.gaiaframework.gaia.core.network.di.NetworkProviders
 import com.gaiaframework.gaia.core.network.dto.RunDto
+import com.gaiaframework.gaia.core.network.dto.RunFeedbackDto
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -13,6 +15,36 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 class RunMetadataApiTest {
+    @Test
+    fun `positive feedback has only a rating and negative feedback may include a reason`() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val api =
+                    Retrofit
+                        .Builder()
+                        .baseUrl(server.url("/api/v1/"))
+                        .addConverterFactory(NetworkProviders.json().asConverterFactory("application/json".toMediaType()))
+                        .build()
+                        .create(GaiaApi::class.java)
+
+                suspend fun checkRequest(
+                    feedback: RunFeedbackDto,
+                    expected: String,
+                ) {
+                    server.enqueue(MockResponse().setBody("""{"ok":true}"""))
+                    api.submitRunFeedback("sample", feedback)
+                    val request = server.takeRequest()
+                    assertEquals("POST", request.method)
+                    assertEquals("/api/v1/runs/sample/feedback", request.path)
+                    assertEquals(Json.parseToJsonElement(expected), Json.parseToJsonElement(request.body.readUtf8()))
+                }
+
+                checkRequest(RunFeedbackDto("positive"), """{"rating":"positive"}""")
+                checkRequest(RunFeedbackDto("negative"), """{"rating":"negative"}""")
+                checkRequest(RunFeedbackDto("negative", "slow"), """{"rating":"negative","reason":"slow"}""")
+            }
+        }
+
     @Test fun `authorized history route retains timestamps detail and result identity in wrapped response`() =
         runBlocking {
             MockWebServer().use { server ->
