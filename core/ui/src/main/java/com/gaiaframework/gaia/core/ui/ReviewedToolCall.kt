@@ -1,5 +1,7 @@
 package com.gaiaframework.gaia.core.ui
 
+import com.gaiaframework.gaia.core.domain.features.VerifiedDeskSchedules
+import com.gaiaframework.gaia.core.domain.features.hasVerifiedSchedules
 import com.gaiaframework.gaia.core.model.PendingRunApproval
 import com.gaiaframework.gaia.core.model.approvalPreviewErrors
 import com.gaiaframework.gaia.core.model.desk.deskTrackingApproval
@@ -34,10 +36,10 @@ internal fun JsonArray?.hasCompleteToolIdentities(): Boolean {
 
 private fun JsonObject.identifier(key: String): String? = text(key)?.takeIf { it.isNotEmpty() && it == it.trim() }
 
-fun PendingRunApproval.canReviewSensitiveCalls(): Boolean {
-    if (approvalPreviewErrors.isNotEmpty()) return false
+fun PendingRunApproval.canReviewSensitiveCalls(schedules: VerifiedDeskSchedules? = null): Boolean {
+    if (approvalPreviewErrors.isNotEmpty() || !hasVerifiedSchedules(schedules)) return false
     val calls = reviewCalls() ?: return false
-    return calls.hasCompleteToolIdentities() && calls.all { reviewedCall(it as JsonObject)?.complete != false }
+    return calls.hasCompleteToolIdentities() && calls.all { reviewedCall(it as JsonObject, schedules)?.complete != false }
 }
 
 internal data class ReviewedCall(
@@ -48,7 +50,10 @@ internal data class ReviewedCall(
 private val calendarTool = Regex("(google|outlook|microsoft)_calendar_(create|update|respond|cancel)")
 private val digest = Regex("[a-f0-9]{64}")
 
-internal fun reviewedCall(call: JsonObject): ReviewedCall? = call.deskTrackingApproval()?.review() ?: reviewedProviderChange(call)
+internal fun reviewedCall(
+    call: JsonObject,
+    schedules: VerifiedDeskSchedules? = null,
+): ReviewedCall? = call.deskTrackingApproval()?.review(schedules) ?: reviewedProviderChange(call)
 
 private fun reviewedProviderChange(call: JsonObject): ReviewedCall? {
     val tool = call.text("toolName").orEmpty()

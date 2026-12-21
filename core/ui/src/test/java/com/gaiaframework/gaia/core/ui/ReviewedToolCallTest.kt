@@ -19,12 +19,10 @@ class ReviewedToolCallTest {
         val account = """"provider":"google","providerAccountId":"personal","timeZone":"America/New_York""""
         val reply = """{$account,"messageId":"thread","version":"v1","expectedEmail":"name@example.test","dueAt":"2030-04-20T10:15:00Z"}"""
         val schedule = """{$account,"lookbackHours":12,"localTime":"09:30","weekdaysOnly":false}"""
-        val stop = """{"type":"followUp","id":"3ebb960e-dde5-45a5-9882-0782d1f02b14"}"""
         val cases =
             listOf(
                 call("track_mail_reply", reply) to ("Waiting for" to "name@example.test"),
                 call("schedule_mail_briefing", schedule) to ("When" to "Every day"),
-                call("cancel_mail_tracking", stop) to ("Action" to "Stop watching for a reply"),
             )
         for ((request, expected) in cases) {
             val args = request.getValue("requestedPayloadPreview")

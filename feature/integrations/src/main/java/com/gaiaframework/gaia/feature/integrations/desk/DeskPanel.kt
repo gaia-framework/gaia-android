@@ -45,8 +45,10 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gaiaframework.gaia.core.ui.DeskScheduleLookup
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
 import com.gaiaframework.gaia.core.ui.LocalDeskOpener
+import com.gaiaframework.gaia.core.ui.LocalDeskScheduleLookup
 import com.gaiaframework.gaia.feature.integrations.LocalGoogleIntegrations
 import com.gaiaframework.gaia.feature.integrations.LocalMicrosoftIntegrations
 import com.gaiaframework.gaia.feature.integrations.R
@@ -67,7 +69,9 @@ internal fun DeskSessionScope(
     val model = hiltViewModel<DeskViewModel>()
     LaunchedEffect(generation) { model.session(generation) }
     val open = remember(model, generation) { { id: String? -> if (model.owner == generation) model.open(id) } }
+    val schedules = remember(model, generation) { generation?.let { owner -> DeskScheduleLookup { model.verifySchedules(owner, it) } } }
     CompositionLocalProvider(
+        LocalDeskScheduleLookup provides schedules,
         LocalDeskOpener provides open.takeIf { generation != null },
         LocalDeskSession provides generation?.let { DeskSession(it, model) },
         content = content,

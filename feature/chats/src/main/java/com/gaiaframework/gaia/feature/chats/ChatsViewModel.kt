@@ -6,6 +6,7 @@ import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.features.ImageCatalogRepository
 import com.gaiaframework.gaia.core.domain.features.UnavailableImageCatalog
 import com.gaiaframework.gaia.core.domain.features.UserEventRepository
+import com.gaiaframework.gaia.core.domain.features.VerifiedDeskSchedules
 import com.gaiaframework.gaia.core.domain.voice.VoiceControlAction
 import com.gaiaframework.gaia.core.domain.voice.VoiceReviewAction
 import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
@@ -325,6 +326,10 @@ sealed interface ChatsAction {
 
     data object Approve : Approval
 
+    data class ApproveSchedule(
+        val schedules: VerifiedDeskSchedules,
+    ) : Approval
+
     data object Reject : Approval
 
     data object RecoverApproval : Approval
@@ -594,7 +599,7 @@ class ChatsViewModel
                             1
                     }
                 ChatCommand.Remote.CancelRun -> cancelRun()
-                is ChatCommand.Remote.DecideApproval -> decideApproval(command.approved)
+                is ChatCommand.Remote.DecideApproval -> decideApproval(command)
                 ChatCommand.Remote.RecoverApproval -> retryApprovalRecovery()
                 is ChatCommand.Remote.Voice -> {
                     voiceSessions.executeInlineVoice(command, mutableState.value, voice.supportsSubagents)?.let { error ->
@@ -867,9 +872,10 @@ class ChatsViewModel
             }
         }
 
-        private fun decideApproval(approved: Boolean) {
+        private fun decideApproval(command: ChatCommand.Remote.DecideApproval) {
+            val approved = command.approved
             val snapshot = mutableState.value
-            val (runId, approvalId) = snapshot.approvalTarget(approved) ?: return
+            val (runId, approvalId) = snapshot.approvalTarget(approved, command.schedules) ?: return
             val generation = selectionGeneration
             approvalObserver.invalidate()
             mutableState.update { it.copy(approvalSubmitting = true) }

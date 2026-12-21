@@ -4,6 +4,8 @@ import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
 import com.gaiaframework.gaia.core.domain.chat.SubagentRepository
 import com.gaiaframework.gaia.core.domain.features.MediaRepository
+import com.gaiaframework.gaia.core.domain.features.VerifiedDeskSchedules
+import com.gaiaframework.gaia.core.domain.features.hasVerifiedSchedules
 import com.gaiaframework.gaia.core.model.MediaExport
 import com.gaiaframework.gaia.core.model.PendingRunApproval
 import com.gaiaframework.gaia.core.model.RunRecovery
@@ -52,6 +54,7 @@ sealed interface VoiceReviewAction {
     data class Approve(
         val runId: String,
         val approvalId: String,
+        val schedules: VerifiedDeskSchedules? = null,
     ) : VoiceReviewAction
 
     data class Reject(
@@ -386,7 +389,7 @@ class VoiceCallReview(
             throw VoiceReviewConflict("Answer the current question before approving this task.")
         }
 
-        if (action !is VoiceReviewAction.Cancel) claimDecision(fresh, viewed, expected, action is VoiceReviewAction.Approve)
+        if (action !is VoiceReviewAction.Cancel) claimDecision(fresh, viewed, expected, action)
         runs.execute(action)
     }
 
@@ -394,7 +397,7 @@ class VoiceCallReview(
         fresh: RunRecovery,
         viewed: RunRecovery,
         expected: String,
-        approving: Boolean,
+        action: VoiceReviewAction,
     ) {
         val approval = fresh.pendingApproval
 
@@ -402,7 +405,7 @@ class VoiceCallReview(
             throw VoiceReviewConflict("The approval changed. Review its current arguments before deciding.")
         }
 
-        if (approving) requireApprovalPreview(approval)
+        if (action is VoiceReviewAction.Approve) requireApprovalPreview(approval, action.schedules)
         if (!decisions.claim(viewed.run.id, approval.approvalRequestId)) {
             throw VoiceReviewConflict("An earlier approval decision is still awaiting confirmation.")
         }
@@ -539,8 +542,11 @@ private fun VoiceReviewState.canDecide(
         task.pendingApproval?.approvalRequestId == approvalId
 }
 
-private fun requireApprovalPreview(approval: PendingRunApproval) {
-    if (approval.approvalPreviewErrors.isNotEmpty()) {
+private fun requireApprovalPreview(
+    approval: PendingRunApproval,
+    schedules: VerifiedDeskSchedules?,
+) {
+    if (approval.approvalPreviewErrors.isNotEmpty() || !approval.hasVerifiedSchedules(schedules)) {
         throw VoiceReviewConflict("A complete on-screen review is required for this task.")
     }
 }

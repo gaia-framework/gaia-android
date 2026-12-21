@@ -1,5 +1,7 @@
 package com.gaiaframework.gaia.core.model.desk
 
+import com.gaiaframework.gaia.core.model.PendingRunApproval
+import com.gaiaframework.gaia.core.model.gatedCallsForReview
 import com.gaiaframework.gaia.core.model.insights.InsightTimeZones
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -28,6 +30,9 @@ private val trackingTools = setOf("track_mail_reply", "schedule_mail_briefing", 
 private val messageIdentifier = Regex("[A-Za-z0-9_=+@.~!-]+")
 private val emailAddress = Regex("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
 private val hiddenCharacters = Regex("[\\p{Cc}\\p{Cf}]")
+
+val PendingRunApproval.scheduleCancellations: List<DeskTrackingApproval.Cancel>
+    get() = gatedCallsForReview.mapNotNull { it.deskTrackingApproval() as? DeskTrackingApproval.Cancel }
 
 /** The voice and chat decision paths must agree on the complete action the caller can review. */
 fun JsonObject.deskTrackingApproval(): DeskTrackingApproval? {

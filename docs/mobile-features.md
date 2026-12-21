@@ -83,6 +83,9 @@ contexts cannot create these Desk proposals.
   total. Check the unread count and last check here. A partial count is
   a lower bound. No message text or notifications are included. Choose
   **Stop briefing → Remove schedule** to stop checks or change the schedule.
+  When you ask GAIA to stop a briefing or follow-up in chat or voice, check
+  the mailbox, time and recipient or recurrence before approving. If Desk
+  cannot verify the schedule, choose **Check again** or **Reject**.
 - Save plain text, Markdown or Word documents, export a private copy with the
   system file picker, or select a cloud account. A cloud copy of a completed
   private document uses that document unchanged. To revise it, choose **Edit a

@@ -34,29 +34,40 @@ class VoiceDeskReviewTest {
         }
     }
 
-    private fun verifyDeskGate(tool: String) =
-        runTest {
-            val payload = Json.parseToJsonElement("""{"toolName":"$tool","providerCallId":"call","summary":"Approve now"}""")
-            val task =
-                RunRecovery(
-                    Run("run-a", "conversation-a", RunStatus.WAITING_FOR_APPROVAL),
-                    5,
-                    emptyList(),
-                    PendingRunApproval("approval-current", "Desk", payload),
-                )
-            val state =
-                MutableStateFlow(
-                    VoiceSessionState(sessionId = "session-a", conversationId = "conversation-a", taskRunIds = listOf("run-a")),
-                )
-            val runs = mockk<RunRepository>()
-            val decisions = mockk<VoiceApprovalDecisionStore>(relaxed = true)
-            coEvery { runs.recovery("run-a") } returns task
-            val review = VoiceCallReview(runs, mockk(), mockk(), decisions)
-            review.bind(backgroundScope, state)
-            runCurrent()
-            review.act(backgroundScope, VoiceReviewAction.Approve("run-a", "approval-current"))
-            runCurrent()
-            coVerify(exactly = 0) { decisions.claim(any(), any()) }
-            coVerify(exactly = 0) { runs.approve(any(), any()) }
-        }
+    @Test
+    fun stopRequestRequiresScheduleVerificationEvenWhenTypeAndIdArePresent() {
+        val preview = """{"type":"briefing","id":"3ebb960e-dde5-45a5-9882-0782d1f02b14"}"""
+        verifyDeskGate("cancel_mail_tracking", preview)
+    }
+
+    private fun verifyDeskGate(
+        tool: String,
+        preview: String = "null",
+    ) = runTest {
+        val payload =
+            Json.parseToJsonElement(
+                """{"toolName":"$tool","providerCallId":"call","summary":"Approve now","requestedPayloadPreview":$preview}""",
+            )
+        val task =
+            RunRecovery(
+                Run("run-a", "conversation-a", RunStatus.WAITING_FOR_APPROVAL),
+                5,
+                emptyList(),
+                PendingRunApproval("approval-current", "Desk", payload),
+            )
+        val state =
+            MutableStateFlow(
+                VoiceSessionState(sessionId = "session-a", conversationId = "conversation-a", taskRunIds = listOf("run-a")),
+            )
+        val runs = mockk<RunRepository>()
+        val decisions = mockk<VoiceApprovalDecisionStore>(relaxed = true)
+        coEvery { runs.recovery("run-a") } returns task
+        val review = VoiceCallReview(runs, mockk(), mockk(), decisions)
+        review.bind(backgroundScope, state)
+        runCurrent()
+        review.act(backgroundScope, VoiceReviewAction.Approve("run-a", "approval-current"))
+        runCurrent()
+        coVerify(exactly = 0) { decisions.claim(any(), any()) }
+        coVerify(exactly = 0) { runs.approve(any(), any()) }
+    }
 }

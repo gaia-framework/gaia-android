@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gaiaframework.gaia.core.domain.features.DeskConflict
 import com.gaiaframework.gaia.core.domain.features.DeskRepository
+import com.gaiaframework.gaia.core.domain.features.VerifiedDeskSchedules
 import com.gaiaframework.gaia.core.model.GaiaServiceException
+import com.gaiaframework.gaia.core.model.PendingRunApproval
 import com.gaiaframework.gaia.core.model.desk.DeskEntry
 import com.gaiaframework.gaia.core.model.desk.DeskHome
 import com.gaiaframework.gaia.core.model.desk.DeskInput
@@ -96,6 +98,12 @@ internal class DeskViewModel
         fun edit(draft: DeskEditor) {
             if (current.busy || (current.locked && current.editor == null)) return
             mutable.value = current.copy(editor = draft, issue = null)
+        }
+
+        val verifySchedules: suspend (Long, PendingRunApproval) -> VerifiedDeskSchedules? = { generation, approval ->
+            activeRepository?.let { source ->
+                VerifiedDeskSchedules.load(approval, source) { generation == owner && activeRepository === source }
+            }
         }
 
         suspend fun messageLink(

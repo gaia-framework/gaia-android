@@ -286,7 +286,7 @@ private fun LazyListScope.runStatusItems(
             RunApprovalCard(
                 approval = approval,
                 submitting = state.approvalSubmitting,
-                onApprove = { onAction(ChatsAction.Approve) },
+                onApprove = { onAction(if (it == null) ChatsAction.Approve else ChatsAction.ApproveSchedule(it)) },
                 onReject = { onAction(ChatsAction.Reject) },
             )
         }

@@ -5,4 +5,7 @@
     <string name="desk_review">Review in Desk</string>
     <string name="desk_view_result">View result in Desk</string>
     <string name="desk_voice">Review drafts and files in Desk</string>
+    <string name="desk_checking_schedule">Checking your current mail schedule…</string>
+    <string name="desk_schedule_unavailable">Couldn’t verify the schedule. Try again or reject this request and check Desk.</string>
+    <string name="desk_retry_schedule">Check again</string>
 </resources>
