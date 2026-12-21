@@ -5,7 +5,7 @@ import java.time.LocalDate
 internal fun DeskInput.validExtensions(): Boolean = validContactFields() && validDocumentFields() && validOutlookReply()
 
 private fun DeskInput.validContactFields(): Boolean {
-    val privateFields = importantDate != null || relationship != null
+    val privateFields = importantDate != null || relationship != null || alias != null
     if (kind != "contact") return !privateFields && otherEmails == null
     if (privateFields && provider != "local") return false
     return validAdditionalEmails() && (importantDate == null || validDeskDate(importantDate))

@@ -1,10 +1,16 @@
 package com.gaiaframework.gaia.feature.integrations.desk
 
 import com.gaiaframework.gaia.core.model.GaiaServiceException
+import com.gaiaframework.gaia.core.model.GoogleIntegrationAccount
+import com.gaiaframework.gaia.core.model.GoogleIntegrationAccounts
+import com.gaiaframework.gaia.core.model.MicrosoftIntegrationAccount
+import com.gaiaframework.gaia.core.model.MicrosoftIntegrationAccounts
 import com.gaiaframework.gaia.core.model.desk.DeskEntry
 import com.gaiaframework.gaia.core.model.desk.DeskInput
 import com.gaiaframework.gaia.core.model.desk.DeskItem
 import com.gaiaframework.gaia.core.model.desk.validReview
+import com.gaiaframework.gaia.feature.integrations.GoogleIntegrationsState
+import com.gaiaframework.gaia.feature.integrations.MicrosoftIntegrationsState
 import com.gaiaframework.gaia.feature.integrations.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,6 +54,39 @@ class DeskChoicesTest {
         assertEquals(listOf(address), draft.to)
         assertEquals(listOf(original), draft.recipientSources)
         assertTrue(draft.validReview())
+    }
+
+    @Test
+    fun switchingAccountsCannotConvertALinkedNicknameToAnUnverifiedAddress() {
+        val editor = DeskEditor(DeskInput("contact", "local", "Sam", alias = "Sammy"), search = DeskLookup(Lookup.ALIAS, account))
+        val linked = editor.select(contact.addressOptions().last(), Lookup.ALIAS)
+        val connected = account.copy(permissions = setOf("contacts.write"))
+        assertTrue(DeskAccount("local", null, "Private").offers(linked.input))
+        assertFalse(connected.offers(linked.input))
+        assertEquals(linked, linked.changeAccount(connected))
+        val invalid = linked.input.copy(provider = "google", providerAccountId = "work", recipientSources = null)
+        assertFalse(invalid.validReview())
+    }
+
+    @Test
+    fun changingProviderAvailabilityKeepsTheChosenAccountWithoutTrustingStalePermissions() {
+        val google =
+            GoogleIntegrationAccount("same", "Work", grantedCapabilities = listOf("gmail.send"), enabledCapabilities = listOf("gmail.send"))
+        val microsoft =
+            MicrosoftIntegrationAccount(
+                "same",
+                "Home",
+                grantedCapabilities = listOf("outlook.send"),
+                enabledCapabilities = listOf("outlook.send"),
+            )
+        val first = GoogleIntegrationsState(accounts = GoogleIntegrationAccounts(listOf(google)))
+        val second = MicrosoftIntegrationsState(accounts = MicrosoftIntegrationAccounts(listOf(microsoft)))
+        val chosen = deskAccounts(first, second.copy(accountsRefreshRequired = true)).single()
+        val message = newDeskInput("send").copy(provider = chosen.provider, providerAccountId = chosen.id)
+        assertEquals(chosen, deskAccounts(first, second).single { it.accepts(message) })
+        val afterFailure = deskAccounts(first.copy(accountsRefreshRequired = true), second)
+        assertEquals("microsoft", afterFailure.single().provider)
+        assertFalse(afterFailure.any { it.accepts(message) })
     }
 
     @Test

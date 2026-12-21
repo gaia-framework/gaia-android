@@ -69,6 +69,8 @@ internal val DeskEditor.blockedMessages: List<String>
 
 internal val DeskInput.cloudCopy get() = sourceDocumentId != null && provider != "local"
 
+internal val DeskInput.linkedNickname get() = kind == "contact" && !recipientSources.isNullOrEmpty()
+
 internal fun DeskItem.documentCopy(cloud: Boolean): DeskInput {
     require(downloadable)
     return input.copy(

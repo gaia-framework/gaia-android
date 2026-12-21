@@ -54,10 +54,15 @@ class NetworkDeskRepositoryTest {
                 val item = desk.item(id)
                 server.takeRequest()
                 assertTrue(runCatching { desk.checkDraft(item.copy(status = "pending")) }.isFailure)
+                server.enqueue(MockResponse().setBody(draft.replace("Memo", "Updated elsewhere")))
+                assertTrue(runCatching { desk.checkDraft(item) }.exceptionOrNull() is DeskConflict)
+                assertEquals("GET", server.takeRequest().method)
+                assertEquals(2, server.requestCount)
                 val checks =
                     mapOf(
                         "changed" to DraftStatus.CHANGED,
                         "unchanged" to DraftStatus.UNCHANGED,
+                        "unavailable" to DraftStatus.UNAVAILABLE,
                         "unknown" to DraftStatus.UNAVAILABLE,
                     )
                 for ((value, expected) in checks) {

@@ -35,7 +35,7 @@ internal data class DeskEditor(
     val selectedMail: Map<String, String> = emptyMap(),
 ) {
     fun changeAccount(account: DeskAccount): DeskEditor {
-        if (account.matches(input)) return this
+        if (account.matches(input) || input.linkedNickname) return this
         val providerChanged = input.provider != account.provider
         val connected = account.provider != "local"
         val draft = input.clearSelection()
@@ -219,6 +219,7 @@ internal data class DeskAccount(
 
     fun offers(input: DeskInput): Boolean {
         if (!allows(input.kind)) return false
+        if (input.linkedNickname) return provider == "local"
         if (input.sourceDocumentId == null) return true
         // Revisions must be saved privately before their exact bytes can be copied to a connected account.
         return if (input.cloudCopy) provider != "local" else provider == "local"
@@ -277,7 +278,7 @@ internal fun deskAccounts(
     google: GoogleIntegrationsState,
     microsoft: MicrosoftIntegrationsState,
 ) = buildList {
-    google.accounts.accounts.filterNot { it.revocationPending || it.reconnectRequired }.forEach {
+    google.accounts.accounts.filterNot { google.accountsRefreshRequired || it.revocationPending || it.reconnectRequired }.forEach {
         add(
             DeskAccount(
                 "google",
@@ -287,7 +288,7 @@ internal fun deskAccounts(
             ),
         )
     }
-    microsoft.accounts.accounts.filterNot { it.revocationPending || it.reconnectRequired }.forEach {
+    microsoft.accounts.accounts.filterNot { microsoft.accountsRefreshRequired || it.revocationPending || it.reconnectRequired }.forEach {
         add(
             DeskAccount(
                 "microsoft",

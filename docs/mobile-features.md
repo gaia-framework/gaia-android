@@ -28,7 +28,8 @@ contacts. **New** starts an action. Use a server with Desk support.
   calendar date such as 2028-02-29. Saving a date does not create a reminder.
 - Choose **Link a nickname to an address book** to bind a nickname to one
   connected account and address. Select that address explicitly and enter
-  a nickname. If the contact changes at the provider, choose it again.
+  a nickname. Linked nicknames stay private to GAIA. If the contact changes
+  at the provider, choose it again.
   For an unlinked contact, enter a primary address and up to nine additional
   addresses, or up to two additional addresses for Outlook.
 - In **Integrations**, enable the permissions you need for a particular Google
