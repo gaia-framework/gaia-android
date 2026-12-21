@@ -414,8 +414,16 @@ class DeskStateTest {
             model.open(null)
             runCurrent()
             val initial = item.input
-            val typed = initial.copy(body = "New text", to = listOf("first@example.test"))
+            val typed =
+                initial.copy(
+                    body = "New text",
+                    to = listOf("first@example.test"),
+                    cc = listOf("Sam@example.test"),
+                    bcc = listOf("hidden@EXAMPLE.test"),
+                )
             model.edit(DeskEditor(typed))
+            model.addDeviceEmail(initial, "Sam@EXAMPLE.test")
+            model.addDeviceEmail(initial, "hidden@example.test")
             model.addDeviceEmail(initial, "second@example.test")
             val expected = typed.copy(to = listOf("first@example.test", "second@example.test"))
             assertEquals(

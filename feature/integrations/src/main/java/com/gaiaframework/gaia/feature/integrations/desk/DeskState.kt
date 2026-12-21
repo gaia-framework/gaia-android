@@ -8,6 +8,7 @@ import com.gaiaframework.gaia.core.model.desk.DeskItem
 import com.gaiaframework.gaia.core.model.desk.DeskRecipient
 import com.gaiaframework.gaia.core.model.desk.DeskResults
 import com.gaiaframework.gaia.core.model.desk.downloadable
+import com.gaiaframework.gaia.core.model.desk.includesRecipient
 import com.gaiaframework.gaia.feature.integrations.GoogleIntegrationsState
 import com.gaiaframework.gaia.feature.integrations.MicrosoftIntegrationsState
 
@@ -94,21 +95,21 @@ internal data class DeskEditor(
         }
 
     fun preparedInput(): DeskInput {
-        val recipients = input.selectedAddresses()
-        return input.copy(
-            title = if (input.cloudCopy) input.title else input.title.trim(),
-            otherEmails = input.otherEmails?.recipients(),
-            relationship = input.relationship?.trim()?.ifBlank { null },
-            importantDate = input.importantDate?.trim()?.ifBlank { null },
-            to = recipients,
-            recipientSources = input.activeRecipients(recipients),
-            cc = input.cc?.recipients(),
-            bcc = input.bcc?.recipients(),
-            email = input.email?.trim()?.ifBlank { null },
-            alias = input.alias?.trim()?.ifBlank { null },
-            phone = input.phone?.trim()?.ifBlank { null },
-            destinationId = input.destinationId?.trim()?.ifBlank { null },
-        )
+        val selected = input.recipientSources.orEmpty().associateBy { it.email.mailboxKey() }
+        return input
+            .copy(
+                title = if (input.cloudCopy) input.title else input.title.trim(),
+                otherEmails = input.otherEmails?.recipients(),
+                relationship = input.relationship?.trim()?.ifBlank { null },
+                importantDate = input.importantDate?.trim()?.ifBlank { null },
+                to = input.to?.selectedAddresses(selected),
+                cc = input.cc?.selectedAddresses(selected),
+                bcc = input.bcc?.selectedAddresses(selected),
+                email = input.email?.trim()?.ifBlank { null },
+                alias = input.alias?.trim()?.ifBlank { null },
+                phone = input.phone?.trim()?.ifBlank { null },
+                destinationId = input.destinationId?.trim()?.ifBlank { null },
+            ).withActiveRecipients()
     }
 }
 
@@ -134,26 +135,28 @@ private fun String.mailboxKey(): String {
     return if (at < 0) this else take(at) + substring(at).lowercase()
 }
 
-private fun DeskInput.selectedAddresses(): List<String>? {
-    val addresses = to?.recipients() ?: return null
-    val selected = recipientSources.orEmpty().associateBy { it.email.mailboxKey() }
-    return addresses.map { selected[it.mailboxKey()]?.email ?: it }
-}
+private fun List<String>.selectedAddresses(selected: Map<String, DeskRecipient>) =
+    recipients()?.map { selected[it.mailboxKey()]?.email ?: it }
 
 private fun DeskInput.forNewAccount(): DeskInput {
     // Choosing the first sender for a private draft must retain the selected contacts and their proofs.
     if (provider == "local") return this
     val (local, connected) = recipientSources?.partition { it.provider == "local" } ?: return this
-    val remote = connected.map { it.email.mailboxKey() }
+    val remote = connected.map { it.email.mailboxKey() }.toSet()
     return copy(
-        to = to?.filterNot { it.trim().mailboxKey() in remote }?.ifEmpty { null },
+        to = to?.withoutContacts(remote),
+        cc = cc?.withoutContacts(remote),
+        bcc = bcc?.withoutContacts(remote),
         recipientSources = local.ifEmpty { null },
     )
 }
 
-private fun DeskInput.activeRecipients(addresses: List<String>?): List<DeskRecipient>? {
-    if (kind == "contact") return recipientSources
-    return recipientSources?.filter { it.email in addresses.orEmpty() }?.ifEmpty { null }
+private fun List<String>.withoutContacts(remote: Set<String>) = filterNot { it.trim().mailboxKey() in remote }.ifEmpty { null }
+
+private fun DeskInput.withActiveRecipients(): DeskInput {
+    val sources = recipientSources ?: return this
+    if (kind == "contact") return this
+    return copy(recipientSources = sources.filter { includesRecipient(it.email) }.ifEmpty { null })
 }
 
 private fun DeskInput.addRecipient(
@@ -165,7 +168,14 @@ private fun DeskInput.addRecipient(
     val source = DeskRecipient(account?.provider ?: "local", account?.id, entry.id, version, address)
     val key = address.mailboxKey()
     val others = recipientSources.orEmpty().filterNot { it.email.mailboxKey() == key }
-    return copy(to = (to.orEmpty() + address).distinctBy { it.trim().mailboxKey() }, recipientSources = others + source)
+    return addToIfAbsent(address).copy(recipientSources = others + source)
+}
+
+// Reselecting a copied contact can update verification, but must never promote a hidden address to To.
+internal fun DeskInput.addToIfAbsent(address: String): DeskInput {
+    val key = address.mailboxKey()
+    val listed = listOfNotNull(to, cc, bcc).flatten().any { it.trim().mailboxKey() == key }
+    return if (listed) this else copy(to = to.orEmpty() + address)
 }
 
 internal val DeskInput.usesSourceName get() = kind == "move" || kind == "edit"

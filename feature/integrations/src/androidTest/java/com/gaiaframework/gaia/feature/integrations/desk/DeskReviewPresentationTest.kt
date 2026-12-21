@@ -376,6 +376,34 @@ class DeskReviewPresentationTest {
     }
 
     @Test
+    fun movingSelectedContactsToCcAndBccShowsTheirOriginalProofsInTheNewReview() {
+        val sam = DeskRecipient("google", "work", "sam", "v1", "Sam@EXAMPLE.test")
+        val lee = DeskRecipient("google", "work", "lee", "v2", "lee@example.test")
+        val sources = listOf(sam, lee)
+        val initial = repository.review.input.copy(to = sources.map { it.email }, recipientSources = sources)
+        repository.review = repository.review.copy(input = initial)
+        open(true)
+        scrollTo("Edit")
+        compose.onNodeWithText("Edit").performScrollTo().performClick()
+        compose.onNodeWithTag("Desk.To").performScrollTo().performTextReplacement("team@example.test")
+        compose.onNodeWithTag("Desk.Cc").performScrollTo().performTextReplacement("Sam@example.test")
+        compose.onNodeWithTag("Desk.Bcc").performScrollTo().performTextReplacement(lee.email)
+        closeEditorKeyboard()
+        reviewChanges()
+        scrollTo("Show verification details")
+        compose.onNodeWithText("Show verification details").performScrollTo().performClick()
+        for (contact in sources) {
+            val proof = listOf(contact.email, "google", "work", contact.id, contact.version).joinToString("\n")
+            scrollTo(proof)
+            compose.onNodeWithText(proof).performScrollTo().assertIsDisplayed()
+        }
+        scrollTo("Discard")
+        compose.onNode(hasText("Send email") and hasClickAction()).assertIsEnabled()
+        assertEquals(sources, repository.review.input.recipientSources)
+        assertEquals(0, repository.decisions)
+    }
+
+    @Test
     fun losingContactAccessClosesSendConfirmationUntilReviewedAgain() = checkContactAccess(linked = false)
 
     @Test

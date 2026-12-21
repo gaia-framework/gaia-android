@@ -113,7 +113,10 @@ details before deciding. If a decision is unconfirmed, check Activity and
 the destination first. Avoid resending an email after an interrupted request.
 
 Choosing the first sender for a private draft keeps its recipients and
-their contact verification. Switching away from that mailbox removes
+their contact verification. Moving a selected address between To, Cc and
+Bcc keeps the contact and version visible under **Show verification details**.
+Choosing the same address again keeps it in its current field, so a Bcc
+recipient stays hidden. Switching away from that mailbox removes
 connected recipients even if you changed the capitalization of their
 email domain. Switching accounts while editing a saved
 contact starts a blank form so you don’t copy details to another address book.

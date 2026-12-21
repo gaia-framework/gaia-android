@@ -76,6 +76,43 @@ class DeskChoicesTest {
     }
 
     @Test
+    fun movingContactsBetweenRecipientFieldsKeepsProofsAndClearsRemoteAddressesOnAccountSwitch() {
+        val mail = DeskInput("send", "google", "Subject", "work", "Body")
+        val lookup = DeskLookup(Lookup.PERSON, account)
+        val one = contact.copy(email = "Sam@EXAMPLE.test")
+        val two = contact.copy(id = "alex", email = "Alex@EXAMPLE.test")
+        val linked = DeskEditor(mail, search = lookup).select(one, Lookup.PERSON).copy(search = lookup).select(two, Lookup.PERSON)
+        val edited =
+            DeskEditor(
+                linked.input.copy(
+                    to = listOf(address),
+                    cc = listOf(" Sam@example.test ", "sam@example.test"),
+                    bcc = listOf("Alex@example.test"),
+                ),
+            )
+        val prepared = edited.preparedInput()
+        assertEquals(listOf(address), prepared.to)
+        assertEquals(listOf(one.email, "sam@example.test"), prepared.cc)
+        assertEquals(listOf(two.email), prepared.bcc)
+        assertEquals(linked.input.recipientSources, prepared.recipientSources)
+        assertTrue(prepared.validReview())
+        assertFalse(emptyList<DeskAccount>().canReadSources(prepared, DeskHome(emptyList(), emptyList())))
+        val updated = two.copy(version = "v4")
+        val reselected = edited.copy(search = lookup).select(updated, Lookup.PERSON).preparedInput()
+        assertEquals(prepared.to, reselected.to)
+        assertEquals(prepared.bcc, reselected.bcc)
+        assertEquals(updated.version, reselected.recipientSources?.last()?.version)
+        val copied = edited.copy(search = lookup).select(one, Lookup.PERSON).preparedInput()
+        assertEquals(prepared.to, copied.to)
+        assertEquals(prepared.cc, copied.cc)
+        val switched = edited.changeAccount(account.copy(id = "home")).preparedInput()
+        assertEquals(listOf(address), switched.to)
+        assertEquals(listOf("sam@example.test"), switched.cc)
+        assertNull(switched.bcc)
+        assertNull(switched.recipientSources)
+    }
+
+    @Test
     fun gmailReplyKeepsTheSenderFirstAndUsesTheExactAddressFromTheSelectedContact() {
         val sender = contact.copy(id = "thread", email = "home@EXAMPLE.test", kind = "mail")
         val reply = DeskEditor(DeskInput("send", "google", "Subject", "work", "Body")).select(sender, Lookup.REPLY)

@@ -5,6 +5,7 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Keep contact verification when moving an address between To, Cc and Bcc in a Desk draft or send review.
 - Keep chat and voice decisions tied to the request you reviewed. If another device advances the run, the previous card cannot approve or reject the new request.
 - Check email addresses against the Desk requirements before requesting a review or approving reply tracking.
 - Ask GAIA for email help from Desk. Review or revise a proposed send, change it to a draft and open the original email in Gmail or Outlook. Mail, People and Files group pending work separately.

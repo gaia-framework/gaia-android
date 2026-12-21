@@ -131,9 +131,33 @@ class DeskReviewTest {
                 recipientSources = listOf(source),
             )
         assertTrue(mail.validReview())
-        assertFalse(mail.copy(to = listOf("other@example.test")).validReview())
+        val changed = mail.copy(to = listOf("other@example.test"))
+        assertFalse(changed.validReview())
+        assertTrue(changed.copy(cc = listOf(source.email)).validReview())
+        assertTrue(changed.copy(bcc = listOf(source.email)).validReview())
+        assertFalse(changed.copy(cc = listOf("Sam@example.test")).validReview())
+        assertFalse(changed.copy(bcc = listOf("other@example.test")).validReview())
         assertFalse(mail.copy(recipientSources = listOf(source.copy(version = ""))).validReview())
         assertFalse(mail.copy(recipientSources = listOf(source.copy(provider = "microsoft"))).validReview())
+    }
+
+    @Test
+    fun selectedContactsShareOneLimitAcrossToCcAndBcc() {
+        val sources = List(26) { DeskRecipient("google", "work", "contact$it", "v1", "user$it@example.test") }
+        val mail =
+            DeskInput(
+                "send",
+                "google",
+                "Subject",
+                "work",
+                "Body",
+                to = sources.take(10).map { it.email },
+                cc = sources.drop(10).take(10).map { it.email },
+                bcc = sources.drop(20).map { it.email },
+                recipientSources = sources.take(25),
+            )
+        assertTrue(mail.validReview())
+        assertFalse(mail.copy(recipientSources = sources).validReview())
     }
 
     @Test

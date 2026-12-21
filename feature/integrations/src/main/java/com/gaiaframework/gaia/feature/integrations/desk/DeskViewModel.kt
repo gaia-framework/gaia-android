@@ -129,7 +129,7 @@ internal class DeskViewModel
             if (draft.search != null || input.kind != target.kind || input.kind !in setOf("draft", "send")) return
             if (input.provider != target.provider || input.providerAccountId != target.providerAccountId) return
             if (input.resourceId != target.resourceId || input.version != target.version) return
-            edit(draft.copy(input = input.copy(to = (input.to.orEmpty() + address).distinct())))
+            edit(draft.copy(input = input.addToIfAbsent(address)))
         }
 
         fun briefing(action: BriefingAction) {

@@ -20,12 +20,13 @@ fun DeskInput.validDeskAddresses(): Boolean =
 
 internal fun DeskInput.validRecipients(): Boolean = validDeskAddresses() && validSources()
 
+fun DeskInput.includesRecipient(email: String): Boolean = email in to.orEmpty() || email in cc.orEmpty() || email in bcc.orEmpty()
+
 private fun DeskInput.validSources(): Boolean {
     val sources = recipientSources ?: return true
     if (kind == "contact") return validAlias(sources.singleOrNull())
     if (kind !in setOf("send", "draft") || sources.size !in 1..25) return false
-    val audience = to.orEmpty()
-    return sources.all { it.validSource() && it.email in audience }
+    return sources.all { it.validSource() && includesRecipient(it.email) }
 }
 
 private fun DeskInput.validAlias(source: DeskRecipient?): Boolean =
