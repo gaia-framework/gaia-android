@@ -4,6 +4,7 @@
 - Refresh tokens are wrapped with a non-exportable Android Keystore AES-GCM key.
 - Android backup and device transfer are disabled for all app data.
 - Cleartext traffic is disabled in every flavor.
+- The remote desktop viewer accepts one message port from the Android host at the packaged viewer URL. Page messages cannot supply a replacement port. The native app handles authenticated requests.
 - OAuth callbacks require exact scheme, host, port, path, state, and code validation.
 - Network logs are BASIC metadata only; bodies and authorization headers are not logged.
 - FCM tokens, notification bodies, media URLs, callback values, tool arguments, and attachment bytes are not persisted.
