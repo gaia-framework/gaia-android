@@ -18,7 +18,8 @@
     <string name="desk_unknown">Unconfirmed</string>
     <string name="desk_recent">Recent activity</string>
     <string name="desk_empty">Requests prepared in chat or voice will appear here for review.</string>
-    <string name="desk_empty_people">Add a private contact or look up a connected address book.</string>
+    <string name="desk_empty_people">Create a private contact or link a nickname to a connected address.</string>
+    <string name="desk_people_draft">Tap an address to start a private draft in GAIA.</string>
     <string name="desk_private">Private in GAIA</string>
     <string name="desk_edit_review">Edit</string>
     <string name="desk_copy_review">Use as a new draft</string>
@@ -27,7 +28,7 @@
     <string name="desk_review_hint">Check the account, audience and every change. Only the action you choose below will be performed.</string>
     <string name="desk_review_invalid">This review is incomplete or expired. Refresh or cancel this request.</string>
     <string name="desk_decision_pending">Check the provider before taking further action. GAIA will not submit this request again.</string>
-    <string name="desk_scope">Independent of chat history. Saving a contact, draft or file keeps it in the selected account.</string>
+    <string name="desk_scope">Choose an account and review changes before saving or sending. Desk is separate from chat history.</string>
     <string name="desk_provider">Account</string>
     <string name="desk_destination">Destination</string>
     <string name="desk_subject">Subject</string>
@@ -144,11 +145,13 @@
     <string name="desk_intro_search">Enter search terms or leave blank for recent items.</string>
     <string name="desk_choose_two">Choose two documents from this account to compare their text.</string>
     <string name="desk_briefings">Inbox briefings</string>
-    <string name="desk_briefing_hint">Check your private unread count here. Enable Personal Insights, follow-ups and access to this mailbox first. You can schedule up to five mailboxes, once each.</string>
+    <string name="desk_briefing_hint">See unread counts here for up to five inboxes. In Personal Insights, enable follow-ups and each mailbox you want to check.</string>
     <string name="desk_briefing_issue">Could not confirm the briefing. Refresh before trying again. Check server support, mailbox access and that Insights is active outside preview mode.</string>
     <string name="desk_briefing_add">Add a briefing</string>
     <string name="desk_briefing_time">Check at %1$s · %2$s</string>
     <string name="desk_briefing_weekdays">Weekdays</string>
+    <string name="desk_briefing_repeat">Repeat</string>
+    <string name="desk_briefing_period">Count unread mail from</string>
     <string name="desk_briefing_daily">Every day</string>
     <plurals name="desk_briefing_hours">
         <item quantity="one">Last %1$d hour</item>
@@ -170,7 +173,7 @@
     <string name="desk_briefing_confirm">Stop checking this Inbox for briefings? Mail and follow-ups stay unchanged.</string>
     <string name="desk_briefing_remove">Remove schedule</string>
     <string name="desk_follow">Follow-ups</string>
-    <string name="desk_follow_hint">Enable Personal Insights, follow-ups and access to this mailbox in Insights. Select an account below to load recent sent messages.</string>
+    <string name="desk_follow_hint">Pick a mailbox to see recent sent messages. In Personal Insights, enable follow-ups and access to that mailbox first.</string>
     <string name="desk_follow_issue">Unable to confirm this request. Refresh first. Check server support, the original message and Insights permissions. You can track up to five messages.</string>
     <string name="desk_follow_add">Track a sent message</string>
     <string name="desk_follow_list">Tracked messages</string>

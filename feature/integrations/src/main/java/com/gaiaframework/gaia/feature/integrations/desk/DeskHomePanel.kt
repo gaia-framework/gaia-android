@@ -6,9 +6,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -17,12 +24,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.desk.DeskEntry
 import com.gaiaframework.gaia.core.model.desk.DeskHome
@@ -34,26 +40,16 @@ internal fun DeskHomePanel(
     state: DeskState,
     model: DeskViewModel,
 ) {
-    var section by remember { mutableIntStateOf(R.string.desk_list) }
+    var section by rememberSaveable { mutableIntStateOf(R.string.desk_list) }
     val pending = state.home.items.filter { it.status == "pending" }
     val history = state.home.items - pending.toSet()
     LazyColumn(contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Text(stringResource(R.string.desk_subtitle), style = MaterialTheme.typography.titleMedium)
+            DeskGuidance(R.string.desk_subtitle)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(R.string.desk_list, R.string.desk_tab_new, R.string.desk_people).forEach { id ->
                     FilterChip(selected = section == id, onClick = { section = id }, label = { Text(stringResource(id)) })
                 }
-                FilterChip(
-                    selected = false,
-                    onClick = { model.follow(FollowAction.Refresh) },
-                    label = { Text(stringResource(R.string.desk_follow)) },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = { model.briefing(BriefingAction.Refresh) },
-                    label = { Text(stringResource(R.string.desk_briefings)) },
-                )
             }
         }
         when (section) {
@@ -63,10 +59,11 @@ internal fun DeskHomePanel(
                 items(state.home.contacts) { contact -> PersonCard(contact, state.home, model) }
             }
             else -> {
+                item { MailShortcuts(model, !state.busy) }
                 if (state.home.items.isEmpty() && !state.busy) item { Text(stringResource(R.string.desk_empty)) }
-                if (pending.isNotEmpty()) item { SectionHeading(R.string.desk_pending) }
+                if (pending.isNotEmpty()) item { DeskSectionHeading(R.string.desk_pending) }
                 items(pending) { item -> DeskSummary(item) { model.load(item.id) } }
-                if (history.isNotEmpty()) item { SectionHeading(R.string.desk_recent) }
+                if (history.isNotEmpty()) item { DeskSectionHeading(R.string.desk_recent) }
                 items(history) { item -> DeskSummary(item) { model.load(item.id) } }
             }
         }
@@ -74,11 +71,35 @@ internal fun DeskHomePanel(
 }
 
 @Composable
+private fun MailShortcuts(
+    model: DeskViewModel,
+    enabled: Boolean,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton({ model.follow(FollowAction.Refresh) }, enabled = enabled) {
+            ShortcutLabel(Icons.Outlined.Schedule, stringResource(R.string.desk_follow))
+        }
+        TextButton({ model.briefing(BriefingAction.Refresh) }, enabled = enabled) {
+            ShortcutLabel(Icons.Outlined.Inbox, stringResource(R.string.desk_briefings))
+        }
+    }
+}
+
+@Composable
+private fun ShortcutLabel(
+    icon: ImageVector,
+    label: String,
+) {
+    Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+    Text(label, Modifier.padding(start = ButtonDefaults.IconSpacing))
+}
+
+@Composable
 private fun PeopleHeader(
     empty: Boolean,
     model: DeskViewModel,
 ) {
-    if (empty) Text(stringResource(R.string.desk_empty_people))
+    DeskGuidance(if (empty) R.string.desk_empty_people else R.string.desk_people_draft)
     TextButton({ model.edit(DeskEditor(newDeskInput("contact"))) }) { Text(stringResource(R.string.desk_new_contact)) }
 }
 
@@ -89,14 +110,18 @@ private fun PersonCard(
     model: DeskViewModel,
 ) {
     OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(entry.title, style = MaterialTheme.typography.titleMedium)
             val details = listOfNotNull(entry.alias, entry.relationship, entry.phone, entry.importantDate)
             if (details.isNotEmpty()) Text(details.joinToString(" · "))
             entry.addressOptions().forEach { option ->
-                Text(option.email.orEmpty())
-                TextButton({ model.edit(DeskEditor(newDeskInput("draft")).select(option, Lookup.PERSON)) }) {
-                    Text(stringResource(R.string.desk_new_mail))
+                OutlinedButton(
+                    onClick = { model.edit(DeskEditor(newDeskInput("draft")).select(option, Lookup.PERSON)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Icon(Icons.Outlined.Email, contentDescription = stringResource(R.string.desk_new_mail))
+                    Text(option.email.orEmpty(), Modifier.weight(1f).padding(start = 8.dp))
                 }
             }
             if (entry.version != null) {
@@ -106,11 +131,6 @@ private fun PersonCard(
             }
         }
     }
-}
-
-@Composable
-private fun SectionHeading(id: Int) {
-    Text(stringResource(id), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 }
 
 @Composable
@@ -136,9 +156,9 @@ private fun DeskCreate(model: DeskViewModel) {
             R.string.desk_files to listOf("document", "folder", "edit", "compare", "rename", "copy", "move"),
         )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(R.string.desk_scope))
+        DeskGuidance(R.string.desk_scope)
         categories.forEach { (label, kinds) ->
-            SectionHeading(label)
+            DeskSectionHeading(label)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 kinds.forEach { kind ->
                     OutlinedButton({ model.edit(DeskEditor(newDeskInput(kind))) }) { Text(deskKinds.label(kind)) }

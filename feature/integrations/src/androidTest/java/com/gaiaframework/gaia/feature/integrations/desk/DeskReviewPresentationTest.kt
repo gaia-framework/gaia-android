@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -103,9 +104,36 @@ class DeskReviewPresentationTest {
         scrollTo("Cancel")
         capture("decide-$suffix")
         assertEquals(0, repository.decisions)
-        compose.onNodeWithText("Back").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        checkHomeActions(suffix)
+    }
+
+    private fun checkHomeActions(suffix: String) {
         compose.onNodeWithText("New").performClick()
         capture("new-$suffix")
+        compose.onNodeWithText("Document").performScrollTo().performClick()
+        compose.onNodeWithTag("Desk.Name").assertIsDisplayed()
+        capture("document-$suffix")
+        compose.onNodeWithContentDescription("Back").performClick()
+        scrollTo("People")
+        compose.onNodeWithText("People").performClick()
+        capture("people-$suffix")
+        compose.onNodeWithText("sam@example.test").performScrollTo().performClick()
+        compose.onNodeWithTag("Desk.To").performScrollTo().assertIsDisplayed()
+        capture("draft-$suffix")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Activity").performClick()
+        compose.onNodeWithText("Follow-ups").performClick()
+        compose.onNodeWithText("Google · Work").performClick()
+        capture("follow-ups-$suffix")
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Inbox briefings").performClick()
+        compose.onNodeWithText("Google · Work").performClick()
+        capture("briefing-$suffix")
+        scrollTo("Schedule briefing")
+        capture("schedule-$suffix")
+        assertEquals(0, repository.schedules.size)
+        assertEquals(0, repository.decisions)
     }
 
     private fun capture(name: String) {
@@ -115,6 +143,26 @@ class DeskReviewPresentationTest {
         InstrumentationRegistry.getInstrumentation().targetContext.cacheDir.resolve("desk-$name.png").outputStream().use {
             check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
+    }
+
+    @Test
+    fun addressOpensAPrivateDraftAndDiscardReturnsToPeople() {
+        open(false)
+        compose.onNodeWithText("People").performClick()
+        val address = "sam.work@example.test"
+        compose.onNodeWithText(address).performScrollTo().performClick()
+        compose.onNodeWithTag("Desk.To").performScrollTo().assertIsDisplayed()
+        val draft = requireNotNull(model.state.value.editor).preparedInput()
+        assertEquals("local", draft.provider)
+        assertEquals("draft", draft.kind)
+        assertEquals(listOf(address), draft.to)
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Discard").performClick()
+        compose.onNodeWithText(address).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitForIdle()
+        assertEquals(false, model.state.value.open)
+        assertEquals(0, repository.decisions)
     }
 
     @Test
@@ -237,7 +285,7 @@ class DeskReviewPresentationTest {
         scrollTo("Waiting for sam@example.test")
         scrollTo("Track this reply")
         compose.onNodeWithText("Track this reply").assertIsNotEnabled()
-        compose.onNodeWithText("Back").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         assertEquals(0, repository.decisions)
     }
 
@@ -260,7 +308,7 @@ class DeskReviewPresentationTest {
         assertEquals(12, opts.lookbackHours)
         compose.onNodeWithText("Add a briefing").assertDoesNotExist()
         repository.schedules = listOf(repository.schedules.single().copy(status = "available", partial = true, unread = 3))
-        compose.onNodeWithText("Refresh").performClick()
+        compose.onNodeWithContentDescription("Refresh").performClick()
         scrollTo("At least 3 unread messages · partial count")
         scrollTo("Stop briefing")
         compose.onNodeWithText("Stop briefing").performClick()
@@ -403,7 +451,18 @@ private class ReviewFixture : DeskRepository {
 
     override suspend fun stopTracking(id: String): Unit = error("Unexpected cancellation")
 
-    override suspend fun home() = DeskHome(listOf(review), emptyList())
+    override suspend fun home(): DeskHome {
+        val person =
+            DeskEntry(
+                "person",
+                "Sam Rivera",
+                "Private address book",
+                email = "sam@example.test",
+                version = "v1",
+                otherEmails = listOf("sam.work@example.test"),
+            )
+        return DeskHome(listOf(review), listOf(person))
+    }
 
     override suspend fun item(id: String) = review
 

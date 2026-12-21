@@ -16,14 +16,16 @@ status beside **Save settings** and save to apply the change.
 ## Contacts, mail and files in Desk
 
 Open **Desk** in Activity, Integrations, chat options or a call. Its **Activity**
-tab shows pending requests and receipts. **People** lists your private GAIA
-contacts. **New** starts an action. Use a server with Desk support.
+tab shows pending requests, receipts and shortcuts to **Follow-ups** and
+**Inbox briefings**. **People** lists your private GAIA contacts. **New**
+starts an action. Use the back arrow to return to the same section or the
+refresh icon to check for changes. Use a server with Desk support.
 
 - **Private in GAIA** stores contacts, aliases, email drafts and documents in
   your signed-in account. These records are independent of chat history and
   available across your clients. Local device contacts stay on the device
   until you choose a single address with the system picker. In **People**,
-  choose an address before starting a draft. You can keep a relationship,
+  tap the intended address to start a private draft. You can keep a relationship,
   nickname and important date with a private contact. Enter a complete
   calendar date such as 2028-02-29. Saving a date does not create a reminder.
 - Choose **Link a nickname to an address book** to bind a nickname to one

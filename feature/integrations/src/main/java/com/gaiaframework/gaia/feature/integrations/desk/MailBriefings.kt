@@ -42,16 +42,14 @@ internal fun MailBriefings(
     val options = accounts.filter(briefings::eligible)
     var selected by remember(briefings) { mutableStateOf<DeskAccount?>(null) }
     LazyColumn(contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text(stringResource(R.string.desk_briefing_hint)) }
+        item { DeskGuidance(R.string.desk_briefing_hint) }
         val rows = briefings.items ?: return@LazyColumn
         items(rows, key = { it.id }) { row ->
             BriefingCard(row, accounts, enabled) { action(BriefingAction.Remove(row)) }
         }
         if (options.isNotEmpty() || rows.isEmpty()) {
-            item {
-                Text(stringResource(R.string.desk_briefing_add), style = MaterialTheme.typography.titleMedium)
-                DeskAccountPicker(options, selected, enabled) { selected = it }
-            }
+            item { DeskSectionHeading(R.string.desk_briefing_add) }
+            item { DeskAccountPicker(options, selected, enabled) { selected = it } }
         }
         selected?.takeIf { it in options }?.let { account ->
             item { BriefingForm(account, enabled) { action(BriefingAction.Create(account, it)) } }
@@ -76,11 +74,13 @@ private fun BriefingForm(
             OutlinedButton({ picker = true }, enabled = enabled) {
                 Text(stringResource(R.string.desk_briefing_time, clock.toString(), zone))
             }
+            Text(stringResource(R.string.desk_briefing_repeat), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(true, false).forEach { week ->
                     FilterChip(weekdays == week, { weekdays = week }, { Text(dayLabel(week)) }, enabled = enabled)
                 }
             }
+            Text(stringResource(R.string.desk_briefing_period), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(12, 24).forEach { span ->
                     FilterChip(hours == span, { hours = span }, { Text(lookbackLabel(span)) }, enabled = enabled)

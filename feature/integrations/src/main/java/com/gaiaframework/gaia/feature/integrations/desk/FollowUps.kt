@@ -40,12 +40,10 @@ internal fun FollowUps(
     val sender = tracking.account?.takeIf { it in options }
     var selected by remember(tracking) { mutableStateOf<DeskEntry?>(null) }
     LazyColumn(contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text(stringResource(R.string.desk_follow_hint)) }
+        item { DeskGuidance(R.string.desk_follow_hint) }
         val rows = tracking.items ?: return@LazyColumn
-        item {
-            Text(stringResource(R.string.desk_follow_add), style = MaterialTheme.typography.titleMedium)
-            DeskAccountPicker(options, sender, enabled) { action(FollowAction.Sent(it)) }
-        }
+        item { DeskSectionHeading(R.string.desk_follow_add) }
+        item { DeskAccountPicker(options, sender, enabled) { action(FollowAction.Sent(it)) } }
         if (sender != null) {
             item { SentSelection(tracking, selected, enabled) { selected = it } }
             selected?.let { entry ->
@@ -53,7 +51,7 @@ internal fun FollowUps(
             }
         }
         item {
-            Text(stringResource(R.string.desk_follow_list), style = MaterialTheme.typography.titleMedium)
+            DeskSectionHeading(R.string.desk_follow_list)
             if (rows.isEmpty()) Text(stringResource(R.string.desk_follow_empty))
         }
         items(rows, key = { it.id }) { row ->

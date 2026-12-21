@@ -5,6 +5,7 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Desk keeps your place when you return from a review or discard an edit. Pick a specific address in People to start a private email draft.
 - Opt into private Inbox unread counts on a daily or weekday schedule in Desk. Track replies to individually selected sent messages through Insights.
 - Open Desk from Activity, Integrations, chats and calls to review contacts, drafts, mail changes and documents. Preview exact recipients and files before making a change. Google and Microsoft permissions remain separate for each account.
 - Gmail replies keep the original sender visible while you add other recipients. Desk checks each receipt against the reviewed action.
