@@ -5,6 +5,7 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Only the Android app can establish the remote desktop viewer’s connection. The viewer ignores connection requests from the page itself.
 - Keep contact verification when moving an address between To, Cc and Bcc or using it again after changing the reply thread in Desk.
 - Keep chat and voice decisions tied to the request you reviewed. If another device advances the run, the previous card cannot approve or reject the new request.
 - Check email addresses against the Desk requirements before requesting a review or approving reply tracking.
