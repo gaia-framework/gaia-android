@@ -109,7 +109,7 @@
     <string name="desk_format_docx">Word (.docx)</string>
     <string name="desk_format_google">Google Doc</string>
     <string name="desk_send_copy">Prepare to send</string>
-    <string name="desk_error_load">Could not load Desk. Check the connection and server support.</string>
+    <string name="desk_error_load">Couldn’t load the latest Desk information. Check your connection and refresh before continuing.</string>
     <string name="desk_error_save">The review could not be confirmed. Check Activity before preparing it again.</string>
     <string name="desk_error_changed">Another device or the provider changed this item. Review the latest version.</string>
     <string name="desk_error_check">The decision could not be confirmed. Refresh before taking further action.</string>

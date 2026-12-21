@@ -191,6 +191,87 @@ class DeskStateTest {
         }
 
     @Test
+    fun failedRefreshLocksAnOpenReviewUntilBothReadsRecover() =
+        runTest(dispatcher.dispatcher) {
+            val home = DeskHome(listOf(item), emptyList())
+            val newer = item.copy(revision = 2, digest = "b".repeat(64))
+            coEvery { repository.item(item.id) } returns item
+            coEvery { repository.home() } returns home
+            val model = DeskViewModel { repository }
+            model.session(1)
+            model.open(item.id)
+            runCurrent()
+            assertFalse(model.state.value.locked)
+
+            coEvery { repository.home() } throws IOException("offline")
+            coEvery { repository.item(item.id) } returns newer
+            model.load(item.id)
+            runCurrent()
+            assertEquals(DeskIssue.LOAD, model.state.value.issue)
+            assertTrue(model.state.value.locked)
+            assertEquals(item, model.state.value.review)
+            model.decide(item, true)
+            model.decide(item, false)
+            model.edit(DeskEditor(item.input))
+            runCurrent()
+            assertNull(model.state.value.editor)
+            coVerify(exactly = 0) { repository.decide(any(), any()) }
+
+            coEvery { repository.home() } returns home.copy(items = listOf(newer))
+            model.load(item.id)
+            runCurrent()
+            assertFalse(model.state.value.locked)
+            assertNull(model.state.value.issue)
+            assertEquals(newer, model.state.value.review)
+            model.decide(item, true)
+            runCurrent()
+            coVerify(exactly = 0) { repository.decide(any(), any()) }
+            coEvery { repository.decide(newer, true) } returns newer.copy(status = "completed")
+            model.decide(newer, true)
+            runCurrent()
+            coVerify(exactly = 1) { repository.decide(newer, true) }
+        }
+
+    @Test
+    fun domainCaseChangesPreserveExactContactEvidenceAndMailboxBoundaries() {
+        val source = DeskLookup(Lookup.PERSON, DeskAccount("google", "work", "Work"))
+        val selected = DeskEntry("sam", "Sam", "", email = "Sam@EXAMPLE.test", version = "v1")
+        val initial = DeskEditor(item.input, search = source).select(selected, Lookup.PERSON)
+        val edited = initial.copy(input = initial.input.copy(to = listOf(" Sam@example.test ", "sam@example.test")))
+        val review = edited.preparedInput()
+        assertEquals(listOf(selected.email, "sam@example.test"), review.to)
+        assertEquals(initial.input.recipientSources, review.recipientSources)
+        assertTrue(review.validReview())
+        val changed = edited.changeAccount(DeskAccount("google", "other", "Other")).preparedInput()
+        assertEquals(listOf("sam@example.test"), changed.to)
+        assertNull(changed.recipientSources)
+    }
+
+    @Test
+    fun reselectingTheSameMailboxUsesOnlyTheLatestVersionAndSourceSpelling() {
+        val source = DeskLookup(Lookup.PERSON, DeskAccount("google", "work", "Work"))
+        val selected = DeskEntry("sam", "Sam", "", email = "Sam@EXAMPLE.test", version = "v1")
+        val updated = selected.copy(email = "Sam@example.test", version = "v2")
+        val initial = DeskEditor(item.input, search = source).select(selected, Lookup.PERSON)
+        val review = initial.copy(search = source).select(updated, Lookup.PERSON).preparedInput()
+        assertEquals(listOf(updated.email), review.to)
+        val contact = requireNotNull(review.recipientSources).single()
+        assertEquals(updated.email, contact.email)
+        assertEquals(updated.version, contact.version)
+        assertTrue(review.validReview())
+    }
+
+    @Test
+    fun changingAccountWhileEditingAnExistingContactDoesNotPrepareACopy() {
+        val person = DeskEntry("sam", "Sam", "", email = "sam@example.test", version = "v1", phone = "123")
+        val selected = DeskEditor(DeskInput("contact", "google", "", "work")).select(person, Lookup.RECORD)
+        assertEquals(selected, selected.changeAccount(DeskAccount("google", "work", "Work")))
+        val changed = selected.changeAccount(DeskAccount("google", "other", "Other"))
+        assertEquals(DeskInput("contact", "google", "", "other"), changed.preparedInput())
+        assertFalse(changed.preparedInput().validReview())
+    }
+
+    @Test
     fun concurrentDecisionsAndUnknownOutcomesDoNotCauseAnotherDispatch() =
         runTest(dispatcher.dispatcher) {
             coEvery { repository.item(item.id) } returns item

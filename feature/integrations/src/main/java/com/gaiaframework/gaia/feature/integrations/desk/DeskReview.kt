@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,9 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.gaiaframework.gaia.core.domain.features.DraftStatus
 import com.gaiaframework.gaia.core.model.desk.DeskInput
 import com.gaiaframework.gaia.core.model.desk.DeskItem
@@ -35,7 +39,10 @@ import com.gaiaframework.gaia.core.model.desk.canApprove
 import com.gaiaframework.gaia.core.model.desk.downloadable
 import com.gaiaframework.gaia.core.model.desk.hasValidIdentity
 import com.gaiaframework.gaia.feature.integrations.R
+import kotlinx.coroutines.delay
+import java.time.Duration
 import java.time.Instant
+import kotlin.time.toKotlinDuration
 
 @Composable
 internal fun DeskReview(
@@ -180,6 +187,23 @@ private fun DeskData(value: String) {
 }
 
 @Composable
+private fun reviewValid(item: DeskItem): Boolean {
+    val owner = LocalLifecycleOwner.current
+    var valid by remember(item) { mutableStateOf(item.canApprove(Instant.now())) }
+    LaunchedEffect(item, owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val now = Instant.now()
+            valid = item.canApprove(now)
+            if (valid) {
+                delay(Duration.between(now, Instant.parse(item.expiresAt)).toKotlinDuration())
+                valid = false
+            }
+        }
+    }
+    return valid
+}
+
+@Composable
 private fun ReviewDecisions(
     state: DeskState,
     item: DeskItem,
@@ -187,7 +211,7 @@ private fun ReviewDecisions(
     account: DeskAccount?,
     accounts: List<DeskAccount>,
 ) {
-    val valid = item.canApprove(Instant.now())
+    val valid = reviewValid(item)
     val enabled = !state.locked && !state.busy
     val blocked = state.accessIssue(item.input, account, accounts)
     if (blocked != null) Text(stringResource(blocked))
@@ -223,7 +247,7 @@ private fun AcceptDeskRequest(
     model: DeskViewModel,
     enabled: Boolean,
 ) {
-    var confirm by remember(item) { mutableStateOf(false) }
+    var confirm by remember(item, enabled) { mutableStateOf(false) }
     val send = item.input.kind == "send"
     Button(
         onClick = { if (send) confirm = true else model.decide(item, true) },

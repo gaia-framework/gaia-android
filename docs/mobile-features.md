@@ -88,10 +88,15 @@ refresh icon to check for changes. Use a server with Desk support.
 For supported conversations, a chat or voice request can prepare a **private**
 review. To approve an action, open it in Desk, check the information and use
 the explicit button on screen. Sending requires an additional confirmation.
-If a review changes or expires, refresh and check again. If a decision is
-unconfirmed, check Activity and the destination first. A failed refresh keeps
-the decision disabled until Desk can load the latest review. Avoid sending the
-same email again after an interrupted request.
+If a review expires, Desk closes the send confirmation. A failed refresh
+keeps the pending review visible but disables approval, editing and cancellation
+until both the review and Desk data reload. Refresh and check the latest
+details before deciding. If a decision is unconfirmed, check Activity and
+the destination first. Avoid resending an email after an interrupted request.
+
+Switching accounts removes connected recipients even if you changed the
+capitalization of their email domain. Switching accounts while editing a saved
+contact starts a blank form so you don’t copy details to another address book.
 
 ## Interactive answers
 

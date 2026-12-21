@@ -93,7 +93,8 @@ internal class DeskViewModel
         }
 
         fun edit(draft: DeskEditor) {
-            if (!current.busy) mutable.value = current.copy(editor = draft, issue = null)
+            if (current.busy || (current.locked && current.editor == null)) return
+            mutable.value = current.copy(editor = draft, issue = null)
         }
 
         fun addDeviceEmail(
@@ -208,13 +209,7 @@ internal class DeskViewModel
                     runCatching { snapshot.task() }.getOrElse {
                         if (it is CancellationException) throw it
                         val error = it.deskIssue(failure)
-                        snapshot.copy(
-                            issue = error,
-                            locked =
-                                snapshot.locked ||
-                                    failure in setOf(DeskIssue.CHECK, DeskIssue.FOLLOW_UP, DeskIssue.BRIEFING) ||
-                                    error == DeskIssue.CHANGED,
-                        )
+                        snapshot.copy(issue = error, locked = snapshot.requiresRefresh(failure, error))
                     }
                 currentCoroutineContext().ensureActive()
                 mutable.value = updated.copy(busy = false)
@@ -232,6 +227,16 @@ internal fun Throwable.deskIssue(fallback: DeskIssue): DeskIssue {
         else -> fallback
     }
 }
+
+private fun DeskState.requiresRefresh(
+    operation: DeskIssue,
+    error: DeskIssue,
+): Boolean =
+    when {
+        locked || error == DeskIssue.CHANGED -> true
+        operation == DeskIssue.LOAD -> review?.status == "pending"
+        else -> operation in setOf(DeskIssue.CHECK, DeskIssue.FOLLOW_UP, DeskIssue.BRIEFING)
+    }
 
 private val DeskState.canManageSchedules get() = open && !busy && editor == null && review == null
 

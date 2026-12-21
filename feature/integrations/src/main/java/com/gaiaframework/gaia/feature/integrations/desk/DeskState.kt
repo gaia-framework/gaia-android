@@ -36,6 +36,9 @@ internal data class DeskEditor(
 ) {
     fun changeAccount(account: DeskAccount): DeskEditor {
         if (account.matches(input) || input.linkedNickname) return this
+        if (input.kind == "contact" && input.resourceId != null) {
+            return DeskEditor(DeskInput("contact", account.provider, "", account.id))
+        }
         val providerChanged = input.provider != account.provider
         val connected = account.provider != "local"
         val draft = input.clearSelection()
@@ -92,14 +95,15 @@ internal data class DeskEditor(
             Lookup.MESSAGES, Lookup.FILES -> input.toggle(entry)
         }
 
-    fun preparedInput(): DeskInput =
-        input.copy(
+    fun preparedInput(): DeskInput {
+        val recipients = input.selectedAddresses()
+        return input.copy(
             title = if (input.cloudCopy) input.title else input.title.trim(),
             otherEmails = input.otherEmails?.recipients(),
             relationship = input.relationship?.trim()?.ifBlank { null },
             importantDate = input.importantDate?.trim()?.ifBlank { null },
-            to = input.to?.recipients(),
-            recipientSources = input.activeRecipients(),
+            to = recipients,
+            recipientSources = input.activeRecipients(recipients),
             cc = input.cc?.recipients(),
             bcc = input.bcc?.recipients(),
             email = input.email?.trim()?.ifBlank { null },
@@ -107,6 +111,7 @@ internal data class DeskEditor(
             phone = input.phone?.trim()?.ifBlank { null },
             destinationId = input.destinationId?.trim()?.ifBlank { null },
         )
+    }
 }
 
 private fun DeskInput.editContact(
@@ -125,15 +130,26 @@ private fun DeskInput.editContact(
     recipientSources = home?.privateContact(entry.id, entry.version)?.recipientSources?.takeIf { provider == "local" },
 )
 
-private fun DeskInput.withoutRemoteRecipients(): List<String>? {
-    val remote = recipientSources.orEmpty().filter { it.provider != "local" }.map { it.email }
-    return to?.filterNot { it.trim() in remote }?.ifEmpty { null }
+// Domain case does not change a mailbox. Preserve the source's exact spelling for server verification.
+private fun String.mailboxKey(): String {
+    val at = lastIndexOf('@')
+    return if (at < 0) this else take(at) + substring(at).lowercase()
 }
 
-private fun DeskInput.activeRecipients(): List<DeskRecipient>? {
+private fun DeskInput.selectedAddresses(): List<String>? {
+    val addresses = to?.recipients() ?: return null
+    val selected = recipientSources.orEmpty().associateBy { it.email.mailboxKey() }
+    return addresses.map { selected[it.mailboxKey()]?.email ?: it }
+}
+
+private fun DeskInput.withoutRemoteRecipients(): List<String>? {
+    val remote = recipientSources.orEmpty().filter { it.provider != "local" }.map { it.email.mailboxKey() }
+    return to?.filterNot { it.trim().mailboxKey() in remote }?.ifEmpty { null }
+}
+
+private fun DeskInput.activeRecipients(addresses: List<String>?): List<DeskRecipient>? {
     if (kind == "contact") return recipientSources
-    val addresses = to?.recipients().orEmpty()
-    return recipientSources?.filter { it.email in addresses }?.ifEmpty { null }
+    return recipientSources?.filter { it.email in addresses.orEmpty() }?.ifEmpty { null }
 }
 
 private fun DeskInput.addRecipient(
@@ -143,8 +159,9 @@ private fun DeskInput.addRecipient(
     val address = entry.email ?: return this
     val version = entry.version ?: return this
     val source = DeskRecipient(account?.provider ?: "local", account?.id, entry.id, version, address)
-    val others = recipientSources.orEmpty().filterNot { it.email == address }
-    return copy(to = (to.orEmpty() + address).distinct(), recipientSources = others + source)
+    val key = address.mailboxKey()
+    val others = recipientSources.orEmpty().filterNot { it.email.mailboxKey() == key }
+    return copy(to = (to.orEmpty() + address).distinctBy { it.trim().mailboxKey() }, recipientSources = others + source)
 }
 
 internal val DeskInput.usesSourceName get() = kind == "move" || kind == "edit"
