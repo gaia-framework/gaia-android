@@ -426,7 +426,7 @@ class ChatsViewModel
             } else {
                 val generation = selectionGeneration
                 mutableState.update { it.withRecoveredRun(snapshot) }
-                inspector?.experience?.approvalReceived(snapshot.pendingApproval?.approvalRequestId)
+                inspector?.experience?.recovered(snapshot)
                 publishActiveConversation()
                 if (snapshot.run.status.name in TERMINAL_STATUSES) {
                     finishRun()
@@ -800,7 +800,7 @@ class ChatsViewModel
             require(snapshot.run.id == runId) { "Run recovery identity did not match." }
             if (!snapshot.matches(lookup)) return
             mutableState.update { delegation.restore(it.withRecoveredRun(snapshot)).copy(runDiscoveryPending = false) }
-            inspector?.experience?.approvalReceived(snapshot.pendingApproval?.approvalRequestId)
+            inspector?.experience?.recovered(snapshot)
             caughtUp?.invoke()
             runMetadata.onRecovery(snapshot.run, resumeEvents)
             publishActiveConversation()
@@ -878,7 +878,7 @@ class ChatsViewModel
         private fun decideApproval(approved: Boolean) {
             val snapshot = mutableState.value
             val (runId, approvalId) = snapshot.approvalTarget(approved) ?: return
-            if (approved) inspector?.experience?.approving(runId)
+            if (approved) inspector?.experience?.approving(runId, approvalId)
             val generation = selectionGeneration
             approvalObserver.invalidate()
             mutableState.update { it.copy(approvalSubmitting = true) }

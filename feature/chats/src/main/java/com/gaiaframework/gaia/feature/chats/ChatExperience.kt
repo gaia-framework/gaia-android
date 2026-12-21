@@ -1,6 +1,9 @@
 package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.model.ExperienceSample
+import com.gaiaframework.gaia.core.model.RunExecutionPause
+import com.gaiaframework.gaia.core.model.RunRecovery
+import com.gaiaframework.gaia.core.model.RunStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -21,7 +24,13 @@ internal class ChatExperience(
     private var turn: Turn? = null
     private val seenApprovals = linkedSetOf<String>()
     private var approval: Pair<String, Long>? = null
-    private var resuming: Pair<String, Long>? = null
+    private var resuming: Resume? = null
+
+    private class Resume(
+        val runId: String,
+        val approvalId: String,
+        val start: Long,
+    )
 
     private class Turn(
         val runId: String,
@@ -78,10 +87,15 @@ internal class ChatExperience(
         if (id == current.runId && current.seen.add(stage)) measure(stage, current.start)
     }
 
-    fun approvalReceived(approvalId: String?) {
+    fun approvalReceived(
+        runId: String,
+        approvalId: String?,
+    ) {
         // Recovery and live events can deliver the same challenge before or after its first render.
         if (approvalId.isNullOrBlank() || !seenApprovals.add(approvalId)) return
         if (seenApprovals.size > 128) seenApprovals.remove(seenApprovals.first())
+        // Measure the transition to the next challenge before the user starts deliberating again.
+        if (approvalId != resuming?.approvalId) finishResume(runId)
         approval = start()?.let { approvalId to it }
     }
 
@@ -91,19 +105,40 @@ internal class ChatExperience(
         measure("approval_visible", received.second)
     }
 
-    fun approving(runId: String) {
-        resuming = start()?.let { runId to it }
+    fun approving(
+        runId: String,
+        approvalId: String,
+    ) {
+        resuming = start()?.let { Resume(runId, approvalId, it) }
+    }
+
+    fun recovered(snapshot: RunRecovery) {
+        val run = snapshot.run
+        val challenge = snapshot.pendingApproval
+        if (challenge != null) {
+            approvalReceived(run.id, challenge.approvalRequestId)
+        } else if (run.status == RunStatus.COMPLETED ||
+            (run.status == RunStatus.RUNNING && RunExecutionPause.from(run.status, snapshot.statusDetail ?: run.statusDetail) == null)
+        ) {
+            finishResume(run.id)
+        }
     }
 
     fun resumed(
         runId: String,
         event: String,
     ) {
-        val pending = resuming?.takeIf { it.first == runId } ?: return
-        if (event == "run.resumed" || event.startsWith("message.") || event == "run.completed") {
-            resuming = null
-            measure("approval_resume", pending.second)
+        if (resuming == null) return
+        when (event) {
+            "run.resumed", "run.completed", "tool_call" -> finishResume(runId)
+            else -> if (event.startsWith("message.")) finishResume(runId)
         }
+    }
+
+    private fun finishResume(runId: String) {
+        val pending = resuming?.takeIf { it.runId == runId } ?: return
+        resuming = null
+        measure("approval_resume", pending.start)
     }
 
     fun voicePlayback(elapsed: Long) {

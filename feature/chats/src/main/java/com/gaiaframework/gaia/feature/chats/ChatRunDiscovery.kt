@@ -42,7 +42,7 @@ internal suspend fun Flow<RunEvent>.observeRunEvents(
             if (active != null && experience != null) {
                 experience.resumed(active, event.name)
                 if (event.name == "approval.required") {
-                    experience.approvalReceived(state.value.pendingApproval?.approvalRequestId)
+                    experience.approvalReceived(active, state.value.pendingApproval?.approvalRequestId)
                 }
             }
             terminal = event.isTerminal

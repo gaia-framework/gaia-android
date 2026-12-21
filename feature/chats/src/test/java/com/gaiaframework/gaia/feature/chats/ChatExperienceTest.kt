@@ -1,6 +1,10 @@
 package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.model.ExperienceSample
+import com.gaiaframework.gaia.core.model.PendingRunApproval
+import com.gaiaframework.gaia.core.model.Run
+import com.gaiaframework.gaia.core.model.RunRecovery
+import com.gaiaframework.gaia.core.model.RunStatus
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,12 +26,12 @@ class ChatExperienceTest {
             now += 40
             metrics.displayed("run", "first_text")
             metrics.displayed("run", "first_text")
-            metrics.approvalReceived("approval")
+            metrics.approvalReceived("run", "approval")
             now += 5
             metrics.approvalDisplayed("stale")
             metrics.approvalDisplayed("approval")
             metrics.approvalDisplayed("approval")
-            metrics.approving("run")
+            metrics.approving("run", "approval")
             metrics.resumed("run", "approval.resolved")
             metrics.resumed("stale", "message.delta")
             now += 75
@@ -62,17 +66,17 @@ class ChatExperienceTest {
             val metrics = ChatExperience(this, 1.0, { now }) { samples.addAll(it) }
             metrics.visible = true
 
-            metrics.approvalReceived("a")
+            metrics.approvalReceived("run", "a")
             now += 5
-            metrics.approvalReceived("a")
+            metrics.approvalReceived("run", "a")
             now += 9
             metrics.approvalDisplayed("a")
-            metrics.approvalReceived("a")
+            metrics.approvalReceived("run", "a")
             metrics.approvalDisplayed("a")
 
-            metrics.approvalReceived("b")
+            metrics.approvalReceived("run", "b")
             now += 4
-            metrics.approvalReceived("a")
+            metrics.approvalReceived("run", "a")
             metrics.approvalDisplayed("b")
             testScheduler.advanceUntilIdle()
 
@@ -83,19 +87,86 @@ class ChatExperienceTest {
         }
 
     @Test
+    fun resumeTimingExcludesTheNextDecisionAndIgnoresReplayedChallenges() =
+        runTest {
+            var now = 100L
+            val samples = mutableListOf<ExperienceSample>()
+            val metrics = ChatExperience(this, 1.0, { now }) { samples.addAll(it) }
+            metrics.visible = true
+            metrics.approving("run", "a")
+            now += 5
+            metrics.recovered(snapshot(RunStatus.WAITING_FOR_APPROVAL, "a"))
+            metrics.approvalReceived("run", "a")
+            now += 6
+            metrics.approvalReceived("run", "b")
+            now += 30_000
+            metrics.resumed("run", "message.delta")
+
+            metrics.approving("run", "b")
+            now += 2
+            metrics.recovered(snapshot(RunStatus.WAITING_FOR_APPROVAL, "a"))
+            metrics.recovered(snapshot(RunStatus.WAITING_FOR_APPROVAL, "b"))
+            now += 7
+            metrics.recovered(snapshot(RunStatus.WAITING_FOR_APPROVAL, "c"))
+            testScheduler.advanceUntilIdle()
+            assertEquals(
+                listOf(ExperienceSample("approval_resume", 11), ExperienceSample("approval_resume", 9)),
+                samples,
+            )
+        }
+
+    @Test
+    fun authoritativeRecoveryCanFinishResumeWithoutAnotherEvent() =
+        runTest {
+            var now = 100L
+            val samples = mutableListOf<ExperienceSample>()
+            val metrics = ChatExperience(this, 1.0, { now }) { samples.addAll(it) }
+            metrics.visible = true
+            metrics.approving("run", "a")
+            now += 3
+            metrics.recovered(snapshot(RunStatus.RUNNING).copy(statusDetail = "waiting_for_budget"))
+            metrics.recovered(snapshot(RunStatus.WAITING_FOR_APPROVAL))
+            metrics.recovered(snapshot(RunStatus.COMPLETED, id = "stale"))
+            now += 6
+            metrics.recovered(snapshot(RunStatus.COMPLETED))
+            metrics.recovered(snapshot(RunStatus.COMPLETED))
+
+            metrics.approving("run", "b")
+            now += 4
+            metrics.recovered(snapshot(RunStatus.RUNNING))
+            metrics.resumed("run", "run.resumed")
+            testScheduler.advanceUntilIdle()
+            assertEquals(
+                listOf(ExperienceSample("approval_resume", 9), ExperienceSample("approval_resume", 4)),
+                samples,
+            )
+        }
+
+    private fun snapshot(
+        status: RunStatus,
+        approvalId: String? = null,
+        id: String = "run",
+    ) = RunRecovery(
+        run = Run(id, "conversation", status),
+        latestSequence = 3,
+        partialContent = emptyList(),
+        pendingApproval = approvalId?.let { PendingRunApproval(it, "Review", null) },
+    )
+
+    @Test
     fun backgroundDisabledAndOutOfBoundsMeasurementsAreDiscarded() =
         runTest {
             val posts = mutableListOf<List<ExperienceSample>>()
             val metrics = ChatExperience(this, 1.0) { posts.add(it) }
             metrics.visible = true
             val admitted = metrics.beginTurn()
-            metrics.approvalReceived("approval")
+            metrics.approvalReceived("run", "approval")
             val recovery = metrics.recover("run", "run", null)
             metrics.visible = false
             metrics.visible = true
             admitted("run")
             recovery?.invoke()
-            metrics.approvalReceived("approval")
+            metrics.approvalReceived("run", "approval")
             metrics.approvalDisplayed("approval")
             metrics.displayed("run", "first_text")
             metrics.voicePlayback(-1)

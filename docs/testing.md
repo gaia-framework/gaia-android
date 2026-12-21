@@ -81,7 +81,9 @@ choose a local destination on a disposable emulator within one minute.
 
 Client timing tests use a monotonic clock. Check that initial visible chat
 activity, text and terminal reply are measured from send, and approval display
-from challenge reception. Approval resumption requires an authoritative event.
+from challenge reception. Approval resumption ends on observed progress, an
+active or completed recovery snapshot, or the next distinct approval request.
+Redelivery of the same challenge does not count as progress.
 Catch-up measures recovery to local state reconciliation. Foreground draws are
 required for display measurements. PCM playback is the first observed playback
 head crossing a nonzero sample after queueing, including polling latency. It is
