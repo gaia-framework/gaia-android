@@ -124,6 +124,7 @@ private fun MailShortcuts(
     val prompt = stringResource(R.string.desk_ask_prompt)
     DeskGuidance(R.string.desk_mail_hint)
     if (ask != null) {
+        DeskGuidance(R.string.desk_ask_hint)
         Row(
             Modifier.fillMaxWidth().padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

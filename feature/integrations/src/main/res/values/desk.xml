@@ -1,6 +1,7 @@
 <resources>
     <string name="desk_panel_title">Desk</string>
-    <string name="desk_mail_hint">Ask GAIA to draft replies, find messages or organize mail in a regular chat or call with Desk tools enabled.</string>
+    <string name="desk_mail_hint">Enable Desk tools to draft replies, find messages or organize mail in a regular chat or call.</string>
+    <string name="desk_ask_hint">Ask GAIA opens a regular chat that can use memory, even if Fresh is your default. Nothing is sent automatically.</string>
     <plurals name="desk_waiting_count">
         <item quantity="one">%1$d awaiting review</item>
         <item quantity="other">%1$d awaiting review</item>

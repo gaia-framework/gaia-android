@@ -55,11 +55,20 @@ class ChatsViewModelTest {
             stubFoundation(emptyList())
             coEvery { drafts.read() } returns ChatDraft(null, "Earlier work")
             val vm = viewModel()
-            vm.onAction(ChatsAction.Initialize("chat/new?prompt=Help%20me%20with%20my%20email.%20I%E2%80%99d%20like%20to%20", 43L))
+            val desk = ChatsAction.Initialize("chat/new", 43L, deskPrompt = "Help me with my email. I’d like to ")
+            vm.onAction(desk)
             advanceUntilIdle()
             assertEquals("Help me with my email. I’d like to ", vm.state.value.draft)
+            assertEquals(false, vm.state.value.fresh)
             assertNull(vm.state.value.selectedConversationId)
             assertFalse(vm.state.value.showConversationList)
+            vm.onAction(ChatsAction.FreshChanged(true))
+            vm.onAction(desk)
+            vm.onAction(desk.copy(deskPrompt = null))
+            assertEquals(true, vm.state.value.fresh)
+            assertEquals(desk.deskPrompt, vm.state.value.draft)
+            vm.onAction(ChatsAction.NewChat)
+            assertNull(vm.state.value.fresh)
             coVerify(exactly = 0) { runStarter.start(any()) }
             coVerify(exactly = 0) { drafts.write(any()) }
         }

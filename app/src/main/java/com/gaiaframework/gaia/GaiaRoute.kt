@@ -4,6 +4,7 @@ import androidx.navigation3.runtime.NavKey
 import com.gaiaframework.gaia.core.model.NativeExternalReturn
 import com.gaiaframework.gaia.feature.shell.TopLevelDestination
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 @Serializable
 internal sealed interface GaiaRoute : NavKey {
@@ -17,6 +18,7 @@ internal sealed interface GaiaRoute : NavKey {
     data class Chat(
         val initialRoute: String,
         val requestGeneration: Long = 0,
+        @Transient val deskPrompt: String? = null,
     ) : GaiaRoute
 
     @Serializable

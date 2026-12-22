@@ -86,8 +86,8 @@ fun ChatsScreen(
     val linkHandler = navigation.onOpenLink ?: externalLinkHandler
     val attachments = rememberAttachmentLaunchers(context, state, viewModel::onAction)
     ObserveChatVisibility(viewModel)
-    LaunchedEffect(initialRoute, initialRouteGeneration) {
-        viewModel.onAction(ChatsAction.Initialize(initialRoute, initialRouteGeneration))
+    LaunchedEffect(initialRoute, initialRouteGeneration, navigation.deskPrompt) {
+        viewModel.onAction(ChatsAction.Initialize(initialRoute, initialRouteGeneration, navigation.deskPrompt))
     }
     LaunchedEffect(state.cameraRequestKey) { if (state.cameraRequestKey > 0) attachments.openCamera() }
     ConversationPanes(

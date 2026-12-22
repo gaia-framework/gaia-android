@@ -21,7 +21,9 @@ and **Files** for documents, comparisons and cloud changes. The number next to
 each section counts pending reviews. Use the back arrow to return to the
 same section or refresh to check for changes.
 
-**Ask GAIA** opens a new chat with an editable, unsent starter. It copies no
+**Ask GAIA** opens a regular chat that can use memory, even if Fresh is your
+default. This choice applies only to the new chat. You can change it in
+conversation settings before sending the editable starter. Desk copies no
 messages or addresses. Tap the sliders next to it to choose available Desk
 functions in Settings. Select only the functions you want, close the picker,
 then save your settings. Connected account permissions still apply separately.

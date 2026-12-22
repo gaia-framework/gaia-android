@@ -17,6 +17,7 @@ internal sealed interface ChatCommand {
         data class Initialize(
             val route: String?,
             val requestGeneration: Long,
+            val deskPrompt: String?,
         ) : Local
 
         data class PersistDraft(
@@ -138,7 +139,7 @@ internal object ChatActionReducer {
             selectedProjectId = null,
             assistantDelegationEnabled = null,
             assistantPolicyLoading = launch.assistantId != null,
-            fresh = null,
+            fresh = if (launch.regularDeskChat) false else null,
             workUpdates = null,
             delegationEnabled = null,
             delegationSaving = false,
@@ -204,7 +205,7 @@ internal object ChatActionReducer {
             is ChatsAction.Initialize ->
                 ChatReduction(
                     state,
-                    ChatCommand.Local.Initialize(action.route, action.requestGeneration),
+                    ChatCommand.Local.Initialize(action.route, action.requestGeneration, action.deskPrompt),
                 )
             ChatsAction.Refresh, ChatsAction.RefreshConversations -> refresh(state, action)
             is ChatsAction.ReviewVoiceSession -> ChatReduction(state, ChatCommand.Remote.ReviewVoiceSession(action.sessionId))

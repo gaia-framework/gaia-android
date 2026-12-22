@@ -48,6 +48,11 @@ check fails, refresh Desk to see the current state before deciding again.
 Server authorization, expiration and concurrent revision checks are
 authoritative. The generic tool approval path cannot authorize a Desk request.
 
+Desk discloses the regular chat setting before **Ask GAIA** opens an unsent
+starter. Only the in-app shortcut carries this choice. Links and restored
+routes cannot set it. Android excludes retained Desk tools from explicit
+chat and voice tool selections when Fresh is on or its status is unknown.
+
 For chat and voice approvals, the tapped card must still match the current
 request, including its arguments. Voice checks again after recording the
 pending decision. Only the run and approval identifiers are stored. When a

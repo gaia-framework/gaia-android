@@ -1,6 +1,5 @@
 package com.gaiaframework.gaia
 
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import com.gaiaframework.gaia.core.model.SavedImageReference
@@ -18,7 +17,7 @@ internal fun SignedInOverlays(
     val tools = { navigation.navigate(GaiaNavigationRequest.Destination(GaiaRoute.DeskTools)) }
     CompositionLocalProvider(LocalOpenToolSettings provides tools) {
         DeskOverlay { prompt ->
-            val chat = nativeActionRoute("chat/new?prompt=" + Uri.encode(prompt))
+            val chat = GaiaRoute.Chat("chat/new", requestGeneration = System.nanoTime(), deskPrompt = prompt)
             navigation.navigate(GaiaNavigationRequest.Destination(chat))
         }
     }

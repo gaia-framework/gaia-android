@@ -391,6 +391,7 @@ private fun TopLevelRouteContent(
             onConversationDetailChanged,
             onOpenDesktop = { openRoute("computer-desktop/$it") },
             onOpenIdentity = { id, project -> openRoute(identityPath(id, project)) },
+            deskPrompt = (route as? GaiaRoute.Chat)?.deskPrompt,
         )
     when (route) {
         GaiaRoute.Home -> NativeHomeScreen(openRoute)

@@ -2,11 +2,21 @@ package com.gaiaframework.gaia
 
 import androidx.navigation3.runtime.NavKey
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GaiaNavigationTest {
+    @Test
+    fun deskMemoryChoiceCannotBeRestoredOrSuppliedByLinks() {
+        val route = GaiaRoute.Chat("chat/new", 42, deskPrompt = "Help me with my email")
+        val saved = Json.encodeToString(GaiaRoute.Chat.serializer(), route)
+        assertEquals(GaiaRoute.Chat("chat/new", 42), Json.decodeFromString(GaiaRoute.Chat.serializer(), saved))
+        val link = nativeActionRoute("chat/new?prompt=Hello&deskPrompt=mail&fresh=false") as GaiaRoute.Chat
+        assertNull(link.deskPrompt)
+    }
+
     @Test
     fun activityPreservesExactInsightScopeWithoutAddingAnExternalLink() {
         val request = "activity-insights/work/atlas/item/note"

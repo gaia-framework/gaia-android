@@ -240,6 +240,9 @@ class DeskReviewPresentationTest {
         for (action in listOf("Email draft", "Organize mail", "Summarize mail")) {
             compose.onNodeWithText(action).assertDoesNotExist()
         }
+        val disclosure = "Ask GAIA opens a regular chat that can use memory, even if Fresh is your default. Nothing is sent automatically."
+        scrollTo(disclosure)
+        compose.onNodeWithText(disclosure).assertIsDisplayed()
         scrollTo("Ask GAIA")
         compose.onNodeWithText("Ask GAIA").performScrollTo().performClick()
         compose.runOnIdle {

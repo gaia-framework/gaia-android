@@ -183,6 +183,7 @@ sealed interface ChatsAction {
     data class Initialize(
         val route: String?,
         val requestGeneration: Long = 0,
+        val deskPrompt: String? = null,
     ) : Navigation
 
     data object Refresh : Navigation
@@ -494,7 +495,7 @@ class ChatsViewModel
                     if (initializedRoute == initialization) return@executeLocal
                     initializedRoute = initialization
 
-                    val launch = ChatLaunchParser.parse(command.route)
+                    val launch = ChatLaunchParser.parse(command.route, command.deskPrompt)
                     mutableState.update { it.copy(computerTarget = null) }
 
                     if (launch.newChat) {
