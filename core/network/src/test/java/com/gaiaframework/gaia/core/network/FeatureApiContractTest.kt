@@ -252,7 +252,7 @@ class FeatureApiContractTest {
             google.capabilities(
                 "account-1",
                 com.gaiaframework.gaia.core.network.dto
-                    .GoogleIntegrationCapabilitiesDto(emptyList()),
+                    .GoogleIntegrationCapabilitiesDto(emptyList(), capabilityVersion = 2),
             )
             assertEquals("PATCH", server.takeRequest().method)
             enqueue("""{"success":true}""")
@@ -306,7 +306,7 @@ class FeatureApiContractTest {
             microsoft.capabilities(
                 "account-1",
                 com.gaiaframework.gaia.core.network.dto
-                    .MicrosoftIntegrationCapabilitiesDto(emptyList()),
+                    .MicrosoftIntegrationCapabilitiesDto(emptyList(), capabilityVersion = 2),
             )
             assertEquals("PATCH", server.takeRequest().method)
             enqueue("""{"success":true}""")

@@ -22,6 +22,7 @@ import com.gaiaframework.gaia.core.domain.voice.VoiceReviewState
 import com.gaiaframework.gaia.core.domain.voice.needsVoiceClarification
 import com.gaiaframework.gaia.core.model.RunRecovery
 import com.gaiaframework.gaia.core.ui.ApprovalPreview
+import com.gaiaframework.gaia.core.ui.DeskScheduleReview
 import com.gaiaframework.gaia.core.ui.R
 import com.gaiaframework.gaia.core.ui.canReviewSensitiveCalls
 
@@ -29,9 +30,10 @@ import com.gaiaframework.gaia.core.ui.canReviewSensitiveCalls
 internal fun VoiceActivityDetails(
     task: RunRecovery,
     onReview: (VoiceReviewAction) -> Unit,
+    schedules: DeskScheduleReview?,
 ) {
     task.pendingApproval?.let { approval ->
-        ApprovalPreview(approval)
+        ApprovalPreview(approval, schedules)
     }
     VoiceTaskContent(task, onReview)
 }
@@ -67,11 +69,13 @@ internal fun VoiceActivityActions(
     task: RunRecovery,
     review: VoiceReviewState,
     onReview: (VoiceReviewAction) -> Unit,
+    schedules: DeskScheduleReview?,
 ) {
     if (task.isFinished()) return
 
     val submitting = task.run.id in review.submitting
     val uncertain = task.run.id in review.unconfirmedDecisions
+    val canRespond = !submitting && !uncertain
     HorizontalDivider()
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (uncertain) {
@@ -85,13 +89,13 @@ internal fun VoiceActivityActions(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(
                     modifier = Modifier.weight(1f),
-                    enabled = !submitting && !uncertain,
-                    onClick = { onReview(VoiceReviewAction.Reject(task.run.id, approval.approvalRequestId)) },
+                    enabled = canRespond,
+                    onClick = { onReview(VoiceReviewAction.Reject(task.run.id, approval)) },
                 ) { Text(stringResource(R.string.gaia_ui_reject)) }
                 Button(
                     modifier = Modifier.weight(1f),
-                    enabled = !submitting && !uncertain && !task.needsVoiceClarification() && approval.canReviewSensitiveCalls(),
-                    onClick = { onReview(VoiceReviewAction.Approve(task.run.id, approval.approvalRequestId)) },
+                    enabled = canRespond && !task.needsVoiceClarification() && approval.canReviewSensitiveCalls(schedules?.verified),
+                    onClick = { onReview(VoiceReviewAction.Approve(task.run.id, approval, schedules?.verified)) },
                 ) { Text(stringResource(R.string.gaia_ui_approve)) }
             }
         }

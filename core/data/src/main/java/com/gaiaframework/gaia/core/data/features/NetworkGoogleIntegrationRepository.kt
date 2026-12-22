@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.core.data.features
 import android.content.Context
 import androidx.core.content.FileProvider
 import com.gaiaframework.gaia.core.domain.features.GoogleIntegrationRepository
+import com.gaiaframework.gaia.core.model.ConnectedCapabilities
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
 import com.gaiaframework.gaia.core.model.GoogleDownloadLink
 import com.gaiaframework.gaia.core.model.GoogleIntegrationAccount
@@ -46,20 +47,24 @@ class NetworkGoogleIntegrationRepository
             val result = api.accounts()
             return GoogleIntegrationAccounts(
                 result.accounts.map {
+                    val permissions = it.accountPermissions()
                     GoogleIntegrationAccount(
                         it.providerAccountId,
                         it.providerAccountUsername,
                         it.email,
                         it.displayName,
-                        it.grantedCapabilities,
-                        it.enabledCapabilities,
+                        permissions.granted,
+                        permissions.enabled,
                         it.reconnectRequired,
-                        it.isDefaultFor,
+                        permissions.isDefaultFor,
                         it.revocationPending,
                         it.preferredCalendarId,
+                        reportedMissing = permissions.missing,
                     )
                 },
-                result.defaults,
+                result.defaults.withContactDefault(
+                    result.accounts.singleOrNull { it.deskPermissions?.isDefaultFor?.contains("contacts") == true }?.providerAccountId,
+                ),
             )
         }
 
@@ -68,7 +73,7 @@ class NetworkGoogleIntegrationRepository
             redirectUri: String,
             providerAccountId: String?,
         ): GoogleIntegrationStart {
-            val allowed = setOf("gmail.read", "gmail.send", "drive.read", "calendar.read", "calendar.write")
+            val allowed = ConnectedCapabilities.google
             require(capabilities.isNotEmpty() && capabilities.all { it in allowed })
             val result = api.start(GoogleIntegrationStartDto(capabilities, redirectUri, providerAccountId))
             val url = java.net.URI(result.url)
@@ -86,7 +91,8 @@ class NetworkGoogleIntegrationRepository
         override suspend fun capabilities(
             id: String,
             enabledCapabilities: List<String>,
-        ) = api.capabilities(id, GoogleIntegrationCapabilitiesDto(enabledCapabilities))
+            includeDesk: Boolean,
+        ) = api.capabilities(id, GoogleIntegrationCapabilitiesDto(enabledCapabilities, capabilityVersion = if (includeDesk) 2 else null))
 
         override suspend fun default(
             service: String,

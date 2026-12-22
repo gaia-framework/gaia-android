@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -133,12 +135,8 @@ class VoiceSetupPresentationTest {
         compose.onNodeWithText("GPT Live").performScrollTo().performClick()
         compose.onNodeWithText("Realtime").performClick()
         assertEquals(VoiceAction.SelectModel("realtime"), actions.last())
-        awaitPickerDismissal("Model")
         // Exercise the enabled action without racing pointer routing from the closing picker window.
-        compose
-            .onNodeWithText("Start voice call")
-            .performScrollTo()
-            .assertIsDisplayed()
+        afterPickerDismissal("Model", "Start voice call")
             .assertIsEnabled()
             .performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle { assertEquals(listOf(VoiceSessionMode.Call), starts) }
@@ -149,8 +147,7 @@ class VoiceSetupPresentationTest {
         compose.onNodeWithText("Search Translation target language").performTextReplacement("french")
         compose.onNodeWithTag("choice-fr").performClick()
         assertEquals(VoiceAction.TargetLanguageChanged("fr"), actions.last())
-        awaitPickerDismissal("Translation target language")
-        compose.onNodeWithText("Play translated audio").performScrollTo().performClick()
+        afterPickerDismissal("Translation target language", "Play translated audio").performClick()
         assertEquals(VoiceAction.PlayTranslationChanged(false), actions.last())
         compose
             .onNode(
@@ -170,9 +167,16 @@ class VoiceSetupPresentationTest {
         }
     }
 
-    private fun awaitPickerDismissal(label: String) {
+    private fun afterPickerDismissal(
+        label: String,
+        action: String,
+    ): SemanticsNodeInteraction {
         compose.onNodeWithTag("choice-dialog-$label").assertDoesNotExist()
         compose.awaitVoiceHostWindow(label)
+        // API 26 can resize the scroll viewport after the host has already regained focus.
+        val control = compose.onNodeWithText(action)
+        compose.waitUntil(5_000) { control.performScrollTo().isDisplayed() }
+        return control.assertIsDisplayed()
     }
 
     @Test fun expandedInstructionsEditTheCallDraftWithoutLaunchingAudio() {

@@ -20,6 +20,7 @@ interface MicrosoftIntegrationRepository {
     suspend fun capabilities(
         id: String,
         enabledCapabilities: List<String>,
+        includeDesk: Boolean = false,
     )
 
     suspend fun default(

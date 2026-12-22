@@ -8,6 +8,7 @@ internal data class ChatLaunch(
     val conversationId: String? = null,
     val messageId: String? = null,
     val prompt: String = "",
+    val regularDeskChat: Boolean = false,
     val assistantId: String? = null,
     val openCamera: Boolean = false,
     val runId: String? = null,
@@ -17,8 +18,15 @@ internal data class ChatLaunch(
 )
 
 internal object ChatLaunchParser {
-    fun parse(route: String?): ChatLaunch {
+    fun parse(
+        route: String?,
+        deskPrompt: String? = null,
+    ): ChatLaunch {
         if (route.isNullOrBlank() || !route.startsWith("chat")) return ChatLaunch()
+        // Only the in-app Desk button discloses the memory choice. Links cannot opt a user in.
+        if (route == "chat/new" && !deskPrompt.isNullOrBlank()) {
+            return ChatLaunch(newChat = true, prompt = deskPrompt, regularDeskChat = true)
+        }
         val path = route.substringBefore('?')
         val query = route.substringAfter('?', missingDelimiterValue = "")
         val values = query.split('&').mapNotNull(::queryPair).toMap()

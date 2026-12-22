@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.feature.integrations
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gaiaframework.gaia.core.domain.features.MicrosoftIntegrationRepository
+import com.gaiaframework.gaia.core.model.ConnectedCapabilities
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
 import com.gaiaframework.gaia.core.model.IntegrationCalendar
 import com.gaiaframework.gaia.core.model.MicrosoftIntegrationAccount
@@ -91,9 +92,10 @@ class MicrosoftIntegrationsViewModel
             account: MicrosoftIntegrationAccount?,
             capabilities: List<String>,
         ) {
+            require(capabilities.all { it in ConnectedCapabilities.microsoft })
             val revision = sessionRevision
             if (account != null) {
-                val saved = runCatching { repository.capabilities(account.providerAccountId, capabilities) }
+                val saved = runCatching { updateAccess(account, capabilities) }
                 reload()
                 if (revision != sessionRevision) return
                 saved.getOrThrow()
@@ -143,7 +145,7 @@ class MicrosoftIntegrationsViewModel
         ) {
             if (account.revocationPending || mutableState.value.busy) return
             val selected = account.enabledCapabilities.toSet().let { if (enabled) it + capability else it - capability }
-            mutate { repository.capabilities(account.providerAccountId, selected.toList()) }
+            saveCapabilities(account, selected)
         }
 
         fun saveCapabilities(
@@ -151,7 +153,18 @@ class MicrosoftIntegrationsViewModel
             selected: Set<String>,
         ) {
             if (account.revocationPending || mutableState.value.busy) return
-            mutate { repository.capabilities(account.providerAccountId, selected.toList()) }
+            mutate { updateAccess(account, selected.toList()) }
+        }
+
+        private suspend fun updateAccess(
+            account: MicrosoftIntegrationAccount,
+            selected: List<String>,
+        ) {
+            val id = account.providerAccountId
+            val saved =
+                mutableState.value.accounts.accounts
+                    .singleOrNull { it.providerAccountId == id } ?: account
+            repository.capabilities(id, selected, includeDesk = ConnectedCapabilities.editsDesk(saved.enabledCapabilities, selected))
         }
 
         fun loadCalendars(account: MicrosoftIntegrationAccount) {

@@ -17,6 +17,7 @@ internal sealed interface ChatCommand {
         data class Initialize(
             val route: String?,
             val requestGeneration: Long,
+            val deskPrompt: String?,
         ) : Local
 
         data class PersistDraft(
@@ -87,7 +88,7 @@ internal sealed interface ChatCommand {
         data object RecoverApproval : Remote
 
         data class DecideApproval(
-            val approved: Boolean,
+            val decision: ChatsAction.DecideApproval,
         ) : Remote
 
         data class StartInlineVoice(
@@ -138,7 +139,7 @@ internal object ChatActionReducer {
             selectedProjectId = null,
             assistantDelegationEnabled = null,
             assistantPolicyLoading = launch.assistantId != null,
-            fresh = null,
+            fresh = if (launch.regularDeskChat) false else null,
             workUpdates = null,
             delegationEnabled = null,
             delegationSaving = false,
@@ -204,7 +205,7 @@ internal object ChatActionReducer {
             is ChatsAction.Initialize ->
                 ChatReduction(
                     state,
-                    ChatCommand.Local.Initialize(action.route, action.requestGeneration),
+                    ChatCommand.Local.Initialize(action.route, action.requestGeneration, action.deskPrompt),
                 )
             ChatsAction.Refresh, ChatsAction.RefreshConversations -> refresh(state, action)
             is ChatsAction.ReviewVoiceSession -> ChatReduction(state, ChatCommand.Remote.ReviewVoiceSession(action.sessionId))
@@ -362,8 +363,7 @@ internal object ChatActionReducer {
         ChatReduction(
             state,
             when (action) {
-                ChatsAction.Approve -> ChatCommand.Remote.DecideApproval(true)
-                ChatsAction.Reject -> ChatCommand.Remote.DecideApproval(false)
+                is ChatsAction.DecideApproval -> ChatCommand.Remote.DecideApproval(action)
                 ChatsAction.RecoverApproval -> ChatCommand.Remote.RecoverApproval
             },
         )

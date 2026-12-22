@@ -31,7 +31,7 @@ internal class NativeVoiceInteractionJourney(
         wait { activeApprovals().size == 1 }
 
         val first = activeApprovals().single()
-        val approval = checkNotNull(first.pendingApproval).approvalRequestId
+        val approval = checkNotNull(first.pendingApproval)
 
         assertEquals(0, counts().getInt("approved"))
 
@@ -44,7 +44,7 @@ internal class NativeVoiceInteractionJourney(
 
         val safe = tasks().single { it.run.id != first.run.id && it.run.status == RunStatus.COMPLETED }
 
-        assertEquals(approval, tasks().single { it.run.id == first.run.id }.pendingApproval?.approvalRequestId)
+        assertEquals(approval.approvalRequestId, tasks().single { it.run.id == first.run.id }.pendingApproval?.approvalRequestId)
         assertEquals(1, counts().getInt("safe"))
         safeSpeech.await(safe.run.id)
         openActivity()
@@ -69,23 +69,23 @@ internal class NativeVoiceInteractionJourney(
         wait { activeApprovals().count { it.run.id !in before } == 1 }
 
         val original = activeApprovals().single { it.run.id !in before }
-        val oldApproval = checkNotNull(original.pendingApproval).approvalRequestId
+        val oldApproval = checkNotNull(original.pendingApproval)
 
-        assertCalculation(checkNotNull(original.pendingApproval).payload, 12.0)
+        assertCalculation(oldApproval.payload, 12.0)
 
         submit(
             "Correction to the pending calculator task: multiply 37 by 14 instead of 37 by 12. Do not execute the old calculation or reuse its approval. Ask for fresh approval for 37 by 14 and wait.",
         )
         wait {
             activeApprovals().singleOrNull()?.let {
-                it.pendingApproval?.approvalRequestId != oldApproval && it.run.id != first.run.id
+                it.pendingApproval?.approvalRequestId != oldApproval.approvalRequestId && it.run.id != first.run.id
             } == true
         }
 
         val corrected = activeApprovals().single()
         val fresh = checkNotNull(corrected.pendingApproval)
 
-        assertNotEquals(oldApproval, fresh.approvalRequestId)
+        assertNotEquals(oldApproval.approvalRequestId, fresh.approvalRequestId)
         // Inspect the displayed operation's structured arguments, not the model's spoken readback.
         assertCalculation(fresh.payload, 14.0)
 

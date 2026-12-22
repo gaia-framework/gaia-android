@@ -30,6 +30,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,6 +62,7 @@ import com.gaiaframework.gaia.core.model.RunRecovery
 import com.gaiaframework.gaia.core.model.RunStatus
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
 import com.gaiaframework.gaia.core.ui.R
+import com.gaiaframework.gaia.core.ui.rememberDeskScheduleReview
 
 /** Presentation only. The call owner keeps observations and uncertain decisions alive. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -202,7 +204,10 @@ private fun VoiceActivityContent(
             }
 
             if (task != null) {
-                VoiceActivityTask(task, review, onReview, Modifier.weight(1f), onInspect)
+                // Changing requests must cancel a press already in progress and start at the new preview.
+                key(task.run.id, task.pendingApproval) {
+                    VoiceActivityTask(task, review, onReview, Modifier.weight(1f), onInspect)
+                }
             }
         }
     }
@@ -282,7 +287,8 @@ private fun VoiceActivityTask(
     Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(task.activityTitle(), modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         Text(task.activityStatus(), Modifier.testTag("voice.activity.status"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        VoiceActivityDetails(task, onReview)
+        val schedules = rememberDeskScheduleReview(task.pendingApproval)
+        VoiceActivityDetails(task, onReview, schedules)
         task.run.errorMessage
             ?.takeUnless { task.hasExecutionPause() }
             ?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -293,7 +299,7 @@ private fun VoiceActivityTask(
             }
             children.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
-        VoiceActivityActions(task, review, onReview)
+        VoiceActivityActions(task, review, onReview, schedules)
     }
 }
 

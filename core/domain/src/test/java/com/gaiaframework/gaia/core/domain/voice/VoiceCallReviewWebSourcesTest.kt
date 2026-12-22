@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,6 +49,8 @@ class VoiceCallReviewWebSourcesTest {
                 ),
             ),
         )
+
+    private fun reviewFixture() = Json.parseToJsonElement("""{"toolName":"fixture","providerCallId":"call","summary":"Fixture"}""")
 
     @Test
     fun delayedVerificationCannotReplaceHydratedCanonicalResult() =
@@ -112,7 +115,7 @@ class VoiceCallReviewWebSourcesTest {
     fun terminalActionVerificationRetriesCanonicalHistoryBeforeStoppingPolling() {
         listOf(
             VoiceReviewAction.Cancel("run-a"),
-            VoiceReviewAction.Approve("run-a", "approval"),
+            VoiceReviewAction.Approve("run-a", PendingRunApproval("approval", "Review", reviewFixture())),
             VoiceReviewAction.Answer("run-a", "Answer"),
         ).forEach { action ->
             runTest {
@@ -201,7 +204,7 @@ class VoiceCallReviewWebSourcesTest {
             Run("run-a", "conversation-a", RunStatus.WAITING_FOR_APPROVAL),
             7,
             emptyList(),
-            PendingRunApproval("approval", "Review", null),
+            PendingRunApproval("approval", "Review", reviewFixture()),
             voiceContext =
                 if (action is VoiceReviewAction.Answer) {
                     VoiceClarificationContext("session-a", "task", 1, "hold", "Question")

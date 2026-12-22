@@ -46,6 +46,7 @@ import com.gaiaframework.gaia.core.model.AvailableIntegration
 import com.gaiaframework.gaia.core.model.GithubInstallation
 import com.gaiaframework.gaia.core.model.IntegrationAccount
 import com.gaiaframework.gaia.core.model.NativeExternalReturn
+import com.gaiaframework.gaia.core.ui.DeskShortcut
 import com.gaiaframework.gaia.core.ui.GaiaDialogContent
 
 @Composable
@@ -98,6 +99,7 @@ private fun IntegrationsOverview(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
     ) {
         item { IntegrationsHeader() }
+        item(key = "desk") { DeskShortcut() }
         state.error?.let { item { IntegrationError(it, onAction) } }
         state.message?.let { item { IntegrationMessage(it) } }
         if (state.loading) item { LoadingIntegrations() }

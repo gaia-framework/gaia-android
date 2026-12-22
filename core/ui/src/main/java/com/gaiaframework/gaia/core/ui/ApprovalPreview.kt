@@ -19,13 +19,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.model.PendingRunApproval
+import com.gaiaframework.gaia.core.model.desk.DeskTrackingApproval
+import com.gaiaframework.gaia.core.model.desk.deskTrackingApproval
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 @Composable
-fun ApprovalPreview(approval: PendingRunApproval) {
+fun ApprovalPreview(
+    approval: PendingRunApproval,
+    schedules: DeskScheduleReview? = null,
+) {
     val calls = approval.reviewCalls()
     if (!calls.hasCompleteToolIdentities()) {
         Text(stringResource(R.string.approval_incomplete_preview), color = MaterialTheme.colorScheme.error)
@@ -36,17 +41,20 @@ fun ApprovalPreview(approval: PendingRunApproval) {
     }
     calls.forEachIndexed { index, element ->
         val call = element as? JsonObject ?: return@forEachIndexed
-        key(approval.approvalRequestId, call["providerCallId"], index) { ApprovalCall(call) }
+        key(approval.approvalRequestId, call["providerCallId"], index) { ApprovalCall(call, schedules) }
     }
 }
 
 @Composable
-private fun ApprovalCall(call: JsonObject) {
+private fun ApprovalCall(
+    call: JsonObject,
+    schedules: DeskScheduleReview?,
+) {
     GaiaCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ApprovalCallHeader(call)
             val display = call["displayArguments"] as? JsonObject
-            val preview = reviewedCall(call)
+            val preview = reviewedCall(call, schedules?.verified)
             val arguments = display?.get("value") ?: if (preview?.complete != false) call["requestedPayloadPreview"] else null
             if (preview == null) {
                 arguments?.let { ApprovalArguments(it) }
@@ -56,10 +64,22 @@ private fun ApprovalCall(call: JsonObject) {
                     SelectionContainer { Text(value) }
                 }
             } else {
-                Text(stringResource(R.string.approval_incomplete_preview), color = MaterialTheme.colorScheme.error)
+                IncompleteApproval(call, schedules)
             }
             arguments?.let { ApprovalJson(it) }
         }
+    }
+}
+
+@Composable
+private fun IncompleteApproval(
+    call: JsonObject,
+    schedules: DeskScheduleReview?,
+) {
+    if (schedules != null && call.deskTrackingApproval() is DeskTrackingApproval.Cancel) {
+        schedules.Notice()
+    } else {
+        Text(stringResource(R.string.approval_incomplete_preview), color = MaterialTheme.colorScheme.error)
     }
 }
 

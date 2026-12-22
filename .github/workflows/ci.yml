@@ -134,6 +134,7 @@ jobs:
           ./gradlew --no-daemon --stacktrace --max-workers=2
           :app:assembleDevelopmentDebug :app:assembleDevelopmentDebugAndroidTest
           :feature:chats:assembleDebugAndroidTest
+          :feature:integrations:assembleDebugAndroidTest
           :core:ui:assembleDebugAndroidTest
       - name: Enable KVM
         run: |
@@ -169,6 +170,8 @@ jobs:
             app/build/outputs/ci-diagnostics/api26/**
             feature/chats/build/reports/androidTests/connected/**
             feature/chats/build/outputs/androidTest-results/connected/**
+            feature/integrations/build/reports/androidTests/connected/**
+            feature/integrations/build/outputs/androidTest-results/connected/**
 
   dependency-review:
     name: Dependency review
