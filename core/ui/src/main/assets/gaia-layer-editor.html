@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pgOX2gtAYJhAY9K09P5j5NFPpe0lCN4V/Tgb+s4ikRY='; style-src 'sha256-VND69BYLvboMPUaB9TurUH3T+YsiazyzeRBhPhHmiy0='; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Yff66N55IZL4WX15mgzO/prL0/ml6xoXmbSzKpK8l0s='; style-src 'sha256-VND69BYLvboMPUaB9TurUH3T+YsiazyzeRBhPhHmiy0='; img-src blob: data:; base-uri 'none'; form-action 'none'">
 <title>Edit layers</title>
 <style>
 :root {
@@ -194,9 +194,10 @@ function accept(tag, key, value) {
         return false;
     if (key === 'id')
         return idPattern.test(value);
-    if (key === 'textLength')
-        return (tag === 'text' || tag === 'tspan') && scalar.test(value)
-            && Number.isFinite(parseFloat(value)) && parseFloat(value) > 0;
+    if (key === 'textLength') {
+        const length = Number.parseFloat(value);
+        return (tag === 'text' || tag === 'tspan') && scalar.test(value) && Number.isFinite(length) && length > 0;
+    }
     if (key === 'lengthAdjust')
         return (tag === 'text' || tag === 'tspan') && (value === 'spacing' || value === 'spacingAndGlyphs');
     if (paints.has(key))
@@ -311,7 +312,7 @@ function replaceLettering(element, text) {
     }
     const ratio = Math.min(1, Array.from(text).length / Array.from(original).length);
     const unit = length.match(/(?:px|%)$/i)?.[0] || '';
-    element.setAttribute('textLength', String(parseFloat(length) * ratio) + unit);
+    element.setAttribute('textLength', String(Number.parseFloat(length) * ratio) + unit);
 }
 
 function editedRoot(scene, edits) {
@@ -850,7 +851,11 @@ surface.onpointerdown = async event => {
   surface.setPointerCapture(event.pointerId);
   try {
     const hit = await pickLayer(scene, edits, (start.x-area.left)/area.width, (start.y-area.top)/area.height, controller.signal, true);
-    if (gesture !== current || hit === undefined) return;
+    if (gesture !== current) return;
+    if (hit === undefined) {
+      cancelGesture();
+      return;
+    }
     if (!linking) select(hit);
     const initial = edits;
     current.update = () => {
@@ -881,7 +886,8 @@ surface.onpointerdown = async event => {
   }
 };
 surface.onpointermove = surface.onpointerup = event => {
-  if (!gesture || gesture.pointer !== event.pointerId) return;
+  // A delayed pixel hit test must use the release position, even if a mouse or stylus hovers afterwards.
+  if (!gesture || gesture.pointer !== event.pointerId || gesture.released) return;
   // movementX/Y can be zero for a captured touch, so measure from its original point.
   const current = gesture;
   current.dx = event.clientX - current.origin.x;
@@ -889,7 +895,8 @@ surface.onpointermove = surface.onpointerup = event => {
   current.released = event.type === 'pointerup';
   current.update();
 };
-surface.onpointercancel = () => {
+surface.onpointercancel = event => {
+  if (!gesture || gesture.pointer !== event.pointerId || gesture.released) return;
   cancelGesture();
   selectionBox.style.transform = '';
   showImage(edits);

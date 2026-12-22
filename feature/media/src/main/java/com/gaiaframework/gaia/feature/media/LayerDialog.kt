@@ -164,7 +164,7 @@ private fun LayerSetup(
             !receipt -> {
                 LayerChoices(editor, vm::configureEditor)
                 if (!editor.canResume) LayerNotice()
-                OpenLayerDraftButton(editor.source.id, vm::rememberDraft)
+                OpenLayerDraftButton(editor.source.id) { svg, edits -> vm.rememberDraft(svg, edits, imported = true) }
             }
         }
     }

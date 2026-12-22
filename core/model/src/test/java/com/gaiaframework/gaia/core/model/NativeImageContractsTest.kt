@@ -114,6 +114,10 @@ class NativeImageContractsTest {
         assertNull(ImageResultProjection.images(result("edit_image", json = payload)).single().layerDocumentId)
         assertNull(ImageResultProjection.heading(layered.copy(status = "failed")))
         assertNull(ImageResultProjection.heading(result("layerize_image", json = payload.replace("receipt", ""))))
+        assertNull(ImageResultProjection.heading(result("layerize_image", json = payload.replace("receipt", "a".repeat(129)))))
+        assertNull(ImageResultProjection.heading(result("layerize_image", json = payload.replace("scene", "untrusted/image"))))
+        val ambiguous = payload.replace("}]", """},{"mediaId":"scene"}]""")
+        assertNull(ImageResultProjection.heading(result("layerize_image", json = ambiguous)))
         assertNull(ImageResultProjection.heading(result("layerize_image")))
     }
 
@@ -196,6 +200,8 @@ class NativeImageContractsTest {
         val capable = catalog.copy(chatModels = listOf(CatalogModel("chat", "Chat", "llm", supportsTools = true)))
         assertEquals(selected, ImageToolPolicy.tools(capable, "chat", selected, false))
         assertTrue(ImageToolPolicy.guidance(capable, "chat", listOf("layerize_image"), null).contains("approval"))
+        assertTrue(ImageToolPolicy.guidance(capable, "chat", selected, null, paintedSelection = true).contains("painted area"))
+        assertTrue(ImageToolPolicy.guidance(capable, "chat", emptyList(), null).contains("layerize_image"))
         assertTrue(ImageToolPolicy.tools(capable.copy(discoveryFailed = true), "chat", selected, false).isEmpty())
         assertEquals(
             listOf("generate_image", "lookup"),

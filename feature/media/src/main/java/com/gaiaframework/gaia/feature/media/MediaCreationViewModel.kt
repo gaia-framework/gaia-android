@@ -323,7 +323,7 @@ class MediaCreationViewModel
 
         internal fun configureEditor(editor: LayerEditorState) {
             val active = mutable.value.editor ?: return
-            if (active.preparing || active.draft != null || active.documentId != null) return
+            if (!active.canConfigure) return
             if (editor.source != active.source || editor.documentId != null) return
             val resume = editor.request()?.let(drafts::containsKey) == true
             mutable.update { it.copy(editor = editor.copy(failure = null, canResume = resume)) }
@@ -353,14 +353,18 @@ class MediaCreationViewModel
         internal fun rememberDraft(
             svg: String,
             edits: String,
+            imported: Boolean = false,
         ) {
-            val editor = mutable.value.editor ?: return
-            val request = editor.request() ?: return
+            val current = mutable.value.editor ?: return
+            if (imported && !current.canConfigure) return
+            // A file identifies its source, but no model or prompt. Keep it separate from prepared documents.
+            val editor = if (imported) current.copy(model = null, canResume = false) else current
             val draft = LayerDraft(svg, edits)
-            // Bound memory and keep different extractions of one image separate.
-            drafts.remove(request)
-            drafts[request] = draft
-            if (drafts.size > 3) drafts.remove(drafts.keys.first())
+            editor.request()?.let { request ->
+                drafts.remove(request)
+                drafts[request] = draft
+                if (drafts.size > 3) drafts.remove(drafts.keys.first())
+            }
             mutable.update { it.copy(editor = editor.copy(draft = draft, preparing = false, failure = null)) }
         }
 

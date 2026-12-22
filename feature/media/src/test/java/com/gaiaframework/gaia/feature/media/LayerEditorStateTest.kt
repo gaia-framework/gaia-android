@@ -104,6 +104,32 @@ class LayerEditorStateTest {
             coVerify(exactly = 3) { creator.layerDocument(any()) }
         }
 
+    @Test fun filesDraftDoesNotReplaceTheSelectedExtractionEvenWhenSavedAgain() =
+        runTest {
+            val creator = mockk<MediaCreationRepository>()
+            coEvery { creator.models(any()) } returns emptyList()
+            coEvery { creator.models("image") } returns models
+            coEvery { creator.layerDocument(any()) } returns "prepared"
+            val vm = MediaCreationViewModel(creator, mockk())
+            advanceUntilIdle()
+            assertTrue(vm.openEditor(image))
+            vm.prepareLayers()
+            advanceUntilIdle()
+            vm.closeEditor()
+
+            assertTrue(vm.openEditor(image))
+            vm.rememberDraft("external", "{}", imported = true)
+            assertEquals(LayerDraft("external"), checkNotNull(vm.state.value.editor).draft)
+            vm.rememberDraft("external", "edited")
+            assertEquals(LayerDraft("external", "edited"), checkNotNull(vm.state.value.editor).draft)
+            vm.closeEditor()
+
+            assertTrue(vm.openEditor(image))
+            vm.prepareLayers()
+            assertEquals(LayerDraft("prepared"), checkNotNull(vm.state.value.editor).draft)
+            coVerify(exactly = 1) { creator.layerDocument(any()) }
+        }
+
     @Test fun failedReceiptCannotFallBackToPaidExtractionEvenWithoutACatalog() =
         runTest {
             val creator = mockk<MediaCreationRepository>()

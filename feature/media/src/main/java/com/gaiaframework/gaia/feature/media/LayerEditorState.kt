@@ -54,6 +54,7 @@ internal data class LayerEditorState(
     val draft: LayerDraft? = null,
 ) {
     val guided get() = model?.capabilities?.layerization == "design"
+    val canConfigure get() = !preparing && draft == null && documentId == null
 
     fun matches(reference: SavedImageReference) = source.id == reference.mediaId && documentId == reference.layerDocumentId
 
