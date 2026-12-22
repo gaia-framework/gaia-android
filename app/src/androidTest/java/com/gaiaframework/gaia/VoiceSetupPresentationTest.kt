@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
@@ -133,12 +133,8 @@ class VoiceSetupPresentationTest {
         compose.onNodeWithText("GPT Live").performScrollTo().performClick()
         compose.onNodeWithText("Realtime").performClick()
         assertEquals(VoiceAction.SelectModel("realtime"), actions.last())
-        awaitPickerDismissal("Model")
         // Exercise the enabled action without racing pointer routing from the closing picker window.
-        compose
-            .onNodeWithText("Start voice call")
-            .performScrollTo()
-            .assertIsDisplayed()
+        afterPickerDismissal("Model", "Start voice call")
             .assertIsEnabled()
             .performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle { assertEquals(listOf(VoiceSessionMode.Call), starts) }
@@ -149,8 +145,7 @@ class VoiceSetupPresentationTest {
         compose.onNodeWithText("Search Translation target language").performTextReplacement("french")
         compose.onNodeWithTag("choice-fr").performClick()
         assertEquals(VoiceAction.TargetLanguageChanged("fr"), actions.last())
-        awaitPickerDismissal("Translation target language")
-        compose.onNodeWithText("Play translated audio").performScrollTo().performClick()
+        afterPickerDismissal("Translation target language", "Play translated audio").performClick()
         assertEquals(VoiceAction.PlayTranslationChanged(false), actions.last())
         compose
             .onNode(
@@ -170,9 +165,12 @@ class VoiceSetupPresentationTest {
         }
     }
 
-    private fun awaitPickerDismissal(label: String) {
+    private fun afterPickerDismissal(
+        label: String,
+        action: String,
+    ): SemanticsNodeInteraction {
         compose.onNodeWithTag("choice-dialog-$label").assertDoesNotExist()
-        compose.awaitVoiceHostWindow(label)
+        return compose.revealVoiceControl(label, compose.onNodeWithText(action))
     }
 
     @Test fun expandedInstructionsEditTheCallDraftWithoutLaunchingAudio() {

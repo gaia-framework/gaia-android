@@ -4,10 +4,14 @@ import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
 import com.gaiaframework.gaia.core.domain.chat.SubagentRepository
 import com.gaiaframework.gaia.core.domain.features.MediaRepository
+import com.gaiaframework.gaia.core.domain.features.VerifiedDeskSchedules
+import com.gaiaframework.gaia.core.domain.features.hasVerifiedSchedules
 import com.gaiaframework.gaia.core.model.MediaExport
+import com.gaiaframework.gaia.core.model.PendingRunApproval
 import com.gaiaframework.gaia.core.model.RunRecovery
 import com.gaiaframework.gaia.core.model.RunStatus
 import com.gaiaframework.gaia.core.model.VoiceSessionState
+import com.gaiaframework.gaia.core.model.approvalPreviewErrors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -47,15 +51,21 @@ sealed interface VoiceReviewAction {
 
     data object ArtifactOpened : Transfer
 
+    sealed interface Decision : VoiceReviewAction {
+        val runId: String
+        val reviewed: PendingRunApproval
+    }
+
     data class Approve(
-        val runId: String,
-        val approvalId: String,
-    ) : VoiceReviewAction
+        override val runId: String,
+        override val reviewed: PendingRunApproval,
+        val schedules: VerifiedDeskSchedules? = null,
+    ) : Decision
 
     data class Reject(
-        val runId: String,
-        val approvalId: String,
-    ) : VoiceReviewAction
+        override val runId: String,
+        override val reviewed: PendingRunApproval,
+    ) : Decision
 
     data class Answer(
         val runId: String,
@@ -369,6 +379,7 @@ class VoiceCallReview(
         validate(fresh, viewed.run.id)
         requireCurrentReview(identity, expected)
         val prior = state.value.tasks.firstOrNull { it.run.id == fresh.run.id }
+        if (action is VoiceReviewAction.Decision && !action.matches(prior)) approvalChanged()
         publish(fresh.withHydratedResult(prior, hydratedResults[fresh.run.id]), expected)
 
         if (fresh.latestSequence < viewed.latestSequence || fresh.run.status in TERMINAL) {
@@ -384,26 +395,31 @@ class VoiceCallReview(
             throw VoiceReviewConflict("Answer the current question before approving this task.")
         }
 
-        if (action !is VoiceReviewAction.Cancel) claimDecision(fresh, viewed, expected)
+        if (action is VoiceReviewAction.Decision) claimDecision(fresh, expected, action)
         runs.execute(action)
     }
 
     private suspend fun claimDecision(
         fresh: RunRecovery,
-        viewed: RunRecovery,
         expected: String,
+        action: VoiceReviewAction.Decision,
     ) {
-        val approval = fresh.pendingApproval
+        val approval = action.reviewed
+        if (approval != fresh.pendingApproval) approvalChanged()
 
-        if (approval == null || approval != viewed.pendingApproval) {
-            throw VoiceReviewConflict("The approval changed. Review its current arguments before deciding.")
+        if (action is VoiceReviewAction.Approve && approval.approvalPreviewErrors.isNotEmpty()) {
+            throw VoiceReviewConflict("A complete on-screen review is required for this task.")
         }
-
-        if (!decisions.claim(viewed.run.id, approval.approvalRequestId)) {
+        if (!decisions.claim(action.runId, approval.approvalRequestId)) {
             throw VoiceReviewConflict("An earlier approval decision is still awaiting confirmation.")
         }
-        requireCurrentReview(identity, expected)
-        mutableState.update { it.copy(unconfirmedDecisions = it.unconfirmedDecisions + viewed.run.id) }
+        // The observer may have moved on while the durable claim was being written.
+        val latest = state.value.tasks.firstOrNull { it.run.id == action.runId }
+        if (identity != expected || !action.matches(latest)) {
+            decisions.clear(action.runId, approval.approvalRequestId)
+            approvalChanged()
+        }
+        mutableState.update { it.copy(unconfirmedDecisions = it.unconfirmedDecisions + action.runId) }
     }
 
     private fun validate(
@@ -454,10 +470,20 @@ class VoiceCallReview(
         if (error is CancellationException) throw error
         if (identity == expected) mutableState.update { it.copy(error = message) }
     }
+}
 
-    private companion object {
-        val TERMINAL = setOf(RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELLED)
-    }
+private val TERMINAL = setOf(RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELLED)
+
+private fun approvalChanged(): Nothing = throw VoiceReviewConflict("The approval changed. Review its current arguments before deciding.")
+
+private fun VoiceReviewState.canDecide(
+    action: VoiceReviewAction,
+    task: RunRecovery,
+) = action is VoiceReviewAction.Decision && task.run.id !in unconfirmedDecisions && action.matches(task)
+
+private fun VoiceReviewAction.Decision.matches(task: RunRecovery?): Boolean {
+    if (task == null || task.run.status in TERMINAL || task.pendingApproval != reviewed) return false
+    return this !is VoiceReviewAction.Approve || (!task.needsVoiceClarification() && reviewed.hasVerifiedSchedules(schedules))
 }
 
 private data class ReviewBinding(
@@ -480,26 +506,17 @@ private fun requireCurrentReview(
 
 private suspend fun RunRepository.execute(action: VoiceReviewAction) =
     when (action) {
-        is VoiceReviewAction.Approve -> approve(action.runId, action.approvalId)
-        is VoiceReviewAction.Reject -> reject(action.runId, action.approvalId)
+        is VoiceReviewAction.Approve -> approve(action.runId, action.reviewed.approvalRequestId)
+        is VoiceReviewAction.Reject -> reject(action.runId, action.reviewed.approvalRequestId)
         is VoiceReviewAction.Cancel -> cancel(action.runId)
         else -> Unit
-    }
-
-private fun VoiceReviewAction.approvalIdentity(): String? =
-    when (this) {
-        is VoiceReviewAction.Approve -> approvalId
-        is VoiceReviewAction.Reject -> approvalId
-        else -> null
     }
 
 private fun RunRecovery.canReplace(prior: RunRecovery?): Boolean {
     if (prior == null) return true
     if (prior.latestSequence > latestSequence) return false
 
-    val terminal = setOf(RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELLED)
-
-    return prior.run.status !in terminal || run.status in terminal
+    return prior.run.status !in TERMINAL || run.status in TERMINAL
 }
 
 private fun RunRecovery.withHydratedResult(
@@ -516,21 +533,8 @@ private fun RunRecovery.withHydratedResult(
 
 private fun VoiceReviewAction.runIdentity(): String? =
     when (this) {
-        is VoiceReviewAction.Approve -> runId
-        is VoiceReviewAction.Reject -> runId
+        is VoiceReviewAction.Decision -> runId
         is VoiceReviewAction.Cancel -> runId
         is VoiceReviewAction.Answer -> runId
         else -> null
     }
-
-private fun VoiceReviewState.canDecide(
-    action: VoiceReviewAction,
-    task: RunRecovery,
-): Boolean {
-    val approvalId = action.approvalIdentity()
-
-    return approvalId != null &&
-        (action !is VoiceReviewAction.Approve || !task.needsVoiceClarification()) &&
-        task.run.id !in unconfirmedDecisions &&
-        task.pendingApproval?.approvalRequestId == approvalId
-}

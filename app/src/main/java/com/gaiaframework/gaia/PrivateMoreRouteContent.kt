@@ -73,6 +73,6 @@ private fun PrivateSystemRoute(
         is GaiaRoute.Activity -> NativeActivityScreen(route, openRoute)
         is GaiaRoute.Insights -> NativeInsightsScreen(route, openRoute)
         is GaiaRoute.Identity -> NativeIdentityScreen(route.assistantId, route.projectId, openRoute)
-        else -> SettingsScreen()
+        else -> SessionContent { owner -> SettingsScreen(viewModel = hiltViewModel(viewModelStoreOwner = owner)) }
     }
 }

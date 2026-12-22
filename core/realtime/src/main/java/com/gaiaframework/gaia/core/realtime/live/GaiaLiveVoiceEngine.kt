@@ -714,6 +714,11 @@ class GaiaLiveVoiceEngine
                 if (playback.receivedSequence < 0) return
 
                 val position = audio.position()
+                if (position.firstPlayoutMs != null && state.value.firstPcmPlayoutMs == null) {
+                    mutableState.update { it.copy(firstPcmQueued = true, firstPcmPlayoutMs = position.firstPlayoutMs) }
+                } else if (!state.value.firstPcmQueued && position.queuedSamples > 0) {
+                    mutableState.update { it.copy(firstPcmQueued = true) }
+                }
                 send(
                     "voice.playback.report",
                     buildJsonObject {

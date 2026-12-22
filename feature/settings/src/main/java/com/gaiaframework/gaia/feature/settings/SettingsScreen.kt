@@ -24,6 +24,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -50,9 +53,14 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
     onOpenIdentity: (() -> Unit)? = null,
     onOpenInsights: (() -> Unit)? = null,
+    openDeskTools: Boolean = false,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showTools by rememberSaveable(openDeskTools) { mutableStateOf(openDeskTools) }
     SettingsContent(state, viewModel::onAction, modifier, onOpenIdentity, onOpenInsights)
+    if (showTools && !state.isLoading) {
+        ToolFunctionPicker(state, viewModel::onAction, initialQuery = DESK_TOOL_QUERY) { showTools = false }
+    }
 }
 
 @Composable

@@ -31,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -212,7 +213,7 @@ class ToolFunctionsPresentationTest {
                 }
             }
         }
-        openPicker(2)
+        openPicker(2, scrollToEntry = true)
         compose.onNodeWithTag("tool-function-calculate").assertDoesNotExist()
         scrollTo("tool-group-Calculator").performClick()
         scrollTo("tool-function-calculate").assertIsOn()
@@ -236,15 +237,20 @@ class ToolFunctionsPresentationTest {
             assertEquals(original.copy(selectedToolFunctions = listOf("calculate", "retired", "workspace_execute")), settings)
             assertTrue(actions.all { it is SettingsAction.Edit })
         }
-        openPicker(3)
+        openPicker(3, scrollToEntry = true)
         selectFilter("Selected (3)")
         scrollTo("tool-function-workspace_execute").assertIsOn().performClick()
         compose.onNodeWithText("Done").performClick()
         compose.runOnIdle { assertEquals(original, settings) }
     }
 
-    private fun openPicker(count: Int) {
-        compose.onNodeWithText("Choose functions ($count selected)").performClick()
+    private fun openPicker(
+        count: Int,
+        scrollToEntry: Boolean = false,
+    ) {
+        val entry = compose.onNodeWithText("Choose functions ($count selected)")
+        if (scrollToEntry) entry.performScrollTo()
+        entry.assertIsDisplayed().performClick()
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodes(hasTestTag("tool-function-picker")).fetchSemanticsNodes().size == 1
         }

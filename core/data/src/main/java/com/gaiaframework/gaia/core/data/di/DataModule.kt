@@ -1,6 +1,8 @@
 package com.gaiaframework.gaia.core.data.di
 
+import com.gaiaframework.gaia.core.data.chat.NetworkAnswerRepository
 import com.gaiaframework.gaia.core.data.chat.NetworkConversationRepository
+import com.gaiaframework.gaia.core.data.chat.NetworkRunInspectionRepository
 import com.gaiaframework.gaia.core.data.chat.NetworkRunRepository
 import com.gaiaframework.gaia.core.data.features.NetworkAccountRepository
 import com.gaiaframework.gaia.core.data.features.NetworkAccountSecurityRepository
@@ -30,8 +32,10 @@ import com.gaiaframework.gaia.core.data.store.ProtoRunRecoveryStore
 import com.gaiaframework.gaia.core.data.store.ProtoSecureSessionStore
 import com.gaiaframework.gaia.core.data.store.ProtoUserEventCursorStore
 import com.gaiaframework.gaia.core.domain.auth.SecureSessionStore
+import com.gaiaframework.gaia.core.domain.chat.AnswerRepository
 import com.gaiaframework.gaia.core.domain.chat.ChatDraftStore
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
+import com.gaiaframework.gaia.core.domain.chat.RunInspectionRepository
 import com.gaiaframework.gaia.core.domain.chat.RunRecoveryStore
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
 import com.gaiaframework.gaia.core.domain.features.AccountRepository
@@ -98,6 +102,16 @@ abstract class IdentityDataModule {
 abstract class ProjectsDataModule {
     @Binds
     abstract fun projects(implementation: NetworkProjectsRepository): ProjectsRepository
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class AnswerDataModule {
+    @Binds @Singleton
+    abstract fun bindInspectionRepository(implementation: NetworkRunInspectionRepository): RunInspectionRepository
+
+    @Binds
+    abstract fun bindAnswerRepository(implementation: NetworkAnswerRepository): AnswerRepository
 }
 
 @Module

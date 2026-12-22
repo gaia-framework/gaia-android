@@ -55,9 +55,75 @@ streaming interruption and recovery, notification routing, camera and photo
 permissions, the microphone foreground service, light and dark dynamic themes, large
 fonts, TalkBack, keyboard insets, rotation and widget actions.
 
+`NativeImageMediaAcceptanceTest#systemShareDeliversOriginalBytesToSeparateTestApp`
+shares a WebP through the Android Sharesheet. On a tablet or Android 17 phone,
+the first row may contain only suggested apps. The test expands the sheet when
+needed, selects the receiver in the separate test APK, and verifies a fresh
+receipt with the original MIME type and SHA-256 digest. A chooser preview alone
+doesn't verify that the receiving app can read the image.
+
 `NativeRunRecoveryAcceptanceTest` exercises a paused chat run after its event stream closes.
 The fixture acknowledges cancellation, then reports a terminal status through the HTTP API.
 The chat must reopen the composer and keep the partial response without sending a second cancellation.
+
+### Run inspector
+
+`NativeRunInspectionTest` uses a local HTTP fixture by default. Check both the
+phone sheet and the two-pane dialog at 840 dp or wider. For a live check, supply
+`runInspectionBridge` pointing at a disposable reversed loopback acceptance
+bridge. The test posts one synthetic message and feedback. Use only an isolated
+account and synthetic model. Pass a saved fixture ID in
+`runInspectionConversation` to inspect existing history without generating a
+reply or rating it. Set `runInspectionApproval` to `synthetic_check` only
+when using the synthetic model with its matching no-argument test tool. For a
+manual check of Android's file picker, set `runInspectionExport` to `true` and
+choose a local destination on a disposable emulator within one minute.
+
+The default fixture also tests **Inspect conversation**, older and newer pages,
+drilling into a turn, expanding **Versions** and returning to the same list.
+For the live variant add `-e inspectConversation true` when the test server
+offers conversation inspection and the synthetic turn has revision metadata.
+Verify per-page totals against the inspection endpoint. Coverage tests use
+a monotonic clock and synthetic events, including abandoned sends, replayed
+approval prompts, delayed render after a starts-only batch, missing playout
+and a full buffer. Verify that no identifiers appear in telemetry and that
+legacy servers receive the original payload.
+
+Client timing tests use a monotonic clock. Check that initial visible chat
+activity, text and terminal reply are measured from send, and approval display
+from challenge reception. Approval resumption ends on observed progress, an
+active or completed recovery snapshot, or the next distinct approval request.
+Redelivery of the same challenge does not count as progress.
+Catch-up measures recovery to local state reconciliation. Foreground draws are
+required for display measurements. PCM playback is the first observed playback
+head crossing a nonzero sample after queueing, including polling latency. It is
+not proof of audible output. No substitute is reported for an unobserved
+playback head, silent or discarded audio, or an RTC path without PCM evidence.
+
+### Interactive answer acceptance
+
+`InteractiveAnswerPresentationTest` exercises the transition from a running
+tool to a checklist with diagnostics hidden. The offline cases also verify
+checklist and choice states in **Text view**, recalculated chart values,
+keyboard slider steps, two-value slider buttons, tab changes, table sort
+direction and accordion state. Run them on a narrow
+phone with enlarged text as well as a standard phone.
+
+The live cases require synthetic data on an explicitly reversed loopback fixture.
+Supply `answerBridgePort` and the conversation IDs `plannerChat`, `overflowChat`,
+`controlsChat`, `chartChat` and `dashboardChat` to replay the fixtures named in
+the tests. The bridge must expose only those histories and allow changes
+only to the dedicated planner's private selections. Set `answerReadPanels=true`
+to include read-only access to synthetic tasks, devices, media, workflows
+and pending approvals. Keep credentials on the host.
+`answerScreens=true` optionally captures synthetic views in the
+development app's private cache.
+
+The separate `livePersonalChatSend` case uses `answerSendPort` and
+`answerModel` with the existing native acceptance session bridge. It creates
+one personal chat and sends a short checklist request. This calls a real
+provider and should use a disposable QA account. It does not send suggested
+follow-ups, approve tools or schedule reminders.
 
 ### Managed voice models
 
@@ -177,7 +243,9 @@ Run `ActivityPlanningTest#planningLimitsAndOutcomesAreIndependentOfPermissions` 
 Run `InsightSituationTest#reviewChangedEvidenceBindsTheNewRevision` on the selected emulators. The test changes the relationship label and verifies the evidence revision in the request. Run `inspectConfirmExcludeAndRestoreLink` for the legacy server path. The live `isolatedOwnerPlansAndReviewsThenReusesAnOutcome` case also verifies planning settings and routine revision restoration when available.
 
 Run `InsightNotificationEntryTest` with permission to post notifications in a
-disposable emulator. Its assignment test injects data-only FCM messages locally,
+disposable emulator. Use `-e gaiaNotificationFixture true` to grant this permission
+on an Android 13+ emulator for the rest of the install.
+Its assignment test injects data-only FCM messages locally,
 including a duplicate and distinct IDs with colliding hashes. Verify generic
 text, separate posts, one-shot routing and one read under the restored account.
 It does not contact Firebase or register a device.
@@ -515,9 +583,22 @@ compilation), **APK assembly** and **Emulator API 26**, which also runs the
 `core:ui` instrumented tests. They need no secrets, so pull requests from forks run
 the same checks.
 
-The **Adaptive and baseline profile** workflow runs weekly or on demand. It includes
-a non-required API 37 preview canary, tablet and adaptive checks and baseline-profile
-generation.
+The **Adaptive and baseline profile** workflow runs weekly or on demand. Both the
+API 37 phone and API 36 Pixel Tablet jobs must pass alongside baseline-profile
+generation. They run separately from pull request checks.
+
+Each device runs two suites on separate fresh emulators. The standard suite
+keeps notifications disabled and verifies both `InsightPushDeliveryTest` cases.
+The fixtures suite grants notification permission, uses synthetic front and
+rear cameras and exercises the stock keyboard. It requires all 13 tests for
+notification entry, camera sharing, text selection and the Settings layout
+to pass. Screenshot capture stays optional.
+
+Run `pwsh -File scripts/ci/run-adaptive-tests.ps1 -Suite standard` or use
+`-Suite fixtures` with the appropriate disposable emulator connected.
+The script uses the same list to split the tests and checks JUnit reports
+so a missing or skipped required case fails the job. No external accounts,
+provider credentials or physical devices are needed.
 
 Dependency review and CodeQL need GitHub Code Security on private repositories. They
 run only when the repository variable `GAIA_CODE_SECURITY_ENABLED` is `true`. CodeQL
@@ -545,3 +626,65 @@ showing the original transcript in a different chat. Translation and calls
 without the companion should keep their previous navigation behavior. Test
 text progress, approval, completion and opening a background task separately.
 A settings preview or simulated call is not evidence of live voice delivery.
+
+## Desk checks
+
+The API 26 CI job runs the integrations test APK alongside the app and
+shared UI suites. Its synthetic Desk tests run without provider credentials.
+
+The offline unit tests exercise strict response decoding, a changed recipient,
+redirects, immediate HTTP retries, versioned decisions, stale approvals,
+failed refreshes and session replacement. Permission tests cover old servers
+and removing the last Desk permission when reconnecting an account.
+Run the Compose tests on your chosen emulator with
+`:feature:integrations:assembleDebugAndroidTest`, install the test APK, then
+use the feature runner with
+`-e package com.gaiaframework.gaia.feature.integrations.desk`.
+Repeat with larger system text, including 160% font size. The suite covers
+thread switches, permission loss during confirmation, and the voice shortcut
+when no structured proposal is available. Device picker tests use synthetic
+cursor rows to check that only one selected email address can be added,
+without reading the device address book.
+The optional `deskScreenshots=true` records synthetic light/dark examples in
+the test package cache. These images use the Desk body with a fake repository.
+Real Desk windows prohibit screen capture.
+
+The private briefing tests use a simulated mailbox. They check that no
+schedule is created by opening the screen, only the selected mailbox and
+timing are sent, partial counts are labelled, removal requires confirmation,
+and a denied request or mismatched mailbox cannot be displayed as success.
+
+Three separate, opt-in tests in the app test APK use the existing
+`NativeAcceptanceConnection` disposable loopback contract. Use a fresh,
+isolated backend and a session with no connected accounts or access to real
+records. Reverse only the selected emulator ports. Keep credentials in memory
+and restrict the fixture URL to a short-lived, unpredictable path. End the
+session and remove the reverses after the test.
+
+- `NativeDeskAcceptanceTest` takes `nativeDeskBridge`. Its bridge provides
+  `GET session` with an access token, expiry and API base URL. The test
+  revises a private contact with two addresses, a relationship and an important
+  date, rejects stale approval and cancels an inert draft. It prepares a private
+  Word document with a separate email suggestion, exports it, verifies the
+  secondary address and attachment evidence together in a draft, and compares
+  a separate revision to its source.
+- `NativeDeskContactsTest` takes `nativeDeskContactsBridge` for a separate
+  local fixture with one simulated Google and one simulated Microsoft account.
+  It checks the combined grants and searches only the synthetic address books.
+  Add `nativeDeskBriefings=true` when a schedule is already present on that
+  fixture to read and validate its mailbox, timing and status.
+  With both simulated mailboxes configured, add `nativeDeskMail=true` and
+  `nativeDeskOutlookMessage` with the synthetic Outlook message ID. This
+  checks email-to-draft revisions, cancellation, Gmail search and both
+  provider link responses. Restrict the bridge to cancellation on provider
+  proposals. The test never approves a send or opens an external account.
+- `NativeVoiceDeskTest` takes `nativeVoiceDeskBridge`,
+  `nativeVoiceInterruption=true` and `nativeVoiceModelId` for an available
+  Live WebSocket model. The same bridge supplies a disposable conversation UUID
+  at `GET conversation`, two mono PCM16 24 kHz synthetic turns at `GET pcm`
+  and `GET continue`, and accepts `POST result` with test counters.
+  Configure the conversation to allow only `prepare_desk_item`. The first
+  turn asks for a private document called Cobalt containing a sentence about
+  an orchid. The second says “Yes, go ahead.” The test verifies that the same
+  proposal remains pending and cancels it with a separate decision. Use a
+  synthetic, muted emulator with the first recording shorter than 10 seconds.

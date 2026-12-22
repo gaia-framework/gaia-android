@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.gaia.core.data.features.activity.NetworkActivityRepository
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
@@ -281,6 +282,7 @@ class ActivityReviewTest {
             click("Delegate")
             assertEquals(0, fixture.queries)
             compose.onNodeWithText("What should GAIA accomplish?").performTextReplacement("Check appointment")
+            closeSoftKeyboard()
             click("Add appointment")
             compose.waitUntil(10_000) { fixture.queries == 1 }
             compose.waitUntil(10_000) {

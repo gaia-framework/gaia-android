@@ -511,6 +511,7 @@ data class AppSettings(
     val reasoningEffortsByModel: Map<String, String> = emptyMap(),
     val showRunStatusAndDuration: Boolean = true,
     val providerStreamingEnabled: Boolean = true,
+    val interactiveMode: InteractiveMode = InteractiveMode.Off,
 )
 
 enum class SystemAvailability {

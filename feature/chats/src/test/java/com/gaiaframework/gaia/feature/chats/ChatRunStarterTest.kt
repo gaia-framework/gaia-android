@@ -8,6 +8,7 @@ import com.gaiaframework.gaia.core.domain.features.SettingsRepository
 import com.gaiaframework.gaia.core.domain.features.SpeechRepository
 import com.gaiaframework.gaia.core.model.AppSettings
 import com.gaiaframework.gaia.core.model.CatalogModel
+import com.gaiaframework.gaia.core.model.ChatDefaults
 import com.gaiaframework.gaia.core.model.ChatDraft
 import com.gaiaframework.gaia.core.model.ChatInputLimits
 import com.gaiaframework.gaia.core.model.ConversationSummary
@@ -29,6 +30,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatRunStarterTest {
+    @Test
+    fun `only the disclosed Desk starter requests a regular chat over a Fresh default`() =
+        runTest {
+            val creation = slot<NewConversation>()
+            coEvery { conversations.create(capture(creation)) } returns conversation()
+            coEvery { runs.create(any()) } returns Run("run", conversation().id, RunStatus.QUEUED)
+            val state = ChatsUiState(chatDefaults = ChatDefaults(fresh = true, workUpdatesSupported = false))
+            val draft = ChatDraft(null, "Earlier work")
+            val prompt = "Help me with my email"
+            val desk = ChatLaunchParser.parse("chat/new", deskPrompt = prompt)
+            starter.start(ChatActionReducer.newChat(state, draft, desk))
+            assertEquals(false, creation.captured.fresh)
+            val link = ChatLaunchParser.parse("chat/new?prompt=Help%20me%20with%20my%20email&fresh=false&deskPrompt=mail")
+            assertEquals(prompt, link.prompt)
+            starter.start(ChatActionReducer.newChat(state, draft, link))
+            assertEquals(null, creation.captured.fresh)
+        }
+
     @Test fun `new conversation sends the saved supported effort to the actual run request`() =
         runTest {
             val created = conversation().copy(model = "reasoner")

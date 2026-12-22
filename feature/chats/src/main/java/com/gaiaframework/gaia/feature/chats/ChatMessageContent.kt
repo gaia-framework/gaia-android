@@ -4,7 +4,7 @@ import android.util.Base64
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -30,6 +30,7 @@ import coil3.compose.AsyncImage
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.ImageResultProjection
+import com.gaiaframework.gaia.core.model.PresentationTool
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.RunContentReconciliation
 import com.gaiaframework.gaia.core.model.SavedImageReference
@@ -48,6 +49,7 @@ import com.gaiaframework.gaia.core.ui.MessageSourcesMenu
 import com.gaiaframework.gaia.core.ui.ReasoningDetails
 import com.gaiaframework.gaia.core.ui.SavedImageCard
 import com.gaiaframework.gaia.core.ui.ToolInvocationDetails
+import com.gaiaframework.gaia.feature.chats.answers.AnswerAt
 
 @Composable
 internal fun ChatMessageCard(
@@ -59,7 +61,7 @@ internal fun ChatMessageCard(
 ) {
     val isUser = message.role == "user"
     GaiaCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(messageTiming(message, settings)),
         colors =
             CardDefaults.cardColors(
                 containerColor = chatMessageSurfaceColor(isUser),
@@ -80,10 +82,11 @@ internal fun ChatMessageCard(
                             onAction(ChatsAction.UseImageForEdit(image))
                         }
                     },
+                    message.id,
                 )
             }
             MessageSubagentActivity(message, settings, onOpenLink, subagents)
-            MessageActions(message, settings.speakingMessageId == message.id, onOpenLink, onAction)
+            MessageActions(message, settings.speakingMessageId == message.id, onOpenLink, onAction, settings.inspectionRunId(message))
         }
     }
 }
@@ -120,16 +123,19 @@ private fun MessageActions(
     speaking: Boolean,
     onOpenLink: (String) -> Unit,
     onAction: (ChatsAction) -> Unit,
+    runId: String?,
 ) {
     val text = message.copyableText()
 
-    if (text.isBlank() && message.webSources?.entries.isNullOrEmpty()) return
+    val canInspect = runId != null && LocalInspector.current != null
+    if (text.isBlank() && message.webSources?.entries.isNullOrEmpty() && !canInspect) return
 
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (text.isNotBlank()) GaiaCopyButton(text)
         if (message.role != "user") {
             if (text.isNotBlank()) MessageSpeechAction(message, speaking, onAction)
             MessageSourcesMenu(message.webSources, onOpenLink)
+            InspectAction(runId)
         }
     }
 }
@@ -193,11 +199,13 @@ internal fun MessageContentItems(
     settings: ChatsUiState,
     onOpenLink: (String) -> Unit,
     onUseForEdit: ((SavedImageReference) -> Unit)? = null,
+    messageId: String? = null,
 ) {
     content.forEachIndexed { index, item ->
         key(RunContentReconciliation.identity(item) ?: "${item.type}:$index") {
             when {
                 item.type in TEXT_CONTENT_TYPES -> TextualContentItem(item, settings, onOpenLink)
+                messageId != null && PresentationTool.completed(item) -> AnswerAt(messageId, index)
                 item.type == "tool_invocation" -> ToolContentItem(item, settings.showToolInvocations, onUseForEdit)
                 item.type in MEDIA_CONTENT_TYPES -> MediaContentItem(item, onOpenLink, onUseForEdit)
                 else -> PlainContentItem(item)

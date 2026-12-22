@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,6 +34,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -58,6 +60,7 @@ import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.ui.ChatTimelinePosition
 import com.gaiaframework.gaia.core.ui.ChatTimelineViewport
+import com.gaiaframework.gaia.core.ui.DeskShortcut
 import com.gaiaframework.gaia.core.ui.GaiaChoice
 import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
 import com.gaiaframework.gaia.core.ui.GaiaDialogContent
@@ -74,6 +77,10 @@ import com.gaiaframework.gaia.core.ui.companion.rememberCompanionSubmission
 import com.gaiaframework.gaia.core.ui.voice.CallVoicePicker
 import com.gaiaframework.gaia.core.ui.voice.LiveDelegationPicker
 import com.gaiaframework.gaia.core.ui.voice.LiveModelHint
+import com.gaiaframework.gaia.feature.chats.answers.AnswerTranscript
+import com.gaiaframework.gaia.feature.chats.answers.LocalAnswerActions
+import com.gaiaframework.gaia.feature.chats.answers.LocalTranscript
+import com.gaiaframework.gaia.feature.chats.answers.answerActions
 
 private fun VoiceSessionState.activeForConversation(selectedId: String?): Boolean =
     selectedId != null &&
@@ -201,33 +208,40 @@ fun ConversationTimeline(
     val companionRun = activeCompanionRun(state.selectedConversationId)
     val rows = state.timeline()
     val citedIndex = rows.citedIndex(state.sourceMessageId)
-    ChatTimelineViewport(
-        conversationKey = state.selectedConversationId,
-        ready = !state.isLoadingMessages,
-        position = ChatTimelinePosition(latestRequest, state.sourceMessageId, citedIndex),
-        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp),
-    ) {
-        if (state.isLoadingMessages) item { LoadingMessages() }
-        if (!state.isLoadingMessages && state.messages.isEmpty() && state.streamedContent.isEmpty()) {
-            item { NewChatIntro(state) }
-        }
+    val transcript = remember(rows, state.selectedConversationId) { AnswerTranscript(rows, state.selectedConversationId) }
+    val navigation = remember(state.selectedConversationId, state.sourceMessageId) { AnswerNavigation() }
+    val actions = state.answerActions(onAction, navigation::jump)
+    val position = navigation.position(rows, ChatTimelinePosition(latestRequest, state.sourceMessageId, citedIndex))
+    val inspectable = LocalInspector.current != null
+    CompositionLocalProvider(LocalTranscript provides transcript, LocalAnswerActions provides actions) {
+        ChatTimelineViewport(
+            conversationKey = state.selectedConversationId,
+            ready = !state.isLoadingMessages,
+            position = position,
+            modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        ) {
+            if (state.isLoadingMessages) item { LoadingMessages() }
+            if (!state.isLoadingMessages && state.messages.isEmpty() && state.streamedContent.isEmpty()) {
+                item { NewChatIntro(state) }
+            }
 
-        messageItems(state, rows, state.statusAnchors(rows, companionRun), onOpenLink, onAction)
-        missingCitation(state, citedIndex)
+            messageItems(state, rows, state.statusAnchors(rows, companionRun, inspectable), onOpenLink, onAction)
+            missingCitation(state, citedIndex)
 
-        val unanchored = state.unanchoredSubagentParents()
-        items(unanchored.size, key = { "unanchored-subagents:${unanchored[it]}" }) { index ->
-            UnanchoredSubagentActivity(state, unanchored[index], onOpenLink)
-        }
+            val unanchored = state.unanchoredSubagentParents()
+            items(unanchored.size, key = { "unanchored-subagents:${unanchored[it]}" }) { index ->
+                UnanchoredSubagentActivity(state, unanchored[index], onOpenLink)
+            }
 
-        if (state.showReasoning && state.reasoning.isNotBlank()) {
-            item(key = "transient-reasoning") {
-                key(state.selectedConversationId, state.presentationRunId ?: state.activeRunId) {
-                    ReasoningDetails(state.reasoning, onOpenLink)
+            if (state.showReasoning && state.reasoning.isNotBlank()) {
+                item(key = "transient-reasoning") {
+                    key(state.selectedConversationId, state.presentationRunId ?: state.activeRunId) {
+                        ReasoningDetails(state.reasoning, onOpenLink)
+                    }
                 }
             }
+            runStatusItems(state, onAction)
         }
-        runStatusItems(state, onAction)
     }
 }
 
@@ -243,8 +257,9 @@ private fun LazyListScope.messageItems(
         Column(Modifier.padding(top = if (run == null) 4.dp else 0.dp)) {
             CitationLabel(state.sourceMessageId, rows[index].message.id)
             run?.let {
-                RunStatusRow(
+                InspectableRunStatus(
                     it,
+                    hasReply = state.inspectionRunId(rows[index].message) == it.id,
                     approval = state.pendingApproval != null && it.id == state.activeRunId,
                     reconnecting = state.runReconnecting && it.id == state.activeRunId,
                 )
@@ -254,8 +269,9 @@ private fun LazyListScope.messageItems(
     }
     anchors.unanchored.forEach { run ->
         item(key = "run-status:${run.id}") {
-            RunStatusRow(
+            InspectableRunStatus(
                 run,
+                hasReply = false,
                 approval = state.pendingApproval != null && run.id == state.activeRunId,
                 reconnecting = state.runReconnecting && run.id == state.activeRunId,
             )
@@ -269,13 +285,17 @@ private fun LazyListScope.runStatusItems(
 ) {
     if (state.runDiscoveryPending) item { Text("Checking conversation run status…") }
     state.pendingApproval?.let { approval ->
+        val runId = state.activeRunId ?: return@let
         item {
-            RunApprovalCard(
-                approval = approval,
-                submitting = state.approvalSubmitting,
-                onApprove = { onAction(ChatsAction.Approve) },
-                onReject = { onAction(ChatsAction.Reject) },
-            )
+            key(runId, approval) {
+                RunApprovalCard(
+                    approval = approval,
+                    modifier = onVisibleDraw { it.approvalDisplayed(approval.approvalRequestId) },
+                    submitting = state.approvalSubmitting,
+                    onApprove = { onAction(ChatsAction.DecideApproval(runId, approval, approved = true, schedules = it)) },
+                    onReject = { onAction(ChatsAction.DecideApproval(runId, approval, approved = false)) },
+                )
+            }
         }
     }
     state.executionPause?.let { pause -> item { Text(pause.notice, style = MaterialTheme.typography.bodyMedium) } }
@@ -331,6 +351,7 @@ private fun ChatDetailHeader(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        InspectConversationAction(state.selectedConversationId)
         GaiaIconButton(
             stringResource(R.string.gaia_chats_call_history),
             Icons.Outlined.History,
@@ -399,6 +420,14 @@ private fun ChatComposer(
     Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val issue = if (live) state.voiceMediaIssue else state.mediaIssue
         ChatAttachmentTray(state, issue, attachments.files.importing, live, onAction)
+        if (!live && state.showInteractiveRequest) {
+            FilterChip(
+                selected = state.interactiveRequested,
+                onClick = { onAction(ChatsAction.ToggleInteractive) },
+                enabled = !state.isSending,
+                label = { Text(if (state.interactiveRequested) "Interactive · next reply" else "Interactive") },
+            )
+        }
         val allowRecording = !live && state.acceptsInput("audio")
         key(state.selectedConversationId) {
             ComputerPicker(
@@ -492,6 +521,7 @@ internal fun ChatConfigurationDialog(
         text = {
             GaiaDialogContent {
                 ConversationSubagentsOption(onDismiss)
+                DeskShortcut(beforeOpen = onDismiss)
                 ChatModelOptions(state, onAction)
                 val efforts = state.allowedReasoningEfforts()
                 if (efforts.isNotEmpty()) {

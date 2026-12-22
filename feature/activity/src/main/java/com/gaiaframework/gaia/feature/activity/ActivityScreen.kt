@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.gaiaframework.gaia.core.domain.features.ActivityIssue
 import com.gaiaframework.gaia.core.model.activity.ActivitySection
+import com.gaiaframework.gaia.core.ui.DeskShortcut
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -139,6 +140,7 @@ private fun Header(
             if (!state.canGoBack) Supporting("Work GAIA is doing for you.")
         }
         if (!state.canGoBack) {
+            DeskShortcut(iconOnly = true)
             IconToggleButton(pinned, onPin) {
                 Icon(Icons.Outlined.PushPin, if (pinned) "Unpin Activity from Home" else "Pin Activity to Home")
             }

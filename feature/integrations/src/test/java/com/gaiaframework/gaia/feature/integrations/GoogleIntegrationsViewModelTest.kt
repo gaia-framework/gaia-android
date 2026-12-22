@@ -446,6 +446,30 @@ class GoogleIntegrationsViewModelTest {
     private fun createViewModel() = GoogleIntegrationsViewModel(repository, configuration).also { it.authenticatedSession(1L) }
 
     @Test
+    fun deskAccessIsExplicitWhenAddingOrRemovingTheLastPermissionDuringReconnect() =
+        runTest(dispatcher.dispatcher) {
+            val original = listOf("gmail.read")
+            val extended = original + "contacts.read"
+            val account = GoogleIntegrationAccount("one", "owner", enabledCapabilities = original)
+            val updated = account.copy(enabledCapabilities = extended)
+            coEvery { repository.accounts() } returns GoogleIntegrationAccounts(listOf(account))
+            coEvery { repository.capabilities("one", any(), true) } returns Unit
+            coEvery { repository.start(original, any(), "one") } returns GoogleIntegrationStart("txn", "https://auth.example.test")
+            val vm = createViewModel()
+            advanceUntilIdle()
+            coEvery { repository.accounts() } returns GoogleIntegrationAccounts(listOf(updated))
+            vm.saveCapabilities(account, extended.toSet())
+            advanceUntilIdle()
+            vm.connect(updated.copy(enabledCapabilities = original))
+            advanceUntilIdle()
+            coVerifyOrder {
+                repository.capabilities("one", extended, true)
+                repository.capabilities("one", original, true)
+                repository.start(original, any(), "one")
+            }
+        }
+
+    @Test
     fun `rapid capability changes cannot queue a stale replacement while save is busy`() =
         runTest(dispatcher.dispatcher) {
             val account = GoogleIntegrationAccount("one", "one@example.test", enabledCapabilities = listOf("gmail.read", "gmail.send"))

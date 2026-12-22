@@ -2,19 +2,21 @@ package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.domain.chat.ChatDraftStore
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
+import com.gaiaframework.gaia.core.domain.chat.RunInspectionRepository
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
 import com.gaiaframework.gaia.core.domain.features.AssistantRepository
 import com.gaiaframework.gaia.core.domain.features.SettingsRepository
 import com.gaiaframework.gaia.core.domain.features.SpeechRepository
 import com.gaiaframework.gaia.core.model.ConversationSummary
-import com.gaiaframework.gaia.core.model.ImageToolPolicy
 import com.gaiaframework.gaia.core.model.NewConversation
 import com.gaiaframework.gaia.core.model.NewRun
 import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.allowedChatTools
+import com.gaiaframework.gaia.feature.chats.answers.AnswerAccount
 import javax.inject.Inject
 
+@Suppress("LongParameterList") // Keep the screen dependencies assembled by Hilt, including session-bound answer services.
 class ChatDependencies
     @Inject
     constructor(
@@ -24,6 +26,8 @@ class ChatDependencies
         val assistants: AssistantRepository,
         val settings: SettingsRepository,
         val speech: SpeechRepository,
+        val answers: AnswerAccount? = null,
+        val inspection: RunInspectionRepository? = null,
     )
 
 internal data class ChatRunStart(
@@ -76,13 +80,9 @@ class ChatRunStarter
                         settings = configured.reasoningSettings(conversation),
                         providerStreamingEnabled = configured.composerDefaults.providerStreamingEnabled,
                         tools =
-                            ImageToolPolicy
-                                .tools(
-                                    configured.imageCatalog,
-                                    configured.selectedModel,
-                                    configured.selectedToolFunctions,
-                                    conversation.assistantId != null,
-                                ).takeIf { it.isNotEmpty() }
+                            configured
+                                .runTools(conversation.assistantId != null)
+                                .takeIf { it.isNotEmpty() }
                                 ?.allowedChatTools(conversation.fresh),
                     ),
                 )

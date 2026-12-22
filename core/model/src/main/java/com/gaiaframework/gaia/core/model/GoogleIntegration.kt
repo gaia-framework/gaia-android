@@ -17,9 +17,10 @@ data class GoogleIntegrationAccount(
     val isDefaultFor: List<String> = emptyList(),
     val revocationPending: Boolean = false,
     val preferredCalendarId: String? = null,
+    val reportedMissing: List<String> = emptyList(),
 ) {
     val hasCalendarAccess: Boolean get() = enabledCapabilities.intersect(grantedCapabilities.toSet()).any { it.startsWith("calendar.") }
-    val missingCapabilities: List<String> get() = enabledCapabilities - grantedCapabilities.toSet()
+    val missingCapabilities: List<String> get() = (enabledCapabilities - grantedCapabilities.toSet()).union(reportedMissing).toList()
 }
 
 data class GoogleIntegrationAccounts(

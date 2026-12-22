@@ -5,6 +5,33 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.16.0 - 2026-12-22
+
+### Desk
+
+- Open **Desk** from Activity, Integrations, chat or a call. Mail, People and Files group pending reviews separately and remember your place when you return.
+- **Ask GAIA** opens a regular chat, even if Fresh is your default. Fresh chats and calls exclude Desk tools that retain data. The tool shortcut opens Settings with **Desk** in the search field. Clear it to search all tools.
+- Choose a specific contact address for a private email draft. Keep private nicknames, dates and relationships, with separate permissions for each Google or Microsoft account. Losing access to a linked address book closes the send confirmation.
+- Review or revise an email, save a proposed send as a draft, check a mailbox draft for outside changes and open the original in Gmail or Outlook. Gmail replies keep the original sender visible. Outlook replies retain selected attachments.
+- Verify addresses when preparing mail and tracking replies. Moving an address between To, Cc and Bcc or selecting it again after changing threads preserves its verification.
+- Opt into daily or weekday unread counts and track replies to individual sent messages through Insights. Check the mailbox, recipient or schedule before approving a stop request in chat or voice.
+- Review exact files and destinations, compare document revisions and start a draft with the saved file. Desk explains which Google Docs text will change and where to edit Microsoft contacts.
+- Chat and voice decisions apply only to the request reviewed. Expired reviews close, and failed refreshes or conflicting edits lock stale actions. Desk checks receipts, rechecks the active session before private document export and avoids automatically retrying submitted changes. Existing account settings still work on servers without Desk.
+
+### Interactive answers
+
+- Choose **More → Settings → Tools → Interactive answers** to enable native charts, forms and checklists. The default is **Off**. Resume private selections and compare revised replies.
+- Adjust sliders with the keyboard or accessible step controls. Changing only a slider’s label preserves its selected value.
+
+### Conversation and run inspection
+
+- On supported servers, open **Inspect conversation** on a phone or tablet to compare turn costs and revision changes. Open a turn to inspect timing, tool and approval history, subagent usage and available versions. Rate a result or export a sanitized evaluation sample.
+- When enabled by the server, Android samples chat and native audio playback timing and can report grouped counts of measurements started, discarded and dropped. These reports exclude message text, audio and run identifiers.
+
+### Remote desktop
+
+- Only the Android app can establish the remote desktop viewer’s connection. The viewer ignores connection requests from the page itself.
+
 ## v1.15.0 - 2026-12-19
 
 - New OpenAI calls default to GPT Live 1.2 when available. Saved model choices and Azure defaults stay unchanged.

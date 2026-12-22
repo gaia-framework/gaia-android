@@ -2,10 +2,24 @@ package com.gaiaframework.gaia.core.data.features
 
 import com.gaiaframework.gaia.core.data.proto.GaiaState
 import com.gaiaframework.gaia.core.model.AppSettings
+import com.gaiaframework.gaia.core.model.InteractiveMode
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SettingsMappingTest {
+    @Test fun interactiveModeIsScopedAndDoesNotLeakIntoOrdinaryTools() {
+        val settings =
+            AppSettings(
+                selectedToolFunctions = listOf(" present_ui ", "interactiveAnswers", "calculate"),
+                interactiveMode = InteractiveMode.Automatic,
+            )
+        val saved = GaiaState.getDefaultInstance().withSettings(settings, "first")
+        assertEquals(listOf("calculate"), saved.toAppSettings("first").selectedToolFunctions)
+        assertEquals(InteractiveMode.Automatic, saved.toAppSettings("first").interactiveMode)
+        assertEquals(InteractiveMode.Off, saved.toAppSettings("other").interactiveMode)
+        assertEquals(InteractiveMode.Off, saved.toAppSettings("").interactiveMode)
+    }
+
     @Test fun `preferences round trip through protobuf without touching session or draft fields`() {
         val previous =
             GaiaState

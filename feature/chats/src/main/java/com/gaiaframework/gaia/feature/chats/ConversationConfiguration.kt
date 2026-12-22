@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.model.AppSettings
 import com.gaiaframework.gaia.core.model.ConversationSummary
+import com.gaiaframework.gaia.core.model.InteractiveMode
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -15,6 +16,7 @@ internal fun ChatsUiState.withComposerSettings(
     val applyEffort = apply && selectedAssistantId == null
     return withVoiceSettings(settings, initialize).copy(
         composerDefaults = settings,
+        interactiveRequested = interactiveRequested && settings.interactiveMode == InteractiveMode.OnRequest,
         selectedModel = composerDefaultModel(settings, apply, applyEffort),
         instructions = if (apply) settings.instructions else instructions,
         reasoningEffort = if (applyEffort) settings.reasoningEffortsByModel[settings.model] else reasoningEffort,
@@ -72,6 +74,7 @@ internal fun reduceModelSelection(
         } else {
             state.copy(
                 selectedModel = model,
+                interactiveRequested = false,
                 reasoningEffort =
                     state.composerDefaults.reasoningEffortsByModel[model].takeIf {
                         state.selectedConversationId == null &&
@@ -149,6 +152,7 @@ internal fun reduceAssistantSelection(
     return ChatReduction(
         state.copy(
             selectedAssistantId = id,
+            interactiveRequested = false,
             assistantDelegationEnabled = null,
             assistantPolicyLoading = id != null,
             reasoningEffort = state.composerDefaults.reasoningEffortsByModel[state.selectedModel].takeIf { id == null },

@@ -273,9 +273,7 @@ internal fun SignedInShell(
                     ShellCompanion(navigation, Modifier.align(Alignment.BottomEnd), conversationDetail)
                 }
             }
-            imageDraft?.let { draft ->
-                NativeImageDraftChat(draft.first, draft.second, { imageDraft = null })
-            }
+            SignedInOverlays(navigation, imageDraft) { imageDraft = null }
         }
     }
 }
@@ -321,7 +319,8 @@ internal fun DestinationTheme(
 private fun GaiaRoute.contentWidth() =
     when (this) {
         GaiaRoute.Chats, is GaiaRoute.Chat, GaiaRoute.Media, is GaiaRoute.MediaItem,
-        GaiaRoute.Home, GaiaRoute.Create, GaiaRoute.More, GaiaRoute.Devices, GaiaRoute.Settings, GaiaRoute.Assistants, GaiaRoute.Prompts,
+        GaiaRoute.Home, GaiaRoute.Create, GaiaRoute.More, GaiaRoute.Devices, GaiaRoute.Settings, GaiaRoute.DeskTools,
+        GaiaRoute.Assistants, GaiaRoute.Prompts,
         -> 1600.dp
         GaiaRoute.Voice, is GaiaRoute.VoiceCall, is GaiaRoute.Cameras, is GaiaRoute.Insights -> 1120.dp
         GaiaRoute.Speech, GaiaRoute.Transcription,
@@ -392,16 +391,20 @@ private fun TopLevelRouteContent(
             onConversationDetailChanged,
             onOpenDesktop = { openRoute("computer-desktop/$it") },
             onOpenIdentity = { id, project -> openRoute(identityPath(id, project)) },
+            deskPrompt = (route as? GaiaRoute.Chat)?.deskPrompt,
         )
     when (route) {
         GaiaRoute.Home -> NativeHomeScreen(openRoute)
-        GaiaRoute.Chats -> ChatsScreen(navigation = chatNavigation)
-        is GaiaRoute.Chat ->
-            ChatsScreen(
-                initialRoute = route.initialRoute,
-                initialRouteGeneration = route.requestGeneration,
-                navigation = chatNavigation,
-            )
+        GaiaRoute.Chats, is GaiaRoute.Chat ->
+            SessionContent { owner ->
+                val chat = route as? GaiaRoute.Chat
+                ChatsScreen(
+                    initialRoute = chat?.initialRoute,
+                    initialRouteGeneration = chat?.requestGeneration ?: 0L,
+                    navigation = chatNavigation,
+                    viewModel = hiltViewModel(viewModelStoreOwner = owner),
+                )
+            }
         GaiaRoute.Voice, is GaiaRoute.VoiceCall ->
             SessionContent { owner ->
                 VoiceScreen(
@@ -465,7 +468,15 @@ private fun MoreRouteContent(
                 externalReturn = route.externalReturn,
                 onOpenApiKeys = { openRoute("api-keys") },
             )
-        else -> SettingsScreen(onOpenIdentity = { openRoute("identity") }, onOpenInsights = { openRoute("insight-settings") })
+        else ->
+            SessionContent { owner ->
+                SettingsScreen(
+                    viewModel = hiltViewModel(viewModelStoreOwner = owner),
+                    onOpenIdentity = { openRoute("identity") },
+                    onOpenInsights = { openRoute("insight-settings") },
+                    openDeskTools = route == GaiaRoute.DeskTools,
+                )
+            }
     }
 }
 

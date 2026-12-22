@@ -13,6 +13,67 @@ import org.junit.Test
 
 class ReviewedToolCallTest {
     private val digest = "a".repeat(64)
+
+    @Test
+    fun mailTrackingRequiresTheSameCompleteArgumentsForDisplayAndApproval() {
+        val account = """"provider":"google","providerAccountId":"personal","timeZone":"America/New_York""""
+        val reply = """{$account,"messageId":"thread","version":"v1","expectedEmail":"name@example.test","dueAt":"2030-04-20T10:15:00Z"}"""
+        val schedule = """{$account,"lookbackHours":12,"localTime":"09:30","weekdaysOnly":false}"""
+        val cases =
+            listOf(
+                call("track_mail_reply", reply) to ("Waiting for" to "name@example.test"),
+                call("schedule_mail_briefing", schedule) to ("When" to "Every day"),
+            )
+        for ((request, expected) in cases) {
+            val args = request.getValue("requestedPayloadPreview")
+            val shown = JsonObject(mapOf("value" to args))
+            val exact = JsonObject(request + ("displayArguments" to shown))
+            val hidden = JsonObject(shown + ("redactions" to JsonArray(listOf(JsonPrimitive("recipient")))))
+            val blocked =
+                listOf(
+                    JsonObject(request + ("displayArguments" to hidden)),
+                    JsonObject(exact - "requestedPayloadPreview"),
+                    JsonObject(exact + ("approvalCategory" to JsonPrimitive("other"))),
+                    JsonObject(request + ("requestedPayloadPreview" to JsonObject(emptyMap()))),
+                    JsonObject(exact + ("requestedPayloadPreview" to JsonObject(emptyMap()))),
+                )
+            assertTrue(PendingRunApproval("r", "Review", exact).canReviewSensitiveCalls())
+            assertTrue(expected in requireNotNull(reviewedCall(exact)).fields)
+            for (invalid in blocked) {
+                assertFalse(PendingRunApproval("r", "Review", invalid).canReviewSensitiveCalls())
+                assertFalse(requireNotNull(reviewedCall(invalid)).complete)
+            }
+        }
+    }
+
+    @Test
+    fun replyTrackingAcceptsUtcMinutesButRejectsHiddenOrUnreviewableValues() {
+        val reply =
+            """{
+                "provider":"google","providerAccountId":"work","messageId":"thread","version":"v1",
+                "expectedEmail":"name@example.test","dueAt":"2030-04-20T10:15Z","timeZone":"America/New_York"
+            }"""
+        val review = requireNotNull(reviewedCall(call("track_mail_reply", reply)))
+        assertTrue(review.complete)
+        val deadline = review.fields.toMap().getValue("Check by")
+        assertTrue(deadline.endsWith("\n2030-04-20T10:15Z"))
+        val blocked =
+            listOf(
+                reply.replace("thread", ".."),
+                reply.replace("v1", "[REDACTED]"),
+                reply.replace("work", "work\\u202E"),
+                reply.replace("America/New_York", "+03:00"),
+                reply.replace("10:15Z", "10:15+01:00"),
+                reply.replace("name@example.test", "name@@example.test"),
+                reply.replace("name@example.test", "a..b@example.test"),
+                reply.replace("name@example.test", "name@company"),
+            )
+        for (invalid in blocked) {
+            val request = call("track_mail_reply", invalid)
+            assertFalse(PendingRunApproval("r", "Review", request).canReviewSensitiveCalls())
+        }
+    }
+
     private val email = """{"providerAccountId":"acct","senderAccount":{"email":"from@example.test","providerAccountId":"acct"},
         "digest":"$digest","to":["to@example.test"],"cc":[],"bcc":["private@example.test"],"subject":"Meeting","body":"Agenda",
         "attachments":[{"name":"agenda.pdf","downloadId":"id","sha256":"$digest","size":20,"mimeType":"application/pdf"}]}"""

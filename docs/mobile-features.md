@@ -13,6 +13,158 @@ section titles help TalkBack users move between groups. On **More → Settings**
 tap the label or switch for a General or Notifications preference. Check the
 status beside **Save settings** and save to apply the change.
 
+## Contacts, mail and files in Desk
+
+Open **Desk** in Activity, Integrations, chat options or a call. **Mail**
+groups reviews, saved drafts and recent activity. Use **People** for contacts
+and **Files** for documents, comparisons and cloud changes. The number next to
+each section counts pending reviews. Use the back arrow to return to the
+same section or refresh to check for changes.
+
+**Ask GAIA** opens a regular chat that can use memory, even if Fresh is your
+default. This choice applies only to the new chat. You can change it in
+conversation settings before sending the editable starter. Desk copies no
+messages or addresses. Tap the sliders next to **Ask GAIA** to open
+Settings with **Desk** in the tool search field. Clear the search to see
+all available tools. Select only the functions you want, close the picker,
+then save your settings. Connected account permissions still apply separately.
+Use a regular chat or supported call to ask for help. Fresh and project-only
+contexts cannot create these Desk proposals.
+
+- **Private in GAIA** stores contacts, aliases, email drafts and documents in
+  your signed-in account. These records are independent of chat history and
+  available across your clients. Local device contacts stay on the device
+  until you choose a single address with the system picker. In **People**,
+  tap the intended address to start a private draft. You can keep a relationship,
+  nickname and important date with a private contact. Enter a complete
+  calendar date such as 2028-02-29. Saving a date does not create a reminder.
+- Choose **Link a nickname to an address book** to bind a nickname to one
+  connected account and address. Select that address explicitly and enter
+  a nickname. Linked nicknames stay private to GAIA. Using one still needs
+  permission to read its address book. If the contact changes at the provider,
+  choose it again.
+  For an unlinked contact, enter a primary address and up to nine additional
+  addresses, or up to two additional addresses for Outlook.
+- In **Integrations**, enable the permissions you need for a particular Google
+  or Microsoft account. Reconnect if the provider still needs to grant a scope.
+  On older servers, you can still manage existing permissions and reconnect
+  accounts. Desk features require a server that offers them.
+  Search results can be partial. Check actual addresses and the account label,
+  especially for similar names. You can create Google and Microsoft contacts.
+  To edit an existing Microsoft contact, open Outlook.
+- Ask GAIA to prepare an email, attach a saved file or change a pending
+  message. Choose **Review in Desk** in chat or voice. **Edit**,
+  **Save as draft instead** and **Prepare to send** open an editor. Review
+  the new revision before approving. A previous revision cannot be approved.
+  A draft in a mailbox stays there. Sending
+  from a previous review uses the reviewed copy. Choose **Check mailbox draft**
+  with read and draft permissions to check for external changes. This check
+  is a snapshot. **Use as a new draft** creates a separate copy after review.
+  Check the sender, To, Cc,
+  Bcc, subject, text and any attached private document. Selecting a thread
+  replaces the subject and clears the previous recipients, including Cc and
+  Bcc. If you use the same contact address in the revised message, Desk
+  keeps its verification. A Gmail reply keeps the original sender and lets you add recipients.
+  Outlook replies go only to the original sender. Both keep an explicitly
+  selected attachment. Choose **Clear selection**
+  to write a separate email. Provider acceptance does not establish delivery.
+- Ask GAIA to organize up to ten messages. Archive, mark read or
+  unread, add or remove a custom Gmail label, or move mail to a supported
+  Outlook folder. Use **View result in Desk** for excerpts or comparisons.
+  **Open original** retrieves a verified Gmail or Outlook link on demand
+  for a reply, mail action or follow-up. If the service cannot open the
+  message, check the original in your mailbox.
+- **Follow-ups** uses your personal Insights settings. Enable Insights, the
+  follow-up category and the mailbox, then select a sent message with a
+  single eligible recipient. Confirm the address and choose a future date
+  and time within 90 days. GAIA checks that thread only. Changes in another
+  thread are unknown. Return here to review or stop tracking. This does
+  not send a message.
+- **Inbox briefings** uses those same Insights permissions and mailbox
+  read access. Pick the account, check time in your displayed time zone,
+  weekdays or every day, and a 12- or 24-hour lookback. Choose **Schedule
+  briefing** to opt in. Each mailbox can have one schedule, up to five
+  total. Check the unread count and last check here. A partial count is
+  a lower bound. No message text or notifications are included. Choose
+  **Stop briefing → Remove schedule** to stop checks or change the schedule.
+  When you ask GAIA to stop a briefing or follow-up in chat or voice, check
+  the mailbox, time and recipient or recurrence before approving. If Desk
+  cannot verify the schedule, choose **Check again** or **Reject**.
+- Save plain text, Markdown or Word documents, export a private copy with the
+  system file picker, or select a cloud account. A cloud copy of a completed
+  private document uses that document unchanged. To revise it, choose **Edit a
+  private copy** and review the differences first. **Attach to a new draft**
+  uses the saved document and any separate suggested subject and message
+  from a voice or chat proposal. You still choose recipients, review the
+  draft and initiate the separate send. Compare two private documents
+  or two Google Docs by text. For a simple Google Doc with one tab, enter the
+  full text as you want it to read. Review the original and the changed range
+  before saving. Formatting within that range may change.
+- You can copy supported private files within Google Drive or OneDrive. Rename
+  and move are available in OneDrive. Choose a private folder in the same
+  drive for a copy or move. In OneDrive search, leave the query blank to
+  browse My files or enter an exact path such as `/Reports/Plan.docx`.
+  If the app folder is shared, explicitly choose a private destination.
+
+For supported conversations, chat and voice prepare a review for the
+selected private or connected account. Open it in Desk, check the information and use
+the explicit button on screen. Sending requires an additional confirmation.
+If a review expires, Desk closes the send confirmation and removes the
+decision controls. Ask for a new review to proceed. A failed refresh
+keeps the pending review visible but disables approval, editing and cancellation
+until both the review and Desk data reload. If another change conflicts
+with your edit, return to the review and refresh it. Check the latest
+details before deciding. If a decision is unconfirmed, check Activity and
+the destination first. Avoid resending an email after an interrupted request.
+
+Choosing the first sender for a private draft keeps its recipients and
+their contact verification. Moving a selected address between To, Cc and
+Bcc keeps the contact and version visible under **Show verification details**.
+Choosing the same address again keeps it in its current field, so a Bcc
+recipient stays hidden. Switching away from that mailbox removes
+connected recipients even if you changed the capitalization of their
+email domain. If you re-enter an address from a pending review, Desk
+keeps the private contact check. For a connected contact, select it again
+for a different mailbox. Switching accounts while editing a saved
+contact starts a blank form so you don’t copy details to another address book.
+
+## Interactive answers
+
+Go to **More → Settings → Tools → Interactive answers** and save your choice.
+**Off** is the default. **On request** shows an **Interactive** chip for the
+next personal chat reply. The chip clears when a run starts. **Automatic**
+lets the model choose a layout. The preference applies to this server and
+sign-in. Existing interactive answers remain available in every mode.
+
+The standard GAIA backend offers interactive answers by default. Administrators
+can disable them by setting `tools.capabilities.interactiveAnswers.enabled` to
+`false` in the YAML configuration for the API and all Runs workers.
+
+Choose a chat model that supports tools. It can still reply in ordinary text.
+Try “Make a trip budget with a nightly rate slider and a chart of costs.”
+Use **Text view** to see values, selected options and which checklist items
+are done. Choose **Interactive view** to resume editing or **Previous version**
+to revisit a plan after asking for a replacement.
+
+In saved chats, the server stores private selections separately for each
+answer. Only checkboxes, completed checklist items, selected options and
+valid slider values sync. Text, dates, quiz progress and chart highlights stay in the
+current view. **Reset choices** clears saved selections. If another device
+updates the same answer, **Load latest** discards your unsaved selections.
+Compatible selections can carry over to the next revision, even if you switch
+models. A slider keeps your choice when the model rewords its label but keeps
+the same control ID, starting value, range and step size.
+Use the arrow keys to adjust a focused slider. For a slider with just two
+values, a large number of choices or uneven stops, use the **Increase**
+and **Decrease** buttons to move one step at a time.
+
+Open account panels yourself to see your tasks, devices, workflows, pending
+chat approvals or media. Results stay out of the model context. Open an
+approval in its normal chat. Review suggested messages before adding them
+to an empty composer and send them yourself. To save a suggested one-time
+reminder, review its text and choose a future date and local time. If the
+result is uncertain, check Tasks before trying again.
+
 ## Review insights
 
 Updates appear in your private **Insights** inbox without starting a chat.
@@ -447,6 +599,60 @@ Inline files still share up to 24 MiB after encoding, including data URL headers
 (just under 18 MiB of files). A smaller server limit takes precedence. On older
 servers, messages with audio or video allow five attachments, while photo-only
 messages allow six local images totaling 15 MiB plus eligible saved references.
+
+### Inspect a run
+
+If the server enables **Inspect conversation**, open the chart icon in a
+conversation or choose **Inspect conversation** in the chat list menu. Tap a turn
+to open **Inspect run**, then use the back arrow to return to the same page.
+Wide windows keep the totals beside the turn list.
+
+Each page shows up to 100 root turns, newest first. **Older** and **Newer**
+change both the list and its totals. Totals include each retained child once.
+**Subagent usage** shows that subset. A tool request may have been declined,
+and only adjacent turns with known root models contribute to model switches.
+When recorded, each turn shows its initial context, usage, and changes from
+the preceding turn on the page. Costs are in micro-units. Missing records
+and unreported tokens can make totals incomplete.
+
+On a server that enables inspection, tap the timeline icon labelled **Inspect run**
+under an assistant reply. A failed or cancelled run with no reply can be inspected
+from its status row when run status is visible. The button appears when GAIA can
+match the message to a known run. Expand the sheet for more room. Wide windows
+show the summary and execution details side by side.
+
+- **Execution timing** shows when operations started relative to the run and how
+  long they took. Tap a row to see details. Overlapping operations can run in parallel.
+- **Execution tree** shows related runs and their combined usage separately from
+  the current run. Inspect a child and use the back arrow to return.
+- **Timeline** shows model reservations, tool activity, approvals and state changes.
+  Approval wait counts overlapping intervals once and requires a complete set of
+  decision times. Remaining elapsed time may include queueing and network delays.
+- **Usage and cost** distinguishes reported charges, estimates and unpriced
+  reservations. Missing values display as a dash. A budget hold is not a charge.
+- **Versions** shows available revision identifiers for instructions, tools,
+  settings, the agent and the release. Tap the copy icon to compare revisions.
+- **Context and identifiers** includes context counts and copyable diagnostics.
+  **Export evaluation sample** opens Android's file picker for a sanitized JSON
+  document. Review the file and destination before sharing.
+
+Refresh for an updated snapshot. If feedback is available after a run ends,
+select **Yes** or choose **No** and a reason. This updates feedback for the current
+run. It never repeats a tool or starts a new run.
+
+Servers can enable sampled timing reports via the authenticated
+`/runs/experience/config` endpoint. A missing or unavailable endpoint disables
+optional measurements. Each sample contains a stage and elapsed milliseconds.
+Batches include the platform and omit run IDs, messages, tools, audio and device
+identifiers. The server still authenticates requests. The app does not save or
+retry failed batches.
+
+When the server also enables coverage, Android groups counts of sampled stages
+started, discarded before a valid measurement, or dropped because the timing
+buffer was full. A later batch can deliver measurements for an earlier start.
+Counts describe observed events only. Unsaved batches can be lost at sign-out,
+when the process stops, or on transport failure. Zero sampling disables both
+timings and coverage.
 
 ### Review a video in chat
 

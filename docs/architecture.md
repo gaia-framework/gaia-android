@@ -210,3 +210,28 @@ payloads are not translated or rewritten.
 Dynamic system colors remain enabled. If a system primary/on-primary pair falls
 below 4.5:1 text contrast, the theme preserves the accent and substitutes readable
 black or white foreground content. Palettes that already pass remain unchanged.
+
+
+## Interactive chat answers
+
+The personal chat run policy admits `present_ui` only for an opted-in user,
+a tool-capable model and a verified `gaia-framework` catalog entry with group
+`interactiveAnswers`. Generic tool selections never grant this permission.
+The native Compose renderer consumes the portable GAIA result directly.
+It accepts completed invocations in assistant history and the reconciled
+live transcript. Model-authored protocol operations, code, links, tool
+arguments and redacted or collapsed results cannot become UI actions.
+
+Version 1 accepts up to four sections, 24 items and 10 KiB. Version 2
+accepts a parent-first tree of 48 nodes, six levels, 130 items and 24 KiB.
+Admission stops at four completed calls, 64 sections or nodes, 160 items
+or 32 KiB per assistant message. Contiguous independent trees with the
+same title can share a card. Each call retains its own inputs and revision.
+The local arithmetic grammar permits numeric references, decimal literals,
+parentheses and four operators. Unresolvable values display a dash.
+
+Session-scoped chat ViewModels own in-memory edits. The authenticated
+interactive-state API uses the conversation, saved message and invocation
+IDs and checks the last observed revision on every write. Conflicts require
+an explicit reload. Account panels open only on user request. Visible
+status panels refresh once per minute until a failure or pagination.

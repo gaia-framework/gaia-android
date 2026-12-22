@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,8 +45,21 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.ui.voice.TrackingReviewDialog
+import com.gaiaframework.gaia.feature.chats.answers.LocalAnswers
 import java.io.File
 import java.util.UUID
+
+@Composable
+private fun ConversationProviders(
+    viewModel: ChatsViewModel,
+    state: ChatsUiState,
+    linkHandler: (String) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalAnswers provides viewModel.answers(state.selectedConversationId)) {
+        ConversationSubagents(state, linkHandler) { content() }
+    }
+}
 
 @Composable
 fun ChatsScreen(
@@ -62,50 +76,49 @@ fun ChatsScreen(
     TrackingReviewDialog(voiceSession, state.selectedConversationId, viewModel.onVoiceControl)
     val voiceReview by viewModel.voiceReviewState.collectAsStateWithLifecycle()
     val historyVisible by viewModel.voiceHistoryVisible.collectAsStateWithLifecycle()
-    val canOpenCallHistory =
-        state.selectedConversationId != null &&
-            voiceSession.connection in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
+    val voiceIdle = voiceSession.connection in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
+    val canOpenCallHistory = state.selectedConversationId != null && voiceIdle
     var callHistoryVisible by remember(state.selectedConversationId, canOpenCallHistory) { mutableStateOf(false) }
     val context = LocalContext.current
     val externalLinkHandler = remember(context) { { value: String -> context.openExternalLink(value) } }
     val linkHandler = navigation.onOpenLink ?: externalLinkHandler
     val attachments = rememberAttachmentLaunchers(context, state, viewModel::onAction)
     ObserveChatVisibility(viewModel)
-    LaunchedEffect(initialRoute, initialRouteGeneration) {
-        viewModel.onAction(ChatsAction.Initialize(initialRoute, initialRouteGeneration))
+    LaunchedEffect(initialRoute, initialRouteGeneration, navigation.deskPrompt) {
+        viewModel.onAction(ChatsAction.Initialize(initialRoute, initialRouteGeneration, navigation.deskPrompt))
     }
-    LaunchedEffect(state.cameraRequestKey) {
-        if (state.cameraRequestKey > 0) attachments.openCamera()
-    }
-    ConversationPanes(
-        showList = state.showConversationList,
-        allowSplit = voiceSession.connection in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED) && !state.isSending,
-        list = { ConversationListPane(state, viewModel::onAction) },
-        modifier = modifier,
-    ) {
-        Column {
-            com.gaiaframework.gaia.core.ui.voice.VoiceEntryPlayback(
-                entryPlayback,
-                canOpenCallHistory,
-                viewModel.stopVoiceEntryPlayback,
-                viewModel.voiceEntryPlaybackEnded,
-            )
-            ConversationSubagents(state, linkHandler) {
-                ConversationDetailPane(
-                    state,
-                    ChatVoicePanelBinding(
-                        voiceSession,
-                        voiceReview,
-                        viewModel.onVoiceControl,
-                        viewModel.onVoiceReview,
-                        onOpenHistory = if (canOpenCallHistory) ({ callHistoryVisible = true }) else null,
-                    ),
-                    attachments,
-                    linkHandler,
-                    viewModel::onAction,
-                    navigation.onOpenDesktop,
-                    navigation.onOpenIdentity,
+    LaunchedEffect(state.cameraRequestKey) { if (state.cameraRequestKey > 0) attachments.openCamera() }
+    RunInspectionHost(viewModel.inspector, state.selectedConversationId) {
+        ConversationPanes(
+            showList = state.showConversationList,
+            allowSplit = voiceIdle && !state.isSending,
+            list = { ConversationListPane(state, viewModel::onAction) },
+            modifier = modifier,
+        ) {
+            Column {
+                com.gaiaframework.gaia.core.ui.voice.VoiceEntryPlayback(
+                    entryPlayback,
+                    canOpenCallHistory,
+                    viewModel.stopVoiceEntryPlayback,
+                    viewModel.voiceEntryPlaybackEnded,
                 )
+                ConversationProviders(viewModel, state, linkHandler) {
+                    ConversationDetailPane(
+                        state,
+                        ChatVoicePanelBinding(
+                            voiceSession,
+                            voiceReview,
+                            viewModel.onVoiceControl,
+                            viewModel.onVoiceReview,
+                            onOpenHistory = if (canOpenCallHistory) ({ callHistoryVisible = true }) else null,
+                        ),
+                        attachments,
+                        linkHandler,
+                        viewModel::onAction,
+                        navigation.onOpenDesktop,
+                        navigation.onOpenIdentity,
+                    )
+                }
             }
         }
     }

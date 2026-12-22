@@ -39,7 +39,8 @@ capture_host_state > "$diagnostics_dir/host-before.txt" 2>&1 || true
 timeout --signal=TERM --kill-after=30s 20m \
   ./gradlew --no-daemon --stacktrace --no-parallel --max-workers=2 \
   '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' \
-  connectedDevelopmentDebugAndroidTest :core:ui:connectedDebugAndroidTest
+  connectedDevelopmentDebugAndroidTest :core:ui:connectedDebugAndroidTest \
+  :feature:integrations:connectedDebugAndroidTest
 
 # App instrumentation does not discover the chat library's separate native test package.
 chat_tests=(
