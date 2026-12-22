@@ -5,11 +5,12 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
-- Inspect a conversation, compare turn costs and revision changes, and open an individual run from the phone or tablet overview.
-- Report grouped counts of started, discarded and dropped timing measurements when enabled by the server.
+- Use **Desk** in the Settings search field when opening tool choices from Desk.
 - Explain that **Ask GAIA** in Desk opens a regular chat, even with a Fresh default. Keep retained Desk tools out of Fresh chats and calls.
 - Inspect a chat run on phones and tablets, including timing, tool and approval history, subagent usage, feedback and sanitized sample export on supported servers.
 - Support server-enabled, sampled latency reporting for chat and native PCM playback. No message text, audio or run identifiers are sent with these measurements.
+- Inspect a conversation, compare turn costs and revision changes, and open an individual run from the phone or tablet overview.
+- Report grouped counts of started, discarded and dropped timing measurements when enabled by the server.
 - Only the Android app can establish the remote desktop viewer’s connection. The viewer ignores connection requests from the page itself.
 - Keep contact verification when moving an address between To, Cc and Bcc or using it again after changing the reply thread in Desk.
 - Keep chat and voice decisions tied to the request you reviewed, even if the arguments change while the app is checking your decision. Verify the exact recipient on each new follow-up.

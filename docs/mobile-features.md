@@ -24,8 +24,9 @@ same section or refresh to check for changes.
 **Ask GAIA** opens a regular chat that can use memory, even if Fresh is your
 default. This choice applies only to the new chat. You can change it in
 conversation settings before sending the editable starter. Desk copies no
-messages or addresses. Tap the sliders next to it to choose available Desk
-functions in Settings. Select only the functions you want, close the picker,
+messages or addresses. Tap the sliders next to **Ask GAIA** to open
+Settings with **Desk** in the tool search field. Clear the search to see
+all available tools. Select only the functions you want, close the picker,
 then save your settings. Connected account permissions still apply separately.
 Use a regular chat or supported call to ask for help. Fresh and project-only
 contexts cannot create these Desk proposals.

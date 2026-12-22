@@ -20,11 +20,31 @@ class ToolFunctionCatalogTest {
                 "gmail_send",
                 "outlook_send",
             )
-        val choices = (names + "outlook_calendar_create").map { ToolFunction(it, "", "Integrations") }
-        val group = toolFunctionGroups(choices, listOf("gmail_send"), "Personal Desk", false).single()
+        val choices = (names + "outlook_calendar_create" + "remote_desktop").map { ToolFunction(it, "", "Integrations") }
+        assertEquals("Desk", toolQueryText(null, DESK_TOOL_QUERY))
+        val group = toolFunctionGroups(choices, listOf("gmail_send"), null, false, initialQuery = DESK_TOOL_QUERY).single()
         assertEquals(names.toSet(), group.functions.map { it.name }.toSet())
         assertEquals(1, group.selectedCount)
+        assertEquals(choices.size, group.totalCount)
+        val manual = toolFunctionGroups(choices, emptyList(), "Desk", false).single()
+        assertEquals(names.toSet() + "remote_desktop", manual.functions.map { it.name }.toSet())
+        val saved = listOf("old_desktop")
+        assertEquals(emptyList<String>(), unavailableToolFunctions(choices, saved, null, DESK_TOOL_QUERY))
+        assertEquals(saved, unavailableToolFunctions(choices, saved, "", DESK_TOOL_QUERY))
         assertEquals("Prepare or revise email", toolLabel("prepare_desk_mail"))
+    }
+
+    @Test
+    fun typingDeskAfterClearingTheShortcutUsesRegularSearch() {
+        val choices = listOf(ToolFunction("remote_desktop", "", "Computers"))
+        val saved = listOf("old_desktop")
+
+        for (typed in listOf("", "desk", "Desk")) {
+            assertEquals(typed, toolQueryText(typed, DESK_TOOL_QUERY))
+            val groups = toolFunctionGroups(choices, saved, typed, false, initialQuery = DESK_TOOL_QUERY)
+            assertEquals(choices, groups.flatMap { it.functions })
+            assertEquals(saved, unavailableToolFunctions(choices, saved, typed, DESK_TOOL_QUERY))
+        }
     }
 
     private val tools =

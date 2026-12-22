@@ -2,6 +2,17 @@ package com.gaiaframework.gaia.feature.settings
 
 import com.gaiaframework.gaia.core.model.ToolFunction
 
+internal const val DESK_TOOL_QUERY = "Desk"
+
+// An empty edit clears the initial search. Only null means the field is untouched.
+internal fun toolQueryText(
+    editedQuery: String?,
+    initialQuery: String,
+): String = editedQuery ?: initialQuery
+
+// Only the untouched shortcut limits results. A typed search for Desk also matches desktop tools.
+private fun String?.isDeskShortcut(initialQuery: String) = this == null && initialQuery == DESK_TOOL_QUERY
+
 internal data class ToolFunctionGroup(
     val id: String,
     val functions: List<ToolFunction>,
@@ -13,10 +24,12 @@ internal data class ToolFunctionGroup(
 internal fun toolFunctionGroups(
     functions: List<ToolFunction>,
     selected: List<String>,
-    query: String,
+    editedQuery: String?,
     selectedOnly: Boolean,
+    initialQuery: String = "",
 ): List<ToolFunctionGroup> {
-    val search = query.trim()
+    val search = toolQueryText(editedQuery, initialQuery).trim()
+    val deskOnly = editedQuery.isDeskShortcut(initialQuery)
     return functions
         .distinctBy(ToolFunction::name)
         .groupBy { it.group.trim() }
@@ -25,6 +38,7 @@ internal fun toolFunctionGroups(
             val visible =
                 tools
                     .filter { tool ->
+                        if (deskOnly && !tool.name.isDeskFunction()) return@filter false
                         (!selectedOnly || tool.name in selected) &&
                             listOf(
                                 group,
@@ -32,7 +46,7 @@ internal fun toolFunctionGroups(
                                 tool.name,
                                 toolLabel(tool.name),
                                 tool.description,
-                                if (tool.name.isDeskFunction()) "Personal Desk" else "",
+                                if (tool.name.isDeskFunction()) DESK_TOOL_QUERY else "",
                             ).any { it.contains(search, ignoreCase = true) }
                     }.sortedBy { toolLabel(it.name).lowercase() }
             visible.takeIf { it.isNotEmpty() }?.let {
@@ -44,10 +58,13 @@ internal fun toolFunctionGroups(
 internal fun unavailableToolFunctions(
     functions: List<ToolFunction>,
     selected: List<String>,
-    query: String,
+    editedQuery: String?,
+    initialQuery: String = "",
 ): List<String> {
+    if (editedQuery.isDeskShortcut(initialQuery)) return emptyList()
+    val search = toolQueryText(editedQuery, initialQuery).trim()
     val available = functions.map(ToolFunction::name).toSet()
-    return selected.distinct().filter { it !in available && it.contains(query.trim(), ignoreCase = true) }.sorted()
+    return selected.distinct().filter { it !in available && it.contains(search, ignoreCase = true) }.sorted()
 }
 
 private val deskLabels =
