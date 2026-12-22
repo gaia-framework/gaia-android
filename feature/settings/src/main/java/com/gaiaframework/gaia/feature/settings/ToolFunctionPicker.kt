@@ -52,13 +52,14 @@ internal fun ToolFunctionPicker(
     initialQuery: String = "",
     close: () -> Unit,
 ) {
-    var query by rememberSaveable { mutableStateOf(initialQuery) }
+    var editedQuery by rememberSaveable(initialQuery) { mutableStateOf<String?>(null) }
+    val query = toolQueryText(editedQuery, initialQuery)
     var selectedOnly by rememberSaveable { mutableStateOf(false) }
     var expandedGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val filtering = query.isNotBlank() || selectedOnly
     val selected = state.settings.selectedToolFunctions
-    val groups = toolFunctionGroups(state.imageCatalog.tools, selected, query, selectedOnly)
-    val unavailable = unavailableToolFunctions(state.imageCatalog.tools, selected, query)
+    val groups = toolFunctionGroups(state.imageCatalog.tools, selected, editedQuery, selectedOnly, initialQuery)
+    val unavailable = unavailableToolFunctions(state.imageCatalog.tools, selected, editedQuery, initialQuery)
 
     fun toggle(name: String) {
         onAction(
@@ -73,7 +74,7 @@ internal fun ToolFunctionPicker(
         LazyColumn(Modifier.weight(1f).testTag("tool-function-list")) {
             // Keep the text field at one composition location when the IME changes the available height.
             item(key = "filters") {
-                ToolPickerHeader(query, { query = it }, selectedOnly, { selectedOnly = it }, selected.distinct().size)
+                ToolPickerHeader(query, { editedQuery = it }, selectedOnly, { selectedOnly = it }, selected.distinct().size)
                 HorizontalDivider()
             }
             item(key = "notice") { ToolPickerNotice(state.imageCatalog.discoveryFailed) }
