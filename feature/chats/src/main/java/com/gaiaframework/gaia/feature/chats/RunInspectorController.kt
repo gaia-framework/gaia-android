@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.domain.chat.RunInspectionRepository
+import com.gaiaframework.gaia.core.model.ConversationInspection
 import com.gaiaframework.gaia.core.model.InspectionConfiguration
 import com.gaiaframework.gaia.core.model.RunFeedback
 import com.gaiaframework.gaia.core.model.RunInspection
@@ -16,9 +17,20 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Keep just the visible page and its opaque navigation cursors for this open sheet. */
+internal data class ConversationPage(
+    val id: String,
+    val before: List<String> = emptyList(),
+    val summary: ConversationInspection? = null,
+) {
+    val older: String? get() = summary?.nextBefore?.takeUnless { it.isBlank() || it in before }
+}
+
 internal data class InspectionState(
     val owner: Long? = null,
     val enabled: Boolean = false,
+    val conversationEnabled: Boolean = false,
+    val conversation: ConversationPage? = null,
     val path: List<String> = emptyList(),
     val run: RunInspection? = null,
     val busy: Boolean = false,
@@ -26,6 +38,14 @@ internal data class InspectionState(
     val export: String? = null,
 ) {
     val current: String? get() = path.lastOrNull()
+    val overview: Boolean get() = conversation != null && current == null
+    val previous: String?
+        get() =
+            when {
+                path.size > 1 -> "Previous run"
+                current != null && conversation != null -> "Back to conversation"
+                else -> null
+            }
 }
 
 /** In-memory, owned by the chat ViewModel. A navigation or account change supersedes pending network responses. */
@@ -66,24 +86,51 @@ internal class RunInspectorController(
         if (!repository.isCurrent(owner)) return
         if (config.sampleRate > 0) {
             experience =
-                ChatExperience(parent, config.sampleRate) { samples ->
-                    if (repository.isCurrent(owner)) repository.experience(owner, samples)
+                ChatExperience(parent, config.sampleRate, coverageEnabled = config.coverageEnabled) { samples, coverage ->
+                    if (repository.isCurrent(owner)) repository.experience(owner, samples, coverage)
                 }
         }
         experience?.visible = visible
-        mutable.value = InspectionState(owner = owner, enabled = config.inspectionEnabled)
+        mutable.value =
+            InspectionState(
+                owner = owner,
+                enabled = config.inspectionEnabled,
+                conversationEnabled = config.conversationInspectionEnabled,
+            )
         if (experience != null && voice != null) observePlayout(voice)
     }
 
     private suspend fun observePlayout(sessions: StateFlow<VoiceSessionState>) {
-        var observed = sessions.value.takeIf { it.firstPcmPlayoutMs != null }?.sessionId
-        sessions.collect { session ->
-            val id = session.sessionId
-            val latency = session.firstPcmPlayoutMs
-            if (latency != null && id != null && id != observed) {
-                observed = id
-                experience?.voicePlayback(latency)
+        val current = experience ?: return
+        val observer = PlaybackExperience(sessions.value, current)
+        sessions.collect(observer::update)
+    }
+
+    fun conversation(id: String) {
+        if (!state.value.conversationEnabled || id.isBlank()) return
+        close()
+        mutable.update { it.copy(conversation = ConversationPage(id)) }
+        loadPage(emptyList())
+    }
+
+    fun page(older: Boolean) {
+        val current = state.value
+        val page = current.conversation ?: return
+        if (!current.overview || current.busy) return
+        val cursors =
+            when {
+                older -> page.before + (page.older ?: return)
+                page.before.isNotEmpty() -> page.before.dropLast(1)
+                else -> return
             }
+        loadPage(cursors)
+    }
+
+    private fun loadPage(cursors: List<String>) {
+        perform("Conversation details are unavailable. Try refreshing.") { session, id ->
+            val result = repository.inspectConversation(session, id, cursors.lastOrNull())
+            check(result.conversationId == id)
+            copy(conversation = ConversationPage(id, cursors, result))
         }
     }
 
@@ -96,16 +143,25 @@ internal class RunInspectorController(
 
     fun close() {
         request?.cancel()
-        mutable.update { InspectionState(owner = it.owner, enabled = it.enabled) }
+        mutable.update { InspectionState(owner = it.owner, enabled = it.enabled, conversationEnabled = it.conversationEnabled) }
     }
 
     fun back() {
-        val path = state.value.path
-        if (path.size > 1) load(path.dropLast(1)) else close()
+        val current = state.value
+        when {
+            current.path.size > 1 -> load(current.path.dropLast(1))
+            current.previous != null -> {
+                request?.cancel()
+                mutable.value = current.copy(path = emptyList(), run = null, export = null, notice = null, busy = false)
+            }
+            else -> close()
+        }
     }
 
     fun refresh() {
-        if (state.value.current != null && !state.value.busy) load(state.value.path)
+        val current = state.value
+        if (current.busy) return
+        if (current.current != null) load(current.path) else current.conversation?.let { loadPage(it.before) }
     }
 
     private fun load(path: List<String>) {
@@ -155,7 +211,7 @@ internal class RunInspectorController(
     ) {
         val value = state.value
         val owner = value.owner ?: return
-        val id = value.current ?: return
+        val id = value.current ?: value.conversation?.id ?: return
         if (value.busy || !isCurrent(owner)) return
         val pending = value.copy(busy = true, notice = null)
         mutable.value = pending
@@ -163,7 +219,9 @@ internal class RunInspectorController(
             scope.launch {
                 val result = runCatching { pending.action(owner, id) }.getOrElse { pending.copy(notice = failure) }
                 currentCoroutineContext().ensureActive()
-                if (isCurrent(owner) && state.value.current == id) mutable.value = result.copy(busy = false)
+                if (isCurrent(owner) && state.value.current == value.current && state.value.conversation?.id == value.conversation?.id) {
+                    mutable.value = result.copy(busy = false)
+                }
             }
     }
 }

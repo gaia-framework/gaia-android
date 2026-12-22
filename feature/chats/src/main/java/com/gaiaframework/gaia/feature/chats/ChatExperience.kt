@@ -1,90 +1,87 @@
 package com.gaiaframework.gaia.feature.chats
 
+import com.gaiaframework.gaia.core.model.ExperienceCoverage
 import com.gaiaframework.gaia.core.model.ExperienceSample
 import com.gaiaframework.gaia.core.model.RunExecutionPause
 import com.gaiaframework.gaia.core.model.RunRecovery
 import com.gaiaframework.gaia.core.model.RunStatus
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 /** Main-thread, monotonic timing. Run and approval IDs stay on this device to correlate callbacks. */
 internal class ChatExperience(
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val rate: Double,
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
-    private val send: suspend (List<ExperienceSample>) -> Unit,
+    coverageEnabled: Boolean = false,
+    send: suspend (List<ExperienceSample>, List<ExperienceCoverage>) -> Unit,
 ) {
-    private val batch = mutableListOf<ExperienceSample>()
-    private var sending: Job? = null
-    private var turn: Turn? = null
+    private val buffer = ExperienceBuffer(scope, coverageEnabled, send)
     private val seenApprovals = linkedSetOf<String>()
-    private var approval: Pair<String, Long>? = null
-    private var resuming: Resume? = null
+    private var turn: Turn? = null
+    private var approval: Decision? = null
+    private var resuming: Decision? = null
+    private var recovery: ExperienceMarker? = null
 
-    private class Resume(
+    private class Decision(
         val runId: String,
         val approvalId: String,
-        val start: Long,
+        val marker: ExperienceMarker,
     )
 
     private class Turn(
-        val runId: String,
-        val start: Long,
-    ) {
-        val seen = mutableSetOf<String>()
-    }
+        val marker: ExperienceMarker,
+        var runId: String? = null,
+    )
 
-    private var generation = 0L
     var visible = false
         set(value) {
-            if (!value && field) hidden()
+            if (!value && field) reset()
             field = value
         }
 
-    private fun start(): Long? = now().takeIf { visible && Random.nextDouble() < rate }
+    private fun start(vararg stages: String): ExperienceMarker? =
+        if (visible && Random.nextDouble() < rate) ExperienceMarker(buffer, now, *stages) else null
 
-    fun beginTurn(): (String) -> Unit {
-        val start = start()
-        val epoch = generation
-        return { id -> if (generation == epoch) admitted(id, start) }
+    fun beginTurn(): (String?) -> Unit {
+        turn?.marker?.close()
+        val pending = start("first_activity", "first_text", "final_render")?.let { Turn(it) }
+        turn = pending
+        return { id ->
+            if (pending != null && pending === turn && pending.runId == null) {
+                if (id == null) pending.marker.close() else pending.runId = id
+            }
+        }
     }
 
     fun recover(
         runId: String,
         active: String?,
         lookup: PendingRunLookup?,
-    ): (() -> Unit)? {
-        if (runId != active || lookup != null) return null
-        val start = start() ?: return null
-        val epoch = generation
-        return { if (generation == epoch) measure("caught_up", start) }
+    ): ExperienceMarker? {
+        recovery?.close()
+        recovery = if (runId == active && lookup == null) start("caught_up") else null
+        return recovery
     }
 
-    private fun admitted(
-        id: String,
-        start: Long?,
-    ) {
-        turn = start?.let { Turn(id, it) }
-    }
-
-    private fun hidden() {
-        generation++
+    fun reset() {
+        turn?.marker?.close()
         turn = null
+        approval?.marker?.close()
         approval = null
+        resuming?.marker?.close()
         resuming = null
+        recovery?.close()
+        recovery = null
     }
 
     fun displayed(
         id: String,
         stage: String,
     ) {
-        val current = turn ?: return
-        if (id == current.runId && current.seen.add(stage)) measure(stage, current.start)
+        val current = turn?.takeIf { it.runId == id } ?: return
+        current.marker.finish(stage)
+        if (stage == "final_render") current.marker.close()
     }
 
     fun approvalReceived(
@@ -96,27 +93,30 @@ internal class ChatExperience(
         if (seenApprovals.size > 128) seenApprovals.remove(seenApprovals.first())
         // Measure the transition to the next challenge before the user starts deliberating again.
         if (approvalId != resuming?.approvalId) finishResume(runId)
-        approval = start()?.let { approvalId to it }
+        approval?.marker?.close()
+        approval = start("approval_visible")?.let { Decision(runId, approvalId, it) }
     }
 
     fun approvalDisplayed(approvalId: String) {
-        val received = approval?.takeIf { it.first == approvalId } ?: return
+        val received = approval?.takeIf { it.approvalId == approvalId } ?: return
         approval = null
-        measure("approval_visible", received.second)
+        received.marker.finish("approval_visible")
     }
 
     fun approving(
         runId: String,
         approvalId: String,
     ) {
-        resuming = start()?.let { Resume(runId, approvalId, it) }
+        approval?.marker?.close()
+        resuming?.marker?.close()
+        resuming = start("approval_resume")?.let { Decision(runId, approvalId, it) }
     }
 
     fun recovered(snapshot: RunRecovery) {
         val run = snapshot.run
         val challenge = snapshot.pendingApproval
         when {
-            run.status == RunStatus.FAILED || run.status == RunStatus.CANCELLED -> abandonResume(run.id)
+            run.status == RunStatus.FAILED || run.status == RunStatus.CANCELLED -> abandon(run.id)
             challenge != null -> approvalReceived(run.id, challenge.approvalRequestId)
             run.status == RunStatus.COMPLETED || snapshot.confirmedRunning() -> finishResume(run.id)
         }
@@ -128,18 +128,19 @@ internal class ChatExperience(
         return run.status == RunStatus.RUNNING && RunExecutionPause.from(run.status, detail) == null
     }
 
-    private fun abandonResume(runId: String) {
-        if (resuming?.runId == runId) resuming = null
+    private fun abandon(runId: String) {
+        if (turn?.runId == runId) turn?.marker?.close()
+        if (approval?.runId == runId) approval?.marker?.close()
+        if (resuming?.runId == runId) resuming?.marker?.close()
     }
 
     fun resumed(
         runId: String,
         event: String,
     ) {
-        if (resuming == null) return
         when (event) {
             "run.resumed", "run.completed", "tool_call" -> finishResume(runId)
-            "run.failed", "run.cancelled", "error" -> abandonResume(runId)
+            "run.failed", "run.cancelled", "error" -> abandon(runId)
             else -> if (event.startsWith("message.")) finishResume(runId)
         }
     }
@@ -147,35 +148,16 @@ internal class ChatExperience(
     private fun finishResume(runId: String) {
         val pending = resuming?.takeIf { it.runId == runId } ?: return
         resuming = null
-        measure("approval_resume", pending.start)
+        pending.marker.finish("approval_resume")
     }
 
-    fun voicePlayback(elapsed: Long) {
-        if (Random.nextDouble() < rate) enqueue("voice_playback", elapsed)
-    }
-
-    private fun measure(
-        stage: String,
-        start: Long,
-    ) = enqueue(stage, now() - start)
-
-    private fun enqueue(
-        stage: String,
-        elapsed: Long,
-    ) {
-        if (elapsed !in 0L..3_600_000L || batch.size >= 24) return
-        batch.add(ExperienceSample(stage, elapsed))
-        if (sending?.isActive == true) return
-        sending =
-            scope.launch {
-                while (batch.isNotEmpty()) {
-                    delay(1500)
-                    val samples = batch.toList()
-                    batch.clear()
-                    // No retries, persistence or user-visible error if optional telemetry fails.
-                    runCatching { send(samples) }
-                    currentCoroutineContext().ensureActive()
-                }
+    fun beginPlayback(): (Long?) -> Unit {
+        val sampled = Random.nextDouble() < rate
+        if (sampled) buffer.started("voice_playback")
+        return { elapsed ->
+            if (sampled) {
+                if (elapsed == null) buffer.discarded("voice_playback") else buffer.complete("voice_playback", elapsed)
             }
+        }
     }
 }

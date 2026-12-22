@@ -79,6 +79,16 @@ when using the synthetic model with its matching no-argument test tool. For a
 manual check of Android's file picker, set `runInspectionExport` to `true` and
 choose a local destination on a disposable emulator within one minute.
 
+The default fixture also tests **Inspect conversation**, older and newer pages,
+drilling into a turn, expanding **Versions** and returning to the same list.
+For the live variant add `-e inspectConversation true` when the test server
+offers conversation inspection and the synthetic turn has revision metadata.
+Verify per-page totals against the inspection endpoint. Coverage tests use
+a monotonic clock and synthetic events, including abandoned sends, replayed
+approval prompts, delayed render after a starts-only batch, missing playout
+and a full buffer. Verify that no identifiers appear in telemetry and that
+legacy servers receive the original payload.
+
 Client timing tests use a monotonic clock. Check that initial visible chat
 activity, text and terminal reply are measured from send, and approval display
 from challenge reception. Approval resumption ends on observed progress, an

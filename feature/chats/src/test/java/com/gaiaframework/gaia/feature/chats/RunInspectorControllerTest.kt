@@ -1,15 +1,19 @@
 package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.domain.chat.RunInspectionRepository
+import com.gaiaframework.gaia.core.model.ConversationInspection
+import com.gaiaframework.gaia.core.model.ExperienceCoverage
 import com.gaiaframework.gaia.core.model.ExperienceSample
 import com.gaiaframework.gaia.core.model.InspectionConfiguration
 import com.gaiaframework.gaia.core.model.InspectionEvent
 import com.gaiaframework.gaia.core.model.InspectionNode
+import com.gaiaframework.gaia.core.model.InspectionTurn
 import com.gaiaframework.gaia.core.model.RunContext
 import com.gaiaframework.gaia.core.model.RunFeedback
 import com.gaiaframework.gaia.core.model.RunInspection
 import com.gaiaframework.gaia.core.model.RunOperation
 import com.gaiaframework.gaia.core.model.RunUsage
+import com.gaiaframework.gaia.core.model.RunVersions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -146,6 +150,80 @@ class RunInspectorControllerTest {
         assertEquals(listOf(0, 1, 0, 0), rows.map { it.depth })
     }
 
+    @Test
+    fun pagesAreLazyBoundedAndRetainedWhileInspectingARun() =
+        runTest {
+            val repository = Repository().apply { support = true }
+            val inspector = RunInspectorController(repository, backgroundScope)
+            runCurrent()
+            assertTrue(repository.pages.isEmpty())
+            inspector.conversation("chat")
+            runCurrent()
+            inspector.page(true)
+            runCurrent()
+            inspector.page(true)
+            runCurrent()
+            // The server echoed the cursor on page two. Do not follow a cycle.
+            assertEquals(listOf(null, "cursor"), repository.pages)
+            assertNull(
+                inspector.state.value.conversation
+                    ?.older,
+            )
+            inspector.show("run")
+            runCurrent()
+            assertEquals("Back to conversation", inspector.state.value.previous)
+            inspector.back()
+            assertTrue(inspector.state.value.overview)
+            assertEquals(
+                listOf("cursor"),
+                inspector.state.value.conversation
+                    ?.before,
+            )
+            inspector.page(false)
+            runCurrent()
+            assertEquals(listOf(null, "cursor", null), repository.pages)
+            repository.otherId = "mismatched"
+            inspector.page(true)
+            runCurrent()
+            assertEquals(
+                "chat",
+                inspector.state.value.conversation
+                    ?.summary
+                    ?.conversationId,
+            )
+            assertEquals("Conversation details are unavailable. Try refreshing.", inspector.state.value.notice)
+        }
+
+    @Test
+    fun legacyServersHideConversationAndLatePagesCannotCrossAccounts() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val repository = Repository().apply { wait = gate }
+            val inspector = RunInspectorController(repository, backgroundScope)
+            runCurrent()
+            inspector.conversation("chat")
+            assertTrue(repository.pages.isEmpty())
+            repository.support = true
+            repository.sessions.value = 2L
+            runCurrent()
+            inspector.conversation("chat")
+            runCurrent()
+            repository.sessions.value = null
+            runCurrent()
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals(InspectionState(), inspector.state.value)
+        }
+
+    @Test
+    fun revisionsCompareOnlyAdjacentKnownValues() {
+        val older = InspectionTurn("r", "completed", stamp(0), 0, 0, RunUsage(), model = "a", versions = RunVersions("1", "2"))
+        val newer = older.copy(model = "b", versions = RunVersions("2", "2", "3", release = "  "))
+        assertEquals(listOf("Model", "Instructions"), newer.changesSince(older))
+        assertTrue(newer.changesSince(older.copy(model = null, versions = null)).isEmpty())
+        assertTrue(newer.changesSince(null).isEmpty())
+    }
+
     private class Repository : RunInspectionRepository {
         val reads = mutableListOf<String>()
         val feedback = mutableListOf<RunFeedback>()
@@ -157,7 +235,33 @@ class RunInspectorControllerTest {
 
         override suspend fun configuration(owner: Long): InspectionConfiguration {
             check(!unavailable)
-            return InspectionConfiguration(inspectionEnabled = true)
+            return InspectionConfiguration(inspectionEnabled = true, conversationInspectionEnabled = support)
+        }
+
+        val pages = mutableListOf<String?>()
+        var support = false
+        var otherId: String? = null
+
+        override suspend fun inspectConversation(
+            owner: Long,
+            conversationId: String,
+            before: String?,
+        ): ConversationInspection {
+            pages.add(before)
+            withContext(NonCancellable) { wait?.await() }
+            check(!unavailable) { "private diagnostic" }
+            return ConversationInspection(
+                otherId ?: conversationId,
+                emptyList(),
+                RunUsage(),
+                RunUsage(),
+                emptyList(),
+                0,
+                0,
+                0,
+                false,
+                "cursor",
+            )
         }
 
         override suspend fun inspect(
@@ -186,6 +290,7 @@ class RunInspectorControllerTest {
         override suspend fun experience(
             owner: Long,
             samples: List<ExperienceSample>,
+            coverage: List<ExperienceCoverage>,
         ) = Unit
     }
 }

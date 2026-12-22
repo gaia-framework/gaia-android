@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
@@ -78,7 +79,7 @@ private fun Headline(run: RunInspection) {
 }
 
 @Composable
-private fun NumberTile(
+internal fun NumberTile(
     label: String,
     value: String,
 ) {
@@ -149,6 +150,19 @@ internal fun LazyListScope.usageAndContext(
     toggle: (String) -> Unit,
 ) {
     inspectionSection("Usage and cost", expanded, toggle) { item { Usage(run.usage) } }
+    run.versions?.let { versions ->
+        val labels = versions.labels()
+        if (labels.isNotEmpty()) {
+            inspectionSection("Versions", expanded, toggle) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Hint("Revision identifiers for this run.")
+                        labels.forEach { (label, value) -> Identifier(label, value) }
+                    }
+                }
+            }
+        }
+    }
     inspectionSection("Context and identifiers", expanded, toggle) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -219,7 +233,7 @@ internal fun Metric(
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(value, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge)
+        Text(value, Modifier.widthIn(max = 148.dp), style = MaterialTheme.typography.labelLarge)
     }
 }
 

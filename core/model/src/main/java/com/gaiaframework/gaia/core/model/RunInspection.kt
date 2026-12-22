@@ -17,6 +17,7 @@ data class RunInspection(
     val tree: InspectionTree? = null,
     val feedbackEnabled: Boolean = false,
     val feedback: RunFeedback? = null,
+    val versions: RunVersions? = null,
 )
 
 data class RunContext(
@@ -105,4 +106,12 @@ data class ExperienceSample(
 data class InspectionConfiguration(
     val sampleRate: Double = 0.0,
     val inspectionEnabled: Boolean = false,
+    val conversationInspectionEnabled: Boolean = false,
+    val coverageEnabled: Boolean = false,
+)
+
+data class ExperienceCoverage(
+    val stage: String,
+    val outcome: String,
+    val count: Int,
 )

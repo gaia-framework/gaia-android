@@ -89,6 +89,7 @@ data class VoiceSessionState(
     val trackingReview: TrackingReview? = null,
     val captionPreviews: List<VoiceCaptionPreview> = emptyList(),
     val firstPcmPlayoutMs: Long? = null,
+    val firstPcmQueued: Boolean = false,
 )
 
 /** One exact, read-only tracking request for the current realtime connection. */
