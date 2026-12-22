@@ -80,7 +80,7 @@ internal fun DeskSessionScope(
 
 /** Render inside the signed-in navigation guard, while provider state also observes sign-out. */
 @Composable
-fun DeskOverlay(ask: (String) -> Unit) {
+fun DeskOverlay(ask: ((String) -> Unit)?) {
     val (generation, model) = LocalDeskSession.current ?: return
     val state by model.state.collectAsStateWithLifecycle()
     if (model.owner != generation || !state.open) return

@@ -16,9 +16,15 @@ internal fun SignedInOverlays(
     imageDraft?.let { draft -> NativeImageDraftChat(draft.first, draft.second, dismissImage) }
     val tools = { navigation.navigate(GaiaNavigationRequest.Destination(GaiaRoute.DeskTools)) }
     CompositionLocalProvider(LocalOpenToolSettings provides tools) {
-        DeskOverlay { prompt ->
-            val chat = GaiaRoute.Chat("chat/new", requestGeneration = System.nanoTime(), deskPrompt = prompt)
-            navigation.navigate(GaiaNavigationRequest.Destination(chat))
-        }
+        DeskOverlay(navigation.deskChatAction(imageDraft))
+    }
+}
+
+internal fun NavigationGuard.deskChatAction(imageDraft: Pair<String, SavedImageReference>?): ((String) -> Unit)? {
+    // Both mail shortcuts navigate the host, which is covered by the image draft dialog.
+    if (imageDraft != null) return null
+    return { prompt ->
+        val chat = GaiaRoute.Chat("chat/new", requestGeneration = System.nanoTime(), deskPrompt = prompt)
+        navigate(GaiaNavigationRequest.Destination(chat))
     }
 }

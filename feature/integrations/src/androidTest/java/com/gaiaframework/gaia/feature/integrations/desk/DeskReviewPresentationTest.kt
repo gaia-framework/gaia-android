@@ -63,7 +63,7 @@ class DeskReviewPresentationTest {
 
     private fun open(
         existing: Boolean,
-        ask: (String) -> Unit = {},
+        ask: ((String) -> Unit)? = {},
     ) {
         compose.runOnIdle {
             model.session(1)
@@ -228,6 +228,21 @@ class DeskReviewPresentationTest {
         compose.runOnIdle {
             assertEquals(1, settings)
             assertEquals(false, model.state.value.open)
+            assertEquals(0, repository.decisions)
+        }
+    }
+
+    @Test
+    fun deskWithoutHostNavigationKeepsReviewAvailableAndHidesBothMailShortcuts() {
+        open(false, ask = null)
+        scrollTo("Enable Desk tools to draft replies, find messages or organize mail in a regular chat or call.")
+        compose.onNodeWithText("Ask GAIA").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Choose Desk tools in Settings").assertDoesNotExist()
+        scrollTo(repository.review.input.title)
+        compose.onNodeWithText(repository.review.input.title).performScrollTo().performClick()
+        compose.runOnIdle {
+            val review = model.state.value.review
+            assertEquals(repository.review.id, review?.id)
             assertEquals(0, repository.decisions)
         }
     }

@@ -2,12 +2,25 @@ package com.gaiaframework.gaia
 
 import androidx.navigation3.runtime.NavKey
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
+import com.gaiaframework.gaia.core.model.SavedImageReference
+import com.gaiaframework.gaia.core.ui.NavigationGuard
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GaiaNavigationTest {
+    @Test
+    fun deskCannotOpenAnotherChatBehindAnImageDraft() {
+        var destination: GaiaRoute? = null
+        val navigation = NavigationGuard { destination = (it as GaiaNavigationRequest.Destination).route }
+        val draft = "draft" to SavedImageReference("image", "https://example.invalid/image")
+        assertNull(navigation.deskChatAction(draft))
+        assertNull(destination)
+        requireNotNull(navigation.deskChatAction(null))("Mail starter")
+        assertEquals("Mail starter", (destination as GaiaRoute.Chat).deskPrompt)
+    }
+
     @Test
     fun deskMemoryChoiceCannotBeRestoredOrSuppliedByLinks() {
         val route = GaiaRoute.Chat("chat/new", 42, deskPrompt = "Help me with my email")
