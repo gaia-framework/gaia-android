@@ -5,29 +5,32 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
-- Use **Desk** in the Settings search field when opening tool choices from Desk.
-- Explain that **Ask GAIA** in Desk opens a regular chat, even with a Fresh default. Keep retained Desk tools out of Fresh chats and calls.
-- Inspect a chat run on phones and tablets, including timing, tool and approval history, subagent usage, feedback and sanitized sample export on supported servers.
-- Support server-enabled, sampled latency reporting for chat and native PCM playback. No message text, audio or run identifiers are sent with these measurements.
-- Inspect a conversation, compare turn costs and revision changes, and open an individual run from the phone or tablet overview.
-- Report grouped counts of started, discarded and dropped timing measurements when enabled by the server.
+## v1.16.0 - 2026-12-22
+
+### Desk
+
+- Open **Desk** from Activity, Integrations, chat or a call. Mail, People and Files group pending reviews separately and remember your place when you return.
+- **Ask GAIA** opens a regular chat, even if Fresh is your default. Fresh chats and calls exclude Desk tools that retain data. The tool shortcut opens Settings with **Desk** in the search field. Clear it to search all tools.
+- Choose a specific contact address for a private email draft. Keep private nicknames, dates and relationships, with separate permissions for each Google or Microsoft account. Losing access to a linked address book closes the send confirmation.
+- Review or revise an email, save a proposed send as a draft, check a mailbox draft for outside changes and open the original in Gmail or Outlook. Gmail replies keep the original sender visible. Outlook replies retain selected attachments.
+- Verify addresses when preparing mail and tracking replies. Moving an address between To, Cc and Bcc or selecting it again after changing threads preserves its verification.
+- Opt into daily or weekday unread counts and track replies to individual sent messages through Insights. Check the mailbox, recipient or schedule before approving a stop request in chat or voice.
+- Review exact files and destinations, compare document revisions and start a draft with the saved file. Desk explains which Google Docs text will change and where to edit Microsoft contacts.
+- Chat and voice decisions apply only to the request reviewed. Expired reviews close, and failed refreshes or conflicting edits lock stale actions. Desk checks receipts, rechecks the active session before private document export and avoids automatically retrying submitted changes. Existing account settings still work on servers without Desk.
+
+### Interactive answers
+
+- Choose **More → Settings → Tools → Interactive answers** to enable native charts, forms and checklists. The default is **Off**. Resume private selections and compare revised replies.
+- Adjust sliders with the keyboard or accessible step controls. Changing only a slider’s label preserves its selected value.
+
+### Conversation and run inspection
+
+- On supported servers, open **Inspect conversation** on a phone or tablet to compare turn costs and revision changes. Open a turn to inspect timing, tool and approval history, subagent usage and available versions. Rate a result or export a sanitized evaluation sample.
+- When enabled by the server, Android samples chat and native audio playback timing and can report grouped counts of measurements started, discarded and dropped. These reports exclude message text, audio and run identifiers.
+
+### Remote desktop
+
 - Only the Android app can establish the remote desktop viewer’s connection. The viewer ignores connection requests from the page itself.
-- Keep contact verification when moving an address between To, Cc and Bcc or using it again after changing the reply thread in Desk.
-- Keep chat and voice decisions tied to the request you reviewed, even if the arguments change while the app is checking your decision. Verify the exact recipient on each new follow-up.
-- Check email addresses against the Desk requirements before requesting a review or approving reply tracking.
-- Ask GAIA for email help from Desk. Review or revise a proposed send, change it to a draft and open the original email in Gmail or Outlook. Mail, People and Files group pending work separately.
-- Lock pending Desk decisions after a failed refresh or conflicting edit and close expired reviews. Keep verified recipients when choosing the first sender for a private draft. Recheck the active session before exporting a private document.
-- Keep Desk requests tied to the current sign-in and prevent automatic retries of submitted changes. Google and Microsoft access settings still work with servers that predate Desk.
-- Desk keeps your place when you return from a review or discard an edit. Pick a specific address in People to start a private email draft.
-- Opt into private Inbox unread counts on a daily or weekday schedule in Desk. Track replies to individually selected sent messages through Insights. Chat and voice verify the schedule and show its details before you can approve stopping it.
-- Open Desk from Activity, Integrations, chats and calls to review contacts, drafts, mail changes and documents. Preview exact recipients and files before making a change. Google and Microsoft permissions remain separate for each account.
-- Gmail replies keep the original sender visible while you add other recipients. Desk checks each receipt against the reviewed action.
-- Desk explains which Google Docs text changes, where to edit Microsoft contacts and which file destinations are supported.
-- Choose between contact addresses, link a private nickname, record dates and relationships, and check mailbox drafts for outside changes. Keep attachments on Outlook replies. Review a document revision separately and start a private draft with the saved file.
-- Keep linked nicknames private when switching accounts. Desk closes the send confirmation if access to the linked address book is lost.
-- Opt in to interactive chat replies with native charts, forms and checklists. Resume private selections and compare revised answers.
-- Keep a slider's selected value when another model changes only its label in a revised answer.
-- Adjust interactive sliders one step at a time using the keyboard or accessible increment and decrement buttons.
 
 ## v1.15.0 - 2026-12-19
 
