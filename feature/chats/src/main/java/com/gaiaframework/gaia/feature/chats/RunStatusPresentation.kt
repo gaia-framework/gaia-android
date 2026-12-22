@@ -92,11 +92,19 @@ internal data class RunStatusAnchors(
 internal fun ChatsUiState.statusAnchors(
     rows: List<ChatTimelineRow>,
     companion: Run?,
+    inspectable: Boolean = false,
 ): RunStatusAnchors {
     val visible = if (showRunStatusAndDuration) runs else emptyList()
     val inline = companion?.takeIf { it.conversationId == selectedConversationId }
     val statuses = if (inline == null || visible.any { it.id == inline.id }) visible else visible + inline
-    return runStatusAnchors(rows, statuses, this)
+    val anchored = runStatusAnchors(rows, statuses, this)
+    if (!inspectable) return anchored
+    val replies = rows.mapNotNull { subagentParent(it.message) }.toSet()
+    val withoutReply =
+        statuses.filter { run ->
+            run.status in setOf(RunStatus.FAILED, RunStatus.CANCELLED) && run.id !in replies && run !in anchored.rows.values
+        }
+    return anchored.copy(unanchored = anchored.unanchored + withoutReply)
 }
 
 /** Keep every message intact and attach one row to its first visible assistant/tool segment. */

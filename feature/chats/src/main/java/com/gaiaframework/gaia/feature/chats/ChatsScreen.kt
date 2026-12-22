@@ -50,6 +50,20 @@ import java.io.File
 import java.util.UUID
 
 @Composable
+private fun ConversationProviders(
+    viewModel: ChatsViewModel,
+    state: ChatsUiState,
+    linkHandler: (String) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    RunInspectionHost(viewModel.inspector, state.selectedConversationId) {
+        CompositionLocalProvider(LocalAnswers provides viewModel.answers(state.selectedConversationId)) {
+            ConversationSubagents(state, linkHandler) { content() }
+        }
+    }
+}
+
+@Composable
 fun ChatsScreen(
     initialRoute: String? = null,
     initialRouteGeneration: Long = 0,
@@ -64,9 +78,8 @@ fun ChatsScreen(
     TrackingReviewDialog(voiceSession, state.selectedConversationId, viewModel.onVoiceControl)
     val voiceReview by viewModel.voiceReviewState.collectAsStateWithLifecycle()
     val historyVisible by viewModel.voiceHistoryVisible.collectAsStateWithLifecycle()
-    val canOpenCallHistory =
-        state.selectedConversationId != null &&
-            voiceSession.connection in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
+    val voiceIdle = voiceSession.connection in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED)
+    val canOpenCallHistory = state.selectedConversationId != null && voiceIdle
     var callHistoryVisible by remember(state.selectedConversationId, canOpenCallHistory) { mutableStateOf(false) }
     val context = LocalContext.current
     val externalLinkHandler = remember(context) { { value: String -> context.openExternalLink(value) } }
@@ -79,7 +92,7 @@ fun ChatsScreen(
     LaunchedEffect(state.cameraRequestKey) { if (state.cameraRequestKey > 0) attachments.openCamera() }
     ConversationPanes(
         showList = state.showConversationList,
-        allowSplit = voiceSession.connection in setOf(VoiceConnectionState.IDLE, VoiceConnectionState.FAILED) && !state.isSending,
+        allowSplit = voiceIdle && !state.isSending,
         list = { ConversationListPane(state, viewModel::onAction) },
         modifier = modifier,
     ) {
@@ -90,24 +103,22 @@ fun ChatsScreen(
                 viewModel.stopVoiceEntryPlayback,
                 viewModel.voiceEntryPlaybackEnded,
             )
-            CompositionLocalProvider(LocalAnswers provides viewModel.answers(state.selectedConversationId)) {
-                ConversationSubagents(state, linkHandler) {
-                    ConversationDetailPane(
-                        state,
-                        ChatVoicePanelBinding(
-                            voiceSession,
-                            voiceReview,
-                            viewModel.onVoiceControl,
-                            viewModel.onVoiceReview,
-                            onOpenHistory = if (canOpenCallHistory) ({ callHistoryVisible = true }) else null,
-                        ),
-                        attachments,
-                        linkHandler,
-                        viewModel::onAction,
-                        navigation.onOpenDesktop,
-                        navigation.onOpenIdentity,
-                    )
-                }
+            ConversationProviders(viewModel, state, linkHandler) {
+                ConversationDetailPane(
+                    state,
+                    ChatVoicePanelBinding(
+                        voiceSession,
+                        voiceReview,
+                        viewModel.onVoiceControl,
+                        viewModel.onVoiceReview,
+                        onOpenHistory = if (canOpenCallHistory) ({ callHistoryVisible = true }) else null,
+                    ),
+                    attachments,
+                    linkHandler,
+                    viewModel::onAction,
+                    navigation.onOpenDesktop,
+                    navigation.onOpenIdentity,
+                )
             }
         }
     }

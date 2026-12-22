@@ -69,8 +69,11 @@ class ExpandedTextEditorTest {
         compose.onNodeWithContentDescription("Expand Instructions").performClick()
         input().assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(0, 5)))
         input().performTextInput("Edited")
-        input().performTextInputSelection(TextRange(7, 16))
+        // Settle the IME edit before selecting the text to be saved across recreation.
         closeEditorKeyboard()
+        input().assertTextEquals("Edited paragraph.\n\nSecond paragraph.")
+        input().performTextInputSelection(TextRange(7, 16))
+        input().assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(7, 16)))
         restoration.emulateSavedInstanceStateRestore()
         input().assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(7, 16)))
         closeEditorKeyboard()

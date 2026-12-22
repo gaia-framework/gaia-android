@@ -4,7 +4,7 @@ import android.util.Base64
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -61,7 +61,7 @@ internal fun ChatMessageCard(
 ) {
     val isUser = message.role == "user"
     GaiaCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(messageTiming(message, settings)),
         colors =
             CardDefaults.cardColors(
                 containerColor = chatMessageSurfaceColor(isUser),
@@ -86,7 +86,7 @@ internal fun ChatMessageCard(
                 )
             }
             MessageSubagentActivity(message, settings, onOpenLink, subagents)
-            MessageActions(message, settings.speakingMessageId == message.id, onOpenLink, onAction)
+            MessageActions(message, settings.speakingMessageId == message.id, onOpenLink, onAction, settings.inspectionRunId(message))
         }
     }
 }
@@ -123,16 +123,19 @@ private fun MessageActions(
     speaking: Boolean,
     onOpenLink: (String) -> Unit,
     onAction: (ChatsAction) -> Unit,
+    runId: String?,
 ) {
     val text = message.copyableText()
 
-    if (text.isBlank() && message.webSources?.entries.isNullOrEmpty()) return
+    val canInspect = runId != null && LocalInspector.current != null
+    if (text.isBlank() && message.webSources?.entries.isNullOrEmpty() && !canInspect) return
 
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (text.isNotBlank()) GaiaCopyButton(text)
         if (message.role != "user") {
             if (text.isNotBlank()) MessageSpeechAction(message, speaking, onAction)
             MessageSourcesMenu(message.webSources, onOpenLink)
+            InspectAction(runId)
         }
     }
 }

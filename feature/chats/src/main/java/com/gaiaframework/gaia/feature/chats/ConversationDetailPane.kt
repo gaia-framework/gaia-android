@@ -212,6 +212,7 @@ fun ConversationTimeline(
     val navigation = remember(state.selectedConversationId, state.sourceMessageId) { AnswerNavigation() }
     val actions = state.answerActions(onAction, navigation::jump)
     val position = navigation.position(rows, ChatTimelinePosition(latestRequest, state.sourceMessageId, citedIndex))
+    val inspectable = LocalInspector.current != null
     CompositionLocalProvider(LocalTranscript provides transcript, LocalAnswerActions provides actions) {
         ChatTimelineViewport(
             conversationKey = state.selectedConversationId,
@@ -224,7 +225,7 @@ fun ConversationTimeline(
                 item { NewChatIntro(state) }
             }
 
-            messageItems(state, rows, state.statusAnchors(rows, companionRun), onOpenLink, onAction)
+            messageItems(state, rows, state.statusAnchors(rows, companionRun, inspectable), onOpenLink, onAction)
             missingCitation(state, citedIndex)
 
             val unanchored = state.unanchoredSubagentParents()
@@ -256,8 +257,9 @@ private fun LazyListScope.messageItems(
         Column(Modifier.padding(top = if (run == null) 4.dp else 0.dp)) {
             CitationLabel(state.sourceMessageId, rows[index].message.id)
             run?.let {
-                RunStatusRow(
+                InspectableRunStatus(
                     it,
+                    hasReply = state.inspectionRunId(rows[index].message) == it.id,
                     approval = state.pendingApproval != null && it.id == state.activeRunId,
                     reconnecting = state.runReconnecting && it.id == state.activeRunId,
                 )
@@ -267,8 +269,9 @@ private fun LazyListScope.messageItems(
     }
     anchors.unanchored.forEach { run ->
         item(key = "run-status:${run.id}") {
-            RunStatusRow(
+            InspectableRunStatus(
                 run,
+                hasReply = false,
                 approval = state.pendingApproval != null && run.id == state.activeRunId,
                 reconnecting = state.runReconnecting && run.id == state.activeRunId,
             )
@@ -287,6 +290,7 @@ private fun LazyListScope.runStatusItems(
             key(runId, approval) {
                 RunApprovalCard(
                     approval = approval,
+                    modifier = onVisibleDraw { it.approvalDisplayed(approval.approvalRequestId) },
                     submitting = state.approvalSubmitting,
                     onApprove = { onAction(ChatsAction.DecideApproval(runId, approval, approved = true, schedules = it)) },
                     onReject = { onAction(ChatsAction.DecideApproval(runId, approval, approved = false)) },
