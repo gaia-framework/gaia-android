@@ -4,8 +4,14 @@ import com.gaiaframework.gaia.core.model.ToolFunction
 
 internal const val DESK_TOOL_QUERY = "Desk"
 
-// The Desk shortcut must not match unrelated tools such as remote desktop.
-private fun String.isDeskShortcut(initialQuery: String) = initialQuery == DESK_TOOL_QUERY && this == initialQuery
+// An empty edit clears the initial search. Only null means the field is untouched.
+internal fun toolQueryText(
+    editedQuery: String?,
+    initialQuery: String,
+): String = editedQuery ?: initialQuery
+
+// Only the untouched shortcut limits results. A typed search for Desk also matches desktop tools.
+private fun String?.isDeskShortcut(initialQuery: String) = this == null && initialQuery == DESK_TOOL_QUERY
 
 internal data class ToolFunctionGroup(
     val id: String,
@@ -18,12 +24,12 @@ internal data class ToolFunctionGroup(
 internal fun toolFunctionGroups(
     functions: List<ToolFunction>,
     selected: List<String>,
-    query: String,
+    editedQuery: String?,
     selectedOnly: Boolean,
     initialQuery: String = "",
 ): List<ToolFunctionGroup> {
-    val search = query.trim()
-    val deskOnly = query.isDeskShortcut(initialQuery)
+    val search = toolQueryText(editedQuery, initialQuery).trim()
+    val deskOnly = editedQuery.isDeskShortcut(initialQuery)
     return functions
         .distinctBy(ToolFunction::name)
         .groupBy { it.group.trim() }
@@ -52,12 +58,13 @@ internal fun toolFunctionGroups(
 internal fun unavailableToolFunctions(
     functions: List<ToolFunction>,
     selected: List<String>,
-    query: String,
+    editedQuery: String?,
     initialQuery: String = "",
 ): List<String> {
-    if (query.isDeskShortcut(initialQuery)) return emptyList()
+    if (editedQuery.isDeskShortcut(initialQuery)) return emptyList()
+    val search = toolQueryText(editedQuery, initialQuery).trim()
     val available = functions.map(ToolFunction::name).toSet()
-    return selected.distinct().filter { it !in available && it.contains(query.trim(), ignoreCase = true) }.sorted()
+    return selected.distinct().filter { it !in available && it.contains(search, ignoreCase = true) }.sorted()
 }
 
 private val deskLabels =
