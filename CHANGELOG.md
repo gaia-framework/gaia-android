@@ -5,6 +5,12 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Prepare layers from saved images with Ideogram 4.6, choose objects or editable
+  text, and open prepared layers directly in chat. Nano Banana 3 images still
+  default to their original editor.
+- Compare the original, undo changes, save a draft, or export PNG and SVG from
+  native Android controls in the layer editor.
+
 ## v1.16.0 - 2026-12-22
 
 ### Desk

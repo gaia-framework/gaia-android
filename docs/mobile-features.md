@@ -764,11 +764,27 @@ media metadata. Tap an image to open the zoomable viewer. Videos have play, paus
 scrubbing controls inside the preview.
 
 Generated images and videos stay accessible in chat when tool details are collapsed.
-Choose **Edit layers** on a supported generated image to prepare its editable document.
-Select an object on the canvas or in the layer list, drag it, edit its text or color, or link
-it with a separate object such as a light or glow. Use **Save edits** to keep a draft in a
-location you choose. Use **Open saved draft** on the same image to restore that document
-after signing out or closing the app. You can also export SVG and PNG files.
+Choose **Edit layers** in image details or below an image result in chat. On servers
+with Ideogram Layerize, saved PNG, JPEG and WebP images can come from any provider or
+from an upload. Nano Banana 3 keeps its original editor selected by default.
+
+- **Ideogram 4.6** detects objects automatically or separates the objects you name.
+  Leave **Editable text** on to change lettering or turn it off to extract objects only.
+- **Ideogram 3.0** separates text from the background and needs visible lettering.
+- **Prepare layers** sends the image to the selected provider and may incur a charge.
+- In a tool-capable chat with `layerize_image` enabled, attach a saved image and ask
+  to separate it into layers. Review the approval before processing. Once the tool
+  finishes, **Open layers** retrieves the prepared document without running the
+  model again.
+
+Tap an object or choose it from the layer list. Drag it, edit its text or color, or
+link it with a separate object such as a light or glow. Use **View original** to
+compare the result and **Undo** to reverse your last change.
+
+Choose **Save draft** to keep a JSON document in a location you choose.
+**Open saved draft** restores it from the same image after you close the app.
+Choose **Export** for a PNG image or an SVG with layers. Exporting leaves the
+original image intact. Save a draft to resume work in GAIA.
 
 ## Chat audio attachments
 

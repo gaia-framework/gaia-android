@@ -253,10 +253,7 @@ private fun ToolContentItem(
         images.forEach { image ->
             key(image.mediaId) {
                 SavedImageCard(image, onUseForEdit = onUseForEdit?.let { { it(image) } })
-                if (item.functionName == "generate_image") {
-                    LocalGeneratedImageTools
-                        .current(image)
-                }
+                LocalGeneratedImageTools.current(image)
             }
         }
     }

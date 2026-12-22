@@ -650,7 +650,13 @@ private fun SavedImageSelections(
                     .orEmpty()
             }
         Text(
-            ImageToolPolicy.guidance(state.imageCatalog, state.selectedModel, state.selectedToolFunctions, assistantTools),
+            ImageToolPolicy.guidance(
+                state.imageCatalog,
+                state.selectedModel,
+                state.selectedToolFunctions,
+                assistantTools,
+                paintedSelection = state.savedImages.first().paintedDraft != null,
+            ),
             style = MaterialTheme.typography.bodySmall,
         )
         if (state.imageCatalog.discoveryFailed) {

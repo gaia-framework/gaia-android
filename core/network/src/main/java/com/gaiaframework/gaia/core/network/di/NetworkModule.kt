@@ -4,6 +4,7 @@ import com.gaiaframework.gaia.core.auth.SessionManager
 import com.gaiaframework.gaia.core.domain.auth.OAuthGateway
 import com.gaiaframework.gaia.core.model.AuthSessionState
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
+import com.gaiaframework.gaia.core.model.LayerDocumentRequest
 import com.gaiaframework.gaia.core.network.AccountAccessApi
 import com.gaiaframework.gaia.core.network.AccountApi
 import com.gaiaframework.gaia.core.network.ActivityApi
@@ -50,7 +51,9 @@ import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Invocation
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.io.IOException
@@ -468,7 +471,27 @@ object MediaCreationApiProvider {
         @AuthenticatedHttpClient client: OkHttpClient,
         sessions: SessionManager,
     ): MediaCreationApi {
-        val transport = client.newBuilder().readTimeout(30, TimeUnit.MINUTES).build()
+        val transport =
+            client
+                .newBuilder()
+                .readTimeout(30, TimeUnit.MINUTES)
+                .addNetworkInterceptor { chain ->
+                    val request = chain.request()
+                    val response = chain.proceed(request)
+                    // OkHttp follows a 503 with Retry-After 0 even when connection retries are disabled.
+                    // A provider may already have charged for extraction. A saved document is just a read.
+                    if (response.code == 503 && response.header("Retry-After")?.toIntOrNull() == 0 && isLayerExtraction(request)) {
+                        response.newBuilder().removeHeader("Retry-After").build()
+                    } else {
+                        response
+                    }
+                }.build()
         return sessionRetrofit(retrofit, transport, sessions).create(MediaCreationApi::class.java)
+    }
+
+    private fun isLayerExtraction(request: Request): Boolean {
+        val call = request.tag(Invocation::class.java) ?: return false
+        val input = call.arguments().firstOrNull() as? LayerDocumentRequest ?: return false
+        return input.layerDocumentId == null
     }
 }
