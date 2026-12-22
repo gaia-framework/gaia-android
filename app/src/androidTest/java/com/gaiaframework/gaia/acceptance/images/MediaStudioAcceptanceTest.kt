@@ -56,6 +56,7 @@ import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.GenerationCapabilities
 import com.gaiaframework.gaia.core.model.GenerationModel
 import com.gaiaframework.gaia.core.model.GenerationRequest
+import com.gaiaframework.gaia.core.model.LayerDocumentRequest
 import com.gaiaframework.gaia.core.model.LibraryUpload
 import com.gaiaframework.gaia.core.model.MediaItem
 import com.gaiaframework.gaia.core.model.MediaPage
@@ -380,7 +381,7 @@ class MediaStudioAcceptanceTest {
 
                 override suspend fun upload(file: LibraryUpload): MediaItem = error("No upload expected")
 
-                override suspend fun layerDocument(sourceMediaId: String): String = error("No document expected")
+                override suspend fun layerDocument(request: LayerDocumentRequest): String = error("No document expected")
             }
         val model = compose.runOnIdle { MediaViewModel(library) }
         val studio = compose.runOnIdle { MediaCreationViewModel(fixture, library) }
@@ -398,11 +399,64 @@ class MediaStudioAcceptanceTest {
         compose.waitUntil(10000) { submitted?.model == "fixture/image" }
     }
 
+    @Test fun uploadedImageOffersGuidanceOnlyOnDesignModelsAndDoesNotSubmitUntilConfirmed() {
+        val source = item.copy(type = "image", name = "Card.png", mimeType = "image/png", origin = "uploaded")
+        val images =
+            object : MediaRepository by library {
+                override suspend fun media(id: String) = source
+            }
+        var submitted: LayerDocumentRequest? = null
+        val creator =
+            object : MediaCreationRepository by MusicFixture(source) {
+                override suspend fun models(kind: String) =
+                    if (kind == "image") {
+                        listOf(
+                            GenerationModel("fixture/text", "Ideogram 3.0", "Ideogram", GenerationCapabilities(layerization = "text")),
+                            GenerationModel("fixture/design", "Ideogram 4.6", "Ideogram", GenerationCapabilities(layerization = "design")),
+                        )
+                    } else {
+                        emptyList()
+                    }
+
+                override suspend fun layerDocument(request: LayerDocumentRequest): String {
+                    submitted = request
+                    error("No visible text in this fixture")
+                }
+            }
+        val browse = compose.runOnIdle { MediaViewModel(images) }
+        val studio = compose.runOnIdle { MediaCreationViewModel(creator, images) }
+        compose.setContent { GaiaTheme { MediaScreen(browse, source.id, studio) } }
+        compose.onNodeWithText("Edit layers").performScrollTo().performClick()
+        if (!supportsLayerEditor()) {
+            compose.onNodeWithText("Update Android System WebView to use the layer editor.").assertExists()
+            compose.onNodeWithText("Prepare layers").assertDoesNotExist()
+            return
+        }
+        compose.onNodeWithText("Ideogram 4.6").assertExists()
+        if (InstrumentationRegistry.getArguments().getString("captureLayerSetup") == "true") {
+            captureStudioScreen("qa-layer-setup.png")
+        }
+        compose.onNodeWithText("Editable text").performScrollTo().performClick()
+        compose.onNodeWithText("Objects to separate (optional)").performScrollTo().performTextInput("Keep the sailboat separate")
+        closeSoftKeyboard()
+        compose.onNodeWithTag("choice-picker-Layer model").performScrollTo().performClick()
+        compose.onNodeWithText("Ideogram 3.0").performClick()
+        compose.onNodeWithText("Editable text").assertDoesNotExist()
+        compose.onNodeWithText("Objects to separate (optional)").assertDoesNotExist()
+        assertEquals(null, submitted)
+        compose.onNodeWithText("Prepare layers").performClick()
+        compose.waitUntil(5_000) { submitted != null }
+        assertEquals(LayerDocumentRequest(source.id, model = "fixture/text"), submitted)
+        compose.onNodeWithText("Could not prepare editable layers.", substring = true).assertExists()
+    }
+
     @Test fun layerHostOpensTheSceneAndSendsDirtyStateThroughItsRestrictedBridge() {
         var dirty = false
         val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60">
                 <rect id="object" width="20" height="30" fill="#aaaaaa"/>
-                <circle id="glow" cx="5" cy="5" r="2" fill="#ffffff"/></svg>"""
+                <circle id="glow" cx="5" cy="5" r="2" fill="#ffffff"/>
+                <text textLength="42" lengthAdjust="spacingAndGlyphs">Dawn</text>
+                <text textLength="-1" lengthAdjust="invalid">Sample</text></svg>"""
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val roomFixture = InstrumentationRegistry.getArguments().getString("roomFixture") == "true"
         val afterlight = InstrumentationRegistry.getArguments().getString("afterlightFixture") == "true"
@@ -434,11 +488,22 @@ class MediaStudioAcceptanceTest {
                     finished.countDown()
                 }
             }
-            check(finished.await(3, TimeUnit.SECONDS))
+            check(finished.await(10, TimeUnit.SECONDS))
             return result
         }
         compose.waitUntil(20000) { (javascript("document.getElementById('layer')?.options.length")?.toIntOrNull() ?: 0) >= 2 }
-        if (roomFixture) {
+        if (!roomFixture) {
+            val attributes =
+                """
+                (() => {
+                    const svg = window.gaiaLayers.snapshot().svg;
+                    const text = new DOMParser().parseFromString(svg, 'image/svg+xml').querySelectorAll('text');
+                    return text[0].getAttribute('textLength') === '42' && text[0].getAttribute('lengthAdjust') === 'spacingAndGlyphs'
+                        && !text[1].hasAttribute('textLength') && !text[1].hasAttribute('lengthAdjust');
+                })()
+                """.trimIndent()
+            assertEquals("true", javascript(attributes))
+        } else {
             compose.waitUntil(15_000) { javascript("document.getElementById('picture')?.naturalWidth > 0") == "true" }
             val linkRoomLayers =
                 """
@@ -467,7 +532,7 @@ class MediaStudioAcceptanceTest {
             assertEquals("true", javascript(linkRoomLayers))
             val size = compose.runOnIdle { "native=" + web!!.width + "x" + web!!.height }
             val layout =
-                javascript("['editor','stage','picture','actions'].map(id=>document.getElementById(id).getBoundingClientRect().toJSON())")
+                javascript("['editor','stage','picture','status'].map(id=>document.getElementById(id).getBoundingClientRect().toJSON())")
             File(instrumentation.targetContext.filesDir, "qa-room-layout.txt").writeText(size + " " + layout)
             val target = File(instrumentation.targetContext.filesDir, if (afterlight) "qa-afterlight-editor.png" else "qa-room-editor.png")
             compose.waitUntil(30_000) {
@@ -486,7 +551,8 @@ class MediaStudioAcceptanceTest {
         }
         javascript("document.getElementById('x').value='15';document.getElementById('x').dispatchEvent(new Event('change'));")
         if (!roomFixture) compose.waitUntil(5000) { dirty }
-        assertEquals("false", javascript("document.getElementById('undo').disabled"))
+        compose.onNodeWithContentDescription("Undo").assertIsEnabled().performClick()
+        if (!roomFixture) compose.waitUntil(5_000) { !dirty }
     }
 
     private fun chooseAudioReference() {
@@ -610,7 +676,7 @@ class MediaStudioAcceptanceTest {
                         listOf(GenerationModel("fixture/video"))
                     }
 
-                override suspend fun layerDocument(sourceMediaId: String) = document
+                override suspend fun layerDocument(request: LayerDocumentRequest) = document
 
                 override suspend fun generate(
                     kind: String,
@@ -769,7 +835,7 @@ private class MusicFixture(
 
     override suspend fun upload(file: LibraryUpload): MediaItem = error("No upload expected")
 
-    override suspend fun layerDocument(sourceMediaId: String): String = error("No document expected")
+    override suspend fun layerDocument(request: LayerDocumentRequest): String = error("No document expected")
 }
 
 private fun silentWave(): String {

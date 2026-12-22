@@ -7,12 +7,16 @@ import com.gaiaframework.gaia.core.domain.features.MediaRepository
 import com.gaiaframework.gaia.core.model.ChatUploadSource
 import com.gaiaframework.gaia.core.model.GaiaServiceException
 import com.gaiaframework.gaia.core.model.GenerationModel
+import com.gaiaframework.gaia.core.model.LayerDocumentRequest
 import com.gaiaframework.gaia.core.model.LibraryUpload
 import com.gaiaframework.gaia.core.model.MediaItem
+import com.gaiaframework.gaia.core.model.SavedImageReference
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -37,10 +41,7 @@ internal data class CreationState(
     val message: String = "",
     val revision: Long = 0,
     val result: MediaItem? = null,
-    val editor: MediaItem? = null,
-    val preparing: Boolean = false,
-    val document: String? = null,
-    val edits: String = "{}",
+    val editor: LayerEditorState? = null,
 )
 
 @HiltViewModel
@@ -56,7 +57,7 @@ class MediaCreationViewModel
         private var preparation: Job? = null
         private var rendering: Job? = null
         private var uploadingAudio: Job? = null
-        private val drafts = mutableMapOf<String, Pair<String, String>>()
+        private val drafts = linkedMapOf<LayerDocumentRequest, LayerDraft>()
 
         init {
             generationKinds.forEach(::discover)
@@ -306,55 +307,77 @@ class MediaCreationViewModel
 
         internal val source = media::media
 
-        internal fun openEditor(item: MediaItem) {
+        internal fun openEditor(
+            item: MediaItem,
+            documentId: String? = null,
+        ): Boolean {
+            val models = mutable.value.layerModels(item.generationModel, item.mimeType)
+            val editor = LayerEditorState(item, models, documentId)
+            val request = editor.request() ?: return false
             preparation?.cancel()
-            val saved = drafts[item.id]
-            mutable.update {
-                it.copy(
-                    editor = item,
-                    document = saved?.first,
-                    edits = saved?.second ?: "{}",
-                    preparing = false,
-                    message = "",
-                )
-            }
+            mutable.update { it.copy(editor = editor.copy(canResume = request in drafts)) }
+            // A tool result already owns its document. Opening it can only fetch that receipt.
+            if (documentId != null) prepareLayers()
+            return true
+        }
+
+        internal fun configureEditor(editor: LayerEditorState) {
+            val active = mutable.value.editor ?: return
+            if (active.preparing || active.draft != null || active.documentId != null) return
+            if (editor.source != active.source || editor.documentId != null) return
+            val resume = editor.request()?.let(drafts::containsKey) == true
+            mutable.update { it.copy(editor = editor.copy(failure = null, canResume = resume)) }
         }
 
         internal fun prepareLayers() {
-            val item = mutable.value.editor ?: return
-            if (mutable.value.preparing) return
-            mutable.update { it.copy(preparing = true) }
+            val editor = mutable.value.editor ?: return
+            val request = editor.request() ?: return
+            if (editor.preparing || editor.draft != null) return
+            drafts[request]?.let { saved ->
+                mutable.update { it.copy(editor = editor.copy(draft = saved)) }
+                return
+            }
+            mutable.update { it.copy(editor = editor.copy(preparing = true, failure = null)) }
             preparation =
                 viewModelScope.launch {
-                    attempt({ creation.layerDocument(item.id) }, { svg ->
-                        drafts[item.id] = svg to "{}"
-                        mutable.update { it.copy(document = svg, edits = "{}", preparing = false) }
-                    }) { mutable.update { it.copy(message = "Could not prepare editable layers.", preparing = false) } }
+                    attempt({ creation.layerDocument(request) }, { svg ->
+                        currentCoroutineContext().ensureActive()
+                        rememberDraft(svg, "{}")
+                    }) { error ->
+                        currentCoroutineContext().ensureActive()
+                        mutable.update { it.copy(editor = editor.copy(failure = editor.failureFor(error))) }
+                    }
                 }
-        }
-
-        internal fun restoreDraft(
-            svg: String,
-            edits: String,
-        ) {
-            preparation?.cancel()
-            mutable.update { it.copy(document = svg, edits = edits, preparing = false) }
-            rememberDraft(svg, edits)
         }
 
         internal fun rememberDraft(
             svg: String,
             edits: String,
         ) {
-            val item = mutable.value.editor ?: return
-            drafts[item.id] = svg to edits
+            val editor = mutable.value.editor ?: return
+            val request = editor.request() ?: return
+            val draft = LayerDraft(svg, edits)
+            // Bound memory and keep different extractions of one image separate.
+            drafts.remove(request)
+            drafts[request] = draft
+            if (drafts.size > 3) drafts.remove(drafts.keys.first())
+            mutable.update { it.copy(editor = editor.copy(draft = draft, preparing = false, failure = null)) }
         }
 
         internal fun closeEditor() {
             preparation?.cancel()
-            mutable.update { it.copy(editor = null, document = null, edits = "{}", preparing = false) }
+            mutable.update { it.copy(editor = null) }
         }
     }
+
+internal suspend fun MediaCreationViewModel.openChatLayer(reference: SavedImageReference): Boolean {
+    var opened = false
+    attempt({ source(reference.mediaId) }, { item ->
+        currentCoroutineContext().ensureActive()
+        opened = item.id == reference.mediaId && openEditor(item, reference.layerDocumentId)
+    }) { opened = false }
+    return opened
+}
 
 // Repository adapters may fail during selection, decoding, or transport. Preserve cancellation across this UI boundary.
 @Suppress("TooGenericExceptionCaught")

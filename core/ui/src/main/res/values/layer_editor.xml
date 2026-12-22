@@ -1,0 +1,16 @@
+<resources>
+    <string name="layers_editor">Edit layers</string>
+    <string name="layers_close">Close layer editor</string>
+    <string name="layers_original">View original</string>
+    <string name="layers_undo">Undo</string>
+    <string name="layers_export">Export</string>
+    <string name="layers_svg">SVG with layers</string>
+    <string name="layers_png">PNG image</string>
+    <string name="layers_save">Save draft</string>
+    <string name="layers_saved">Draft saved</string>
+    <string name="layers_exported">Image exported</string>
+    <string name="layers_save_failed">Could not save the file. Try another location.</string>
+    <string name="layers_unsaved">Unsaved changes</string>
+    <string name="layers_draft">Open saved draft</string>
+    <string name="layers_invalid_draft">Choose a layer draft saved for this image.</string>
+</resources>

@@ -9,6 +9,7 @@ import com.gaiaframework.gaia.core.model.ChatUploadProgress
 import com.gaiaframework.gaia.core.model.ChatUploadSource
 import com.gaiaframework.gaia.core.model.GenerationModel
 import com.gaiaframework.gaia.core.model.GenerationRequest
+import com.gaiaframework.gaia.core.model.LayerDocumentRequest
 import com.gaiaframework.gaia.core.model.LibraryUpload
 import com.gaiaframework.gaia.core.model.MediaItem
 import com.gaiaframework.gaia.core.network.MediaCreationApi
@@ -126,7 +127,7 @@ class NetworkMediaCreationRepository
                 mapMedia(api.upload(part))
             }
 
-        override suspend fun layerDocument(sourceMediaId: String): String = api.layerDocument(mapOf("sourceMediaId" to sourceMediaId)).svg
+        override suspend fun layerDocument(request: LayerDocumentRequest): String = mappedApiCall { api.layerDocument(request) }.svg
 
         override suspend fun notifyVideo(
             mediaId: String?,

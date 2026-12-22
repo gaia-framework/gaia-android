@@ -21,6 +21,7 @@ data class GenerationCapabilities(
     val sourceOperations: List<String> = emptyList(),
     val upscaleSizes: List<String>? = null,
     val supportsLayerEditor: Boolean = false,
+    val layerization: String? = null,
     val referenceImages: Boolean = false,
     val imageToVideo: Boolean = false,
     val firstLastFrames: Boolean = false,
@@ -72,6 +73,15 @@ data class DurationRange(
 data class VideoReference(
     val mediaId: String,
     val role: String,
+)
+
+@Serializable
+data class LayerDocumentRequest(
+    val sourceMediaId: String,
+    val model: String? = null,
+    val prompt: String? = null,
+    val editableText: Boolean? = null,
+    val layerDocumentId: String? = null,
 )
 
 @Serializable

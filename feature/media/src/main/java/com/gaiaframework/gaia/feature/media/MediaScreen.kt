@@ -196,6 +196,7 @@ private fun MediaDetailBody(
                 useForEdit(item.imageReference())
             }
         }
+        LibraryLayerAction(item, creation)
         if (item.type == "video") {
             OutlinedButton(onClick = { onAction(MediaAction.ToggleFullscreen) }) {
                 Icon(Icons.Outlined.Fullscreen, null)
@@ -207,7 +208,7 @@ private fun MediaDetailBody(
             Text(prompt, style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = { onCopyPrompt(prompt) }) { Text(stringResource(R.string.gaia_media_copy_prompt)) }
         }
-        MediaDetailTools(item, creation, onCopyPrompt)
+        MediaDetailTools(item, onCopyPrompt)
         val facts = mediaFacts(item, measured)
         if (facts.isNotEmpty()) {
             SectionHeading(stringResource(R.string.media_file_details))
@@ -241,15 +242,8 @@ private fun MediaDetailBody(
 @Composable
 private fun MediaDetailTools(
     item: MediaItem,
-    creation: MediaCreationViewModel?,
     onCopyPrompt: (String) -> Unit,
 ) {
-    if (creation != null && item.type == "image") {
-        val studio by creation.state.collectAsStateWithLifecycle()
-        if (studio.catalogs["image"].orEmpty().any { it.id == item.generationModel && it.capabilities.supportsLayerEditor }) {
-            TextButton(onClick = { creation.openEditor(item) }) { Text("Edit layers") }
-        }
-    }
     if (item.type == "video" || item.type == "image" || item.music) {
         SectionHeading(stringResource(R.string.media_filename_heading))
         Text(item.name, style = MaterialTheme.typography.bodyMedium)

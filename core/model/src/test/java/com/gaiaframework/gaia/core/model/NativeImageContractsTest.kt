@@ -103,6 +103,20 @@ class NativeImageContractsTest {
         assertEquals("Edited images", ImageResultProjection.heading(result("edit_image")))
     }
 
+    @Test fun `only a completed layerize result with a single image can open its saved document`() {
+        val payload = """{"value":{"layerDocumentId":"receipt","images":[{"mediaId":"scene","mimeType":"image/png"}]}}"""
+        val layered = result("layerize_image", json = payload)
+        val image = ImageResultProjection.images(layered).single()
+        assertEquals("scene", image.mediaId)
+        assertEquals("receipt", image.layerDocumentId)
+        assertEquals("Layered image", ImageResultProjection.heading(layered))
+        assertEquals(RunContent(type = "image", mediaId = "scene"), image.runContent())
+        assertNull(ImageResultProjection.images(result("edit_image", json = payload)).single().layerDocumentId)
+        assertNull(ImageResultProjection.heading(layered.copy(status = "failed")))
+        assertNull(ImageResultProjection.heading(result("layerize_image", json = payload.replace("receipt", ""))))
+        assertNull(ImageResultProjection.heading(result("layerize_image")))
+    }
+
     @Test fun `incomplete malformed unrelated and URL-only output has no heading`() {
         listOf(
             result(status = "executing"),
@@ -170,7 +184,7 @@ class NativeImageContractsTest {
     }
 
     @Test fun `all functions require an explicitly tool-capable discovered model`() {
-        val selected = listOf("generate_image", "edit_image", "lookup")
+        val selected = listOf("generate_image", "edit_image", "layerize_image", "lookup")
         val catalog =
             ImageCatalog(
                 chatModels = listOf(CatalogModel("unsupported", "Chat", "llm", supportsTools = false)),
@@ -181,6 +195,7 @@ class NativeImageContractsTest {
         assertTrue(ImageToolPolicy.tools(catalog, "unknown", selected, false).isEmpty())
         val capable = catalog.copy(chatModels = listOf(CatalogModel("chat", "Chat", "llm", supportsTools = true)))
         assertEquals(selected, ImageToolPolicy.tools(capable, "chat", selected, false))
+        assertTrue(ImageToolPolicy.guidance(capable, "chat", listOf("layerize_image"), null).contains("approval"))
         assertTrue(ImageToolPolicy.tools(capable.copy(discoveryFailed = true), "chat", selected, false).isEmpty())
         assertEquals(
             listOf("generate_image", "lookup"),

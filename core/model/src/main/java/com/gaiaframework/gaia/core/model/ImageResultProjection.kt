@@ -11,12 +11,24 @@ object ImageResultProjection {
         if (item.status != "completed" || item.functionName !in imageFunctions) return emptyList()
         val outer = item.displayResult as? JsonObject ?: return emptyList()
         val result = (outer["value"] as? JsonObject) ?: outer
-        return (result["images"] as? JsonArray)
-            .orEmpty()
-            .mapNotNull { it as? JsonObject }
-            .mapNotNull(::reference)
-            .distinctBy { it.mediaId }
-            .take(MAXIMUM_OUTPUTS)
+        val images =
+            (result["images"] as? JsonArray)
+                .orEmpty()
+                .mapNotNull { it as? JsonObject }
+                .mapNotNull(::reference)
+                .distinctBy { it.mediaId }
+                .take(MAXIMUM_OUTPUTS)
+        if (item.functionName != "layerize_image") return images
+        return preparedImage(result, images)
+    }
+
+    private fun preparedImage(
+        result: JsonObject,
+        images: List<SavedImageReference>,
+    ): List<SavedImageReference> {
+        val source = images.singleOrNull() ?: return emptyList()
+        val document = result.string("layerDocumentId")?.takeIf(String::isNotBlank) ?: return emptyList()
+        return listOf(source.copy(layerDocumentId = document))
     }
 
     fun reference(item: RunContent): SavedImageReference? =
@@ -27,6 +39,7 @@ object ImageResultProjection {
     fun heading(item: RunContent): String? {
         val count = images(item).size
         if (count == 0) return null
+        if (item.functionName == "layerize_image") return "Layered image"
         val label = if (item.functionName == "edit_image") "Edited image" else "Generated image"
         return label + if (count > 1) "s" else ""
     }
@@ -50,6 +63,6 @@ object ImageResultProjection {
 
     private fun JsonObject.string(key: String): String? = (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
-    private val imageFunctions = setOf("generate_image", "edit_image")
+    private val imageFunctions = setOf("generate_image", "edit_image", "layerize_image")
     private const val MAXIMUM_OUTPUTS = 4
 }
