@@ -88,6 +88,7 @@ data class VoiceSessionState(
     val interruptedCaptionId: String? = null,
     val trackingReview: TrackingReview? = null,
     val captionPreviews: List<VoiceCaptionPreview> = emptyList(),
+    val firstPcmPlayoutMs: Long? = null,
 )
 
 /** One exact, read-only tracking request for the current realtime connection. */

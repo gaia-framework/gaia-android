@@ -6,6 +6,7 @@ data class LivePlaybackPosition(
     val playedSamples: Long,
     val queuedSamples: Long,
     val discardedSamples: Long,
+    val firstPlayoutMs: Long? = null,
 )
 
 interface LiveVoiceAudio {

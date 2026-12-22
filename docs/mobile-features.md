@@ -485,6 +485,38 @@ Inline files still share up to 24 MiB after encoding, including data URL headers
 servers, messages with audio or video allow five attachments, while photo-only
 messages allow six local images totaling 15 MiB plus eligible saved references.
 
+### Inspect a run
+
+On a server that enables inspection, tap the timeline icon labelled **Inspect run**
+under an assistant reply. A failed or cancelled run with no reply can be inspected
+from its status row when run status is visible. The button appears when GAIA can
+match the message to a known run. Expand the sheet for more room. Wide windows
+show the summary and execution details side by side.
+
+- **Execution timing** shows when operations started relative to the run and how
+  long they took. Tap a row to see details. Overlapping operations can run in parallel.
+- **Execution tree** shows related runs and their combined usage separately from
+  the current run. Inspect a child and use the back arrow to return.
+- **Timeline** shows model reservations, tool activity, approvals and state changes.
+  Approval wait counts overlapping intervals once and requires a complete set of
+  decision times. Remaining elapsed time may include queueing and network delays.
+- **Usage and cost** distinguishes reported charges, estimates and unpriced
+  reservations. Missing values display as a dash. A budget hold is not a charge.
+- **Context and identifiers** includes context counts and copyable diagnostics.
+  **Export evaluation sample** opens Android's file picker for a sanitized JSON
+  document. Review the file and destination before sharing.
+
+Refresh for an updated snapshot. If feedback is available after a run ends,
+select **Yes** or choose **No** and a reason. This updates feedback for the current
+run. It never repeats a tool or starts a new run.
+
+Servers can enable sampled timing reports via the authenticated
+`/runs/experience/config` endpoint. A missing or unavailable endpoint disables
+optional measurements. Each sample contains a stage and elapsed milliseconds.
+Batches include the platform and omit run IDs, messages, tools, audio and device
+identifiers. The server still authenticates requests. The app does not save or
+retry failed batches.
+
 ### Review a video in chat
 
 When the model offers these choices, tap **Video options** under the selected

@@ -2,6 +2,7 @@ package com.gaiaframework.gaia
 
 import android.content.Context
 import com.gaiaframework.gaia.core.data.chat.NetworkConversationRepository
+import com.gaiaframework.gaia.core.data.chat.NetworkRunInspectionRepository
 import com.gaiaframework.gaia.core.data.chat.NetworkSubagentRepository
 import com.gaiaframework.gaia.core.data.features.NetworkAssistantRepository
 import com.gaiaframework.gaia.core.data.features.NetworkImageCatalogRepository
@@ -78,6 +79,7 @@ internal class NativeImageLiveFixture private constructor(
             selectedFunctions: List<String> = listOf("generate_image", "edit_image"),
             voiceCoordinator: ChatVoiceCoordinator? = null,
             answers: AnswerAccount? = null,
+            inspectRuns: Boolean = false,
         ): NativeImageLiveFixture {
             val connection = NativeAcceptanceConnection.create(bridge)
             val configuration = connection.configuration
@@ -138,6 +140,7 @@ internal class NativeImageLiveFixture private constructor(
                         if (name == "getPlaybackActive") MutableStateFlow(false) else error("Audio is outside image acceptance")
                     },
                     answers = answers,
+                    inspection = if (inspectRuns) NetworkRunInspectionRepository({ api }, connection.sessions) else null,
                 )
             return NativeImageLiveFixture(
                 dependencies,

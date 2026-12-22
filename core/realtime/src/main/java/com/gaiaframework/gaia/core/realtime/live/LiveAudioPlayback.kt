@@ -32,10 +32,12 @@ internal class LiveAudioPlayback(
     private var playedBeforeClear = 0L
     private var discarded = 0L
     private var recovery = LiveUnderrunRecovery()
+    private var playout = FirstPcmPlayout()
 
     fun start(): Unit =
         synchronized(gate) {
             clear()
+            playout = FirstPcmPlayout()
             received = 0
             written = 0
             playedBeforeClear = 0
@@ -59,6 +61,7 @@ internal class LiveAudioPlayback(
                 if (!fits) return@synchronized false
                 if (player == null) createPlayer()
                 if (!queue.trySend(bytes).isSuccess) return@synchronized false
+                playout.queued(bytes, received - discarded)
             }
             recovery = next
             received += samples
@@ -69,13 +72,14 @@ internal class LiveAudioPlayback(
         synchronized(gate) {
             val device = player?.runCatching { playbackHeadPosition.toLong() and 0xffff_ffffL }?.getOrDefault(0) ?: 0
             val played = playedBeforeClear + minOf(written, device)
-            LivePlaybackPosition(played, (received - played - discarded).coerceAtLeast(0), discarded)
+            LivePlaybackPosition(played, (received - played - discarded).coerceAtLeast(0), discarded, playout.observe(played))
         }
 
     fun clear(): Unit =
         synchronized(gate) {
             val before = position()
             playedBeforeClear = before.playedSamples
+            playout.clearPending()
             discarded += before.queuedSamples
             recovery = LiveUnderrunRecovery()
             generation++

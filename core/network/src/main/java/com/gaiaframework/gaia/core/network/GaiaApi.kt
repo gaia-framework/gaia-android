@@ -45,6 +45,7 @@ interface GaiaApi :
     ChatPolicyApi,
     ChatUploadApi,
     ComputerApi,
+    RunInspectionApi,
     RunExecutionApi {
     @GET("conversations")
     suspend fun conversations(): ConversationListDto

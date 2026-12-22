@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Inspect a chat run on phones and tablets, including timing, tool and approval history, subagent usage, feedback and sanitized sample export on supported servers.
+- Support server-enabled, sampled latency reporting for chat and native PCM playback. No message text, audio or run identifiers are sent with these measurements.
 - Only the Android app can establish the remote desktop viewer’s connection. The viewer ignores connection requests from the page itself.
 - Opt in to interactive chat replies with native charts, forms and checklists. Resume private selections and compare revised answers.
 - Keep a slider's selected value when another model changes only its label in a revised answer.
