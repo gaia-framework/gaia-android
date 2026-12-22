@@ -34,7 +34,6 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -143,17 +142,12 @@ class LiveCameraAcceptanceTest {
         compose.onNodeWithText("Speak, type", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("choice-picker-Model").performScrollTo().performClick()
         compose.onNodeWithTag("choice-${duplex.providerModel}").performClick()
-        compose.awaitVoiceHostWindow("Model")
-        val hint = compose.onNodeWithText("Typing is unavailable", substring = true)
-        hint.performScrollTo()
-        compose.waitUntil(5_000) { hint.isDisplayed() }
-        hint.assertIsDisplayed()
+        compose.onNodeWithTag("choice-dialog-Model").assertDoesNotExist()
+        compose.revealVoiceControl("Model", compose.onNodeWithText("Typing is unavailable", substring = true))
         if (arguments.getString("liveCameraFixture") == "true") snapshot("setup")
         // The dismissed picker can still intercept pointer input on API 26.
         compose
-            .onNodeWithText("Start voice call")
-            .performScrollTo()
-            .assertIsDisplayed()
+            .revealVoiceControl("Model", compose.onNodeWithText("Start voice call"))
             .assertIsEnabled()
             .performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle { assertEquals(VoiceSessionMode.Call, started) }
@@ -204,7 +198,7 @@ class LiveCameraAcceptanceTest {
             compose.onNodeWithTag("choice-${model.providerModel}").performClick()
             compose.awaitVoiceHostWindow("Model")
             compose.runOnIdle { assertEquals(model.id, state.model?.id) }
-            if (model.continuousVideo) hint.performScrollTo().assertIsDisplayed() else hint.assertDoesNotExist()
+            if (model.continuousVideo) compose.revealVoiceControl("Model", hint) else hint.assertDoesNotExist()
         }
     }
 

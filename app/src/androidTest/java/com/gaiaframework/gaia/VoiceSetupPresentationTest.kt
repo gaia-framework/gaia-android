@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
@@ -23,7 +22,6 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -172,11 +170,7 @@ class VoiceSetupPresentationTest {
         action: String,
     ): SemanticsNodeInteraction {
         compose.onNodeWithTag("choice-dialog-$label").assertDoesNotExist()
-        compose.awaitVoiceHostWindow(label)
-        // API 26 can resize the scroll viewport after the host has already regained focus.
-        val control = compose.onNodeWithText(action)
-        compose.waitUntil(5_000) { control.performScrollTo().isDisplayed() }
-        return control.assertIsDisplayed()
+        return compose.revealVoiceControl(label, compose.onNodeWithText(action))
     }
 
     @Test fun expandedInstructionsEditTheCallDraftWithoutLaunchingAudio() {
