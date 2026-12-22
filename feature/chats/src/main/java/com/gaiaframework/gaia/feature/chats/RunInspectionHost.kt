@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal val LocalInspector = staticCompositionLocalOf<RunInspectorController?> { null }
+internal val LocalConversationInspector = staticCompositionLocalOf<RunInspectorController?> { null }
 private val LocalExperience = staticCompositionLocalOf<ChatExperience?> { null }
 
 // Saved assistant messages need not carry a run ID. Only use an exact result match from this conversation.
@@ -63,14 +64,15 @@ internal fun RunInspectionHost(
     }
     CompositionLocalProvider(
         LocalInspector provides inspector.takeIf { state.enabled },
+        LocalConversationInspector provides inspector.takeIf { state.conversationEnabled },
         LocalExperience provides inspector.experience,
     ) {
         content()
     }
     val owner = state.owner ?: return
-    if (state.current != null && inspector.isCurrent(owner)) {
+    if ((state.current != null || state.overview) && inspector.isCurrent(owner)) {
         InspectionSheet(state, inspector)
-        ExportEvaluation(inspector, state, owner)
+        if (state.current != null) ExportEvaluation(inspector, state, owner)
     }
 }
 

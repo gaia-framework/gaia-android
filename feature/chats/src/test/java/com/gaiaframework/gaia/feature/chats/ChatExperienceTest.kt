@@ -16,7 +16,7 @@ class ChatExperienceTest {
         runTest {
             var now = 2L
             val posts = mutableListOf<List<ExperienceSample>>()
-            val metrics = ChatExperience(this, 1.0, { now }) { posts.add(it) }
+            val metrics = ChatExperience(this, 1.0, { now }) { values, _ -> posts.add(values) }
             metrics.visible = true
             val admitted = metrics.beginTurn()
             now = 22
@@ -39,9 +39,9 @@ class ChatExperienceTest {
             metrics.resumed("run", "message.delta")
             val settled = metrics.recover("run", "run", null)
             now += 15
-            settled?.invoke()
+            settled?.finish("caught_up")
             metrics.displayed("run", "final_render")
-            metrics.voicePlayback(34)
+            metrics.beginPlayback()(34)
             assertTrue(posts.isEmpty())
             testScheduler.advanceUntilIdle()
             assertEquals(
@@ -63,7 +63,7 @@ class ChatExperienceTest {
         runTest {
             var now = 100L
             val samples = mutableListOf<ExperienceSample>()
-            val metrics = ChatExperience(this, 1.0, { now }) { samples.addAll(it) }
+            val metrics = ChatExperience(this, 1.0, { now }) { values, _ -> samples.addAll(values) }
             metrics.visible = true
 
             metrics.approvalReceived("run", "a")
@@ -91,7 +91,7 @@ class ChatExperienceTest {
         runTest {
             var now = 100L
             val samples = mutableListOf<ExperienceSample>()
-            val metrics = ChatExperience(this, 1.0, { now }) { samples.addAll(it) }
+            val metrics = ChatExperience(this, 1.0, { now }) { values, _ -> samples.addAll(values) }
             metrics.visible = true
             metrics.approving("run", "a")
             now += 5
@@ -120,7 +120,7 @@ class ChatExperienceTest {
         runTest {
             var now = 100L
             val samples = mutableListOf<ExperienceSample>()
-            val metrics = ChatExperience(this, 1.0, { now }) { samples.addAll(it) }
+            val metrics = ChatExperience(this, 1.0, { now }) { values, _ -> samples.addAll(values) }
             metrics.visible = true
             metrics.approving("run", "a")
             now += 3
@@ -151,7 +151,7 @@ class ChatExperienceTest {
     fun failedOrCancelledApprovalsNeverProduceResumeSamples() =
         runTest {
             val posts = mutableListOf<List<ExperienceSample>>()
-            val metrics = ChatExperience(this, 1.0) { posts.add(it) }
+            val metrics = ChatExperience(this, 1.0) { values, _ -> posts.add(values) }
             metrics.visible = true
 
             metrics.approving("run", "a")
@@ -179,7 +179,7 @@ class ChatExperienceTest {
     fun backgroundDisabledAndOutOfBoundsMeasurementsAreDiscarded() =
         runTest {
             val posts = mutableListOf<List<ExperienceSample>>()
-            val metrics = ChatExperience(this, 1.0) { posts.add(it) }
+            val metrics = ChatExperience(this, 1.0) { values, _ -> posts.add(values) }
             metrics.visible = true
             val admitted = metrics.beginTurn()
             metrics.approvalReceived("run", "approval")
@@ -187,17 +187,17 @@ class ChatExperienceTest {
             metrics.visible = false
             metrics.visible = true
             admitted("run")
-            recovery?.invoke()
+            recovery?.finish("caught_up")
             metrics.approvalReceived("run", "approval")
             metrics.approvalDisplayed("approval")
             metrics.displayed("run", "first_text")
-            metrics.voicePlayback(-1)
-            metrics.voicePlayback(3600001)
-            val disabled = ChatExperience(this, 0.0) { posts.add(it) }
+            metrics.beginPlayback()(-1)
+            metrics.beginPlayback()(3600001)
+            val disabled = ChatExperience(this, 0.0) { values, _ -> posts.add(values) }
             disabled.visible = true
             disabled.beginTurn()("run")
             disabled.displayed("run", "final_render")
-            disabled.voicePlayback(10)
+            disabled.beginPlayback()(10)
             testScheduler.advanceUntilIdle()
             assertTrue(posts.isEmpty())
         }
@@ -207,13 +207,13 @@ class ChatExperienceTest {
         runTest {
             val sizes = mutableListOf<Int>()
             val metrics =
-                ChatExperience(this, 1.0) {
-                    sizes.add(it.size)
+                ChatExperience(this, 1.0) { values, _ ->
+                    sizes.add(values.size)
                     error("unreachable")
                 }
-            repeat(40) { metrics.voicePlayback(it.toLong()) }
+            repeat(40) { metrics.beginPlayback()(it.toLong()) }
             testScheduler.advanceUntilIdle()
-            metrics.voicePlayback(100)
+            metrics.beginPlayback()(100)
             testScheduler.advanceUntilIdle()
             assertEquals(listOf(24, 1), sizes)
         }

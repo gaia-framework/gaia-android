@@ -602,6 +602,19 @@ messages allow six local images totaling 15 MiB plus eligible saved references.
 
 ### Inspect a run
 
+If the server enables **Inspect conversation**, open the chart icon in a
+conversation or choose **Inspect conversation** in the chat list menu. Tap a turn
+to open **Inspect run**, then use the back arrow to return to the same page.
+Wide windows keep the totals beside the turn list.
+
+Each page shows up to 100 root turns, newest first. **Older** and **Newer**
+change both the list and its totals. Totals include each retained child once.
+**Subagent usage** shows that subset. A tool request may have been declined,
+and only adjacent turns with known root models contribute to model switches.
+When recorded, each turn shows its initial context, usage, and changes from
+the preceding turn on the page. Costs are in micro-units. Missing records
+and unreported tokens can make totals incomplete.
+
 On a server that enables inspection, tap the timeline icon labelled **Inspect run**
 under an assistant reply. A failed or cancelled run with no reply can be inspected
 from its status row when run status is visible. The button appears when GAIA can
@@ -617,6 +630,8 @@ show the summary and execution details side by side.
   decision times. Remaining elapsed time may include queueing and network delays.
 - **Usage and cost** distinguishes reported charges, estimates and unpriced
   reservations. Missing values display as a dash. A budget hold is not a charge.
+- **Versions** shows available revision identifiers for instructions, tools,
+  settings, the agent and the release. Tap the copy icon to compare revisions.
 - **Context and identifiers** includes context counts and copyable diagnostics.
   **Export evaluation sample** opens Android's file picker for a sanitized JSON
   document. Review the file and destination before sharing.
@@ -631,6 +646,13 @@ optional measurements. Each sample contains a stage and elapsed milliseconds.
 Batches include the platform and omit run IDs, messages, tools, audio and device
 identifiers. The server still authenticates requests. The app does not save or
 retry failed batches.
+
+When the server also enables coverage, Android groups counts of sampled stages
+started, discarded before a valid measurement, or dropped because the timing
+buffer was full. A later batch can deliver measurements for an earlier start.
+Counts describe observed events only. Unsaved batches can be lost at sign-out,
+when the process stops, or on transport failure. Zero sampling disables both
+timings and coverage.
 
 ### Review a video in chat
 

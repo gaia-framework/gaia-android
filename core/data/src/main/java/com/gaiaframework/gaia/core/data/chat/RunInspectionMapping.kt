@@ -37,6 +37,7 @@ internal fun RunInspectionDto.toInspectionModel(): RunInspection =
         tree = tree?.toInspectionModel(),
         feedbackEnabled = feedbackEnabled,
         feedback = feedback?.toInspectionModel(),
+        versions = versions?.toInspectionModel(),
     )
 
 internal fun RunContextDto.toInspectionModel(): RunContext =

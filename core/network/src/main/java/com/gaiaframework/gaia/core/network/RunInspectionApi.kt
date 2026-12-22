@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.core.network
 
+import com.gaiaframework.gaia.core.network.dto.ConversationInspectionDto
 import com.gaiaframework.gaia.core.network.dto.ExperienceBatchDto
 import com.gaiaframework.gaia.core.network.dto.FeedbackReceiptDto
 import com.gaiaframework.gaia.core.network.dto.InspectionConfigurationDto
@@ -10,10 +11,17 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface RunInspectionApi {
     @GET("runs/experience/config")
     suspend fun experienceConfiguration(): InspectionConfigurationDto
+
+    @GET("runs/conversations/{conversationId}/inspection")
+    suspend fun inspectConversation(
+        @Path("conversationId") conversationId: String,
+        @Query("before") before: String?,
+    ): ConversationInspectionDto
 
     @GET("runs/{id}/inspection")
     suspend fun inspectRun(

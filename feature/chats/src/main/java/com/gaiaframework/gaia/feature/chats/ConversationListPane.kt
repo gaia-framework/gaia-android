@@ -186,6 +186,7 @@ private fun ConversationRow(
                         { menuExpanded = true },
                     )
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        InspectConversationMenuItem(conversation.id) { menuExpanded = false }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.gaia_chats_rename_conversation)) },
                             onClick = {

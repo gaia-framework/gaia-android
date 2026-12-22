@@ -1,5 +1,7 @@
 package com.gaiaframework.gaia.core.domain.chat
 
+import com.gaiaframework.gaia.core.model.ConversationInspection
+import com.gaiaframework.gaia.core.model.ExperienceCoverage
 import com.gaiaframework.gaia.core.model.ExperienceSample
 import com.gaiaframework.gaia.core.model.InspectionConfiguration
 import com.gaiaframework.gaia.core.model.RunFeedback
@@ -12,6 +14,12 @@ interface RunInspectionRepository {
     fun isCurrent(owner: Long): Boolean
 
     suspend fun configuration(owner: Long): InspectionConfiguration
+
+    suspend fun inspectConversation(
+        owner: Long,
+        conversationId: String,
+        before: String?,
+    ): ConversationInspection
 
     suspend fun inspect(
         owner: Long,
@@ -32,5 +40,6 @@ interface RunInspectionRepository {
     suspend fun experience(
         owner: Long,
         samples: List<ExperienceSample>,
+        coverage: List<ExperienceCoverage>,
     )
 }

@@ -68,7 +68,7 @@ internal fun InspectionSheet(
             }
         }
     } else {
-        val sheet = rememberModalBottomSheetState()
+        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = state.conversation != null)
         val scope = rememberCoroutineScope()
         ModalBottomSheet(
             onDismissRequest = controller::close,
@@ -98,11 +98,11 @@ private fun InspectorContent(
 ) {
     Column(Modifier.fillMaxWidth().fillMaxHeight()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (state.path.size > 1) {
-                IconButton(onClick = controller::back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Previous run") }
+            state.previous?.let { label ->
+                IconButton(onClick = controller::back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, label) }
             }
             Text(
-                "Run inspector",
+                if (state.overview) "Conversation" else "Run inspector",
                 Modifier.weight(1f).padding(start = 6.dp).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
                 maxLines = 2,
@@ -111,7 +111,9 @@ private fun InspectorContent(
             if (expand != null) {
                 IconButton(onClick = expand) { Icon(Icons.Outlined.UnfoldMore, "Expand inspector") }
             }
-            IconButton(onClick = controller::refresh, enabled = !state.busy) { Icon(Icons.Outlined.Refresh, "Refresh run") }
+            IconButton(onClick = controller::refresh, enabled = !state.busy) {
+                Icon(Icons.Outlined.Refresh, if (state.overview) "Refresh conversation" else "Refresh run")
+            }
             IconButton(onClick = controller::close) { Icon(Icons.Outlined.Close, "Close inspector") }
         }
 
@@ -123,6 +125,7 @@ private fun InspectorContent(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+        state.conversation?.let { ConversationInspector(it, state, controller, wide) }
         key(state.current) {
             state.run?.let { run -> InspectorLists(run, state.busy, controller, wide) }
         }
@@ -146,7 +149,7 @@ private fun InspectorLists(
     val contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)
     if (wide) {
         Row(Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.weight(0.38f), contentPadding = contentPadding) {
+            LazyColumn(Modifier.weight(0.38f).testTag("inspection-summary"), contentPadding = contentPadding) {
                 item { Summary(run, busy, controller::rate) }
                 usageAndContext(run, controller, busy, expanded, toggle)
             }

@@ -1,7 +1,12 @@
 package com.gaiaframework.gaia
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
@@ -18,6 +23,34 @@ internal fun ComposeTestRule.awaitVoiceHostWindow(label: String) {
         captureVoiceWindowFailure(label, error)
         throw error
     }
+}
+
+// Focus can return before the keyboard and the scroll viewport finish resizing on API 26.
+// Require the target to stay visible at the same window bounds across two layout observations.
+internal fun ComposeTestRule.revealVoiceControl(
+    label: String,
+    control: SemanticsNodeInteraction,
+): SemanticsNodeInteraction {
+    var previous: Rect? = null
+    try {
+        waitUntil(5_000) {
+            val bounds = control.visibleVoiceBounds()
+            val stable = bounds != null && bounds == previous
+            previous = bounds
+            stable
+        }
+        return control.assertIsDisplayed()
+    } catch (error: Throwable) {
+        captureVoiceWindowFailure(label, error)
+        throw error
+    }
+}
+
+private fun SemanticsNodeInteraction.visibleVoiceBounds(): Rect? {
+    if (!hostWindowState().first) return null
+    performScrollTo()
+    if (!isDisplayed()) return null
+    return fetchSemanticsNode().boundsInWindow.takeUnless { it.isEmpty }
 }
 
 private fun hostWindowState(): Pair<Boolean, String> {

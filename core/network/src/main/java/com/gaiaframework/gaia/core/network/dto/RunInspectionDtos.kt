@@ -20,6 +20,7 @@ data class RunInspectionDto(
     val tree: InspectionTreeDto? = null,
     val feedbackEnabled: Boolean = false,
     val feedback: RunFeedbackDto? = null,
+    val versions: RunVersionsDto? = null,
 )
 
 @Serializable
@@ -118,12 +119,22 @@ data class ExperienceSampleDto(
 data class InspectionConfigurationDto(
     val sampleRate: Double = 0.0,
     val inspectionEnabled: Boolean = false,
+    val conversationInspectionEnabled: Boolean = false,
+    val coverageEnabled: Boolean = false,
+)
+
+@Serializable
+data class ExperienceCoverageDto(
+    val stage: String,
+    val outcome: String,
+    val count: Int,
 )
 
 @Serializable
 data class ExperienceBatchDto(
     val platform: String,
     val samples: List<ExperienceSampleDto>,
+    val coverage: List<ExperienceCoverageDto>? = null,
 )
 
 @Serializable

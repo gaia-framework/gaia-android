@@ -351,6 +351,7 @@ private fun ChatDetailHeader(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        InspectConversationAction(state.selectedConversationId)
         GaiaIconButton(
             stringResource(R.string.gaia_chats_call_history),
             Icons.Outlined.History,

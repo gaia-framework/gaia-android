@@ -4,8 +4,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -125,10 +127,55 @@ class NativeRunInspectionTest {
             if (InstrumentationRegistry.getArguments().getString("runInspectionExport") == "true") verifyExport()
             compose.onNodeWithContentDescription("Refresh run").performClick()
             compose.onNodeWithContentDescription("Close inspector").performClick()
+            if (conversation == "chat" || InstrumentationRegistry.getArguments().getString("inspectConversation") == "true") {
+                verifyConversation(fixture = conversation == "chat")
+            }
         } finally {
             compose.runOnIdle { store.clear() }
             fixture.close()
         }
+    }
+
+    private fun verifyConversation(fixture: Boolean) {
+        compose.onNodeWithContentDescription("Inspect conversation").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("conversation-turns").fetchSemanticsNodes().isNotEmpty() }
+        val expand = compose.onAllNodesWithContentDescription("Expand inspector")
+        if (expand.fetchSemanticsNodes().isNotEmpty()) expand[0].performClick()
+        compose.waitForIdle()
+
+        val turns = compose.onNodeWithTag("conversation-turns")
+        if (fixture) {
+            turns.performScrollToNode(hasText("Older"))
+            compose.onNodeWithText("Older").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Page 2").fetchSemanticsNodes().isNotEmpty() }
+            turns.performScrollToNode(hasText("Older model"))
+            compose.onNodeWithText("Older model").assertIsDisplayed()
+            turns.performScrollToNode(hasText("Newer"))
+            compose.onNodeWithText("Newer").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Page 1").fetchSemanticsNodes().isNotEmpty() }
+            turns.performScrollToNode(hasText("Recent model"))
+            compose.onNodeWithText("Recent model").assertIsDisplayed()
+        }
+        turns.performScrollToNode(hasText("Tokens in", substring = true))
+        compose.onAllNodesWithText("Tokens in", substring = true)[0].performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Elapsed").fetchSemanticsNodes().isNotEmpty() }
+        val wide = compose.onAllNodesWithTag("inspection-summary").fetchSemanticsNodes().isNotEmpty()
+        val summary = compose.onNodeWithTag(if (wide) "inspection-summary" else "inspection-details")
+        summary.performScrollToNode(hasText("Versions"))
+        compose.onNodeWithText("Versions").assertIsDisplayed().performClick()
+
+        // Expanding a section can insert a lazy item below the visible edge on a compact display.
+        val hint = "Revision identifiers for this run."
+        summary.performScrollToNode(hasText(hint))
+        compose.waitUntil(5_000) { compose.onNodeWithText(hint).isDisplayed() }
+        compose.onNodeWithText(hint).assertIsDisplayed()
+        if (fixture) {
+            summary.performScrollToNode(hasText("1.2.3"))
+            compose.onNodeWithText("1.2.3").assertIsDisplayed()
+        }
+        compose.onNodeWithContentDescription("Back to conversation").performClick()
+        compose.onNodeWithContentDescription("Refresh conversation").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close inspector").performClick()
     }
 
     private fun verifyExport() {
@@ -150,6 +197,17 @@ private class InspectorDispatcher(
     val feedback = AtomicInteger()
     private val conversation = """{"id":"chat","title":"Synthetic","model":"openai/gpt-5.4-mini"}"""
 
+    private fun page(before: String?): String {
+        val model = if (before == "run") "Older model" else "Recent model"
+        val cursor = if (before == null) ""","nextBefore":"run"""" else ""
+        return """
+            {"conversationId":"chat","turns":[{"runId":"run","status":"completed","createdAt":"2026-01-01T01:00:00Z",
+            "model":"$model","usage":{"inputTokens":42},"toolCalls":1,"childRuns":0,"versions":{"release":"1.2.3"}}],
+            "usage":{"reservations":1,"inputTokens":42,"estimatedCostMicroUnits":12},"models":[],"childUsage":{},
+            "toolCalls":1,"childRuns":0,"modelSwitches":0,"partial":false$cursor}
+            """.trimIndent()
+    }
+
     override fun dispatch(request: RecordedRequest): MockResponse {
         val body =
             when (request.requestUrl!!.encodedPath) {
@@ -165,11 +223,13 @@ private class InspectorDispatcher(
                     """[{"id":"result","role":"assistant","content":[{"type":"text","text":"Blue"}],"sequence":1}]"""
                 "/api/v1/runs" ->
                     """{"runs":[{"id":"run","conversationId":"chat","status":"completed","resultMessageId":"result"}]}"""
-                "/api/v1/runs/experience/config" -> """{"inspectionEnabled":true,"sampleRate":0}"""
+                "/api/v1/runs/experience/config" ->
+                    """{"inspectionEnabled":true,"conversationInspectionEnabled":true,"sampleRate":0}"""
+                "/api/v1/runs/conversations/chat/inspection" -> page(request.requestUrl?.queryParameter("before"))
                 "/api/v1/runs/run/inspection" ->
                     """
                     {"runId":"run","status":"completed","createdAt":"2026-01-01T01:00:00Z","completedAt":"2026-01-01T01:00:01Z",
-                    "usage":{},"gaps":[],"timeline":[],"feedbackEnabled":true,"context":{},
+                    "usage":{},"gaps":[],"timeline":[],"feedbackEnabled":true,"context":{},"versions":{"release":"1.2.3"},
                     "diagnostics":{"operations":[{"kind":"attempt","status":"returned","durationMs":140,"at":"2026-01-01T01:00:00Z"}]},
                     "tree":{"nodes":[],"usage":{},"partial":true}}
                     """.trimIndent()

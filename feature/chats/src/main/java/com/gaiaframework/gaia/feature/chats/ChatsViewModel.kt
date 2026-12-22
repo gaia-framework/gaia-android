@@ -412,6 +412,11 @@ class ChatsViewModel
 
         @Volatile
         private var selectionGeneration = 0L
+            set(value) {
+                inspector?.experience?.reset()
+                field = value
+            }
+
         private var recoveryGeneration = 0L
         private var conversationListGeneration = 0L
         private val conversationRenamer = ConversationRenameCoordinator(dependencies.conversations)
@@ -749,8 +754,8 @@ class ChatsViewModel
                     .onSuccess { started ->
                         // A newly admitted run can already be in the background after a slow upload.
                         started.run?.let { companion?.admit(it, snapshot.draft.isNotBlank()) }
+                        startedAt?.invoke(started.runId.takeIf { generation == selectionGeneration })
                         if (generation != selectionGeneration) return@onSuccess
-                        startedAt?.invoke(started.runId)
                         val next = mutableState.updateAndGet { optimisticRunState(it, started, snapshot.draft) }
                         restoredDraft = ChatDraft(next.selectedConversationId, next.draft)
                         runMetadata.refresh(started.runId)
@@ -760,6 +765,7 @@ class ChatsViewModel
                         if (generation != selectionGeneration) return@onSuccess
                         consumeEvents(started.runId, null, generation)
                     }.onFailure { error ->
+                        startedAt?.invoke(null)
                         if (generation == selectionGeneration) mutableState.showError(error, "The GAIA run could not start.")
                     }
             }
@@ -795,26 +801,27 @@ class ChatsViewModel
             val caughtUp = inspector?.experience?.recover(runId, activeRun, lookup)
             mutableState.update { it.copy(runReconnecting = true) }
             val runGeneration = runStartGeneration
-            val snapshot = dependencies.runs.recovery(runId)
-            // A newer read or terminal event owns settlement; a late response cannot restore it.
-            if (!ownsRunRecovery(generation, runGeneration) ||
-                !mutableState.value.matchesRecoveryOwner(activeRun, recovery, recoveryGeneration)
-            ) {
-                return
-            }
-            require(snapshot.run.id == runId) { "Run recovery identity did not match." }
-            if (!snapshot.matches(lookup)) return
-            mutableState.update { delegation.restore(it.withRecoveredRun(snapshot)).copy(runDiscoveryPending = false) }
-            inspector?.experience?.recovered(snapshot)
-            caughtUp?.invoke()
+            val snapshot =
+                caughtUp.use {
+                    val response = dependencies.runs.recovery(runId)
+                    // A newer read or terminal event owns settlement. A late response cannot restore it.
+                    if (!ownsRunRecovery(generation, runGeneration) ||
+                        !mutableState.value.matchesRecoveryOwner(activeRun, recovery, recoveryGeneration)
+                    ) {
+                        return
+                    }
+                    require(response.run.id == runId) { "Run recovery identity did not match." }
+                    if (!response.matches(lookup)) return
+                    mutableState.update { delegation.restore(it.withRecoveredRun(response)).copy(runDiscoveryPending = false) }
+                    inspector?.experience?.recovered(response)
+                    caughtUp?.finish("caught_up")
+                    response
+                }
             runMetadata.onRecovery(snapshot.run, resumeEvents)
             publishActiveConversation()
             if (snapshot.run.status.name in TERMINAL_STATUSES) {
                 finishRun()
-            } else if (cancellationRequested ||
-                snapshot.pendingApproval == null &&
-                mutableState.value.executionPause == null
-            ) {
+            } else if (cancellationRequested || mutableState.value.canResume(snapshot)) {
                 if (resumeEvents) {
                     consumeEvents(
                         runId,
@@ -989,6 +996,8 @@ class ChatsViewModel
             val TERMINAL_STATUSES = setOf("COMPLETED", "FAILED", "CANCELLED")
         }
     }
+
+private fun ChatsUiState.canResume(snapshot: RunRecovery): Boolean = snapshot.pendingApproval == null && executionPause == null
 
 private fun MutableStateFlow<ChatsUiState>.speakMessage(
     id: String,

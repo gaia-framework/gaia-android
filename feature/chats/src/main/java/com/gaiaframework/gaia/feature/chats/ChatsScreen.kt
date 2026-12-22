@@ -56,10 +56,8 @@ private fun ConversationProviders(
     linkHandler: (String) -> Unit,
     content: @Composable () -> Unit,
 ) {
-    RunInspectionHost(viewModel.inspector, state.selectedConversationId) {
-        CompositionLocalProvider(LocalAnswers provides viewModel.answers(state.selectedConversationId)) {
-            ConversationSubagents(state, linkHandler) { content() }
-        }
+    CompositionLocalProvider(LocalAnswers provides viewModel.answers(state.selectedConversationId)) {
+        ConversationSubagents(state, linkHandler) { content() }
     }
 }
 
@@ -90,35 +88,37 @@ fun ChatsScreen(
         viewModel.onAction(ChatsAction.Initialize(initialRoute, initialRouteGeneration, navigation.deskPrompt))
     }
     LaunchedEffect(state.cameraRequestKey) { if (state.cameraRequestKey > 0) attachments.openCamera() }
-    ConversationPanes(
-        showList = state.showConversationList,
-        allowSplit = voiceIdle && !state.isSending,
-        list = { ConversationListPane(state, viewModel::onAction) },
-        modifier = modifier,
-    ) {
-        Column {
-            com.gaiaframework.gaia.core.ui.voice.VoiceEntryPlayback(
-                entryPlayback,
-                canOpenCallHistory,
-                viewModel.stopVoiceEntryPlayback,
-                viewModel.voiceEntryPlaybackEnded,
-            )
-            ConversationProviders(viewModel, state, linkHandler) {
-                ConversationDetailPane(
-                    state,
-                    ChatVoicePanelBinding(
-                        voiceSession,
-                        voiceReview,
-                        viewModel.onVoiceControl,
-                        viewModel.onVoiceReview,
-                        onOpenHistory = if (canOpenCallHistory) ({ callHistoryVisible = true }) else null,
-                    ),
-                    attachments,
-                    linkHandler,
-                    viewModel::onAction,
-                    navigation.onOpenDesktop,
-                    navigation.onOpenIdentity,
+    RunInspectionHost(viewModel.inspector, state.selectedConversationId) {
+        ConversationPanes(
+            showList = state.showConversationList,
+            allowSplit = voiceIdle && !state.isSending,
+            list = { ConversationListPane(state, viewModel::onAction) },
+            modifier = modifier,
+        ) {
+            Column {
+                com.gaiaframework.gaia.core.ui.voice.VoiceEntryPlayback(
+                    entryPlayback,
+                    canOpenCallHistory,
+                    viewModel.stopVoiceEntryPlayback,
+                    viewModel.voiceEntryPlaybackEnded,
                 )
+                ConversationProviders(viewModel, state, linkHandler) {
+                    ConversationDetailPane(
+                        state,
+                        ChatVoicePanelBinding(
+                            voiceSession,
+                            voiceReview,
+                            viewModel.onVoiceControl,
+                            viewModel.onVoiceReview,
+                            onOpenHistory = if (canOpenCallHistory) ({ callHistoryVisible = true }) else null,
+                        ),
+                        attachments,
+                        linkHandler,
+                        viewModel::onAction,
+                        navigation.onOpenDesktop,
+                        navigation.onOpenIdentity,
+                    )
+                }
             }
         }
     }
