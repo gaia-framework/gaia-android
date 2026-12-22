@@ -60,6 +60,7 @@ import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.ui.ChatTimelinePosition
 import com.gaiaframework.gaia.core.ui.ChatTimelineViewport
+import com.gaiaframework.gaia.core.ui.DeskShortcut
 import com.gaiaframework.gaia.core.ui.GaiaChoice
 import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
 import com.gaiaframework.gaia.core.ui.GaiaDialogContent
@@ -284,14 +285,17 @@ private fun LazyListScope.runStatusItems(
 ) {
     if (state.runDiscoveryPending) item { Text("Checking conversation run status…") }
     state.pendingApproval?.let { approval ->
+        val runId = state.activeRunId ?: return@let
         item {
-            RunApprovalCard(
-                approval = approval,
-                modifier = key(approval.approvalRequestId) { onVisibleDraw { it.approvalDisplayed(approval.approvalRequestId) } },
-                submitting = state.approvalSubmitting,
-                onApprove = { onAction(ChatsAction.Approve) },
-                onReject = { onAction(ChatsAction.Reject) },
-            )
+            key(runId, approval) {
+                RunApprovalCard(
+                    approval = approval,
+                    modifier = onVisibleDraw { it.approvalDisplayed(approval.approvalRequestId) },
+                    submitting = state.approvalSubmitting,
+                    onApprove = { onAction(ChatsAction.DecideApproval(runId, approval, approved = true, schedules = it)) },
+                    onReject = { onAction(ChatsAction.DecideApproval(runId, approval, approved = false)) },
+                )
+            }
         }
     }
     state.executionPause?.let { pause -> item { Text(pause.notice, style = MaterialTheme.typography.bodyMedium) } }
@@ -517,6 +521,7 @@ internal fun ChatConfigurationDialog(
         text = {
             GaiaDialogContent {
                 ConversationSubagentsOption(onDismiss)
+                DeskShortcut(beforeOpen = onDismiss)
                 ChatModelOptions(state, onAction)
                 val efforts = state.allowedReasoningEfforts()
                 if (efforts.isNotEmpty()) {

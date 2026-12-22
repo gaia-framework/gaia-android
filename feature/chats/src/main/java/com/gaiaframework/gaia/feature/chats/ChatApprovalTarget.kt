@@ -1,9 +1,9 @@
 package com.gaiaframework.gaia.feature.chats
 
+import com.gaiaframework.gaia.core.domain.features.VerifiedDeskSchedules
 import com.gaiaframework.gaia.core.model.RunContentReconciliation
 import com.gaiaframework.gaia.core.model.RunExecutionPause
 import com.gaiaframework.gaia.core.model.RunRecovery
-import com.gaiaframework.gaia.core.model.approvalPreviewErrors
 import com.gaiaframework.gaia.core.ui.canReviewSensitiveCalls
 
 internal fun ChatsUiState.withRecoveredRun(snapshot: RunRecovery): ChatsUiState =
@@ -74,9 +74,18 @@ internal fun ChatsUiState.withRunRecoveryRequired(): ChatsUiState =
         errorMessage = "The run connection was interrupted. Refresh its status before sending again.",
     )
 
-internal fun ChatsUiState.approvalTarget(approved: Boolean = false): Pair<String, String>? {
+// The observer can replace a request before the rendered card receives its final tap.
+internal fun ChatsUiState.approvalTarget(decision: ChatsAction.DecideApproval): Pair<String, String>? {
+    if (activeRunId != decision.runId || pendingApproval != decision.reviewed) return null
+    return approvalTarget(decision.approved, decision.schedules)
+}
+
+internal fun ChatsUiState.approvalTarget(
+    approved: Boolean = false,
+    schedules: VerifiedDeskSchedules? = null,
+): Pair<String, String>? {
     if (approvalSubmitting || approvalRecoveryRequired) return null
-    val canApprove = pendingApproval?.let { it.approvalPreviewErrors.isEmpty() && it.canReviewSensitiveCalls() } == true
+    val canApprove = pendingApproval?.canReviewSensitiveCalls(schedules) == true
     val runId = activeRunId ?: return null
     val requestId = pendingApproval?.approvalRequestId ?: return null
     return if (approved && !canApprove) null else runId to requestId

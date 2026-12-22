@@ -13,6 +13,120 @@ section titles help TalkBack users move between groups. On **More → Settings**
 tap the label or switch for a General or Notifications preference. Check the
 status beside **Save settings** and save to apply the change.
 
+## Contacts, mail and files in Desk
+
+Open **Desk** in Activity, Integrations, chat options or a call. **Mail**
+groups reviews, saved drafts and recent activity. Use **People** for contacts
+and **Files** for documents, comparisons and cloud changes. The number next to
+each section counts pending reviews. Use the back arrow to return to the
+same section or refresh to check for changes.
+
+**Ask GAIA** opens a regular chat that can use memory, even if Fresh is your
+default. This choice applies only to the new chat. You can change it in
+conversation settings before sending the editable starter. Desk copies no
+messages or addresses. Tap the sliders next to it to choose available Desk
+functions in Settings. Select only the functions you want, close the picker,
+then save your settings. Connected account permissions still apply separately.
+Use a regular chat or supported call to ask for help. Fresh and project-only
+contexts cannot create these Desk proposals.
+
+- **Private in GAIA** stores contacts, aliases, email drafts and documents in
+  your signed-in account. These records are independent of chat history and
+  available across your clients. Local device contacts stay on the device
+  until you choose a single address with the system picker. In **People**,
+  tap the intended address to start a private draft. You can keep a relationship,
+  nickname and important date with a private contact. Enter a complete
+  calendar date such as 2028-02-29. Saving a date does not create a reminder.
+- Choose **Link a nickname to an address book** to bind a nickname to one
+  connected account and address. Select that address explicitly and enter
+  a nickname. Linked nicknames stay private to GAIA. Using one still needs
+  permission to read its address book. If the contact changes at the provider,
+  choose it again.
+  For an unlinked contact, enter a primary address and up to nine additional
+  addresses, or up to two additional addresses for Outlook.
+- In **Integrations**, enable the permissions you need for a particular Google
+  or Microsoft account. Reconnect if the provider still needs to grant a scope.
+  On older servers, you can still manage existing permissions and reconnect
+  accounts. Desk features require a server that offers them.
+  Search results can be partial. Check actual addresses and the account label,
+  especially for similar names. You can create Google and Microsoft contacts.
+  To edit an existing Microsoft contact, open Outlook.
+- Ask GAIA to prepare an email, attach a saved file or change a pending
+  message. Choose **Review in Desk** in chat or voice. **Edit**,
+  **Save as draft instead** and **Prepare to send** open an editor. Review
+  the new revision before approving. A previous revision cannot be approved.
+  A draft in a mailbox stays there. Sending
+  from a previous review uses the reviewed copy. Choose **Check mailbox draft**
+  with read and draft permissions to check for external changes. This check
+  is a snapshot. **Use as a new draft** creates a separate copy after review.
+  Check the sender, To, Cc,
+  Bcc, subject, text and any attached private document. Selecting a thread
+  replaces the subject and clears the previous recipients, including Cc and
+  Bcc. If you use the same contact address in the revised message, Desk
+  keeps its verification. A Gmail reply keeps the original sender and lets you add recipients.
+  Outlook replies go only to the original sender. Both keep an explicitly
+  selected attachment. Choose **Clear selection**
+  to write a separate email. Provider acceptance does not establish delivery.
+- Ask GAIA to organize up to ten messages. Archive, mark read or
+  unread, add or remove a custom Gmail label, or move mail to a supported
+  Outlook folder. Use **View result in Desk** for excerpts or comparisons.
+  **Open original** retrieves a verified Gmail or Outlook link on demand
+  for a reply, mail action or follow-up. If the service cannot open the
+  message, check the original in your mailbox.
+- **Follow-ups** uses your personal Insights settings. Enable Insights, the
+  follow-up category and the mailbox, then select a sent message with a
+  single eligible recipient. Confirm the address and choose a future date
+  and time within 90 days. GAIA checks that thread only. Changes in another
+  thread are unknown. Return here to review or stop tracking. This does
+  not send a message.
+- **Inbox briefings** uses those same Insights permissions and mailbox
+  read access. Pick the account, check time in your displayed time zone,
+  weekdays or every day, and a 12- or 24-hour lookback. Choose **Schedule
+  briefing** to opt in. Each mailbox can have one schedule, up to five
+  total. Check the unread count and last check here. A partial count is
+  a lower bound. No message text or notifications are included. Choose
+  **Stop briefing → Remove schedule** to stop checks or change the schedule.
+  When you ask GAIA to stop a briefing or follow-up in chat or voice, check
+  the mailbox, time and recipient or recurrence before approving. If Desk
+  cannot verify the schedule, choose **Check again** or **Reject**.
+- Save plain text, Markdown or Word documents, export a private copy with the
+  system file picker, or select a cloud account. A cloud copy of a completed
+  private document uses that document unchanged. To revise it, choose **Edit a
+  private copy** and review the differences first. **Attach to a new draft**
+  uses the saved document and any separate suggested subject and message
+  from a voice or chat proposal. You still choose recipients, review the
+  draft and initiate the separate send. Compare two private documents
+  or two Google Docs by text. For a simple Google Doc with one tab, enter the
+  full text as you want it to read. Review the original and the changed range
+  before saving. Formatting within that range may change.
+- You can copy supported private files within Google Drive or OneDrive. Rename
+  and move are available in OneDrive. Choose a private folder in the same
+  drive for a copy or move. In OneDrive search, leave the query blank to
+  browse My files or enter an exact path such as `/Reports/Plan.docx`.
+  If the app folder is shared, explicitly choose a private destination.
+
+For supported conversations, chat and voice prepare a review for the
+selected private or connected account. Open it in Desk, check the information and use
+the explicit button on screen. Sending requires an additional confirmation.
+If a review expires, Desk closes the send confirmation and removes the
+decision controls. Ask for a new review to proceed. A failed refresh
+keeps the pending review visible but disables approval, editing and cancellation
+until both the review and Desk data reload. If another change conflicts
+with your edit, return to the review and refresh it. Check the latest
+details before deciding. If a decision is unconfirmed, check Activity and
+the destination first. Avoid resending an email after an interrupted request.
+
+Choosing the first sender for a private draft keeps its recipients and
+their contact verification. Moving a selected address between To, Cc and
+Bcc keeps the contact and version visible under **Show verification details**.
+Choosing the same address again keeps it in its current field, so a Bcc
+recipient stays hidden. Switching away from that mailbox removes
+connected recipients even if you changed the capitalization of their
+email domain. If you re-enter an address from a pending review, Desk
+keeps the private contact check. For a connected contact, select it again
+for a different mailbox. Switching accounts while editing a saved
+contact starts a blank form so you don’t copy details to another address book.
+
 ## Interactive answers
 
 Go to **More → Settings → Tools → Interactive answers** and save your choice.

@@ -450,6 +450,30 @@ class MicrosoftIntegrationsViewModelTest {
     private fun createViewModel() = MicrosoftIntegrationsViewModel(repository, configuration).also { it.authenticatedSession(1L) }
 
     @Test
+    fun deskAccessIsExplicitWhenAddingOrRemovingTheLastPermissionDuringReconnect() =
+        runTest(dispatcher.dispatcher) {
+            val original = listOf("outlook.read")
+            val extended = original + "contacts.read"
+            val account = MicrosoftIntegrationAccount("one", "owner", enabledCapabilities = original)
+            val updated = account.copy(enabledCapabilities = extended)
+            coEvery { repository.accounts() } returns MicrosoftIntegrationAccounts(listOf(account))
+            coEvery { repository.capabilities("one", any(), true) } returns Unit
+            coEvery { repository.start(original, any(), "one") } returns MicrosoftIntegrationStart("txn", "https://auth.example.test")
+            val vm = createViewModel()
+            advanceUntilIdle()
+            coEvery { repository.accounts() } returns MicrosoftIntegrationAccounts(listOf(updated))
+            vm.saveCapabilities(account, extended.toSet())
+            advanceUntilIdle()
+            vm.connect(updated.copy(enabledCapabilities = original))
+            advanceUntilIdle()
+            coVerifyOrder {
+                repository.capabilities("one", extended, true)
+                repository.capabilities("one", original, true)
+                repository.start(original, any(), "one")
+            }
+        }
+
+    @Test
     fun `rapid capability changes cannot queue a stale replacement while save is busy`() =
         runTest(dispatcher.dispatcher) {
             val account =

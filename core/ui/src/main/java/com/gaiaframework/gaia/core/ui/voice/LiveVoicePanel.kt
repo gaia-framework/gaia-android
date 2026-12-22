@@ -64,6 +64,7 @@ import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.model.generatedMusicIds
 import com.gaiaframework.gaia.core.model.generatedVideoIds
+import com.gaiaframework.gaia.core.ui.DeskReviews
 import com.gaiaframework.gaia.core.ui.GaiaMarkdown
 import com.gaiaframework.gaia.core.ui.GeneratedMusicCard
 import com.gaiaframework.gaia.core.ui.GeneratedVideoCard
@@ -117,6 +118,7 @@ fun LiveVoicePanel(
                 if (!ended) LiveInputControls(session, onControl)
                 review.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 VoiceTaskArtifact(review, onReview)
+                DeskReviews(review.tasks.flatMap { it.partialContent }, voice = true)
                 VoiceRecordings(session, review, ended, onReview)
             }
         }

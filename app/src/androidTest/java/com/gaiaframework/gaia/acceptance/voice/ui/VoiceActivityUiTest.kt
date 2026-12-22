@@ -44,6 +44,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso.onView
@@ -313,7 +314,7 @@ class VoiceActivityUiTest {
         compose.onNodeWithContentDescription("Call activity").performClick()
         compose.onNodeWithText("Approve").performScrollTo().performClick()
 
-        assertEquals(listOf(VoiceReviewAction.Approve("calculator", "approval")), decisions)
+        assertEquals(listOf(VoiceReviewAction.Approve("calculator", checkNotNull(task().pendingApproval))), decisions)
 
         compose.runOnIdle { review = review.copy(unconfirmedDecisions = setOf("calculator")) }
         compose.onNodeWithText("Approve").assertIsNotEnabled()
@@ -459,6 +460,7 @@ class VoiceActivityUiTest {
 
         compose.onNodeWithContentDescription("Call activity").performClick()
         compose.onNodeWithText("Multiply numbers").performClick()
+        compose.onNodeWithText("Approve").performScrollTo().performTouchInput { down(center) }
         compose.runOnIdle {
             review =
                 review.copy(
@@ -470,9 +472,11 @@ class VoiceActivityUiTest {
                 )
         }
 
+        compose.onNodeWithText("Approve").performTouchInput { up() }
+        compose.runOnIdle { assertTrue(decisions.isEmpty()) }
         compose.onNodeWithText("Approve").performScrollTo().performClick()
 
-        assertEquals(listOf(VoiceReviewAction.Approve("calculator", "revised-approval")), decisions)
+        assertEquals(listOf(VoiceReviewAction.Approve("calculator", checkNotNull(review.tasks.first().pendingApproval))), decisions)
 
         compose.onNodeWithText("Cancel task").performScrollTo().performClick()
 
@@ -487,7 +491,7 @@ class VoiceActivityUiTest {
         compose.onNodeWithText("Other operation").assertIsDisplayed().performClick()
         compose.onNodeWithText("Reject").performScrollTo().performClick()
 
-        assertEquals(VoiceReviewAction.Reject("other", "other-approval"), decisions.last())
+        assertEquals(VoiceReviewAction.Reject("other", checkNotNull(other.pendingApproval)), decisions.last())
         assertTrue(controls.isEmpty())
     }
 
@@ -619,7 +623,7 @@ class VoiceActivityUiTest {
             .assertIsEnabled()
             .performClick()
 
-        assertEquals(VoiceReviewAction.Approve("calculator", "approval"), decisions.last())
+        assertEquals(VoiceReviewAction.Approve("calculator", checkNotNull(task().pendingApproval)), decisions.last())
         assertEquals(1, decisions.count { it is VoiceReviewAction.Answer })
         assertTrue(controls.isEmpty())
     }

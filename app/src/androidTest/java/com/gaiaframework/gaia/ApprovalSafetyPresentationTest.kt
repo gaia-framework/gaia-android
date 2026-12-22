@@ -3,6 +3,7 @@ package com.gaiaframework.gaia
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsEnabled
@@ -13,6 +14,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.gaiaframework.gaia.core.designsystem.GaiaTheme
 import com.gaiaframework.gaia.core.model.PendingRunApproval
+import com.gaiaframework.gaia.core.ui.DeskScheduleLookup
+import com.gaiaframework.gaia.core.ui.LocalDeskScheduleLookup
 import com.gaiaframework.gaia.feature.chats.RunApprovalCard
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -22,6 +25,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
 
 class ApprovalSafetyPresentationTest {
     @get:Rule val compose = createComposeRule()
@@ -53,6 +57,43 @@ class ApprovalSafetyPresentationTest {
                 .performClick()
         }
         compose.runOnIdle { assertEquals(3, approvals) }
+    }
+
+    @Test fun scheduleLookupFailureAndMissingScheduleKeepRejectAvailable() {
+        val payload =
+            Json.parseToJsonElement(
+                """{"toolName":"cancel_mail_tracking","providerCallId":"stop","summary":"Stop follow-up",
+                   "requestedPayloadPreview":{"type":"followUp","id":"3ebb960e-dde5-45a5-9882-0782d1f02b14"}}""",
+            )
+        var checks = 0
+        var rejections = 0
+        val lookup =
+            DeskScheduleLookup {
+                checks++
+                if (checks == 1) throw IOException("Unavailable")
+                null
+            }
+        compose.setContent {
+            CompositionLocalProvider(LocalDeskScheduleLookup provides lookup) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    RunApprovalCard(
+                        PendingRunApproval("request", "Stop tracking", payload),
+                        false,
+                        { error("An unverified schedule cannot be approved") },
+                        { rejections++ },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Approve").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Reject").assertIsEnabled()
+        compose.onNodeWithText("Check again").performScrollTo().performClick()
+        compose.onNodeWithText("Approve").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Reject").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(2, checks)
+            assertEquals(1, rejections)
+        }
     }
 
     @Test fun invalidCallsDisableApproveAndKeepRejectAvailable() {

@@ -136,7 +136,7 @@ class LiveTaskPresentationTest {
         compose.onNodeWithText("37").performScrollTo().assertIsDisplayed()
         capture("voice.activity.sheet", "activity-approval-$dark")
         compose.onNodeWithText("Approve").performScrollTo().performClick()
-        assertEquals(listOf(VoiceReviewAction.Approve("task", "approval")), actions)
+        assertEquals(listOf(VoiceReviewAction.Approve("task", checkNotNull(waiting.pendingApproval))), actions)
         val back = compose.onNodeWithContentDescription("Back to tasks")
         if (compose.onAllNodesWithText("Earlier task").fetchSemanticsNodes().isEmpty()) {
             back.assertIsDisplayed().performClick()

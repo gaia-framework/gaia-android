@@ -49,9 +49,10 @@ import com.gaiaframework.gaia.core.ui.GaiaIconButton
 internal fun ToolFunctionPicker(
     state: SettingsUiState,
     onAction: (SettingsAction) -> Unit,
+    initialQuery: String = "",
     close: () -> Unit,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
     var selectedOnly by rememberSaveable { mutableStateOf(false) }
     var expandedGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val filtering = query.isNotBlank() || selectedOnly

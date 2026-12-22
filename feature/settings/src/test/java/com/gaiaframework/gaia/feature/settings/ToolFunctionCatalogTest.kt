@@ -5,6 +5,28 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ToolFunctionCatalogTest {
+    @Test
+    fun deskShortcutShowsOnlyOfferedMailAndDeskToolsWithoutSelectingThem() {
+        val names =
+            listOf(
+                "prepare_desk_item",
+                "prepare_desk_mail",
+                "prepare_desk_action",
+                "find_desk_items",
+                "schedule_mail_briefing",
+                "track_mail_reply",
+                "list_mail_tracking",
+                "cancel_mail_tracking",
+                "gmail_send",
+                "outlook_send",
+            )
+        val choices = (names + "outlook_calendar_create").map { ToolFunction(it, "", "Integrations") }
+        val group = toolFunctionGroups(choices, listOf("gmail_send"), "Personal Desk", false).single()
+        assertEquals(names.toSet(), group.functions.map { it.name }.toSet())
+        assertEquals(1, group.selectedCount)
+        assertEquals("Prepare or revise email", toolLabel("prepare_desk_mail"))
+    }
+
     private val tools =
         listOf(
             ToolFunction("workspace_execute", "Run a command in a retained environment", "Workspace"),

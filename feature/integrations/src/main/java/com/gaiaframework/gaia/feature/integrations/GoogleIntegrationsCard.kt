@@ -36,9 +36,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.gaiaframework.gaia.core.model.AvailableIntegration
+import com.gaiaframework.gaia.core.model.ConnectedCapabilities
 import com.gaiaframework.gaia.core.model.GoogleIntegrationAccount
 import com.gaiaframework.gaia.core.model.IntegrationCapability
 import com.gaiaframework.gaia.core.model.NativeExternalReturn
+import com.gaiaframework.gaia.feature.integrations.desk.DeskSessionScope
 
 internal val LocalGoogleIntegrations = staticCompositionLocalOf<GoogleIntegrationsViewModel?> { null }
 
@@ -50,7 +52,9 @@ fun GoogleIntegrationSessionScope(
     val viewModel = hiltViewModel<GoogleIntegrationsViewModel>()
     LaunchedEffect(sessionGeneration, viewModel) { viewModel.authenticatedSession(sessionGeneration) }
     MicrosoftIntegrationSessionScope(sessionGeneration) {
-        CompositionLocalProvider(LocalGoogleIntegrations provides viewModel, content = content)
+        CompositionLocalProvider(LocalGoogleIntegrations provides viewModel) {
+            DeskSessionScope(sessionGeneration, content)
+        }
     }
 }
 
@@ -60,12 +64,12 @@ internal fun GoogleIntegrationsCard(
     state: GoogleIntegrationsState,
     viewModel: GoogleIntegrationsViewModel = requireNotNull(LocalGoogleIntegrations.current),
 ) {
-    val capabilities = provider.capabilities.filter { it.id in GOOGLE_CAPABILITIES }.ifEmpty { GOOGLE_CAPABILITY_OPTIONS }
+    val capabilities = provider.capabilities.filter { it.id in ConnectedCapabilities.google }.ifEmpty { GOOGLE_CAPABILITY_OPTIONS }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Google", style = MaterialTheme.typography.titleLarge)
-                Text("Gmail, Drive and Calendar", style = MaterialTheme.typography.bodyMedium)
+                Text("Gmail, Drive, Calendar and Contacts", style = MaterialTheme.typography.bodyMedium)
             }
             if (state.busy) Text("Updating Google connections…")
             if (!provider.enabled) Text("New Google authorization is unavailable. Existing accounts can still be managed or disconnected.")
@@ -92,7 +96,7 @@ private fun GoogleDataDisclosure() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             "Requested content is shared with your selected AI provider and kept in chat history. " +
-                "Existing memory settings apply. Every email send and calendar change requires approval.",
+                "Existing memory settings apply. Review each email, calendar change and Desk action before it takes effect.",
             style = MaterialTheme.typography.bodyMedium,
         )
         TextButton(onClick = { expanded = !expanded }) {
@@ -338,7 +342,8 @@ private fun GoogleAccountDefaults(
 ) {
     Text("Default account", style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        listOf("gmail", "drive", "calendar").forEach { service ->
+        listOf("gmail", "drive", "calendar", "contacts").forEach { service ->
+            if (service == "contacts" && account.grantedCapabilities.none { it.startsWith("contacts.") }) return@forEach
             Column(Modifier.widthIn(min = 140.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 GoogleDefaultAction(account, service, authorizationAvailable, state, viewModel)
             }
@@ -414,8 +419,7 @@ internal fun GoogleExternalEffects(
     }
 }
 
-private val GOOGLE_SERVICE_NAMES = mapOf("gmail" to "Gmail", "drive" to "Google Drive", "calendar" to "Calendar")
-private val GOOGLE_CAPABILITIES = setOf("gmail.read", "gmail.send", "drive.read", "calendar.read", "calendar.write")
+private val GOOGLE_SERVICE_NAMES = mapOf("gmail" to "Gmail", "drive" to "Google Drive", "calendar" to "Calendar", "contacts" to "Contacts")
 private val GOOGLE_CAPABILITY_OPTIONS =
     listOf(
         IntegrationCapability("gmail.read", "Search and read Gmail"),

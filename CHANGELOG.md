@@ -7,10 +7,23 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 - Inspect a conversation, compare turn costs and revision changes, and open an individual run from the phone or tablet overview.
 - Report grouped counts of started, discarded and dropped timing measurements when enabled by the server.
-
+- Explain that **Ask GAIA** in Desk opens a regular chat, even with a Fresh default. Keep retained Desk tools out of Fresh chats and calls.
 - Inspect a chat run on phones and tablets, including timing, tool and approval history, subagent usage, feedback and sanitized sample export on supported servers.
 - Support server-enabled, sampled latency reporting for chat and native PCM playback. No message text, audio or run identifiers are sent with these measurements.
 - Only the Android app can establish the remote desktop viewer’s connection. The viewer ignores connection requests from the page itself.
+- Keep contact verification when moving an address between To, Cc and Bcc or using it again after changing the reply thread in Desk.
+- Keep chat and voice decisions tied to the request you reviewed, even if the arguments change while the app is checking your decision. Verify the exact recipient on each new follow-up.
+- Check email addresses against the Desk requirements before requesting a review or approving reply tracking.
+- Ask GAIA for email help from Desk. Review or revise a proposed send, change it to a draft and open the original email in Gmail or Outlook. Mail, People and Files group pending work separately.
+- Lock pending Desk decisions after a failed refresh or conflicting edit and close expired reviews. Keep verified recipients when choosing the first sender for a private draft. Recheck the active session before exporting a private document.
+- Keep Desk requests tied to the current sign-in and prevent automatic retries of submitted changes. Google and Microsoft access settings still work with servers that predate Desk.
+- Desk keeps your place when you return from a review or discard an edit. Pick a specific address in People to start a private email draft.
+- Opt into private Inbox unread counts on a daily or weekday schedule in Desk. Track replies to individually selected sent messages through Insights. Chat and voice verify the schedule and show its details before you can approve stopping it.
+- Open Desk from Activity, Integrations, chats and calls to review contacts, drafts, mail changes and documents. Preview exact recipients and files before making a change. Google and Microsoft permissions remain separate for each account.
+- Gmail replies keep the original sender visible while you add other recipients. Desk checks each receipt against the reviewed action.
+- Desk explains which Google Docs text changes, where to edit Microsoft contacts and which file destinations are supported.
+- Choose between contact addresses, link a private nickname, record dates and relationships, and check mailbox drafts for outside changes. Keep attachments on Outlook replies. Review a document revision separately and start a private draft with the saved file.
+- Keep linked nicknames private when switching accounts. Desk closes the send confirmation if access to the linked address book is lost.
 - Opt in to interactive chat replies with native charts, forms and checklists. Resume private selections and compare revised answers.
 - Keep a slider's selected value when another model changes only its label in a revised answer.
 - Adjust interactive sliders one step at a time using the keyboard or accessible increment and decrement buttons.

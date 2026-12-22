@@ -36,6 +36,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.gaiaframework.gaia.core.model.AvailableIntegration
+import com.gaiaframework.gaia.core.model.ConnectedCapabilities
 import com.gaiaframework.gaia.core.model.IntegrationCapability
 import com.gaiaframework.gaia.core.model.MicrosoftIntegrationAccount
 import com.gaiaframework.gaia.core.model.NativeExternalReturn
@@ -58,12 +59,12 @@ internal fun MicrosoftIntegrationsCard(
     state: MicrosoftIntegrationsState,
     viewModel: MicrosoftIntegrationsViewModel = requireNotNull(LocalMicrosoftIntegrations.current),
 ) {
-    val capabilities = provider.capabilities.filter { it.id in MICROSOFT_CAPABILITIES }.ifEmpty { MICROSOFT_CAPABILITY_OPTIONS }
+    val capabilities = provider.capabilities.filter { it.id in ConnectedCapabilities.microsoft }.ifEmpty { MICROSOFT_CAPABILITY_OPTIONS }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Microsoft", style = MaterialTheme.typography.titleLarge)
-                Text("Outlook, OneDrive and Calendar · personal and work accounts", style = MaterialTheme.typography.bodyMedium)
+                Text("Outlook, OneDrive, Calendar and Contacts · personal and work accounts", style = MaterialTheme.typography.bodyMedium)
             }
             if (state.busy) Text("Updating Microsoft connections…")
             if (!provider.enabled) {
@@ -92,7 +93,7 @@ private fun MicrosoftDataDisclosure() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             "Requested content is shared with your selected AI provider and kept in chat history. " +
-                "Existing memory settings apply. Every email send and calendar change requires approval.",
+                "Existing memory settings apply. Review each email, calendar change and Desk action before it takes effect.",
             style = MaterialTheme.typography.bodyMedium,
         )
         TextButton(onClick = { expanded = !expanded }) {
@@ -340,7 +341,8 @@ private fun MicrosoftAccountDefaults(
 ) {
     Text("Default account", style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        listOf("outlook", "onedrive", "calendar").forEach { service ->
+        listOf("outlook", "onedrive", "calendar", "contacts").forEach { service ->
+            if (service == "contacts" && account.grantedCapabilities.none { it.startsWith("contacts.") }) return@forEach
             Column(Modifier.widthIn(min = 140.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 MicrosoftDefaultAction(account, service, authorizationAvailable, state, viewModel)
             }
@@ -416,8 +418,13 @@ internal fun MicrosoftExternalEffects(
     }
 }
 
-private val MICROSOFT_SERVICE_NAMES = mapOf("outlook" to "Outlook", "onedrive" to "OneDrive", "calendar" to "Calendar")
-private val MICROSOFT_CAPABILITIES = setOf("outlook.read", "outlook.send", "onedrive.read", "calendar.read", "calendar.write")
+private val MICROSOFT_SERVICE_NAMES =
+    mapOf(
+        "outlook" to "Outlook",
+        "onedrive" to "OneDrive",
+        "calendar" to "Calendar",
+        "contacts" to "Contacts",
+    )
 private val MICROSOFT_CAPABILITY_OPTIONS =
     listOf(
         IntegrationCapability("outlook.read", "Search and read Outlook"),
