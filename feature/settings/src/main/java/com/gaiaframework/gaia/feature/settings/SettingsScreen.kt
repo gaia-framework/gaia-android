@@ -59,7 +59,7 @@ fun SettingsScreen(
     var showTools by rememberSaveable(openDeskTools) { mutableStateOf(openDeskTools) }
     SettingsContent(state, viewModel::onAction, modifier, onOpenIdentity, onOpenInsights)
     if (showTools && !state.isLoading) {
-        ToolFunctionPicker(state, viewModel::onAction, initialQuery = "Personal Desk") { showTools = false }
+        ToolFunctionPicker(state, viewModel::onAction, initialQuery = DESK_TOOL_QUERY) { showTools = false }
     }
 }
 

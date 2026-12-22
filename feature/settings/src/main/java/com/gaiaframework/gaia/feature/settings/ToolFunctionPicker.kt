@@ -57,8 +57,8 @@ internal fun ToolFunctionPicker(
     var expandedGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val filtering = query.isNotBlank() || selectedOnly
     val selected = state.settings.selectedToolFunctions
-    val groups = toolFunctionGroups(state.imageCatalog.tools, selected, query, selectedOnly)
-    val unavailable = unavailableToolFunctions(state.imageCatalog.tools, selected, query)
+    val groups = toolFunctionGroups(state.imageCatalog.tools, selected, query, selectedOnly, initialQuery)
+    val unavailable = unavailableToolFunctions(state.imageCatalog.tools, selected, query, initialQuery)
 
     fun toggle(name: String) {
         onAction(

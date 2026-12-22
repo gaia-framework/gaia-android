@@ -2,6 +2,11 @@ package com.gaiaframework.gaia.feature.settings
 
 import com.gaiaframework.gaia.core.model.ToolFunction
 
+internal const val DESK_TOOL_QUERY = "Desk"
+
+// The Desk shortcut must not match unrelated tools such as remote desktop.
+private fun String.isDeskShortcut(initialQuery: String) = initialQuery == DESK_TOOL_QUERY && this == initialQuery
+
 internal data class ToolFunctionGroup(
     val id: String,
     val functions: List<ToolFunction>,
@@ -15,8 +20,10 @@ internal fun toolFunctionGroups(
     selected: List<String>,
     query: String,
     selectedOnly: Boolean,
+    initialQuery: String = "",
 ): List<ToolFunctionGroup> {
     val search = query.trim()
+    val deskOnly = query.isDeskShortcut(initialQuery)
     return functions
         .distinctBy(ToolFunction::name)
         .groupBy { it.group.trim() }
@@ -25,6 +32,7 @@ internal fun toolFunctionGroups(
             val visible =
                 tools
                     .filter { tool ->
+                        if (deskOnly && !tool.name.isDeskFunction()) return@filter false
                         (!selectedOnly || tool.name in selected) &&
                             listOf(
                                 group,
@@ -32,7 +40,7 @@ internal fun toolFunctionGroups(
                                 tool.name,
                                 toolLabel(tool.name),
                                 tool.description,
-                                if (tool.name.isDeskFunction()) "Personal Desk" else "",
+                                if (tool.name.isDeskFunction()) DESK_TOOL_QUERY else "",
                             ).any { it.contains(search, ignoreCase = true) }
                     }.sortedBy { toolLabel(it.name).lowercase() }
             visible.takeIf { it.isNotEmpty() }?.let {
@@ -45,7 +53,9 @@ internal fun unavailableToolFunctions(
     functions: List<ToolFunction>,
     selected: List<String>,
     query: String,
+    initialQuery: String = "",
 ): List<String> {
+    if (query.isDeskShortcut(initialQuery)) return emptyList()
     val available = functions.map(ToolFunction::name).toSet()
     return selected.distinct().filter { it !in available && it.contains(query.trim(), ignoreCase = true) }.sorted()
 }

@@ -5,6 +5,7 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Use **Desk** in the Settings search field when opening tool choices from Desk.
 - Explain that **Ask GAIA** in Desk opens a regular chat, even with a Fresh default. Keep retained Desk tools out of Fresh chats and calls.
 - Inspect a chat run on phones and tablets, including timing, tool and approval history, subagent usage, feedback and sanitized sample export on supported servers.
 - Support server-enabled, sampled latency reporting for chat and native PCM playback. No message text, audio or run identifiers are sent with these measurements.
