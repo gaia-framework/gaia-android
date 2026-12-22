@@ -67,7 +67,7 @@ jobs:
             ANDROID_TEST_DEVICE_STABLE_CHECKS=3 bash scripts/ci/wait-for-android-test-device.sh 1020
             adb shell settings put system screen_off_timeout 7200000
             pwsh -NoProfile -File scripts/ci/run-adaptive-tests.ps1 -Suite ${{ matrix.suite }}
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ${{ matrix.device.artifact }}-${{ matrix.suite }}-reports
@@ -112,7 +112,7 @@ jobs:
           script: >-
             ./gradlew --no-daemon --stacktrace :app:generateBaselineProfile
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.enabledRules=BaselineProfile
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: baseline-profile
           path: app/src/*/generated/baselineProfiles/**
