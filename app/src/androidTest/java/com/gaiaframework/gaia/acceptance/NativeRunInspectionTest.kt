@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -159,9 +160,19 @@ class NativeRunInspectionTest {
         compose.onAllNodesWithText("Tokens in", substring = true)[0].performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Elapsed").fetchSemanticsNodes().isNotEmpty() }
         val wide = compose.onAllNodesWithTag("inspection-summary").fetchSemanticsNodes().isNotEmpty()
-        compose.onNodeWithTag(if (wide) "inspection-summary" else "inspection-details").performScrollToNode(hasText("Versions"))
-        compose.onNodeWithText("Versions").performClick()
-        compose.onNodeWithText("Revision identifiers for this run.").performScrollTo().assertIsDisplayed()
+        val summary = compose.onNodeWithTag(if (wide) "inspection-summary" else "inspection-details")
+        summary.performScrollToNode(hasText("Versions"))
+        compose.onNodeWithText("Versions").assertIsDisplayed().performClick()
+
+        // Expanding a section can insert a lazy item below the visible edge on a compact display.
+        val hint = "Revision identifiers for this run."
+        summary.performScrollToNode(hasText(hint))
+        compose.waitUntil(5_000) { compose.onNodeWithText(hint).isDisplayed() }
+        compose.onNodeWithText(hint).assertIsDisplayed()
+        if (fixture) {
+            summary.performScrollToNode(hasText("1.2.3"))
+            compose.onNodeWithText("1.2.3").assertIsDisplayed()
+        }
         compose.onNodeWithContentDescription("Back to conversation").performClick()
         compose.onNodeWithContentDescription("Refresh conversation").assertIsDisplayed()
         compose.onNodeWithContentDescription("Close inspector").performClick()

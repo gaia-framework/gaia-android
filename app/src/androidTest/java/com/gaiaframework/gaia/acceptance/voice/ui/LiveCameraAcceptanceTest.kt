@@ -34,6 +34,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -143,7 +144,10 @@ class LiveCameraAcceptanceTest {
         compose.onNodeWithTag("choice-picker-Model").performScrollTo().performClick()
         compose.onNodeWithTag("choice-${duplex.providerModel}").performClick()
         compose.awaitVoiceHostWindow("Model")
-        compose.onNodeWithText("Typing is unavailable", substring = true).performScrollTo().assertIsDisplayed()
+        val hint = compose.onNodeWithText("Typing is unavailable", substring = true)
+        hint.performScrollTo()
+        compose.waitUntil(5_000) { hint.isDisplayed() }
+        hint.assertIsDisplayed()
         if (arguments.getString("liveCameraFixture") == "true") snapshot("setup")
         // The dismissed picker can still intercept pointer input on API 26.
         compose
