@@ -115,7 +115,7 @@ class VoiceCallReviewWebSourcesTest {
     fun terminalActionVerificationRetriesCanonicalHistoryBeforeStoppingPolling() {
         listOf(
             VoiceReviewAction.Cancel("run-a"),
-            VoiceReviewAction.Approve("run-a", "approval"),
+            VoiceReviewAction.Approve("run-a", PendingRunApproval("approval", "Review", reviewFixture())),
             VoiceReviewAction.Answer("run-a", "Answer"),
         ).forEach { action ->
             runTest {

@@ -202,6 +202,26 @@ class NetworkDeskRepositoryTest {
         }
 
     @Test
+    fun serverConflictsAndDisappearingReviewsAlsoLockPendingEdits() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val desk = repository(server)
+                server.enqueue(MockResponse().setBody(pending))
+                val item = desk.item(id)
+                server.enqueue(MockResponse().setBody(pending))
+                server.enqueue(MockResponse().setResponseCode(409))
+                assertTrue(runCatching { desk.prepare(item.input, item) }.exceptionOrNull() is DeskConflict)
+                server.enqueue(MockResponse().setResponseCode(404))
+                assertTrue(runCatching { desk.prepare(item.input, item) }.exceptionOrNull() is DeskConflict)
+                val expired = pending.replace("2099-", "2020-")
+                repeat(2) { server.enqueue(MockResponse().setBody(expired)) }
+                val stale = desk.item(id)
+                assertTrue(runCatching { desk.prepare(stale.input, stale) }.exceptionOrNull() is DeskConflict)
+                assertEquals(6, server.requestCount)
+            }
+        }
+
+    @Test
     fun onlyTheReviewedOperationCanReportSuccessAndCancellationCannotBecomeASend() =
         runBlocking {
             MockWebServer().use { server ->
@@ -276,6 +296,8 @@ class NetworkDeskRepositoryTest {
                 val canceled = server.takeRequest()
                 assertEquals("DELETE", canceled.method)
                 assertEquals("$path/items/$id", canceled.path)
+                server.enqueue(MockResponse().setBody(row.replace("sam@", "Sam@")))
+                assertTrue(runCatching { desk.track(request) }.isFailure)
             }
         }
 

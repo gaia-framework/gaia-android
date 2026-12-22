@@ -275,11 +275,12 @@ class VoiceCallReviewTest {
                     .pendingApproval
                     ?.approvalRequestId,
             )
-            review.act(backgroundScope, VoiceReviewAction.Approve("run-a", "approval-obsolete"))
+            val obsolete = checkNotNull(current.pendingApproval).copy(approvalRequestId = "approval-obsolete")
+            review.act(backgroundScope, VoiceReviewAction.Approve("run-a", obsolete))
             runCurrent()
             coVerify(exactly = 0) { runs.approve(any(), any()) }
             coVerify(exactly = 0) { runs.cancel(any()) }
-            review.act(backgroundScope, VoiceReviewAction.Approve("run-a", "approval-current"))
+            review.act(backgroundScope, VoiceReviewAction.Approve("run-a", checkNotNull(pending().pendingApproval)))
             runCurrent()
             coVerify(exactly = 1) { runs.approve("run-a", "approval-current") }
         }
@@ -316,7 +317,7 @@ class VoiceCallReviewTest {
                     pendingApproval = original.pendingApproval!!.copy(payload = JsonPrimitive("changed")),
                 )
             coEvery { runs.recovery("run-a") } returns changed
-            review.act(backgroundScope, VoiceReviewAction.Approve("run-a", "approval-current"))
+            review.act(backgroundScope, VoiceReviewAction.Approve("run-a", checkNotNull(pending().pendingApproval)))
             runCurrent()
             coVerify(exactly = 0) { runs.approve(any(), any()) }
             assertEquals(
@@ -340,7 +341,7 @@ class VoiceCallReviewTest {
             val first = VoiceCallReview(runs, media, conversations, decisions)
             first.bind(backgroundScope, savedSession())
             runCurrent()
-            first.act(backgroundScope, VoiceReviewAction.Approve("run-a", "approval-current"))
+            first.act(backgroundScope, VoiceReviewAction.Approve("run-a", checkNotNull(pending().pendingApproval)))
             runCurrent()
 
             assertEquals("approval-current", decisions.pending("run-a"))
@@ -350,7 +351,7 @@ class VoiceCallReviewTest {
             runCurrent()
 
             assertTrue("run-a" in restored.state.value.unconfirmedDecisions)
-            restored.act(backgroundScope, VoiceReviewAction.Approve("run-a", "approval-current"))
+            restored.act(backgroundScope, VoiceReviewAction.Approve("run-a", checkNotNull(pending().pendingApproval)))
             runCurrent()
             coVerify(exactly = 1) { runs.approve(any(), any()) }
 
@@ -528,11 +529,11 @@ class VoiceCallReviewTest {
             val review = VoiceCallReview(runs, media, conversations, decisions)
             review.bind(backgroundScope, savedSession())
             runCurrent()
-            review.act(backgroundScope, VoiceReviewAction.Approve("run-a", "approval-current"))
+            review.act(backgroundScope, VoiceReviewAction.Approve("run-a", checkNotNull(pending().pendingApproval)))
             runCurrent()
 
             assertNull(decisions.pending("run-a"))
-            review.act(backgroundScope, VoiceReviewAction.Reject("run-a", "approval-current"))
+            review.act(backgroundScope, VoiceReviewAction.Reject("run-a", checkNotNull(pending().pendingApproval)))
             runCurrent()
             review.act(backgroundScope, VoiceReviewAction.Cancel("run-a"))
             runCurrent()
@@ -551,7 +552,7 @@ class VoiceCallReviewTest {
             runCurrent()
             val held = heldApproval().copy(latestSequence = 6)
             coEvery { runs.recovery("run-a") } returns held
-            review.act(backgroundScope, VoiceReviewAction.Approve("run-a", "approval-current"))
+            review.act(backgroundScope, VoiceReviewAction.Approve("run-a", checkNotNull(pending().pendingApproval)))
             runCurrent()
             coVerify(exactly = 0) { runs.approve(any(), any()) }
 
@@ -587,7 +588,7 @@ class VoiceCallReviewTest {
                 review.state.value.unconfirmedAnswers
                     .isEmpty(),
             )
-            review.act(backgroundScope, VoiceReviewAction.Approve("run-a", "approval-current"))
+            review.act(backgroundScope, VoiceReviewAction.Approve("run-a", checkNotNull(pending().pendingApproval)))
             runCurrent()
             coVerify(exactly = 1) { runs.approve("run-a", "approval-current") }
             coVerify(exactly = 1) { runs.answerVoiceClarification(any(), any(), any()) }

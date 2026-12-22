@@ -109,7 +109,8 @@ the explicit button on screen. Sending requires an additional confirmation.
 If a review expires, Desk closes the send confirmation and removes the
 decision controls. Ask for a new review to proceed. A failed refresh
 keeps the pending review visible but disables approval, editing and cancellation
-until both the review and Desk data reload. Refresh and check the latest
+until both the review and Desk data reload. If another change conflicts
+with your edit, return to the review and refresh it. Check the latest
 details before deciding. If a decision is unconfirmed, check Activity and
 the destination first. Avoid resending an email after an interrupted request.
 

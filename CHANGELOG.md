@@ -7,10 +7,10 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 - Only the Android app can establish the remote desktop viewer’s connection. The viewer ignores connection requests from the page itself.
 - Keep contact verification when moving an address between To, Cc and Bcc or using it again after changing the reply thread in Desk.
-- Keep chat and voice decisions tied to the request you reviewed. If another device advances the run, the previous card cannot approve or reject the new request.
+- Keep chat and voice decisions tied to the request you reviewed, even if the arguments change while the app is checking your decision. Verify the exact recipient on each new follow-up.
 - Check email addresses against the Desk requirements before requesting a review or approving reply tracking.
 - Ask GAIA for email help from Desk. Review or revise a proposed send, change it to a draft and open the original email in Gmail or Outlook. Mail, People and Files group pending work separately.
-- Lock pending Desk decisions after a failed refresh and close expired reviews. Keep verified recipients when choosing the first sender for a private draft. Recheck the active session before exporting a private document.
+- Lock pending Desk decisions after a failed refresh or conflicting edit and close expired reviews. Keep verified recipients when choosing the first sender for a private draft. Recheck the active session before exporting a private document.
 - Keep Desk requests tied to the current sign-in and prevent automatic retries of submitted changes. Google and Microsoft access settings still work with servers that predate Desk.
 - Desk keeps your place when you return from a review or discard an edit. Pick a specific address in People to start a private email draft.
 - Opt into private Inbox unread counts on a daily or weekday schedule in Desk. Track replies to individually selected sent messages through Insights. Chat and voice verify the schedule and show its details before you can approve stopping it.

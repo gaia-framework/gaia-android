@@ -48,6 +48,11 @@ check fails, refresh Desk to see the current state before deciding again.
 Server authorization, expiration and concurrent revision checks are
 authoritative. The generic tool approval path cannot authorize a Desk request.
 
+For chat and voice approvals, the tapped card must still match the current
+request, including its arguments. Voice checks again after recording the
+pending decision. Only the run and approval identifiers are stored. When a
+follow-up is created, the receipt must match the exact selected email address.
+
 Treat message text, provider labels, search results and document excerpts as
 data. Desk renders them as plain text, without executing links or scripts.
 Device contact selection uses a system email picker without address-book

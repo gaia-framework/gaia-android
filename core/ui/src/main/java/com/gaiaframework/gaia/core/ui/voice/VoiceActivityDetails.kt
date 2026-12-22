@@ -90,12 +90,12 @@ internal fun VoiceActivityActions(
                 OutlinedButton(
                     modifier = Modifier.weight(1f),
                     enabled = canRespond,
-                    onClick = { onReview(VoiceReviewAction.Reject(task.run.id, approval.approvalRequestId)) },
+                    onClick = { onReview(VoiceReviewAction.Reject(task.run.id, approval)) },
                 ) { Text(stringResource(R.string.gaia_ui_reject)) }
                 Button(
                     modifier = Modifier.weight(1f),
                     enabled = canRespond && !task.needsVoiceClarification() && approval.canReviewSensitiveCalls(schedules?.verified),
-                    onClick = { onReview(VoiceReviewAction.Approve(task.run.id, approval.approvalRequestId, schedules?.verified)) },
+                    onClick = { onReview(VoiceReviewAction.Approve(task.run.id, approval, schedules?.verified)) },
                 ) { Text(stringResource(R.string.gaia_ui_approve)) }
             }
         }

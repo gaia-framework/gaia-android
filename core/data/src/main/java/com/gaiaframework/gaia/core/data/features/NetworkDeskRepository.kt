@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.core.data.features
 import com.gaiaframework.gaia.core.domain.features.DeskConflict
 import com.gaiaframework.gaia.core.domain.features.DeskRepository
 import com.gaiaframework.gaia.core.domain.features.DraftStatus
+import com.gaiaframework.gaia.core.model.GaiaServiceException
 import com.gaiaframework.gaia.core.model.desk.DeskBriefing
 import com.gaiaframework.gaia.core.model.desk.DeskBriefingSchedule
 import com.gaiaframework.gaia.core.model.desk.DeskEntry
@@ -69,7 +70,7 @@ class NetworkDeskRepository
         override suspend fun track(request: NewDeskFollowUp): DeskFollowUp {
             val created = api.track(request.dto()).domain()
             check(created.provider == request.provider && created.providerAccountId == request.providerAccountId)
-            check(created.messageId == request.messageId && created.expectedEmail.equals(request.expectedEmail, ignoreCase = true))
+            check(created.messageId == request.messageId && created.expectedEmail == request.expectedEmail)
             check(requireNotNull(mailDeadline(created.dueAt)) == mailDeadline(request.dueAt) && created.timeZone == request.timeZone)
             return created
         }
@@ -122,22 +123,34 @@ class NetworkDeskRepository
         override suspend fun prepare(
             input: DeskInput,
             previous: DeskItem?,
-        ): DeskItem {
-            if (previous != null) verifyCurrent(previous)
-            return mappedApiCall { api.prepare(input.dto(previous)) }.domain().also {
-                it.verifyPreview(input, previous)
+        ): DeskItem =
+            try {
+                mappedApiCall {
+                    if (previous != null) verifyPending(previous, approve = true)
+                    api.prepare(input.dto(previous))
+                }.domain().also { it.verifyPreview(input, previous) }
+            } catch (error: GaiaServiceException) {
+                // A competing decision or expiry can win between the fresh read and the conditional save.
+                if (previous != null && error.statusCode in setOf(404, 409)) throw DeskConflict()
+                throw error
             }
-        }
 
         override suspend fun decide(
             reviewed: DeskItem,
             approve: Boolean,
         ): DeskItem {
+            verifyPending(reviewed, approve)
+            val decision = DeskDecisionDto(if (approve) "approve" else "cancel", reviewed.revision, reviewed.digest, reviewVersion = 1)
+            return api.decide(reviewed.id, decision).domain().also { it.verifyReceipt(reviewed, approve) }
+        }
+
+        private suspend fun verifyPending(
+            reviewed: DeskItem,
+            approve: Boolean,
+        ) {
             require(reviewed.status == "pending" && reviewed.hasValidIdentity())
             verifyCurrent(reviewed)
             if (!reviewed.canDecide(approve, Instant.now())) throw DeskConflict()
-            val decision = DeskDecisionDto(if (approve) "approve" else "cancel", reviewed.revision, reviewed.digest, reviewVersion = 1)
-            return api.decide(reviewed.id, decision).domain().also { it.verifyReceipt(reviewed, approve) }
         }
 
         private suspend fun verifyCurrent(reviewed: DeskItem) {
