@@ -97,7 +97,6 @@ internal fun ConversationDetailPane(
     onOpenDesktop: ((String) -> Unit)? = null,
     onOpenIdentity: ((String?, String?) -> Unit)? = null,
 ) {
-    var latestRequest by rememberSaveable(state.selectedConversationId) { mutableStateOf(0) }
     val voiceSession = voice.session
     val callActive = voiceSession.activeForConversation(state.selectedConversationId)
     var showConfiguration by rememberSaveable { mutableStateOf(false) }
@@ -114,17 +113,13 @@ internal fun ConversationDetailPane(
                 .orEmpty()
         ConversationTimeline(
             state.copy(delegatedParentIds = state.delegatedParentIds + acceptedVoiceParents),
-            latestRequest,
-            onOpenLink,
-            onAction,
-            Modifier.weight(1f),
+            onOpenLink = onOpenLink,
+            onAction = onAction,
+            modifier = Modifier.weight(1f),
         )
         val live = callActive && voiceSession.live
         if (!live || voiceSession.textContext) {
-            ChatComposer(state, attachments, onOpenDesktop, live) { action ->
-                if (action is ChatsAction.Send) latestRequest++
-                onAction(action)
-            }
+            ChatComposer(state, attachments, onOpenDesktop, live, onAction)
         }
     }
 
@@ -193,7 +188,7 @@ fun InlineVoiceConfiguration(
 @Composable
 fun ConversationTimeline(
     state: ChatsUiState,
-    latestRequest: Int,
+    latestRequest: Int = 0,
     onOpenLink: (String) -> Unit,
     onAction: (ChatsAction) -> Unit,
     modifier: Modifier = Modifier,

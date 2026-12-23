@@ -587,8 +587,9 @@ Supported servers send up to 50 messages at a time. Scrolling toward
 the edge of a page can load the adjacent page. Use **Load older messages**
 at the top, **Load newer messages** at the bottom, or **Jump to latest** to
 return to the latest window. GAIA keeps up to three pages in memory. A linked
-message opens at the cited turn. When you send from an older page, a
-successful send returns you to the latest window. Pending work and approvals are checked
+message opens at the cited turn. When you send from an older page, GAIA returns to the
+latest messages once the chat or Live call accepts your input. A failed
+send keeps your reading position. Pending work and approvals are checked
 independently of that window. A gap in unread messages can leave a chat
 marked unread until you view those messages.
 

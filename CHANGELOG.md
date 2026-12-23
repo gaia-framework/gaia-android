@@ -17,6 +17,7 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 - Pin and unpin chats from **Conversation options** on supported servers. Search includes pinned chats and Home keeps its activity order.
 - Read long histories in pages, open cited messages directly and jump to the latest messages. Loading a page alone no longer marks it read.
+- Return to the latest messages when a chat or Live call accepts typed input. Failed sends keep your place.
 - Preview earlier discussions from supported chat and call replies without leaving your current conversation. Fresh chats keep their existing privacy rules.
 
 ## v1.16.0 - 2026-12-22

@@ -130,6 +130,20 @@ internal class ConversationContinuity(
         load(id, TranscriptDirection.Latest, anchor)
     }
 
+    fun admittedVoice(
+        id: String,
+        saved: SavedStateHandle,
+    ) {
+        leaveReadingPosition(saved)
+        load(id, TranscriptDirection.Latest, jump = true)
+    }
+
+    private fun leaveReadingPosition(saved: SavedStateHandle) {
+        readingAnchor = null
+        firstVisible = null
+        saved.remove<String>(READING_ANCHOR)
+    }
+
     /** Admit the optimistic row only beside the real tail. Never change the window on a failed send. */
     fun admitted(
         started: ChatRunStart,
@@ -138,14 +152,15 @@ internal class ConversationContinuity(
     ): ChatsUiState {
         val current = state.value
         val jump = !current.window.following || current.hasNewerMessages
-        if (jump) {
-            reset()
-            saved.remove<String>(READING_ANCHOR)
-        }
+        if (jump) reset()
+        leaveReadingPosition(saved)
         val next =
             state.updateAndGet {
-                val tail = if (jump) it.clearTranscript().copy(sourceMessageId = null) else it
-                optimisticRunState(tail, started, submittedDraft)
+                val tail = if (jump) it.clearTranscript() else it
+                // A detached window issues its scroll request when the fresh page arrives.
+                val request = if (jump) it.window.latestRequest else it.window.latestRequest + 1
+                val window = tail.window.copy(latestRequest = request)
+                optimisticRunState(tail.copy(window = window, sourceMessageId = null, restoreAnchor = null), started, submittedDraft)
             }
         if (jump) navigate(TranscriptDirection.Latest)
         return next
@@ -321,12 +336,13 @@ private fun ChatsUiState.outstandingTriggers(
     return messages.filter { it.id == id && it.sequence == null }
 }
 
-internal fun ConversationSummary.withKnownPin(previous: ConversationSummary?): ConversationSummary =
-    if (previous?.pinRevision != null && (pinRevision ?: -1) <= checkNotNull(previous.pinRevision)) {
-        copy(pinRevision = previous.pinRevision, pinnedAt = previous.pinnedAt)
-    } else {
-        this
-    }
+internal fun ConversationSummary.withKnownPin(previous: ConversationSummary?): ConversationSummary {
+    // A navigation summary without a pin revision explicitly disables pins.
+    if (messagePagingSupported != null && pinRevision == null) return this
+    val known = previous?.pinRevision ?: return this
+    if ((pinRevision ?: -1) > known) return this
+    return copy(pinRevision = known, pinnedAt = previous.pinnedAt)
+}
 
 internal fun MutableStateFlow<ChatsUiState>.pin(
     scope: CoroutineScope,
@@ -371,7 +387,11 @@ private fun ChatsUiState.acceptPin(saved: ConversationSummary): ChatsUiState =
     copy(
         conversations =
             conversations.map { row ->
-                if (row.id == saved.id) row.copy(pinRevision = saved.pinRevision, pinnedAt = saved.pinnedAt).withKnownPin(row) else row
+                if (row.id == saved.id && row.pinRevision != null) {
+                    row.copy(pinRevision = saved.pinRevision, pinnedAt = saved.pinnedAt).withKnownPin(row)
+                } else {
+                    row
+                }
             },
     )
 

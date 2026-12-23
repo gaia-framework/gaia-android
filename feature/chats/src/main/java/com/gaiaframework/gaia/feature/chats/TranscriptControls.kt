@@ -24,6 +24,8 @@ internal fun rememberTimeline(state: ChatsUiState): List<ChatTimelineRow> {
         state.streamedContent,
         state.streamedWebSources,
         state.streamedSources,
+        state.window.atLatest,
+        state.pendingTriggerId,
         state.conversations,
         state.fresh,
         state.presentationRunId,

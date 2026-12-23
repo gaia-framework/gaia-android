@@ -19,7 +19,13 @@ internal fun ChatsUiState.persistedRows(): List<ChatTimelineRow> =
     }
 
 internal fun ChatsUiState.timeline(rows: List<ChatTimelineRow> = persistedRows()): List<ChatTimelineRow> {
-    val result = if (hasStreamedMessage()) streamedRows(rows) else reconcileToolOwners(rows)
+    // Keep a running turn in memory for the live tail, never beside unrelated history.
+    val result =
+        when {
+            !window.atLatest -> reconcileToolOwners(rows.filterNot { it.message.id == pendingTriggerId && it.message.sequence == null })
+            hasStreamedMessage() -> streamedRows(rows)
+            else -> reconcileToolOwners(rows)
+        }
     if (result.none { it.message.conversationSources.isNotEmpty() }) return result
     // A source can become Fresh or disappear on another device. Recheck both
     // saved pages and stream results, including those arriving after a refresh.

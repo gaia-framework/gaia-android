@@ -77,11 +77,28 @@ class ConversationContinuityTest {
         assertEquals(listOf(recent), rest)
         assertEquals(values, loaded.conversations)
         assertEquals(listOf(other), conversationGroups(values, "Older").first)
-        val stale = conversationListLoaded(loaded, listOf(conversation, other.copy(pinRevision = null, pinnedAt = null)))
-        assertEquals(listOf(pin, other), stale.conversations)
+        val partial = other.copy(pinRevision = null, pinnedAt = null, messagePagingSupported = null)
+        val stale = conversationListLoaded(loaded, listOf(conversation, partial))
+        assertEquals(listOf(pin, other.copy(messagePagingSupported = null)), stale.conversations)
         val newer = conversationListLoaded(stale, listOf(conversation.copy(pinRevision = 5)))
         assertNull(newer.conversations.single().pinnedAt)
     }
+
+    @Test fun disablingPinsDuringAWriteRemovesTheActionEvenAfterALateResponse() =
+        runTest {
+            val repository = mockk<ConversationRepository>()
+            val answer = CompletableDeferred<ConversationSummary>()
+            coEvery { repository.pin("chat", true, 0) } coAnswers { answer.await() }
+            state.pin(this, repository, ChatsAction.Pin("chat", 0, true))
+            advanceUntilIdle()
+            val disabled = conversation.copy(pinRevision = null)
+            state.value = conversationListLoaded(state.value, listOf(disabled))
+            assertEquals(disabled, state.value.conversations.single())
+            answer.complete(conversation.copy(pinRevision = 1, pinnedAt = "2026-12-01T00:00:00Z"))
+            advanceUntilIdle()
+            assertEquals(disabled, state.value.conversations.single())
+            assertTrue(state.value.pinning.isEmpty())
+        }
 
     @Test fun lostPinResponseCanBeConfirmedWithoutRetryingTheWrite() =
         runTest {
@@ -240,6 +257,23 @@ class ConversationContinuityTest {
             assertNull(state.value.pendingTriggerId)
             coVerify(exactly = 1) { repository.page("chat", PageRequest()) }
         }
+
+    @Test fun pendingTurnStaysAtTheLiveTailWhenTheReaderPagesBackDuringStreaming() {
+        val earlier = MessagePage(listOf(row(25)), newer = "next", atLatest = false)
+        val trigger = row(100001).copy(role = "user", sequence = null)
+        val active =
+            state.value.copy(
+                messages = earlier.messages + trigger,
+                window = TranscriptWindow(listOf(earlier)),
+                pendingTriggerId = trigger.id,
+                activeRunId = "run",
+                streamedContent = listOf(RunContent("text", text = "In progress")),
+            )
+        assertEquals(listOf("m25"), active.timeline().map { it.message.id })
+        val latest = MessagePage(listOf(row(100000)))
+        val tail = active.copy(messages = latest.messages + trigger, window = TranscriptWindow(listOf(latest)))
+        assertEquals(listOf("m100000", trigger.id, "run:run"), tail.timeline().map { it.message.id })
+    }
 
     @Test fun streamCarriesSourcesThroughSparseCompletionAndClearsOnNewIdentity() {
         val source = """{"conversationId":"android","messageId":"m","title":"Release"}"""

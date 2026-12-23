@@ -746,12 +746,15 @@ class ChatsViewModel
             if (recoverRun) recoverPendingRun(id)
         }
 
-        private fun loadMessages(id: String) {
+        private fun loadMessages(
+            id: String,
+            voiceAccepted: Boolean = false,
+        ) {
             val generation = selectionGeneration
             ChatSubagentHistory(dependencies.runs).load(viewModelScope, mutableState, id) {
                 generation == selectionGeneration && mutableState.value.selectedConversationId == id
             }
-            continuity.refresh(id)
+            if (voiceAccepted) continuity.admittedVoice(id, savedState) else continuity.refresh(id)
         }
 
         private val sendVoice: (ChatsUiState) -> Unit = send@{ snapshot ->
@@ -764,7 +767,7 @@ class ChatsViewModel
                 if (generation == selectionGeneration) {
                     if (mutableState.value.draft == snapshot.draft) onAction(ChatsAction.DraftChanged(""))
                     mutableState.update { it.withoutSentImages(snapshot) }
-                    snapshot.selectedConversationId?.let(::loadMessages)
+                    snapshot.selectedConversationId?.let { loadMessages(it, voiceAccepted = true) }
                 }
             }, onFailure = {
 
