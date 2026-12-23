@@ -25,6 +25,7 @@ data class InspectionTurn(
     val historyMessages: Long? = null,
     val inputContextTokens: Long? = null,
     val versions: RunVersions? = null,
+    val team: TeamTurnSummary? = null,
 )
 
 data class ModelActivity(

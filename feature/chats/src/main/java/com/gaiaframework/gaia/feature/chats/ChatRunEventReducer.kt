@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.feature.chats
 
+import com.gaiaframework.gaia.core.model.ConversationSource
 import com.gaiaframework.gaia.core.model.PendingRunApproval
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.RunContentReconciliation
@@ -111,6 +112,12 @@ internal object ChatRunEventReducer {
         val incomingId = message.string("id", "messageId") ?: payload.string("resultMessageId")
         val sources = ChatWebSourceReconciliation.complete(streamedWebSources, resultMessageId, incomingId, message?.get("webSources"))
         val completedId = incomingId ?: resultMessageId
+        val references =
+            if (message?.containsKey("conversationSources") == true || completedId != resultMessageId) {
+                ConversationSource.fromJson(message?.get("conversationSources"))
+            } else {
+                streamedSources
+            }
         val retained =
             streamedContent.filter {
                 it.type == "tool_invocation" ||
@@ -119,11 +126,12 @@ internal object ChatRunEventReducer {
             }
 
         return if (content.isEmpty()) {
-            copy(streamedWebSources = sources, resultMessageId = completedId)
+            copy(streamedWebSources = sources, streamedSources = references, resultMessageId = completedId)
         } else {
             copy(
                 streamedContent = merge(retained, content),
                 streamedWebSources = sources,
+                streamedSources = references,
                 reasoning = "",
                 resultMessageId = completedId,
             )

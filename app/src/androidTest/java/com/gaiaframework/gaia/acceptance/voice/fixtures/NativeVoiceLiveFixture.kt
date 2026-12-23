@@ -28,7 +28,9 @@ import com.gaiaframework.gaia.core.network.stream.RunEventStreamClient
 import com.gaiaframework.gaia.core.realtime.RealtimeVoiceEngine
 import com.gaiaframework.gaia.core.realtime.TranslationAudioExporter
 import com.gaiaframework.gaia.core.realtime.VoiceRuntime
+import com.gaiaframework.gaia.core.realtime.live.AndroidLiveVoiceAudioFactory
 import com.gaiaframework.gaia.core.realtime.live.GaiaLiveVoiceEngine
+import com.gaiaframework.gaia.core.realtime.live.LiveVoiceAudioFactory
 import com.gaiaframework.gaia.core.realtime.live.LiveVoiceMediaFactory
 import com.gaiaframework.gaia.feature.voice.VoiceViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -67,6 +69,10 @@ internal class NativeVoiceLiveFixture private constructor(
     private val scope: CoroutineScope,
 ) {
     fun disconnectOwnedLiveSocket() = socketProbe.disconnectOwnedLiveSocket()
+
+    fun observeSyntheticTurn(turn: NativeVoiceTurnDiagnostics?) {
+        socketProbe.syntheticTurn = turn
+    }
 
     val videoFramesSent get() = socketProbe.videoFramesSent.get()
 
@@ -112,6 +118,7 @@ internal class NativeVoiceLiveFixture private constructor(
             context: Context,
             bridge: String,
             selectedTools: List<String> = emptyList(),
+            socketDevice: LiveVoiceAudioFactory? = null,
         ): NativeVoiceLiveFixture {
             val connection = NativeAcceptanceConnection.create(bridge)
             val pcm =
@@ -241,10 +248,20 @@ internal class NativeVoiceLiveFixture private constructor(
                 } else {
                     null
                 }
-            val audio = NativeVoiceAcceptanceAudio(context, pcm, socketProbe::summary, spokenInterruption)
+            val audio =
+                NativeVoiceAcceptanceAudio(
+                    context,
+                    pcm,
+                    socketProbe::summary,
+                    spokenInterruption,
+                    socketDevice ?: AndroidLiveVoiceAudioFactory(context),
+                    reportFailureToTest = socketDevice != null,
+                )
+            // A supplied test device must never fall through to the system microphone.
+            val rooms = if (socketDevice == null) NativeVoiceRtcAudioProbe.factory(context, spokenInterruption) else null
             val live =
                 GaiaLiveVoiceEngine(
-                    LiveVoiceMediaFactory(audio, NativeVoiceRtcAudioProbe.factory(context, spokenInterruption)),
+                    LiveVoiceMediaFactory(audio, rooms),
                     socketProbe.client(connection.client),
                     connection.configuration,
                     connection.json,

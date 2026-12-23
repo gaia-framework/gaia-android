@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.feature.chats
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
 import com.gaiaframework.gaia.core.domain.chat.SubagentRepository
+import com.gaiaframework.gaia.core.model.AgentTeamSummary
 import com.gaiaframework.gaia.core.model.PendingRunApproval
 import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunRecovery
@@ -69,8 +70,10 @@ class ConversationSubagentsViewModelTest {
             configure(recovery)
             val other = parent.copy(id = "other")
             val prior = child.copy(id = "old-child", parentRunId = "other", rootRunId = "other")
+            val summary = AgentTeamSummary("Background plan", 3, "active")
             coEvery { runs.subagentParents("conversation") } returns listOf(parent, other)
-            coEvery { workers.list("other", null) } returns SubagentPage(listOf(prior))
+            val otherPage = SubagentPage(listOf(prior), team = summary)
+            coEvery { workers.list("other", null) } returns otherPage
             val model = SubagentsViewModel(workers, runs, conversations)
             model.observe("conversation", "parent")
             runCurrent()
@@ -96,7 +99,11 @@ class ConversationSubagentsViewModelTest {
                     .error,
             )
             assertNotNull(model.state.value.error)
-            coEvery { workers.list("other", null) } returns SubagentPage(listOf(prior))
+            val groups = model.state.value.taskGroups
+            val retained = groups.single { it.parent.id == "other" }
+            assertEquals(summary, retained.team)
+            assertEquals(true, retained.teamMode)
+            coEvery { workers.list("other", null) } returns otherPage
             advanceTimeBy(3_000)
             runCurrent()
             assertEquals(null, model.state.value.error)

@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.feature.chats
 
+import androidx.lifecycle.SavedStateHandle
 import com.gaiaframework.gaia.core.domain.chat.ChatDraftStore
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
@@ -147,6 +148,10 @@ class ConversationListStateTest {
 
             vm.onAction(ChatsAction.SelectConversation("one"))
             advanceUntilIdle()
+            coVerify(exactly = 0) { conversations.markRead(any(), any()) }
+            vm.onAction(ChatsAction.ScreenVisibilityChanged("chats", true))
+            vm.onAction(ChatsAction.Viewed("one", setOf("message")))
+            advanceUntilIdle()
             vm.onAction(ChatsAction.BackToList)
 
             assertFalse(
@@ -174,6 +179,10 @@ class ConversationListStateTest {
 
             vm.onAction(ChatsAction.SelectConversation("one"))
             advanceUntilIdle()
+            coVerify(exactly = 0) { conversations.markRead(any(), any()) }
+            vm.onAction(ChatsAction.ScreenVisibilityChanged("chats", true))
+            vm.onAction(ChatsAction.Viewed("one", setOf("message")))
+            advanceUntilIdle()
             vm.onAction(ChatsAction.BackToList)
 
             assertTrue(
@@ -197,6 +206,10 @@ class ConversationListStateTest {
             advanceUntilIdle()
 
             vm.onAction(ChatsAction.SelectConversation("one"))
+            advanceUntilIdle()
+            coVerify(exactly = 0) { conversations.markRead(any(), any()) }
+            vm.onAction(ChatsAction.ScreenVisibilityChanged("chats", true))
+            vm.onAction(ChatsAction.Viewed("one", setOf("message")))
             advanceUntilIdle()
 
             assertTrue(
@@ -230,6 +243,10 @@ class ConversationListStateTest {
 
             vm.onAction(ChatsAction.SelectConversation("one"))
             runCurrent()
+            coVerify(exactly = 0) { conversations.markRead(any(), any()) }
+            vm.onAction(ChatsAction.ScreenVisibilityChanged("chats", true))
+            vm.onAction(ChatsAction.Viewed("one", setOf("message")))
+            runCurrent()
             stale.complete(listOf(unread))
             advanceUntilIdle()
 
@@ -250,6 +267,10 @@ class ConversationListStateTest {
 
             vm.onAction(ChatsAction.SelectConversation("one"))
             advanceUntilIdle()
+            coVerify(exactly = 0) { conversations.markRead(any(), any()) }
+            vm.onAction(ChatsAction.ScreenVisibilityChanged("chats", true))
+            vm.onAction(ChatsAction.Viewed("one", setOf("message")))
+            advanceUntilIdle()
 
             assertTrue(
                 vm.state.value.conversations
@@ -259,11 +280,37 @@ class ConversationListStateTest {
             coVerify(exactly = 0) { conversations.markRead(any(), any()) }
         }
 
-    private fun viewModel() =
+    @Test
+    fun `recreating a reader restores the stable anchor without saving message content`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val saved = SavedStateHandle()
+            stubFoundation(listOf(conversation("one").copy(lastReadMessageSequence = 2)))
+            val rows = listOf(message("first", "one"), message("last", "one").copy(sequence = 2))
+            coEvery { conversations.messages("one", any()) } returns rows
+            val reader = viewModel(saved)
+            advanceUntilIdle()
+            reader.onAction(ChatsAction.SelectConversation("one"))
+            reader.onAction(ChatsAction.ScreenVisibilityChanged("screen", true))
+            advanceUntilIdle()
+            reader.onAction(ChatsAction.Viewed("one", setOf("first")))
+            assertEquals(setOf(READING_CHAT, READING_ANCHOR), saved.keys())
+            val recreated = SavedStateHandle(saved.keys().associateWith { saved.get<String>(it) })
+            coEvery { drafts.read() } returns ChatDraft("one", "Editable thought")
+            val restored = viewModel(recreated)
+            restored.onAction(ChatsAction.Initialize(null))
+            advanceUntilIdle()
+            assertEquals("first", restored.state.value.restoreAnchor)
+            assertEquals("one", restored.state.value.selectedConversationId)
+            assertEquals("Editable thought", restored.state.value.draft)
+            coVerify(exactly = 0) { conversations.markRead(any(), any()) }
+        }
+
+    private fun viewModel(savedState: SavedStateHandle = SavedStateHandle()) =
         ChatsViewModel(
             dependencies =
                 ChatDependencies(
                     conversations = conversations,
+                    savedState = savedState,
                     runs = runs,
                     drafts = drafts,
                     assistants = assistants,

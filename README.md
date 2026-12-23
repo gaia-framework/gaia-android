@@ -1,5 +1,7 @@
 # GAIA for Android
 
+[![CI](https://github.com/gaia-framework/gaia-android/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gaia-framework/gaia-android/actions/workflows/ci.yml) [![SonarQube Cloud Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=gaia-framework_gaia-android&metric=alert_status)](https://sonarcloud.io/dashboard?id=gaia-framework_gaia-android)
+
 Native Android access to GAIA conversations, assistants, voice, creation tools, notifications, integrations, connected devices, memory, and account security.
 
 <a href="docs/android-demo.md">

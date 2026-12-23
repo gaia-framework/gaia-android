@@ -94,7 +94,7 @@ class NetworkRunInspectionRepository
         ): String {
             val result = api(owner).evaluationSample(runId)
             check(isCurrent(owner))
-            return result.toString()
+            return result.export()
         }
 
         override suspend fun feedback(

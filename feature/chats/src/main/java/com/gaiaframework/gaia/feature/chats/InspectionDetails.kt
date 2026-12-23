@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -126,16 +127,7 @@ private fun Operation(
     ) {
         Metric(entry.name ?: entry.kind.displayKey(), entry.durationMs.durationLabel())
         val color = if (entry.status == "failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-        val track = MaterialTheme.colorScheme.surfaceContainerHighest
-        scale.position(entry)?.let { (offset, width) ->
-            Canvas(Modifier.fillMaxWidth().height(8.dp)) {
-                val available = (size.width - size.height).coerceAtLeast(0f)
-                val origin = Offset(size.height / 2, center.y)
-                drawLine(track, origin, origin + Offset(available, 0f), size.height, StrokeCap.Round)
-                val from = origin + Offset(offset * available, 0f)
-                drawLine(color, from, from + Offset(width * available, 0f), size.height, StrokeCap.Round)
-            }
-        }
+        scale.position(entry)?.let { DurationBar(it, color) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "+${entry.at.since(start).durationLabel()} · ${entry.status.displayKey()}",
@@ -146,6 +138,22 @@ private fun Operation(
             Icon(if (show) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, if (show) "Hide details" else "Show details")
         }
         if (show) OperationDetails(entry)
+    }
+}
+
+@Composable
+internal fun DurationBar(
+    position: Pair<Float, Float>,
+    color: Color,
+) {
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val (offset, width) = position
+    Canvas(Modifier.fillMaxWidth().height(8.dp)) {
+        val available = (size.width - size.height).coerceAtLeast(0f)
+        val origin = Offset(size.height / 2, center.y)
+        drawLine(track, origin, origin + Offset(available, 0f), size.height, StrokeCap.Round)
+        val from = origin + Offset(offset * available, 0f)
+        drawLine(color, from, from + Offset(width * available, 0f), size.height, StrokeCap.Round)
     }
 }
 

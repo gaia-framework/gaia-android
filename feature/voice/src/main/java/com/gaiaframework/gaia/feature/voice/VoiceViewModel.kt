@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.voice
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gaiaframework.gaia.core.domain.chat.AgentTeamRepository
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.features.RealtimeRepository
 import com.gaiaframework.gaia.core.domain.features.SettingsRepository
@@ -12,6 +13,7 @@ import com.gaiaframework.gaia.core.domain.voice.VoiceReviewAction
 import com.gaiaframework.gaia.core.domain.voice.VoiceReviewState
 import com.gaiaframework.gaia.core.domain.voice.VoiceSessions
 import com.gaiaframework.gaia.core.domain.voice.control
+import com.gaiaframework.gaia.core.model.AgentTeamCatalog
 import com.gaiaframework.gaia.core.model.AppSettings
 import com.gaiaframework.gaia.core.model.MediaExport
 import com.gaiaframework.gaia.core.model.PresentationTool
@@ -44,6 +46,9 @@ data class VoiceUiState(
     val selectedModel: String = "",
     val selectedVoice: String = "",
     val delegationMode: String? = null,
+    val teamCatalog: AgentTeamCatalog? = null,
+    val teamPresetId: String? = null,
+    val teamSelected: Boolean = false,
     val instructions: String = "",
     val conversationId: String = "",
     val completedTranslation: TranslationText? = null,
@@ -55,6 +60,8 @@ data class VoiceUiState(
     val export: MediaExport? = null,
     val error: String? = null,
 ) {
+    val canChooseTeam: Boolean
+        get() = model?.isLive == true && model?.delegatedWork == true && conversationId.isBlank() && teamCatalog?.enabled == true
     val provider: RealtimeProvider?
         get() = providers.firstOrNull { it.name == selectedProvider }
     val model: VoiceModel?
@@ -68,6 +75,11 @@ sealed interface VoiceAction {
 
     data class SelectProvider(
         val name: String,
+    ) : VoiceAction
+
+    data class SelectTeam(
+        val enabled: Boolean,
+        val presetId: String? = null,
     ) : VoiceAction
 
     data class SelectModel(
@@ -140,6 +152,7 @@ sealed interface VoiceAction {
 
 @HiltViewModel
 class VoiceViewModel
+    @Suppress("LongParameterList") // Keep session capabilities and the chat and review repositories independently injectable.
     @Inject
     constructor(
         private val repository: RealtimeRepository,
@@ -148,6 +161,7 @@ class VoiceViewModel
         private val voiceRepository: VoiceRepository? = null,
         private val review: VoiceCallReview? = null,
         private val conversations: ConversationRepository? = null,
+        private val teams: AgentTeamRepository? = null,
     ) : ViewModel() {
         private val mutableState = MutableStateFlow(VoiceUiState())
         val state = mutableState.asStateFlow()
@@ -172,6 +186,7 @@ class VoiceViewModel
         fun onAction(action: VoiceAction) {
             when (action) {
                 is VoiceAction.SelectProvider -> selectProvider(action.name)
+                is VoiceAction.SelectTeam -> mutableState.update { it.chooseTeam(action) }
                 is VoiceAction.Local -> handleLocal(action)
                 is VoiceAction.Session -> handleSession(action)
                 VoiceAction.ClearError -> mutableState.update { it.copy(error = null) }
@@ -262,6 +277,17 @@ class VoiceViewModel
                     instructions = saved.instructions,
                     loading = false,
                 ).withProvider(name, saved)
+            if (models.any { it.isLive }) discoverTeams()
+        }
+
+        private fun discoverTeams() {
+            viewModelScope.launch {
+                val supported =
+                    runCatching { teams?.catalog() }
+                        .onFailure { if (it is CancellationException) throw it }
+                        .getOrNull()
+                mutableState.update { it.copy(teamCatalog = supported) }
+            }
         }
 
         private fun selectProvider(name: String) {
@@ -303,6 +329,8 @@ class VoiceViewModel
                     sessions.start(
                         configuration.copy(
                             toolNames = selection.voiceTools(policy),
+                            supportsAgentTeams = state.newTeamCall(mode),
+                            teamPresetId = state.teamPresetId.takeIf { state.newTeamCall(mode) },
                             supportsSubagents =
                                 mode != VoiceSessionMode.Translation && supportsSubagents && review?.supportsSubagents == true,
                         ),
@@ -418,3 +446,11 @@ private fun VoiceUiState.translationError(): String? =
     }
 
 private const val TRANSLATION_PROVIDER = "openai"
+
+private fun VoiceUiState.newTeamCall(mode: VoiceSessionMode) = mode == VoiceSessionMode.Call && canChooseTeam && teamSelected
+
+private fun VoiceUiState.chooseTeam(action: VoiceAction.SelectTeam): VoiceUiState {
+    if (!canChooseTeam) return this
+    if (action.presetId != null && teamCatalog?.presets?.none { it.id == action.presetId } == true) return this
+    return copy(teamSelected = action.enabled, teamPresetId = action.presetId.takeIf { action.enabled })
+}

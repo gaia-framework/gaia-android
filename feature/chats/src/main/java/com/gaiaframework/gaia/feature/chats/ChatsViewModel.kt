@@ -1,8 +1,12 @@
 package com.gaiaframework.gaia.feature.chats
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
+import com.gaiaframework.gaia.core.domain.chat.TeamPresetChange
+import com.gaiaframework.gaia.core.domain.chat.TeamPresetState
+import com.gaiaframework.gaia.core.domain.chat.TeamPresets
 import com.gaiaframework.gaia.core.domain.features.ImageCatalogRepository
 import com.gaiaframework.gaia.core.domain.features.UnavailableImageCatalog
 import com.gaiaframework.gaia.core.domain.features.UserEventRepository
@@ -18,6 +22,7 @@ import com.gaiaframework.gaia.core.model.ChatDraft
 import com.gaiaframework.gaia.core.model.ChatUploadProgress
 import com.gaiaframework.gaia.core.model.ChatUploadSource
 import com.gaiaframework.gaia.core.model.ConversationMessage
+import com.gaiaframework.gaia.core.model.ConversationSource
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.ImageCatalog
 import com.gaiaframework.gaia.core.model.MessageWebSources
@@ -29,6 +34,8 @@ import com.gaiaframework.gaia.core.model.RunExecutionPause
 import com.gaiaframework.gaia.core.model.RunRecovery
 import com.gaiaframework.gaia.core.model.RunStatus
 import com.gaiaframework.gaia.core.model.SavedImageReference
+import com.gaiaframework.gaia.core.model.SourcePreview
+import com.gaiaframework.gaia.core.model.TeamChoice
 import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
@@ -50,7 +57,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
@@ -83,6 +89,8 @@ data class ChatsUiState(
     val workUpdates: WorkUpdates? = null,
     val savingFreshId: String? = null,
     val delegationEnabled: Boolean? = null,
+    val agentTeam: TeamChoice? = null,
+    val teamPresets: TeamPresetState = TeamPresetState(),
     val delegationSaving: Boolean = false,
     val delegationRecoveryRequired: Boolean = false,
     val selectedModel: String = AppSettings().model,
@@ -143,6 +151,12 @@ data class ChatsUiState(
     val configurationEdited: Boolean = false,
     val composerDefaults: AppSettings = AppSettings(),
     val rename: ConversationRenameState? = null,
+    val window: TranscriptWindow = TranscriptWindow(),
+    val restoreAnchor: String? = null,
+    val pinning: Set<String> = emptySet(),
+    val preview: SourcePreview? = null,
+    val streamedSources: List<ConversationSource> = emptyList(),
+    val pendingTriggerId: String? = null,
 )
 
 sealed interface ChatsAction {
@@ -165,6 +179,30 @@ sealed interface ChatsAction {
     sealed interface Approval : Run
 
     sealed interface Conversation : ChatsAction
+
+    sealed interface History : Conversation
+
+    data class Pin(
+        val id: String,
+        val revision: Long,
+        val pinned: Boolean,
+    ) : History
+
+    data class Page(
+        val direction: TranscriptDirection,
+    ) : History
+
+    data class Viewed(
+        val id: String,
+        val ids: Set<String>,
+    ) : History
+
+    data class Preview(
+        val source: ConversationSource? = null,
+        val answer: String? = null,
+    ) : History
+
+    data object OpenSource : History
 
     sealed interface Naming : Conversation
 
@@ -299,8 +337,13 @@ sealed interface ChatsAction {
         val fresh: Boolean?,
     ) : ChatsAction
 
+    data class TeamPresets(
+        val change: TeamPresetChange? = null,
+    ) : Conversation
+
     data class DelegationChanged(
         val enabled: Boolean,
+        val team: TeamChoice? = null,
     ) : Composer
 
     data class SelectReasoningEffort(
@@ -368,6 +411,7 @@ class ChatsViewModel
         private val voice: ChatVoiceCoordinator,
         private val imageCatalog: ImageCatalogRepository = UnavailableImageCatalog,
     ) : ViewModel() {
+        private val savedState get() = dependencies.savedState
         private val mutableState = MutableStateFlow(ChatsUiState())
         internal val inspector = dependencies.inspection?.let { RunInspectorController(it, viewModelScope, voice.sessions.state) }
         private var currentAnswers: AnswerSession? = null
@@ -379,6 +423,10 @@ class ChatsViewModel
         }
 
         private val imageDiscovery = ChatImageDiscovery()
+        private val presets =
+            TeamPresets(dependencies.teams) { snapshot ->
+                mutableState.update { it.copy(teamPresets = snapshot) }
+            }
         private val delegation = ChatDelegationUpdater(dependencies.conversations)
         private val assistantPolicy = ChatAssistantPolicyLoader(dependencies.assistants)
         val state: StateFlow<ChatsUiState> = mutableState.asStateFlow()
@@ -414,6 +462,9 @@ class ChatsViewModel
         private var selectionGeneration = 0L
             set(value) {
                 inspector?.experience?.reset()
+                continuity.reset()
+                savedState.remove<String>(READING_CHAT)
+                savedState.remove<String>(READING_ANCHOR)
                 field = value
             }
 
@@ -427,6 +478,15 @@ class ChatsViewModel
             selection == selectionGeneration && run == runStartGeneration
         }
         private val visibleScreenOwners = mutableSetOf<String>()
+        private val continuity =
+            ConversationContinuity(
+                viewModelScope,
+                mutableState,
+                dependencies.conversations,
+                { visibleScreenOwners.isNotEmpty() },
+                { loadConversations(false) },
+                ::applyConversationDeletion,
+            )
         private val runMetadata = ConversationRunMetadata(dependencies.runs, mutableState)
 
         private val approvalObserver = ChatApprovalObserver()
@@ -501,6 +561,11 @@ class ChatsViewModel
                     initializedRoute = initialization
 
                     val launch = ChatLaunchParser.parse(command.route, command.deskPrompt)
+                    val restore = savedState.restoreReadingPosition(launch)
+                    if (restore != null && mutableState.value.selectedConversationId == null) {
+                        selectConversation(restore.first, restoreAnchor = restore.second)
+                        return@executeLocal
+                    }
                     mutableState.update { it.copy(computerTarget = null) }
 
                     if (launch.newChat) {
@@ -569,6 +634,10 @@ class ChatsViewModel
 
         private val executeRemote: (ChatCommand.Remote) -> Unit = { command ->
             when (command) {
+                is ChatCommand.Remote.History ->
+                    continuity.handle(command.action, savedState) { id, anchor ->
+                        selectConversation(id, sourceMessageId = anchor)
+                    }
                 ChatCommand.Remote.RefreshChatDefaults -> {
                     chatDefaultsJob?.cancel()
                     chatDefaultsJob = viewModelScope.launch { mutableState.loadChatDefaults(dependencies.conversations) }
@@ -598,7 +667,8 @@ class ChatsViewModel
                         mutableState.saveChatPolicy(dependencies.conversations, command)
                         loadConversations(showLoading = false)
                     }
-                is ChatCommand.Remote.SetDelegation -> delegation.update(viewModelScope, mutableState, command.enabled)
+                is ChatCommand.Remote.TeamPresets -> presets.request(viewModelScope, command.action.change)
+                is ChatCommand.Remote.SetDelegation -> delegation.update(viewModelScope, mutableState, command.enabled, command.team)
                 ChatCommand.Remote.DeleteConversation ->
                     mutableState.deleteConversation(viewModelScope, dependencies.conversations, ::applyConversationDeletion)
                 ChatCommand.Remote.RenameConversation ->
@@ -614,7 +684,7 @@ class ChatsViewModel
                         mutableState.update { it.copy(errorMessage = error) }
                     }
                 }
-                is ChatCommand.Remote.Speech -> executeSpeech(command)
+                is ChatCommand.Remote.Speech -> mutableState.executeSpeech(command, voice, dependencies, viewModelScope)
             }
         }
 
@@ -622,7 +692,10 @@ class ChatsViewModel
             viewModelScope.launch {
                 val draft = dependencies.drafts.read()
 
-                if (!mutableState.value.isolatedDraft) restoredDraft = draft
+                if (!mutableState.value.isolatedDraft) {
+                    restoredDraft = draft
+                    if (draftWriteJob == null) mutableState.update { it.restoreSelectionDraft(draft) }
+                }
             }
             viewModelScope.launch {
                 dependencies.settings.settings.collect { value ->
@@ -657,8 +730,10 @@ class ChatsViewModel
                     .onSuccess { response ->
                         val values = delegation.reconcile(response, policyRevision)
                         if (generation == conversationListGeneration) {
+                            mutableState.value.removedSelection(values)?.let(::applyConversationDeletion)
                             voice.onPoliciesRefreshed(mutableState.value.conversations, values)
                             mutableState.update { conversationListLoaded(it, values) }
+                            continuity.onSummaries(values)
                         }
                     }.onFailure { error ->
                         if (error is CancellationException) throw error
@@ -673,39 +748,29 @@ class ChatsViewModel
             id: String,
             recoverRun: Boolean = true,
             sourceMessageId: String? = null,
+            restoreAnchor: String? = null,
         ) {
             approvalObserver.invalidate()
             selectionGeneration += 1
-            mutableState.update { delegation.restore(selectedConversationState(it, id, restoredDraft, sourceMessageId)) }
+            mutableState.update {
+                delegation.restore(selectedConversationState(it, id, restoredDraft, sourceMessageId)).copy(restoreAnchor = restoreAnchor)
+            }
+            savedState[READING_CHAT] = id
             runMetadata.refresh(history = true)
             publishActiveConversation()
             loadMessages(id)
             if (recoverRun) recoverPendingRun(id)
         }
 
-        private fun loadMessages(id: String) {
+        private fun loadMessages(
+            id: String,
+            voiceAccepted: Boolean = false,
+        ) {
             val generation = selectionGeneration
             ChatSubagentHistory(dependencies.runs).load(viewModelScope, mutableState, id) {
                 generation == selectionGeneration && mutableState.value.selectedConversationId == id
             }
-            viewModelScope.launch {
-                runCatching { dependencies.conversations.messages(id) }
-                    .onSuccess { values ->
-                        if (generation != selectionGeneration || mutableState.value.selectedConversationId != id) return@onSuccess
-                        mutableState.update { it.withSavedMessages(values) }
-
-                        val through = values.mapNotNull(ConversationMessage::sequence).maxOrNull()
-
-                        // A missing cursor must not acknowledge messages that were never loaded.
-                        if (through != null) {
-                            runCatching { dependencies.conversations.markRead(id, through) }
-                                .onSuccess { loadConversations(showLoading = false) }
-                        }
-                    }.onFailure { error ->
-
-                        if (generation == selectionGeneration) mutableState.showError(error, "Unable to load messages.")
-                    }
-            }
+            if (voiceAccepted) continuity.admittedVoice(id, savedState) else continuity.refresh(id)
         }
 
         private val sendVoice: (ChatsUiState) -> Unit = send@{ snapshot ->
@@ -718,7 +783,7 @@ class ChatsViewModel
                 if (generation == selectionGeneration) {
                     if (mutableState.value.draft == snapshot.draft) onAction(ChatsAction.DraftChanged(""))
                     mutableState.update { it.withoutSentImages(snapshot) }
-                    snapshot.selectedConversationId?.let(::loadMessages)
+                    snapshot.selectedConversationId?.let { loadMessages(it, voiceAccepted = true) }
                 }
             }, onFailure = {
 
@@ -756,7 +821,7 @@ class ChatsViewModel
                         started.run?.let { companion?.admit(it, snapshot.draft.isNotBlank()) }
                         startedAt?.invoke(started.runId.takeIf { generation == selectionGeneration })
                         if (generation != selectionGeneration) return@onSuccess
-                        val next = mutableState.updateAndGet { optimisticRunState(it, started, snapshot.draft) }
+                        val next = continuity.admitted(started, snapshot.draft, savedState)
                         restoredDraft = ChatDraft(next.selectedConversationId, next.draft)
                         runMetadata.refresh(started.runId)
                         publishActiveConversation()
@@ -952,16 +1017,6 @@ class ChatsViewModel
             }
         }
 
-        private val executeSpeech: (ChatCommand.Remote.Speech) -> Unit = { command ->
-            when (command) {
-                is ChatCommand.Remote.SpeakMessage -> mutableState.speakMessage(command.id, voice, dependencies, viewModelScope)
-                ChatCommand.Remote.StopSpeech -> {
-                    voice.entryPlayback?.stop()
-                    viewModelScope.launch { dependencies.speech.stop() }
-                }
-            }
-        }
-
         private fun applyConversationDeletion(id: String) {
             val current = mutableState.value
             if (current.selectedConversationId != id && current.conversations.none { it.id == id } && current.deleteCandidate?.id != id) {
@@ -1044,6 +1099,23 @@ private fun MutableStateFlow<ChatsUiState>.speakMessage(
     }
 }
 
+internal const val READING_CHAT = "chat.reading.id"
+internal const val READING_ANCHOR = "chat.reading.message"
+
+private fun SavedStateHandle.restoreReadingPosition(launch: ChatLaunch): Pair<String, String?>? {
+    val id = get<String>(READING_CHAT) ?: return null
+    if (launch.newChat || launch.runId != null || launch.messageId != null) return null
+    if (launch.conversationId != null && launch.conversationId != id) return null
+    return id to get(READING_ANCHOR)
+}
+
+private fun ChatsUiState.restoreSelectionDraft(saved: ChatDraft): ChatsUiState =
+    if (selectedConversationId != null && selectedConversationId == saved.conversationId && draft.isEmpty()) {
+        copy(draft = saved.text)
+    } else {
+        this
+    }
+
 private data class ChatInitialization(
     val route: String?,
     val requestGeneration: Long,
@@ -1071,6 +1143,7 @@ internal fun VoiceSessions.startInlineVoice(
             delegationMode = snapshot.voiceDelegationMode,
             toolNames = snapshot.selectedToolFunctions.filterNot(PresentationTool::reserved).voiceTools(snapshot.fresh),
             supportsSubagents = supportsSubagents,
+            supportsAgentTeams = supportsSubagents && snapshot.agentTeam != null,
         ),
     )
 
@@ -1123,6 +1196,7 @@ private fun selectedConversationState(
         fresh = summary?.fresh,
         workUpdates = summary?.workUpdates,
         delegationEnabled = summary?.delegationEnabled,
+        agentTeam = summary?.agentTeam,
         delegationSaving = false,
         delegationRecoveryRequired = false,
         selectedModel = summary?.model ?: state.selectedModel,
@@ -1131,6 +1205,10 @@ private fun selectedConversationState(
         reasoningEffortOverridden = false,
         configurationEdited = false,
         messages = emptyList(),
+        window = TranscriptWindow(),
+        preview = null,
+        presentationAliases = emptyMap(),
+        pendingTriggerId = null,
         runs = emptyList(),
         interactiveRequested = false,
         draft = draft.takeIf { it.conversationId == id }?.text.orEmpty(),
@@ -1156,6 +1234,7 @@ private fun selectedConversationState(
         lastSequence = null,
         streamedContent = emptyList(),
         streamedWebSources = null,
+        streamedSources = emptyList(),
         reasoning = "",
         showConversationList = false,
         isLoadingMessages = true,
@@ -1188,6 +1267,7 @@ internal fun optimisticRunState(
     return retained.copy(
         conversations = conversations,
         messages = retained.messages + userMessage,
+        pendingTriggerId = userMessage.id,
         runs = retained.runs + (started.run ?: Run(started.runId, started.conversation.id, RunStatus.QUEUED)),
         selectedConversationId = started.conversation.id,
         selectedAssistantId = started.conversation.assistantId,
@@ -1195,6 +1275,7 @@ internal fun optimisticRunState(
         fresh = started.conversation.fresh,
         workUpdates = started.conversation.workUpdates,
         delegationEnabled = started.conversation.delegationEnabled,
+        agentTeam = started.conversation.agentTeam,
         assistantDelegationEnabled = null,
         assistantPolicyLoading = false,
         activeRunId = started.runId,
@@ -1211,6 +1292,7 @@ internal fun optimisticRunState(
         savedImages = emptyList(),
         streamedContent = emptyList(),
         streamedWebSources = null,
+        streamedSources = emptyList(),
         reasoning = "",
         isSending = true,
         lastSequence = null,
@@ -1248,6 +1330,8 @@ private fun deletedConversationState(
         conversations = state.conversations.filterNot { it.id == id },
         selectedConversationId = state.selectedConversationId.takeUnless { it == id },
         messages = if (state.selectedConversationId == id) emptyList() else state.messages,
+        preview = state.preview?.takeUnless { it.source.conversationId == id || state.selectedConversationId == id },
+        window = if (state.selectedConversationId == id) TranscriptWindow() else state.window,
         showConversationList = state.showConversationList || state.selectedConversationId == id,
         deleteCandidate = state.deleteCandidate?.takeUnless { it.id == id },
     )
@@ -1274,3 +1358,18 @@ private fun ChatsUiState.withoutSentImages(sent: ChatsUiState) =
         attachments = attachments.filterNot { image -> sent.attachments.any { it.id == image.id } },
         savedImages = savedImages.filterNot { image -> sent.savedImages.any { it.mediaId == image.mediaId } },
     )
+
+private fun MutableStateFlow<ChatsUiState>.executeSpeech(
+    command: ChatCommand.Remote.Speech,
+    voice: ChatVoiceCoordinator,
+    dependencies: ChatDependencies,
+    viewModelScope: CoroutineScope,
+) {
+    when (command) {
+        is ChatCommand.Remote.SpeakMessage -> speakMessage(command.id, voice, dependencies, viewModelScope)
+        ChatCommand.Remote.StopSpeech -> {
+            voice.entryPlayback?.stop()
+            viewModelScope.launch { dependencies.speech.stop() }
+        }
+    }
+}

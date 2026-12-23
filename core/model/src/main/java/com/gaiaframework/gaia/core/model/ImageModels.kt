@@ -109,6 +109,7 @@ data class SavedImageReference(
     val editMaskMediaId: String? = null,
     val paintedDraft: PaintedImageDraft? = null,
     val generationModel: String? = null,
+    val layerDocumentId: String? = null,
 ) {
     fun runContent(): RunContent = RunContent(type = "image", mediaId = mediaId)
 

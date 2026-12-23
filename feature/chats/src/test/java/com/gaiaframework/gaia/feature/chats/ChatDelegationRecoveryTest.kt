@@ -2,6 +2,10 @@ package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.model.ConversationSummary
+import com.gaiaframework.gaia.core.model.Run
+import com.gaiaframework.gaia.core.model.RunRecovery
+import com.gaiaframework.gaia.core.model.RunStatus
+import com.gaiaframework.gaia.core.model.TeamChoice
 import com.gaiaframework.gaia.core.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -24,6 +28,19 @@ class ChatDelegationRecoveryTest {
     @get:Rule val dispatcher = MainDispatcherRule()
     private val repository = mockk<ConversationRepository>()
     private val original = ConversationSummary("chat", "Chat", "model", null, null, false, null, null, null, null)
+
+    @Test
+    fun recoveredRunUsesTheSameSourceForTeamAndDelegation() {
+        val selected = TeamChoice("pending")
+        val state = pendingState().value.copy(agentTeam = selected)
+        val run = RunRecovery(Run("root", "chat", RunStatus.RUNNING), 1, emptyList(), null)
+        assertEquals(selected, state.withRecoveredRun(run).effectiveTeam)
+        val settled = state.copy(delegationSaving = false)
+        assertEquals(null, settled.withRecoveredRun(run).effectiveTeam)
+        val changed = original.copy(delegationEnabled = true, agentTeam = TeamChoice("new"))
+        val updated = settled.copy(conversations = listOf(changed)).withRecoveredRun(run)
+        assertEquals(changed.agentTeam, updated.effectiveTeam)
+    }
 
     @Test
     fun `lost policy acknowledgement blocks writes until canonical policy resolves`() =

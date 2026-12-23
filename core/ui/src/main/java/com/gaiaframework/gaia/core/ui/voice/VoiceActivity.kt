@@ -62,6 +62,7 @@ import com.gaiaframework.gaia.core.model.RunRecovery
 import com.gaiaframework.gaia.core.model.RunStatus
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
 import com.gaiaframework.gaia.core.ui.R
+import com.gaiaframework.gaia.core.ui.SourcePreviewSheet
 import com.gaiaframework.gaia.core.ui.rememberDeskScheduleReview
 
 /** Presentation only. The call owner keeps observations and uncertain decisions alive. */
@@ -187,6 +188,7 @@ private fun VoiceActivityContent(
         currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND) &&
             LocalDensity.current.fontScale < 1.5f
     val task = review.tasks.find { it.run.id == selected }
+    VoiceSourcePreview(review, onReview)
     val back = !wide && review.tasks.size > 1
     val showList = task == null || wide && review.tasks.size > 1
     BackHandler(enabled = back && task != null) { select(null) }
@@ -331,3 +333,13 @@ private fun activityLabel(
     count: Int,
     attention: Boolean,
 ) = "Activity${if (count == 0) "" else " ($count)"}${if (attention) " · Needs attention" else ""}"
+
+@Composable
+private fun VoiceSourcePreview(
+    review: VoiceReviewState,
+    onReview: (VoiceReviewAction) -> Unit,
+) {
+    review.preview?.let { preview ->
+        SourcePreviewSheet(preview, { onReview(VoiceReviewAction.Preview()) })
+    }
+}

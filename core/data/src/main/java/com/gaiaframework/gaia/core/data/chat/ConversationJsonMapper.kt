@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.core.data.chat
 
 import com.gaiaframework.gaia.core.model.ConversationMessage
+import com.gaiaframework.gaia.core.model.ConversationSource
 import com.gaiaframework.gaia.core.model.MessageVoice
 import com.gaiaframework.gaia.core.model.MessageWebSources
 import com.gaiaframework.gaia.core.model.PendingRunApproval
@@ -40,6 +41,7 @@ internal object ConversationJsonMapper {
             conversationId = value.string("conversationId"),
             runId = value.string("runId"),
             webSources = MessageWebSources.fromJson(value["webSources"]),
+            conversationSources = ConversationSource.fromJson(value["conversationSources"]),
             voice =
                 voice(value["voice"])?.let { metadata ->
                     val source = (value["realtime"] as? JsonObject)?.get("source") as? JsonObject

@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.core.data.di
 
 import com.gaiaframework.gaia.core.data.features.NetworkVoiceRepository
 import com.gaiaframework.gaia.core.data.store.ProtoVoiceApprovalDecisionStore
+import com.gaiaframework.gaia.core.domain.chat.AgentTeamRepository
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
 import com.gaiaframework.gaia.core.domain.chat.SubagentRepository
@@ -33,7 +34,8 @@ object VoiceReviewModule {
         voices: VoiceRepository,
         conversations: ConversationRepository,
         settings: SettingsRepository,
-    ): VoiceCallContext = VoiceCallContext(voices, conversations, settings)
+        teams: AgentTeamRepository,
+    ): VoiceCallContext = VoiceCallContext(voices, conversations, settings, teams)
 
     @Provides
     fun entryPlayback(

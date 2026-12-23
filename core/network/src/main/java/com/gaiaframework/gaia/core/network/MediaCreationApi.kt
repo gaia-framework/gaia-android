@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.core.network
 
 import com.gaiaframework.gaia.core.model.GenerationModel
 import com.gaiaframework.gaia.core.model.GenerationRequest
+import com.gaiaframework.gaia.core.model.LayerDocumentRequest
 import com.gaiaframework.gaia.core.network.dto.MediaDto
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -61,7 +62,7 @@ interface MediaCreationApi : ChatUploadApi {
 
     @POST("images/layer-documents")
     suspend fun layerDocument(
-        @Body body: Map<String, String>,
+        @Body body: LayerDocumentRequest,
     ): LayerDocumentDto
 
     @POST("notifications")

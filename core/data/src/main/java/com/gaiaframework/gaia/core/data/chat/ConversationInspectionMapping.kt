@@ -35,6 +35,7 @@ private fun InspectionTurnDto.toInspectionModel(): InspectionTurn =
         historyMessages = historyMessages,
         inputContextTokens = inputContextTokens,
         versions = versions?.toInspectionModel(),
+        team = team?.toInspectionModel(),
     )
 
 internal fun RunVersionsDto.toInspectionModel() = RunVersions(instructions, tools, settings, agent, release)

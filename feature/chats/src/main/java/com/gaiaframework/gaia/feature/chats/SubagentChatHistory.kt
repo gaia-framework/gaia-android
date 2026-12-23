@@ -105,9 +105,11 @@ internal fun assignmentDuration(run: Run): String? =
         }
     }.getOrNull()
 
-internal fun assignmentCreated(run: Run): String? =
+internal fun assignmentCreated(run: Run): String? = assignmentTimestamp(run.createdAt)
+
+internal fun assignmentTimestamp(createdAt: String?): String? =
     runCatching {
-        Instant.parse(run.createdAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM))
+        Instant.parse(createdAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM))
     }.getOrNull()
 
 /** Reports without a durable tool link remain visible without guessing their place in saved messages. */

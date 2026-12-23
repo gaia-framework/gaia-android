@@ -42,6 +42,7 @@ data class VoiceModel(
     val videoStreamFps: Int? = null,
     val textContext: Boolean = true,
     val delegationModes: List<String> = emptyList(),
+    val delegatedWork: Boolean = delegationModes.isNotEmpty(),
 ) {
     val isLive: Boolean
         get() = runtime == "live" && protocolVersion == 1 && websocketRoute == "/live"

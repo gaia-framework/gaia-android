@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.core.data.features
 
 import com.gaiaframework.gaia.core.model.GenerationRequest
+import com.gaiaframework.gaia.core.model.LayerDocumentRequest
 import com.gaiaframework.gaia.core.network.MediaCreationApi
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
@@ -27,6 +28,41 @@ class NetworkMediaCreationRepositoryTest {
         "generationModel":"fixture/music","metadata":{"music":true,"editable":true,"songText":"Hello"}}],
         "completionNotified":true}
     """
+
+    @Test fun layerRequestsKeepDesignTextOriginalAndSavedDocumentsSeparate() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val api =
+                    Retrofit
+                        .Builder()
+                        .baseUrl(server.url("/api/v1/"))
+                        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+                        .build()
+                        .create(MediaCreationApi::class.java)
+                val repository = NetworkMediaCreationRepository(api, mockk())
+                val model = """{"id":"fixture/design","capabilities":{"layerization":"design"}}"""
+                server.enqueue(MockResponse().setBody("""{"models":[$model]}"""))
+                val design = repository.models("image").single()
+                assertEquals("design", design.capabilities.layerization)
+                assertEquals("/api/v1/models?type=image", server.takeRequest().path)
+                val requests =
+                    mapOf(
+                        LayerDocumentRequest("a") to """{"sourceMediaId":"a"}""",
+                        LayerDocumentRequest("a", "fixture/text") to """{"sourceMediaId":"a","model":"fixture/text"}""",
+                        LayerDocumentRequest("a", design.id, "sun", false) to
+                            """{"sourceMediaId":"a","model":"fixture/design","prompt":"sun","editableText":false}""",
+                        LayerDocumentRequest("a", layerDocumentId = "saved") to """{"sourceMediaId":"a","layerDocumentId":"saved"}""",
+                    )
+                for ((request, body) in requests) {
+                    server.enqueue(MockResponse().setBody("""{"svg":"<svg />"}"""))
+                    assertEquals("<svg />", repository.layerDocument(request))
+                    val posted = server.takeRequest()
+                    assertEquals("POST", posted.method)
+                    assertEquals("/api/v1/images/layer-documents", posted.path)
+                    assertEquals(json.parseToJsonElement(body), json.parseToJsonElement(posted.body.readUtf8()))
+                }
+            }
+        }
 
     @Test fun libraryMusicUsesTheCatalogAndPostsOnlyRequestedOptions() =
         runBlocking {

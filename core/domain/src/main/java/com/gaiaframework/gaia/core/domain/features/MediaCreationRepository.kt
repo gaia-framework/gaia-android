@@ -4,6 +4,7 @@ import com.gaiaframework.gaia.core.model.ChatUploadProgress
 import com.gaiaframework.gaia.core.model.ChatUploadSource
 import com.gaiaframework.gaia.core.model.GenerationModel
 import com.gaiaframework.gaia.core.model.GenerationRequest
+import com.gaiaframework.gaia.core.model.LayerDocumentRequest
 import com.gaiaframework.gaia.core.model.LibraryUpload
 import com.gaiaframework.gaia.core.model.MediaItem
 
@@ -26,7 +27,7 @@ interface MediaCreationRepository {
 
     suspend fun upload(file: LibraryUpload): MediaItem
 
-    suspend fun layerDocument(sourceMediaId: String): String
+    suspend fun layerDocument(request: LayerDocumentRequest): String
 
     suspend fun notifyVideo(
         mediaId: String?,

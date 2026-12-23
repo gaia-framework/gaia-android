@@ -19,10 +19,14 @@ val LocalConversationSubagents = staticCompositionLocalOf<SubagentsViewModel?> {
 @Composable
 internal fun ConversationSubagentsOption(onDismiss: () -> Unit) {
     val model = LocalConversationSubagents.current ?: return
+    val state by model.state.collectAsStateWithLifecycle()
+    val active = state.taskGroups.firstOrNull { it.teamMode && it.parent.id == state.activeParent?.id }
     TextButton(onClick = {
         onDismiss()
-        model.setInspectorOpen(true, conversationOverview = true)
-    }, modifier = Modifier.testTag("ConversationSubagents")) { Text("Subagents") }
+        model.setInspectorOpen(true, conversationOverview = true, focusedParentRunId = active?.parent?.id)
+    }, modifier = Modifier.testTag("ConversationSubagents")) {
+        Text(if (active != null) "Agent Team" else state.inspectorTitle)
+    }
 }
 
 @Composable
@@ -43,8 +47,9 @@ internal fun ConversationSubagents(
             ?: hiltViewModel<SubagentsViewModel>(key = "conversation-subagents:${LocalSubagentAuthorizationScope.current}:$conversation")
     val state by model.state.collectAsStateWithLifecycle()
     val open by model.inspectorOpen.collectAsStateWithLifecycle()
-    LifecycleStartEffect(conversation) {
-        model.observe(conversation, null, inspect = open)
+    val teamRun = displayState.activeRunId.takeIf { displayState.effectiveTeam != null }
+    LifecycleStartEffect(conversation, teamRun) {
+        model.observe(conversation, teamRun.takeUnless { open }, inspect = open)
         onStopOrDispose { model.stopObserving() }
     }
     CompositionLocalProvider(LocalConversationSubagents provides model) { content() }
@@ -57,6 +62,7 @@ internal fun ConversationRunSubagents(
     parentRunId: String?,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
+    val group = state.taskGroups.firstOrNull { it.parent.id == parentRunId }
     val children =
         if (state.parentRunId ==
             parentRunId
@@ -70,7 +76,14 @@ internal fun ConversationRunSubagents(
         }
     TextButton(onClick = {
         model.setInspectorOpen(true, conversationOverview = true, focusedParentRunId = parentRunId)
-    }, modifier = Modifier.testTag("RunSubagents:$parentRunId")) { Text(subagentRunLabel(children)) }
+    }, modifier = Modifier.testTag("RunSubagents:$parentRunId")) {
+        Text(
+            group?.team?.let {
+                val status = if (children.any { child -> child.needsApprovalReview }) "Needs approval" else it.status.label()
+                "Agent Team · $status"
+            } ?: if (group?.teamMode == true) "Agent Team" else subagentRunLabel(children),
+        )
+    }
 }
 
 internal fun subagentRunLabel(workers: List<Subagent>): String {

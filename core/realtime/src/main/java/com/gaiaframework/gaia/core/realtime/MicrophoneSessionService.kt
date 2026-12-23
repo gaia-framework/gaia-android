@@ -124,6 +124,8 @@ private fun Intent.toVoiceConfiguration(): VoiceSessionConfiguration {
         targetLanguage = getStringExtra(VoiceSessionController.EXTRA_TARGET_LANGUAGE) ?: "es",
         noiseReductionEnabled = getBooleanExtra(VoiceSessionController.EXTRA_NOISE_REDUCTION, true),
         playTranslatedAudio = getBooleanExtra(VoiceSessionController.EXTRA_PLAY_TRANSLATED_AUDIO, true),
+        supportsAgentTeams = getBooleanExtra(VoiceSessionController.EXTRA_SUPPORTS_TEAMS, false),
+        teamPresetId = getStringExtra(VoiceSessionController.EXTRA_TEAM_PRESET),
         supportsSubagents = getBooleanExtra(VoiceSessionController.EXTRA_SUPPORTS_SUBAGENTS, false),
         runtime = getStringExtra(VoiceSessionController.EXTRA_RUNTIME) ?: "realtime",
         catalogModelId = getStringExtra(VoiceSessionController.EXTRA_CATALOG_MODEL_ID),

@@ -21,7 +21,9 @@ class ConversationPanesTest {
 
     @Test
     fun listAndDetailShareExpandedSpaceAndActiveSessionsKeepFullWidth() {
-        val width = mutableStateOf(900.dp)
+        val fontScale = compose.activity.resources.configuration.fontScale
+        val expanded = 900.dp * fontScale.coerceAtLeast(1f)
+        val width = mutableStateOf(expanded)
         val showList = mutableStateOf(true)
         val allowSplit = mutableStateOf(true)
         compose.setContent {
@@ -34,7 +36,7 @@ class ConversationPanesTest {
 
         compose.onNodeWithText("Conversation list").assertExists()
         compose.onNodeWithText("Conversation detail").assertDoesNotExist()
-        compose.onNodeWithTag("conversation-list").assertWidthIsEqualTo(900.dp)
+        compose.onNodeWithTag("conversation-list").assertWidthIsEqualTo(expanded)
         compose.runOnIdle { showList.value = false }
         compose.onNodeWithText("Conversation list").assertExists()
         compose.onNodeWithText("Conversation detail").assertExists()

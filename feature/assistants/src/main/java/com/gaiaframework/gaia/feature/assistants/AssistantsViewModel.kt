@@ -2,12 +2,17 @@ package com.gaiaframework.gaia.feature.assistants
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gaiaframework.gaia.core.domain.chat.AgentTeamRepository
+import com.gaiaframework.gaia.core.domain.chat.TeamPresetChange
+import com.gaiaframework.gaia.core.domain.chat.TeamPresetState
+import com.gaiaframework.gaia.core.domain.chat.TeamPresets
 import com.gaiaframework.gaia.core.domain.features.AssistantRepository
 import com.gaiaframework.gaia.core.domain.features.ImageCatalogRepository
 import com.gaiaframework.gaia.core.domain.features.UnavailableImageCatalog
 import com.gaiaframework.gaia.core.model.Assistant
 import com.gaiaframework.gaia.core.model.ImageCatalog
 import com.gaiaframework.gaia.core.model.NewAssistant
+import com.gaiaframework.gaia.core.model.TeamChoice
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +28,7 @@ data class AssistantDraft(
     val instructions: String = "",
     val tools: String = "",
     val delegationEnabled: Boolean = false,
+    val agentTeam: TeamChoice? = null,
 ) {
     fun toolIds(): List<String> =
         tools
@@ -42,6 +48,7 @@ data class AssistantsUiState(
     val chatAssistantId: String? = null,
     val catalog: ImageCatalog = ImageCatalog(),
     val catalogLoading: Boolean = false,
+    val teams: TeamPresetState = TeamPresetState(),
     val query: String = "",
 ) {
     val filteredItems: List<Assistant>
@@ -56,6 +63,10 @@ data class AssistantsUiState(
 }
 
 sealed interface AssistantsAction {
+    data class ChangeTeam(
+        val change: TeamPresetChange,
+    ) : AssistantsAction
+
     data object Refresh : AssistantsAction
 
     data class Search(
@@ -90,6 +101,7 @@ sealed interface AssistantsAction {
 
     data class SetDelegation(
         val enabled: Boolean,
+        val team: TeamChoice? = null,
     ) : AssistantsAction
 }
 
@@ -99,11 +111,16 @@ class AssistantsViewModel
     constructor(
         private val repository: AssistantRepository,
         private val catalogs: ImageCatalogRepository = UnavailableImageCatalog,
+        private val teams: AgentTeamRepository? = null,
     ) : ViewModel() {
         private val mutableState = MutableStateFlow(AssistantsUiState())
+        private val presets =
+            TeamPresets(teams) { snapshot ->
+                mutableState.update { it.copy(teams = snapshot) }
+            }
         private var delegationPending = false
         private var policyRevision = 0L
-        private val acknowledgedPolicies = mutableMapOf<String, Pair<Boolean, Long>>()
+        private val acknowledgedPolicies = mutableMapOf<String, Pair<Assistant, Long>>()
         private var detailGeneration = 0L
         private var listGeneration = 0L
         val state = mutableState.asStateFlow()
@@ -116,6 +133,7 @@ class AssistantsViewModel
         fun onAction(action: AssistantsAction) {
             when (action) {
                 AssistantsAction.Refresh -> refresh()
+                is AssistantsAction.ChangeTeam -> presets.request(viewModelScope, action.change)
                 is AssistantsAction.Search -> mutableState.update { it.copy(query = action.query) }
                 AssistantsAction.RetryCatalog -> loadCatalog()
                 is AssistantsAction.Select -> select(action.id)
@@ -130,7 +148,7 @@ class AssistantsViewModel
                 is AssistantsAction.Delete -> delete(action.id)
                 is AssistantsAction.StartChat -> startChat(action.id)
                 AssistantsAction.ConsumeChatLaunch -> mutableState.update { it.copy(chatAssistantId = null) }
-                is AssistantsAction.SetDelegation -> updateDelegation(action.enabled)
+                is AssistantsAction.SetDelegation -> updateDelegation(action)
             }
         }
 
@@ -166,6 +184,7 @@ class AssistantsViewModel
         }
 
         private fun refresh() {
+            presets.request(viewModelScope)
             val owner = ++listGeneration
             viewModelScope.launch {
                 if (owner != listGeneration) return@launch
@@ -202,6 +221,10 @@ class AssistantsViewModel
         private fun save() {
             if (state.value.busy) return
             val draft = mutableState.value.draft ?: return
+            if (!state.value.teams.permits(draft.agentTeam)) {
+                mutableState.update { it.copy(error = "Choose an available team or change agent delegation.") }
+                return
+            }
             if (draft.name.isBlank() || draft.model.isBlank() || draft.instructions.isBlank()) {
                 mutableState.update { it.copy(error = "Name, model, and instructions are required.") }
                 return
@@ -218,6 +241,7 @@ class AssistantsViewModel
                             instructions = draft.instructions.trim(),
                             tools = draft.toolIds(),
                             delegationEnabled = draft.delegationEnabled,
+                            agentTeam = draft.agentTeam,
                         ),
                     )
                 }.onSuccess { assistant ->
@@ -238,21 +262,29 @@ class AssistantsViewModel
             }
         }
 
-        private fun updateDelegation(enabled: Boolean) {
+        private fun canSaveDelegation(team: TeamChoice?) = !state.value.busy && !delegationPending && state.value.teams.permits(team)
+
+        private fun updateDelegation(action: AssistantsAction.SetDelegation) {
             val selected = mutableState.value.selected ?: return
-            if (mutableState.value.busy || delegationPending) return
+            if (!canSaveDelegation(action.team)) return
             delegationPending = true
             policyRevision += 1
             mutableState.update { it.copy(busy = true, error = null) }
             viewModelScope.launch {
                 try {
                     runCatching {
-                        repository.updateDelegation(selected.id, enabled).also {
+                        val updated =
+                            if (action.team != null && action.enabled) {
+                                repository.updateTeam(selected.id, action.team)
+                            } else {
+                                repository.updateDelegation(selected.id, action.enabled)
+                            }
+                        updated.also {
                             check(it.id == selected.id) { "Assistant policy identity changed." }
                         }
                     }.onSuccess { assistant ->
                         policyRevision += 1
-                        acknowledgedPolicies[assistant.id] = assistant.delegationEnabled to policyRevision
+                        acknowledgedPolicies[assistant.id] = assistant to policyRevision
                         mutableState.update {
                             it.copy(
                                 selected = if (it.selected?.id == assistant.id) assistant else it.selected,
@@ -295,6 +327,7 @@ class AssistantsViewModel
             observedRevision: Long,
         ): Assistant {
             val acknowledged = acknowledgedPolicies[assistant.id]?.takeIf { it.second > observedRevision }
-            return if (acknowledged == null) assistant else assistant.copy(delegationEnabled = acknowledged.first)
+            val policy = acknowledged?.first ?: return assistant
+            return assistant.copy(delegationEnabled = policy.delegationEnabled, agentTeam = policy.agentTeam)
         }
     }

@@ -7,9 +7,7 @@ import com.gaiaframework.gaia.feature.media.ChatLayerAction
 
 @Composable
 internal fun GeneratedImageTools(reference: SavedImageReference) {
-    if (reference.generationModel != null) {
-        SessionContent { owner ->
-            ChatLayerAction(reference, hiltViewModel(viewModelStoreOwner = owner))
-        }
+    SessionContent { owner ->
+        ChatLayerAction(reference, hiltViewModel(viewModelStoreOwner = owner))
     }
 }

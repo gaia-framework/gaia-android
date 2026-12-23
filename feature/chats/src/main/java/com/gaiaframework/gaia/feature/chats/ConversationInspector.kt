@@ -88,7 +88,8 @@ internal fun ConversationInspector(
         if (state.overview && summary != null) {
             val totals: LazyListScope.() -> Unit = {
                 val title = if (page.before.isEmpty() && page.older == null) "Overview" else "Page ${page.before.size + 1}"
-                conversationTotals(summary, title, expanded) {
+                val openTeam = if (state.enabled && !state.busy) controller::show else null
+                conversationTotals(summary, title, expanded, openTeam) {
                     expanded = if (it in expanded) expanded - it else expanded + it
                 }
             }
@@ -96,7 +97,7 @@ internal fun ConversationInspector(
             val padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
-                    LazyColumn(Modifier.weight(0.4f), totalsList, padding, content = totals)
+                    LazyColumn(Modifier.weight(0.4f).testTag("conversation-totals"), totalsList, padding, content = totals)
                     VerticalDivider()
                     LazyColumn(Modifier.weight(0.6f).testTag("conversation-turns"), turnList, padding, content = turns)
                 }
@@ -114,10 +115,30 @@ private fun LazyListScope.conversationTotals(
     page: ConversationInspection,
     title: String,
     expanded: Set<String>,
+    openTeam: ((String) -> Unit)?,
     toggle: (String) -> Unit,
 ) {
     item { PageSummary(page, title) }
     if (page.turns.isEmpty()) return
+    val teams = page.turns.mapNotNull { turn -> turn.team?.let { turn to it.label() } }
+    if (teams.isNotEmpty()) {
+        inspectionSection("Agent teams", expanded, toggle, teams.size) {
+            item { Hint("Team turns on this page. Their usage is included in the totals.") }
+            items(teams) { (turn, label) ->
+                val action =
+                    if (openTeam == null) {
+                        Modifier
+                    } else {
+                        Modifier.clickable(role = Role.Button, onClickLabel = "Inspect team run") { openTeam(turn.runId) }
+                    }
+                Column(Modifier.fillMaxWidth().then(action).padding(vertical = 10.dp)) {
+                    Hint(localDate(turn.createdAt))
+                    Text(label, style = MaterialTheme.typography.titleSmall)
+                    if (openTeam != null) Hint("Inspect team run")
+                }
+            }
+        }
+    }
     inspectionSection("Usage and cost", expanded, toggle) { item { Usage(page.usage) } }
     if (page.childRuns > 0) {
         inspectionSection("Subagent usage", expanded, toggle) {
@@ -239,15 +260,21 @@ private fun TurnRow(
             )
             val usage = entry.usage
             Hint("Tokens in ${usage.inputTokens.number()} · out ${usage.outputTokens.number()}")
-            Hint("Tool requests ${entry.toolCalls.number()} · subagent runs ${entry.childRuns.number()}")
-            if (entry.inputContextTokens != null || entry.historyMessages != null) {
-                Hint("Initial context ${entry.inputContextTokens.number()} tokens · ${entry.historyMessages.number()} messages")
-            }
+            TurnActivity(entry)
             TurnCost(usage)
             val changes = remember(entry, older) { entry.changesSince(older) }
             if (changes.isNotEmpty()) Hint("Changed · " + changes.joinToString())
         }
         if (inspectable) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
+    }
+}
+
+@Composable
+private fun TurnActivity(entry: InspectionTurn) {
+    Hint("Tool requests ${entry.toolCalls.number()} · subagent runs ${entry.childRuns.number()}")
+    entry.team?.let { Hint("Team · ${it.label()}") }
+    if (entry.inputContextTokens != null || entry.historyMessages != null) {
+        Hint("Initial context ${entry.inputContextTokens.number()} tokens · ${entry.historyMessages.number()} messages")
     }
 }
 

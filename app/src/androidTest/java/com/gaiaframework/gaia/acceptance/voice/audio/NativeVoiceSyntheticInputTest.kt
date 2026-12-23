@@ -124,11 +124,33 @@ class NativeVoiceSyntheticInputTest {
         }
     }
 
-    private class Rig {
+    @Test
+    fun strictPacingFailureReachesOwnerForOrderlyClose() {
+        val rig = Rig(reportFailureToTest = true)
+        try {
+            rig.audio.start()
+            rig.frame()
+            rig.extraDelay = 250L
+            rig.scheduler.advanceTimeBy(80)
+            rig.runCurrent()
+            assertTrue(rig.failures.isEmpty())
+            val failure = runCatching { rig.factory.checkCapture() }.exceptionOrNull()
+            assertTrue(failure is IllegalStateException && failure.message.orEmpty().contains("pacing"))
+            assertTrue(runCatching { rig.audio.start() }.isFailure)
+            rig.audio.stop()
+        } finally {
+            rig.close()
+        }
+    }
+
+    private class Rig(
+        reportFailureToTest: Boolean = false,
+    ) {
+        var extraDelay = 0L
         val captured = mutableListOf<ByteArray>()
         val failures = mutableListOf<Throwable>()
         var accept = true
-        private val scheduler = TestCoroutineScheduler()
+        val scheduler = TestCoroutineScheduler()
         private val dispatcher = StandardTestDispatcher(scheduler)
         private val scope =
             CoroutineScope(
@@ -160,7 +182,8 @@ class NativeVoiceSyntheticInputTest {
                                 override fun clearPlayback() = Unit
                             }
                     },
-                captureClockNanos = { scheduler.currentTime * 1_000_000 },
+                captureClockNanos = { (scheduler.currentTime + extraDelay) * 1_000_000 },
+                reportFailureToTest = reportFailureToTest,
                 captureDispatcher = dispatcher,
             )
         val audio =

@@ -62,6 +62,7 @@ private fun Headline(run: RunInspection) {
                 color = if (run.status == "failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             )
             Text(run.model ?: "Model unavailable", style = MaterialTheme.typography.titleMedium)
+            if (run.team != null) Hint("Lead run · team totals appear under Team usage and cost.")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
