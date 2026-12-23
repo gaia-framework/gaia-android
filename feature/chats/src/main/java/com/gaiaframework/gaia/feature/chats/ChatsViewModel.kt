@@ -3,6 +3,9 @@ package com.gaiaframework.gaia.feature.chats
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
+import com.gaiaframework.gaia.core.domain.chat.TeamPresetChange
+import com.gaiaframework.gaia.core.domain.chat.TeamPresetState
+import com.gaiaframework.gaia.core.domain.chat.TeamPresets
 import com.gaiaframework.gaia.core.domain.features.ImageCatalogRepository
 import com.gaiaframework.gaia.core.domain.features.UnavailableImageCatalog
 import com.gaiaframework.gaia.core.domain.features.UserEventRepository
@@ -29,6 +32,7 @@ import com.gaiaframework.gaia.core.model.RunExecutionPause
 import com.gaiaframework.gaia.core.model.RunRecovery
 import com.gaiaframework.gaia.core.model.RunStatus
 import com.gaiaframework.gaia.core.model.SavedImageReference
+import com.gaiaframework.gaia.core.model.TeamChoice
 import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
@@ -83,6 +87,8 @@ data class ChatsUiState(
     val workUpdates: WorkUpdates? = null,
     val savingFreshId: String? = null,
     val delegationEnabled: Boolean? = null,
+    val agentTeam: TeamChoice? = null,
+    val teamPresets: TeamPresetState = TeamPresetState(),
     val delegationSaving: Boolean = false,
     val delegationRecoveryRequired: Boolean = false,
     val selectedModel: String = AppSettings().model,
@@ -299,8 +305,13 @@ sealed interface ChatsAction {
         val fresh: Boolean?,
     ) : ChatsAction
 
+    data class TeamPresets(
+        val change: TeamPresetChange? = null,
+    ) : Conversation
+
     data class DelegationChanged(
         val enabled: Boolean,
+        val team: TeamChoice? = null,
     ) : Composer
 
     data class SelectReasoningEffort(
@@ -379,6 +390,10 @@ class ChatsViewModel
         }
 
         private val imageDiscovery = ChatImageDiscovery()
+        private val presets =
+            TeamPresets(dependencies.teams) { snapshot ->
+                mutableState.update { it.copy(teamPresets = snapshot) }
+            }
         private val delegation = ChatDelegationUpdater(dependencies.conversations)
         private val assistantPolicy = ChatAssistantPolicyLoader(dependencies.assistants)
         val state: StateFlow<ChatsUiState> = mutableState.asStateFlow()
@@ -598,7 +613,8 @@ class ChatsViewModel
                         mutableState.saveChatPolicy(dependencies.conversations, command)
                         loadConversations(showLoading = false)
                     }
-                is ChatCommand.Remote.SetDelegation -> delegation.update(viewModelScope, mutableState, command.enabled)
+                is ChatCommand.Remote.TeamPresets -> presets.request(viewModelScope, command.action.change)
+                is ChatCommand.Remote.SetDelegation -> delegation.update(viewModelScope, mutableState, command.enabled, command.team)
                 ChatCommand.Remote.DeleteConversation ->
                     mutableState.deleteConversation(viewModelScope, dependencies.conversations, ::applyConversationDeletion)
                 ChatCommand.Remote.RenameConversation ->
@@ -1071,6 +1087,7 @@ internal fun VoiceSessions.startInlineVoice(
             delegationMode = snapshot.voiceDelegationMode,
             toolNames = snapshot.selectedToolFunctions.filterNot(PresentationTool::reserved).voiceTools(snapshot.fresh),
             supportsSubagents = supportsSubagents,
+            supportsAgentTeams = supportsSubagents && snapshot.agentTeam != null,
         ),
     )
 
@@ -1123,6 +1140,7 @@ private fun selectedConversationState(
         fresh = summary?.fresh,
         workUpdates = summary?.workUpdates,
         delegationEnabled = summary?.delegationEnabled,
+        agentTeam = summary?.agentTeam,
         delegationSaving = false,
         delegationRecoveryRequired = false,
         selectedModel = summary?.model ?: state.selectedModel,
@@ -1195,6 +1213,7 @@ internal fun optimisticRunState(
         fresh = started.conversation.fresh,
         workUpdates = started.conversation.workUpdates,
         delegationEnabled = started.conversation.delegationEnabled,
+        agentTeam = started.conversation.agentTeam,
         assistantDelegationEnabled = null,
         assistantPolicyLoading = false,
         activeRunId = started.runId,

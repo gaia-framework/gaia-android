@@ -35,6 +35,7 @@ import com.gaiaframework.gaia.core.model.RotatedDeviceCredential
 import com.gaiaframework.gaia.core.model.SpeechClip
 import com.gaiaframework.gaia.core.model.SpeechVoice
 import com.gaiaframework.gaia.core.model.SystemStatus
+import com.gaiaframework.gaia.core.model.TeamChoice
 import com.gaiaframework.gaia.core.model.TotpEnrollment
 import com.gaiaframework.gaia.core.model.TotpStatus
 import com.gaiaframework.gaia.core.model.UserEvent
@@ -47,6 +48,11 @@ interface AssistantRepository {
     suspend fun assistant(id: String): Assistant
 
     suspend fun create(request: NewAssistant): Assistant
+
+    suspend fun updateTeam(
+        id: String,
+        choice: TeamChoice,
+    ): Assistant = error("Team settings are unavailable.")
 
     suspend fun updateDelegation(
         id: String,

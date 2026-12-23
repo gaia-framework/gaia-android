@@ -5,6 +5,12 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Choose Agent Teams in chat, a saved assistant or a compatible Live call.
+  Create teams from saved assistants, edit roles, and review each assignment
+  alongside its acceptance criteria and evidence.
+- Start a plan while a team run is active. Link follow-ups to several prerequisites, start independent reviews with a
+  fresh worker, and open the exact attempt behind a peer message or tool approval.
+
 - Prepare layers from saved images with Ideogram 4.6, choose objects or editable
   text, and open prepared layers directly in chat. Nano Banana 3 images still
   default to their original editor.

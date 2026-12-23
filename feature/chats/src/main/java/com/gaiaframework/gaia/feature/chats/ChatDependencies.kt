@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.feature.chats
 
+import com.gaiaframework.gaia.core.domain.chat.AgentTeamRepository
 import com.gaiaframework.gaia.core.domain.chat.ChatDraftStore
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.chat.RunInspectionRepository
@@ -28,6 +29,7 @@ class ChatDependencies
         val speech: SpeechRepository,
         val answers: AnswerAccount? = null,
         val inspection: RunInspectionRepository? = null,
+        val teams: AgentTeamRepository? = null,
     )
 
 internal data class ChatRunStart(
@@ -122,6 +124,7 @@ class ChatRunStarter
                     // A failed refresh must never silently drop a previously chosen quiet setting.
                     workUpdates = snapshot.workUpdates?.takeUnless { snapshot.fresh == true },
                     delegationEnabled = snapshot.delegationEnabled,
+                    agentTeam = snapshot.agentTeam,
                     settings = snapshot.newConversationSettings(),
                 ),
             )

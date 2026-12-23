@@ -52,6 +52,7 @@ data class LiveVoiceConfigureOptions(
     val voiceInstructions: String? = null,
     val transports: List<String> = listOf("websocket"),
     val supportsSubagents: Boolean = false,
+    val supportsAgentTeams: Boolean = false,
     val delegationMode: String? = null,
 )
 
@@ -122,6 +123,7 @@ class LiveVoiceProtocol(
         buildJsonObject {
             put("transports", JsonArray(options.transports.map(::JsonPrimitive)))
             if (options.supportsSubagents) put("subagents", true)
+            if (options.supportsSubagents && options.supportsAgentTeams) put("agentTeams", true)
         }
 
     @Synchronized

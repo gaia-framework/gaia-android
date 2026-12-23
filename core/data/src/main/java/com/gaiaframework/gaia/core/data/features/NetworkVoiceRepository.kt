@@ -190,6 +190,7 @@ private fun VoiceModelDto.toModel() =
         videoStreamFps = capabilities.videoStreamFps?.takeIf { capabilities.continuousVideo && it > 0 }?.coerceAtMost(60),
         textContext = capabilities.textContext,
         delegationModes = supportedDelegationModes(),
+        delegatedWork = capabilities.delegatedWork == true,
         fullCallRecording = capabilities.fullCallRecording,
         alignedAssistantRecording = capabilities.alignedAssistantRecording,
         appTransports = appTransports?.let { VoiceAppTransports(it.supported, it.preferred, it.websocketFallbackEnabled) },

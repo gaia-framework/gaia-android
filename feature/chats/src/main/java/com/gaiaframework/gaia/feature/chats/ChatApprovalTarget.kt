@@ -11,6 +11,7 @@ internal fun ChatsUiState.withRecoveredRun(snapshot: RunRecovery): ChatsUiState 
         activeRunId = snapshot.run.id,
         selectedConversationId = snapshot.run.conversationId,
         delegationEnabled = recoveredDelegation(snapshot.run.conversationId),
+        agentTeam = recoveredTeam(snapshot.run.conversationId),
         delegationSaving = delegationSaving && selectedConversationId == snapshot.run.conversationId,
         delegationRecoveryRequired = delegationRecoveryRequired && selectedConversationId == snapshot.run.conversationId,
         streamedContent = snapshot.partialContent.fold(streamedContent, RunContentReconciliation::upsert),
@@ -30,6 +31,9 @@ internal fun ChatsUiState.withRecoveredRun(snapshot: RunRecovery): ChatsUiState 
         errorMessage = snapshot.presentationError(errorMessage.takeUnless { approvalRecoveryRequired }),
         showConversationList = false,
     )
+
+private fun ChatsUiState.recoveredTeam(id: String?) =
+    if (selectedConversationId == id) agentTeam else conversations.firstOrNull { it.id == id }?.agentTeam
 
 private fun ChatsUiState.recoveredDelegation(conversationId: String?): Boolean? {
     val sameConversation = selectedConversationId == conversationId

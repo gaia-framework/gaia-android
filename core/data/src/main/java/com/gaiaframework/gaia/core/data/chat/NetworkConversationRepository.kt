@@ -5,6 +5,7 @@ import com.gaiaframework.gaia.core.model.ChatDefaults
 import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.NewConversation
+import com.gaiaframework.gaia.core.model.TeamChoice
 import com.gaiaframework.gaia.core.model.WorkUpdates
 import com.gaiaframework.gaia.core.network.AssistantApi
 import com.gaiaframework.gaia.core.network.GaiaApi
@@ -16,6 +17,7 @@ import com.gaiaframework.gaia.core.network.dto.RenameConversationDto
 import com.gaiaframework.gaia.core.network.dto.UpdateDelegationDto
 import com.gaiaframework.gaia.core.network.dto.UpdateInstructionsDto
 import com.gaiaframework.gaia.core.network.dto.WorkUpdatesDto
+import com.gaiaframework.gaia.core.network.dto.delegationDto
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
@@ -62,7 +64,7 @@ class NetworkConversationRepository
                         request.instructions,
                         request.assistantId?.let(::JsonPrimitive),
                         request.settings,
-                        request.delegationEnabled?.let(::DelegationDto),
+                        request.delegationEnabled?.let { delegationDto(it, request.agentTeam) },
                         fresh = request.fresh,
                         workUpdates = request.workUpdates?.wire,
                     ),
@@ -107,6 +109,13 @@ class NetworkConversationRepository
             api.updateConversationDelegation(id, UpdateDelegationDto(DelegationDto(enabled)))
         }
 
+        override suspend fun updateTeam(
+            id: String,
+            choice: TeamChoice,
+        ) {
+            api.updateConversationDelegation(id, UpdateDelegationDto(delegationDto(true, choice)))
+        }
+
         override suspend fun rename(
             id: String,
             title: String,
@@ -128,6 +137,7 @@ class NetworkConversationRepository
                 workUpdates = WorkUpdates.entries.firstOrNull { it.wire == workUpdates },
                 projectId = projectId,
                 delegationEnabled = delegation?.enabled == true,
+                agentTeam = delegation?.teamChoice(),
                 reasoningEffort = (settings?.get("reasoningEffort") as? JsonPrimitive)?.contentOrNull,
                 llmSettings = settings,
             )

@@ -40,6 +40,8 @@ data class Subagent(
 data class SubagentPage(
     val items: List<Subagent>,
     val nextCursor: String? = null,
+    val team: AgentTeamSummary? = null,
+    val teamMode: Boolean = false,
 )
 
 data class SubagentRunPage(

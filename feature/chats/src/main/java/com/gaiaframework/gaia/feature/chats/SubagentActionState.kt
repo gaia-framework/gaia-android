@@ -37,7 +37,11 @@ internal val SubagentsUiState.actionsAvailable: Boolean
     get() = !busy && !actionRecoveryRequired
 
 internal val SubagentsUiState.activeDelegatedParentId: String?
-    get() = activeParent?.takeIf { it.status in ACTIVE_PARENT_STATUSES && it.subagentId == null }?.id
+    get() =
+        activeParent
+            ?.takeIf { it.status in ACTIVE_PARENT_STATUSES && it.subagentId == null }
+            ?.id
+            ?.takeUnless { id -> taskGroups.any { it.parent.id == id && it.teamMode } }
 
 internal val SubagentsUiState.canSubmitInstruction: Boolean
     get() =
@@ -93,3 +97,15 @@ internal fun SubagentsUiState.hasFocusedAssignment(workerId: String?): Boolean =
     workerId != null &&
         focusedParentRunId != null &&
         taskGroups.any { group -> group.parent.id == focusedParentRunId && group.workers.any { it.id == workerId } }
+
+internal val SubagentsUiState.isTeam: Boolean
+    get() = taskGroups.any { it.parent.id == parentRunId && it.teamMode }
+
+internal val SubagentsUiState.showInstructionComposer: Boolean
+    get() = parentRunId != null && !isTeam
+
+internal val SubagentsUiState.inspectorTitle: String
+    get() = if (isTeam) "Agent Team" else "Subagents"
+
+internal val SubagentsUiState.teamHistoryAssignment: String?
+    get() = selectedRunId.takeIf { historySelection && isTeam }

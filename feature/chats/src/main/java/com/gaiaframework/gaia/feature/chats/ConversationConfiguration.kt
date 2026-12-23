@@ -121,6 +121,7 @@ internal fun conversationListLoaded(
             conversations = conversations,
             isLoading = false,
             delegationEnabled = selected?.delegationEnabled ?: state.delegationEnabled,
+            agentTeam = if (selected != null) selected.agentTeam else state.agentTeam,
         )
     if (selected == null || selected.id == state.savingFreshId) return loaded
     if (missing && !state.configurationEdited) return loaded.applyConversationConfiguration(selected)
@@ -133,6 +134,7 @@ private fun ChatsUiState.applyConversationConfiguration(conversation: Conversati
         fresh = conversation.fresh,
         workUpdates = conversation.workUpdates,
         delegationEnabled = conversation.delegationEnabled,
+        agentTeam = conversation.agentTeam,
         selectedAssistantId = conversation.assistantId,
         selectedProjectId = conversation.projectId,
         instructions = conversation.instructions.orEmpty(),

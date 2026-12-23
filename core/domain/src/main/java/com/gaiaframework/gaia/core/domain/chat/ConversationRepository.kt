@@ -4,6 +4,7 @@ import com.gaiaframework.gaia.core.model.ChatDefaults
 import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.NewConversation
+import com.gaiaframework.gaia.core.model.TeamChoice
 import com.gaiaframework.gaia.core.model.WorkUpdates
 
 interface ConversationRepository {
@@ -51,6 +52,13 @@ interface ConversationRepository {
         id: String,
         enabled: Boolean,
     )
+
+    suspend fun updateTeam(
+        id: String,
+        choice: TeamChoice,
+    ) {
+        error("This server does not support Agent Teams.")
+    }
 
     suspend fun delete(id: String)
 

@@ -25,6 +25,8 @@ data class VoiceSessionConfiguration(
     val toolNames: List<String>? = null,
     val voiceInstructions: String? = null,
     val supportsSubagents: Boolean = false,
+    val supportsAgentTeams: Boolean = false,
+    val teamPresetId: String? = null,
     val delegationMode: String? = null,
 )
 

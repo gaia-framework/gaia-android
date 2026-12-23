@@ -4,12 +4,14 @@ import com.gaiaframework.gaia.core.domain.features.AssistantRepository
 import com.gaiaframework.gaia.core.model.Assistant
 import com.gaiaframework.gaia.core.model.NewAssistant
 import com.gaiaframework.gaia.core.model.PresentationTool
+import com.gaiaframework.gaia.core.model.TeamChoice
 import com.gaiaframework.gaia.core.network.AssistantApi
 import com.gaiaframework.gaia.core.network.dto.AssistantDto
 import com.gaiaframework.gaia.core.network.dto.AssistantToolDto
 import com.gaiaframework.gaia.core.network.dto.CreateAssistantDto
 import com.gaiaframework.gaia.core.network.dto.DelegationDto
 import com.gaiaframework.gaia.core.network.dto.UpdateDelegationDto
+import com.gaiaframework.gaia.core.network.dto.delegationDto
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,7 +35,7 @@ class NetworkAssistantRepository
                         instructions = request.instructions,
                         voiceDelegationMode = request.voiceDelegationMode,
                         tools = request.tools.filterNot(PresentationTool::reserved).map(::AssistantToolDto),
-                        delegation = DelegationDto(request.delegationEnabled),
+                        delegation = delegationDto(request.delegationEnabled, request.agentTeam),
                     ),
                 ),
             )
@@ -45,6 +47,11 @@ class NetworkAssistantRepository
             enabled: Boolean,
         ): Assistant = mapAssistant(api.updateDelegation(id, UpdateDelegationDto(DelegationDto(enabled))))
 
+        override suspend fun updateTeam(
+            id: String,
+            choice: TeamChoice,
+        ): Assistant = mapAssistant(api.updateDelegation(id, UpdateDelegationDto(delegationDto(true, choice))))
+
         private fun mapAssistant(value: AssistantDto): Assistant =
             Assistant(
                 id = value.id,
@@ -55,5 +62,6 @@ class NetworkAssistantRepository
                 voiceDelegationMode = value.voiceDelegationMode,
                 tools = value.tools?.map(AssistantToolDto::name)?.filterNot(PresentationTool::reserved),
                 delegationEnabled = value.delegation?.enabled == true,
+                agentTeam = value.delegation?.teamChoice(),
             )
     }

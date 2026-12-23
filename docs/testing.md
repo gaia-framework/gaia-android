@@ -1,5 +1,48 @@
 # Testing
 
+## Agent Teams
+
+Run `:core:network:testDebugUnitTest` and `:feature:chats:testDebugUnitTest`,
+then run `AgentTeamAcceptanceTest` in the chats instrumentation suite. These
+checks use local fixtures. For provider testing, use a disposable chat with
+Agent Teams enabled on the server. Select **Agent delegation** in chat settings,
+choose **Agent Teams**, and create a saved team with two assistant roles.
+Open **Subagents** from a chat or Live call. Check that **Plan** shows why a
+dependent task waits, that **Agents** opens the selected attempt and that
+**Activity** shows ordered decisions and peer messages. An acceptance
+decision must leave unrelated tool approvals untouched. Switch accounts and
+confirm that the previous owner's plan is unavailable. Repeat with Teams
+disabled and check ordinary delegation.
+
+Repeat with a saved assistant and a new Live call. A missing, disabled or
+unreachable team catalog must leave standard delegation usable. On a server
+with Teams enabled, choose a preset and confirm its saved roles appear on the
+next call. Verify a second preset with a removed assistant prompts for a
+replacement. In the editor, simulate a lost save response, retry, and confirm
+the team is created only once.
+
+In an active team run with no workers, open **Agent Team** and select
+**Start a plan**. Enter the objective, first role, instructions and criteria.
+If the lead creates a plan first, check that its tasks are preserved.
+
+For a follow-up, select two prerequisites and a fresh worker. Confirm that
+editing a blocked task excludes itself and its dependents, and that the
+combined dependency count stays within the server limit. Verify a result
+with multiple findings. Select a file from the exact child result. Add a ready
+file from another page of the Media Library, then remove it and check that
+the result stays selected. Processing files should be hidden. In Activity,
+open an earlier attempt for a reused worker and check that a pending approval
+from a newer attempt cannot be granted there. Peer messages require two
+active assignments with messaging enabled.
+
+To replay responses from a disposable provider run in the Kotlin decoder, set
+`GAIA_ANDROID_TEAM_FIXTURE` to the absolute path of a local JSON array and run
+`:core:network:testDebugUnitTest --tests "*AgentTeamsClientTest"` with
+`--rerun-tasks`. Each sample contains the raw `board`, its first accepted
+`task` and a complete `events` page, all from the same completed run. Keep
+fixtures outside the repository and exclude credentials or personal data.
+The replay test skips when the variable is unset.
+
 Compilation is not feature acceptance. Pull requests should say which checks ran:
 automated tests, emulator or device tests, and any live checks against a
 development server.

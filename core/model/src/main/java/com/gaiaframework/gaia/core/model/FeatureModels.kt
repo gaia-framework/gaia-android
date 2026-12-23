@@ -13,6 +13,7 @@ data class Assistant(
     val tools: List<String>? = null,
     val delegationEnabled: Boolean = false,
     val voiceDelegationMode: String? = null,
+    val agentTeam: TeamChoice? = null,
 )
 
 data class NewAssistant(
@@ -23,6 +24,7 @@ data class NewAssistant(
     val tools: List<String>,
     val delegationEnabled: Boolean = false,
     val voiceDelegationMode: String? = null,
+    val agentTeam: TeamChoice? = null,
 )
 
 data class Prompt(

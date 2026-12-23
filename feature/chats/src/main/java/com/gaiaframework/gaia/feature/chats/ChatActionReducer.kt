@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.model.ChatDraft
 import com.gaiaframework.gaia.core.model.SavedImageReference
+import com.gaiaframework.gaia.core.model.TeamChoice
 import com.gaiaframework.gaia.core.model.WorkUpdates
 import com.gaiaframework.gaia.core.ui.companion.CompanionSubmission
 
@@ -75,8 +76,13 @@ internal sealed interface ChatCommand {
             val fresh: Boolean,
         ) : Policy
 
+        data class TeamPresets(
+            val action: ChatsAction.TeamPresets,
+        ) : Remote
+
         data class SetDelegation(
             val enabled: Boolean,
+            val team: TeamChoice? = null,
         ) : Remote
 
         data object DeleteConversation : Remote
@@ -142,6 +148,7 @@ internal object ChatActionReducer {
             fresh = if (launch.regularDeskChat) false else null,
             workUpdates = null,
             delegationEnabled = null,
+            agentTeam = null,
             delegationSaving = false,
             delegationRecoveryRequired = false,
             selectedModel = defaults.model,
@@ -235,7 +242,7 @@ internal object ChatActionReducer {
                     ChatCommand.Local.PersistDraft(persistableDraft(state, action.value)),
                 )
             is ChatsAction.ImageComposer -> reduceImages(state, action)
-            is ChatsAction.DelegationChanged -> reduceDelegation(state, action.enabled)
+            is ChatsAction.DelegationChanged -> reduceDelegation(state, action)
             is ChatsAction.SelectAssistant -> reduceAssistantSelection(state, action.id)
             is ChatsAction.ModelSelection -> reduceModelChoice(state, action)
             is ChatsAction.InstructionsChanged -> ChatReduction(state.copy(instructions = action.value, configurationEdited = true))
@@ -301,12 +308,15 @@ internal object ChatActionReducer {
 
     private fun reduceDelegation(
         state: ChatsUiState,
-        enabled: Boolean,
+        action: ChatsAction.DelegationChanged,
     ): ChatReduction {
+        val enabled = action.enabled
+        val team = action.team.takeIf { enabled }
+        if (!state.teamPresets.permits(team)) return ChatReduction(state)
         if (state.delegationSaving || state.isSending) return ChatReduction(state)
         return ChatReduction(
-            state.copy(delegationEnabled = enabled, delegationSaving = state.selectedConversationId != null),
-            if (state.selectedConversationId == null) ChatCommand.None else ChatCommand.Remote.SetDelegation(enabled),
+            state.copy(delegationEnabled = enabled, agentTeam = team, delegationSaving = state.selectedConversationId != null),
+            if (state.selectedConversationId == null) ChatCommand.None else ChatCommand.Remote.SetDelegation(enabled, team),
         )
     }
 
@@ -373,6 +383,7 @@ internal object ChatActionReducer {
         action: ChatsAction.Conversation,
     ): ChatReduction =
         when (action) {
+            is ChatsAction.TeamPresets -> ChatReduction(state, ChatCommand.Remote.TeamPresets(action))
             is ChatsAction.Naming -> reduceConversationNaming(state, action)
             is ChatsAction.RequestDelete -> ChatReduction(state.copy(deleteCandidate = action.conversation))
             ChatsAction.DismissDelete -> ChatReduction(state.copy(deleteCandidate = null))

@@ -1,11 +1,22 @@
 package com.gaiaframework.gaia.core.network.dto
 
+import com.gaiaframework.gaia.core.model.AgentTeamSummary
+import com.gaiaframework.gaia.core.model.TeamChoice
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class DelegationDto(
     val enabled: Boolean,
-)
+    val mode: String? = null,
+    val teamId: String? = null,
+) {
+    fun teamChoice(): TeamChoice? = if (enabled && mode == "team") TeamChoice(teamId) else null
+}
+
+fun delegationDto(
+    enabled: Boolean,
+    team: TeamChoice?,
+): DelegationDto = if (enabled && team != null) DelegationDto(true, "team", team.presetId) else DelegationDto(enabled)
 
 @Serializable
 data class UpdateDelegationDto(
@@ -45,6 +56,8 @@ data class SubagentDto(
 data class SubagentListDto(
     val subagents: List<SubagentDto> = emptyList(),
     val nextCursor: String? = null,
+    val team: AgentTeamSummary? = null,
+    val teamMode: Boolean = false,
 )
 
 @Serializable
