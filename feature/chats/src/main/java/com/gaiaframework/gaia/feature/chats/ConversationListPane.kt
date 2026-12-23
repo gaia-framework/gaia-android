@@ -124,7 +124,8 @@ private fun ConversationRows(
 ) {
     val focus = LocalFocusManager.current
     var expanded by rememberSaveable { mutableStateOf(true) }
-    val groups = remember(state.conversations, query) { conversationGroups(state.conversations, query) }
+    val numbers = remember(state.conversations) { conversationTitleNumbers(state.conversations) }
+    val groups = remember(state.conversations, query) { conversationGroups(state.conversations, query, numbers) }
     val sections = Sections(groups.first, groups.second, query.isNotBlank(), expanded)
     val grid = rememberLazyGridState()
     val movement = remember(query) { PinMovement() }
@@ -132,7 +133,7 @@ private fun ConversationRows(
     movement.FollowChange(state, grid, sections) { expanded = true }
     val row: @Composable (ConversationSummary) -> Unit = { conversation ->
         val selected = !state.showConversationList && state.selectedConversationId == conversation.id
-        val detail = RowDetail(selected, conversation.id in state.pinning, names[conversation.assistantId])
+        val detail = RowDetail(selected, conversation.id in state.pinning, names[conversation.assistantId], numbers[conversation.id])
         ConversationRow(conversation, detail, movement.anchor(conversation.id)) { action ->
             if (action is ChatsAction.Pin) movement.request = action
             if (action is ChatsAction.SelectConversation) focus.clearFocus()
@@ -233,6 +234,7 @@ private data class RowDetail(
     val isSelected: Boolean,
     val pinning: Boolean,
     val assistant: String?,
+    val number: Int?,
 )
 
 @Composable
@@ -280,7 +282,7 @@ private fun ConversationRow(
                     containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
                 ),
             leadingContent = { GaiaIconTile(if (pinned) Icons.Outlined.PushPin else Icons.Outlined.ChatBubbleOutline) },
-            headlineContent = { ConversationTitle(conversation) },
+            headlineContent = { ConversationTitle(conversation, detail.number) },
             supportingContent = { ConversationMetadata(conversation, assistant, pinning) },
             trailingContent = {
                 Box {
@@ -326,11 +328,14 @@ private fun ConversationMenu(
 }
 
 @Composable
-private fun ConversationTitle(conversation: ConversationSummary) {
+private fun ConversationTitle(
+    conversation: ConversationSummary,
+    number: Int?,
+) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (conversation.hasUnread) Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
         Text(
-            conversation.title,
+            conversation.displayTitle(number),
             fontWeight = if (conversation.hasUnread) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

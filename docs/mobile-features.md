@@ -574,7 +574,9 @@ Pinned rows have a pin icon. The heading counts follow the search.
 Searching shows matching pinned conversations even when the group is
 collapsed. Clearing the search restores the previous group state. Use
 the local activity date and the Project or Assistant details to tell
-similarly named chats apart. **Unpin chat** returns a row to
+similarly named chats apart. Matching titles have searchable numbers such as
+**Release (2)**. Moving a chat between groups does not change its number
+or rename the chat. **Unpin chat** returns a row to
 its place in recent activity. Home always follows recent activity. Pinning
 a Fresh, project or Assistant chat does not change who can read it or what
 GAIA can recall. On older servers the pin action is hidden.
@@ -585,7 +587,8 @@ Supported servers send up to 50 messages at a time. Scrolling toward
 the edge of a page can load the adjacent page. Use **Load older messages**
 at the top, **Load newer messages** at the bottom, or **Jump to latest** to
 return to the latest window. GAIA keeps up to three pages in memory. A linked
-message opens at the cited turn. Pending work and approvals are checked
+message opens at the cited turn. When you send from an older page, a
+successful send returns you to the latest window. Pending work and approvals are checked
 independently of that window. A gap in unread messages can leave a chat
 marked unread until you view those messages.
 

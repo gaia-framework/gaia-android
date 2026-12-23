@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.feature.chats
 
+import androidx.lifecycle.SavedStateHandle
 import com.gaiaframework.gaia.core.domain.chat.ConversationHistory
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.chat.MessagePage
@@ -10,6 +11,7 @@ import com.gaiaframework.gaia.core.model.ConversationSource
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.RunEvent
+import com.gaiaframework.gaia.core.model.SourcePreview
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -210,11 +212,41 @@ class ConversationContinuityTest {
             )
         }
 
+    @Test fun acceptedSendLeavesDetachedHistoryBeforeShowingTheNewTurn() =
+        runTest {
+            val repository = mockk<HistoryRepository>()
+            val anchor = row(300)
+            val earlier = MessagePage(listOf(anchor), newer = "next", atLatest = false)
+            val saved = SavedStateHandle(mapOf(READING_ANCHOR to anchor.id))
+            state.value =
+                state.value.copy(
+                    window = TranscriptWindow(listOf(earlier)),
+                    messages = earlier.messages,
+                    sourceMessageId = anchor.id,
+                    draft = "Typed while uploading",
+                )
+            val latest = MessagePage(listOf(row(100000), row(100001).copy(role = "user")))
+            coEvery { repository.page("chat", PageRequest()) } returns latest
+            val history = ConversationContinuity(this, state, repository, { true }, {}, { error(it) })
+            val started = ChatRunStart(conversation, emptyList(), "run", "m100001")
+            val admitted = history.admitted(started, "Original message", saved)
+            assertEquals("m100001", admitted.messages.single().id)
+            assertEquals("Typed while uploading", admitted.draft)
+            assertNull(admitted.sourceMessageId)
+            assertNull(saved.get<String>(READING_ANCHOR))
+            advanceUntilIdle()
+            assertEquals(latest.messages, state.value.messages)
+            assertTrue(state.value.window.atLatest)
+            assertNull(state.value.pendingTriggerId)
+            coVerify(exactly = 1) { repository.page("chat", PageRequest()) }
+        }
+
     @Test fun streamCarriesSourcesThroughSparseCompletionAndClearsOnNewIdentity() {
         val source = """{"conversationId":"android","messageId":"m","title":"Release"}"""
         val answer = """{"message":{"id":"a","content":[{"type":"text","text":"Done"}],"conversationSources":[$source]}}"""
         val message = RunEvent("message.completed", 1, Json.parseToJsonElement(answer))
-        val first = ChatRunEventReducer.reduce(state.value.copy(presentationRunId = "run"), message)
+        val start = state.value.copy(presentationRunId = "run", conversations = listOf(conversation, conversation.copy(id = "android")))
+        val first = ChatRunEventReducer.reduce(start, message)
         val complete = ChatRunEventReducer.reduce(first, RunEvent("run.completed", 2, null))
         assertEquals(
             "android",
@@ -229,12 +261,42 @@ class ConversationContinuityTest {
         assertTrue(ChatRunEventReducer.reduce(complete, replacement).streamedSources.isEmpty())
     }
 
+    @Test fun unavailableSourcesCloseThePreviewAndStayHiddenOnRetainedPagesAndStreamResults() {
+        val withdrawn = ConversationSource("other", "source", "Release")
+        val valid = ConversationSource("valid", "original", "Public roadmap")
+        val other = conversation.copy(id = withdrawn.conversationId)
+        val available = listOf(conversation, conversation.copy(id = valid.conversationId))
+        val sources = listOf(withdrawn, valid)
+        val start =
+            state.value.copy(
+                conversations = available + other,
+                messages = listOf(row(1).copy(conversationSources = sources)),
+                preview = SourcePreview(withdrawn),
+                resultMessageId = "new",
+                streamedSources = sources,
+            )
+        assertEquals(listOf(sources, sources), start.timeline().map { it.message.conversationSources })
+        for (summaries in listOf(available, available + other.copy(fresh = true))) {
+            val refreshed = conversationListLoaded(start, summaries)
+            assertNull(refreshed.preview)
+            assertEquals(listOf(listOf(valid), listOf(valid)), refreshed.timeline().map { it.message.conversationSources })
+        }
+        val fresh = conversationListLoaded(start, listOf(conversation.copy(fresh = true), other))
+        assertNull(fresh.preview)
+        assertTrue(fresh.timeline().all { it.message.conversationSources.isEmpty() })
+    }
+
     @Test fun previewUsesOnlyTheSelectedAnswerAndDiscardsCancelledResponses() =
         runTest {
             val repository = mockk<HistoryRepository>()
             val ref = ConversationSource("other", "source", "Release")
             val response = CompletableDeferred<MessagePage>()
-            state.value = state.value.copy(messages = listOf(row(100000).copy(conversationSources = listOf(ref))), draft = "Still here")
+            state.value =
+                state.value.copy(
+                    conversations = listOf(conversation, conversation.copy(id = ref.conversationId)),
+                    messages = listOf(row(100000).copy(conversationSources = listOf(ref))),
+                    draft = "Still here",
+                )
             val history = ConversationContinuity(this, state, repository, { true }, {}, { error(it) })
             val request = PageRequest(around = "source", origin = "chat", answer = "m100000", limit = 1)
             coEvery { repository.page("other", request) } coAnswers { response.await() }
@@ -251,6 +313,19 @@ class ConversationContinuityTest {
             coVerify(exactly = 1) { repository.page("other", request) }
             coVerify(exactly = 0) { repository.markRead(any(), any()) }
         }
+
+    @Test fun sameTitleNumbersStayStableAcrossSearchAndPinOrderWithoutRenamingChats() {
+        val early = conversation.copy(id = "a", createdAt = "2026-12-18T23:00:00Z")
+        val late = conversation.copy(id = "b", createdAt = "2026-12-19T02:00:01+03:00", pinnedAt = "2026-12-22T13:00:00Z")
+        val tie = late.copy(id = "c", title = " RELEase ", pinnedAt = null)
+        val values = listOf(tie, late, early, early)
+        val numbers = mapOf("a" to 1, "b" to 2, "c" to 3)
+        assertEquals(numbers, conversationTitleNumbers(values))
+        assertEquals(numbers, conversationTitleNumbers(values.reversed()))
+        assertEquals(listOf(late), conversationGroups(values, "Release (2)").first)
+        assertEquals("Release", late.title)
+        assertTrue(conversationTitleNumbers(listOf(early)).isEmpty())
+    }
 
     @Test fun pinsCompareUtcInstantsDeduplicateAndReturnToTheCorrectActivitySlot() {
         val older = conversation.copy(id = "old", pinnedAt = "2026-12-21T13:00:00+02:00", pinRevision = 2)

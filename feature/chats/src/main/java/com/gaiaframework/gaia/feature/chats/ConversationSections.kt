@@ -33,15 +33,30 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
+/** Number same-title chats before filtering, independently of activity and pin order. */
+internal fun conversationTitleNumbers(conversations: List<ConversationSummary>): Map<String, Int> {
+    val groups = conversations.distinctBy { it.id }.groupBy { it.title.trim().lowercase() }
+    return buildMap {
+        groups.values.filter { it.size > 1 }.forEach { group ->
+            val dates = group.associate { it.id to it.createdAt.instant() }
+            val ordered = group.sortedWith(compareBy<ConversationSummary> { dates[it.id] }.thenBy { it.id })
+            ordered.forEachIndexed { index, chat -> put(chat.id, index + 1) }
+        }
+    }
+}
+
+internal fun ConversationSummary.displayTitle(number: Int?): String = if (number == null) title else "$title ($number)"
+
 internal fun conversationGroups(
     conversations: List<ConversationSummary>,
     query: String,
+    numbers: Map<String, Int> = conversationTitleNumbers(conversations),
 ): Pair<List<ConversationSummary>, List<ConversationSummary>> {
     val term = query.trim()
     val (pins, recent) =
         conversations
             .distinctBy { it.id }
-            .filter { it.title.contains(term, ignoreCase = true) }
+            .filter { it.displayTitle(numbers[it.id]).contains(term, ignoreCase = true) }
             .partition { it.pinnedAt != null }
     val dates = pins.associate { it.id to it.pinnedAt.instant() }
     return pins.sortedWith(compareByDescending<ConversationSummary> { dates[it.id] }.thenBy { it.id }) to recent

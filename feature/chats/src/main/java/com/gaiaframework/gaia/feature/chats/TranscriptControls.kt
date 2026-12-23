@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -14,6 +15,22 @@ import com.gaiaframework.gaia.core.ui.ChatTimelineObserver
 import com.gaiaframework.gaia.core.ui.ChatTimelinePosition
 import com.gaiaframework.gaia.core.ui.LocalChatContentInteraction
 import com.gaiaframework.gaia.core.ui.SourcePreviewSheet
+
+@Composable
+internal fun rememberTimeline(state: ChatsUiState): List<ChatTimelineRow> {
+    val savedRows = remember(state.messages, state.presentationAliases) { state.persistedRows() }
+    return remember(
+        savedRows,
+        state.streamedContent,
+        state.streamedWebSources,
+        state.streamedSources,
+        state.conversations,
+        state.fresh,
+        state.presentationRunId,
+        state.activeRunId,
+        state.resultMessageId,
+    ) { state.timeline(savedRows) }
+}
 
 @Composable
 internal fun ChatSourcePreview(
@@ -48,10 +65,8 @@ internal fun ChatsUiState.timelineObserver(
     onAction: (ChatsAction) -> Unit,
 ): ChatTimelineObserver? {
     val id = selectedConversationId ?: return null
-    val summary = conversations.firstOrNull { it.id == id } ?: return null
-    if (preview != null) return null
-    val latest = window.pages.lastOrNull()?.latest ?: Long.MAX_VALUE
-    val incoming = (summary.latestMessageSequence ?: 0) > latest
+    if (preview != null || conversations.none { it.id == id }) return null
+    val incoming = hasNewerMessages
     return ChatTimelineObserver(
         onVisible = { keys ->
             val ids = rows.filter { it.key in keys }.mapTo(linkedSetOf()) { it.message.id }

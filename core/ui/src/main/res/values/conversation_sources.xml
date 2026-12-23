@@ -9,4 +9,6 @@
     <string name="gaia_source_user">You</string>
     <string name="gaia_source_assistant">GAIA</string>
     <string name="gaia_source_attachment">Open the original chat to view this attachment.</string>
+    <string name="gaia_history_new_messages">New messages · Jump to latest</string>
+    <string name="gaia_history_latest">Jump to latest</string>
 </resources>

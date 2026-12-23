@@ -101,6 +101,27 @@ class ConversationContinuityPresentationTest {
         compose.runOnIdle { assertEquals(ChatsAction.Pin(chat.id, 2, false), actions.single()) }
     }
 
+    @Test fun duplicateTitlesCanBeSelectedByNumberAcrossSections() {
+        val pinned = chat.copy(id = "b")
+        val recent = chat.copy(id = "a", pinnedAt = null)
+        val actions = mutableListOf<ChatsAction>()
+        compose.setContent {
+            GaiaTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    ConversationListPane(ChatsUiState(conversations = listOf(pinned, recent), isLoading = false), actions::add)
+                }
+            }
+        }
+        compose.onNodeWithText("Framework release (2)").assertIsDisplayed()
+        compose.onNodeWithText("Framework release (1)").assertIsDisplayed()
+        capture("duplicate-titles")
+        compose.onNodeWithText("Search conversations").performTextReplacement("release (1)")
+        closeSoftKeyboard()
+        compose.onNodeWithText("Framework release (2)").assertDoesNotExist()
+        compose.onNodeWithText("Framework release (1)").performClick()
+        compose.runOnIdle { assertEquals(ChatsAction.SelectConversation("a"), actions.single()) }
+    }
+
     @Test fun collapsedPinsRemainSearchableAndAccessibleFromLongPress() {
         val older = chat.copy(title = "Android release", projectId = "project", lastActivityAt = "2026-12-21T12:30:00Z")
         val recent = chat.copy(id = "fresh", title = "Release notes", pinnedAt = null, fresh = true)
@@ -208,7 +229,7 @@ class ConversationContinuityPresentationTest {
         }
         compose.onNodeWithText("Search conversations").performTextReplacement(title.lowercase())
         closeSoftKeyboard()
-        compose.onAllNodesWithText(title).assertCountEquals(release.size)
+        compose.onAllNodesWithText("$title (", substring = true).assertCountEquals(release.size)
         if (expected) compose.onNodeWithText("Pinned").assertIsDisplayed() else compose.onNodeWithText("Pinned").assertDoesNotExist()
         capture(if (expected) "shared-pins" else "shared-unpinned")
     }
@@ -369,7 +390,7 @@ class ConversationContinuityPresentationTest {
         val answer = message(100000, "We agreed to run the tablet tests before publishing.").copy(conversationSources = listOf(source))
         val state =
             ChatsUiState(
-                conversations = listOf(chat),
+                conversations = listOf(chat, chat.copy(id = source.conversationId)),
                 selectedConversationId = chat.id,
                 showConversationList = false,
                 isLoading = false,

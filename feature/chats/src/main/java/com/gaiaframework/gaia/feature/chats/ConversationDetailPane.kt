@@ -206,17 +206,7 @@ fun ConversationTimeline(
         state.usingTool(),
     )
     val companionRun = activeCompanionRun(state.selectedConversationId)
-    val savedRows = remember(state.messages, state.presentationAliases) { state.persistedRows() }
-    val rows =
-        remember(
-            savedRows,
-            state.streamedContent,
-            state.streamedWebSources,
-            state.streamedSources,
-            state.presentationRunId,
-            state.activeRunId,
-            state.resultMessageId,
-        ) { state.timeline(savedRows) }
+    val rows = rememberTimeline(state)
     val citedIndex = rows.citedIndex(state.sourceMessageId)
     val transcript = remember(rows, state.selectedConversationId) { AnswerTranscript(rows, state.selectedConversationId) }
     val navigation = remember(state.selectedConversationId, state.sourceMessageId) { AnswerNavigation() }

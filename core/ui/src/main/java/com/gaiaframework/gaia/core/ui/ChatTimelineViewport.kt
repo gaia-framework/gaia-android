@@ -297,7 +297,8 @@ private fun LatestButton(
             shadowElevation = 3.dp,
         ) {
             TextButton(onClick = observer.onLatest) {
-                Text(if (observer.newMessages) "New messages · Jump to latest" else "Jump to latest")
+                val label = if (observer.newMessages) R.string.gaia_history_new_messages else R.string.gaia_history_latest
+                Text(stringResource(label))
             }
         }
     } else if (!following.value && list.canScrollForward) {

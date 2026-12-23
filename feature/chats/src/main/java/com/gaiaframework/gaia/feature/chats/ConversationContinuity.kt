@@ -19,6 +19,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 
 enum class TranscriptDirection {
@@ -63,6 +64,13 @@ data class TranscriptWindow(
         return rows.values.toList()
     }
 }
+
+internal val ChatsUiState.hasNewerMessages: Boolean
+    get() {
+        val latest = window.pages.lastOrNull()?.latest ?: return false
+        val summary = conversations.firstOrNull { it.id == selectedConversationId }
+        return (summary?.latestMessageSequence ?: 0) > latest
+    }
 
 internal class ConversationContinuity(
     private val scope: CoroutineScope,
@@ -120,6 +128,27 @@ internal class ConversationContinuity(
         val current = state.value
         val anchor = if (current.window.pages.isEmpty()) current.sourceMessageId ?: current.restoreAnchor else readingAnchor
         load(id, TranscriptDirection.Latest, anchor)
+    }
+
+    /** Admit the optimistic row only beside the real tail. Never change the window on a failed send. */
+    fun admitted(
+        started: ChatRunStart,
+        submittedDraft: String,
+        saved: SavedStateHandle,
+    ): ChatsUiState {
+        val current = state.value
+        val jump = !current.window.following || current.hasNewerMessages
+        if (jump) {
+            reset()
+            saved.remove<String>(READING_ANCHOR)
+        }
+        val next =
+            state.updateAndGet {
+                val tail = if (jump) it.clearTranscript().copy(sourceMessageId = null) else it
+                optimisticRunState(tail, started, submittedDraft)
+            }
+        if (jump) navigate(TranscriptDirection.Latest)
+        return next
     }
 
     fun onSummaries(values: List<ConversationSummary>) {

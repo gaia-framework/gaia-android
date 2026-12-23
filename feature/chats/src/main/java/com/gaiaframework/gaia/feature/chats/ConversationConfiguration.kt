@@ -122,7 +122,7 @@ internal fun conversationListLoaded(
             conversations = conversations.map { it.withKnownPin(previous[it.id]) },
             preview =
                 state.preview?.takeIf { preview ->
-                    selected?.fresh == false && conversations.any { it.id == preview.source.conversationId }
+                    selected?.fresh == false && conversations.any { it.id == preview.source.conversationId && it.fresh == false }
                 },
             isLoading = false,
             delegationEnabled = selected?.delegationEnabled ?: state.delegationEnabled,

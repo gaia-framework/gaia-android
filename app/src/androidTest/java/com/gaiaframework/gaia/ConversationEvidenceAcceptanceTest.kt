@@ -75,7 +75,7 @@ class ConversationEvidenceAcceptanceTest {
         check(summary.fresh != true && summary.messagePagingSupported == true)
         val state =
             ChatsUiState(
-                conversations = listOf(summary),
+                conversations = repository.conversations(),
                 selectedConversationId = summary.id,
                 showConversationList = false,
                 isLoading = false,

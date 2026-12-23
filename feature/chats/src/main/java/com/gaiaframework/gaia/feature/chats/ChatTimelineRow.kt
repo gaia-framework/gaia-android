@@ -19,8 +19,16 @@ internal fun ChatsUiState.persistedRows(): List<ChatTimelineRow> =
     }
 
 internal fun ChatsUiState.timeline(rows: List<ChatTimelineRow> = persistedRows()): List<ChatTimelineRow> {
-    if (!hasStreamedMessage()) return reconcileToolOwners(rows)
-    return streamedRows(rows)
+    val result = if (hasStreamedMessage()) streamedRows(rows) else reconcileToolOwners(rows)
+    if (result.none { it.message.conversationSources.isNotEmpty() }) return result
+    // A source can become Fresh or disappear on another device. Recheck both
+    // saved pages and stream results, including those arriving after a refresh.
+    val available = conversations.mapNotNullTo(hashSetOf()) { chat -> chat.id.takeIf { chat.fresh == false } }
+    return result.map { row ->
+        val sources = row.message.conversationSources
+        val eligible = sources.filter { fresh == false && it.conversationId in available }
+        if (eligible.size == sources.size) row else row.copy(message = row.message.copy(conversationSources = eligible))
+    }
 }
 
 private fun ChatsUiState.streamedRows(rows: List<ChatTimelineRow>): List<ChatTimelineRow> {

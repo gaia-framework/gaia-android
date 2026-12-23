@@ -53,7 +53,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
@@ -803,7 +802,7 @@ class ChatsViewModel
                         started.run?.let { companion?.admit(it, snapshot.draft.isNotBlank()) }
                         startedAt?.invoke(started.runId.takeIf { generation == selectionGeneration })
                         if (generation != selectionGeneration) return@onSuccess
-                        val next = mutableState.updateAndGet { optimisticRunState(it, started, snapshot.draft) }
+                        val next = continuity.admitted(started, snapshot.draft, savedState)
                         restoredDraft = ChatDraft(next.selectedConversationId, next.draft)
                         runMetadata.refresh(started.runId)
                         publishActiveConversation()
