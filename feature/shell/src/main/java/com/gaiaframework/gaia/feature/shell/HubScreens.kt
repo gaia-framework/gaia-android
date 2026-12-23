@@ -29,6 +29,7 @@ fun CreateHubScreen(onAction: (String) -> Unit) =
                     stringResource(R.string.gaia_shell_build_and_manage_specialized_assistants),
                     "assistants",
                 ),
+                FeatureAction("Agent Teams", "Manage specialist roles, task plans and review requirements", "agent-teams"),
                 FeatureAction(
                     stringResource(R.string.gaia_shell_prompts),
                     stringResource(R.string.gaia_shell_create_reusable_prompts_with_variables),

@@ -14,7 +14,7 @@ internal fun TeamDelegationOptions(
     state: ChatsUiState,
     onAction: (ChatsAction) -> Unit,
 ) {
-    key(state.selectedConversationId, state.selectedAssistantId) {
+    key(state.selectedConversationId, state.selectedAssistantId, state.selectedProjectId) {
         TeamDelegationSettings(
             TeamOptions(
                 state.teamPresets,
@@ -22,6 +22,9 @@ internal fun TeamDelegationOptions(
                 state.delegationEnabled ?: (state.assistantDelegationEnabled == true),
                 state.effectiveTeam,
                 !state.isSending && !state.delegationSaving,
+                state.selectedProjectId,
+                models = state.imageCatalog.chatModels,
+                requestModels = { onAction(ChatsAction.RetryImageDiscovery) },
             ),
             onChange = { onAction(ChatsAction.TeamPresets(it)) },
             onSelect = { enabled, team -> onAction(ChatsAction.DelegationChanged(enabled, team)) },

@@ -12,8 +12,12 @@ data class AgentTeamCatalog(
     val enabled: Boolean,
     val messaging: Boolean = false,
     val presets: List<AgentTeamPreset> = emptyList(),
+    val coordinationVersion: Int? = null,
     val limits: AgentTeamLimits? = null,
-)
+) {
+    val supportsCoordination get() = (coordinationVersion ?: 0) >= 1
+    val supportsProjectCoordination get() = (coordinationVersion ?: 0) >= 2
+}
 
 @Serializable
 data class AgentTeamPreset(
@@ -21,6 +25,12 @@ data class AgentTeamPreset(
     val name: String,
     val roles: List<AgentTeamRole>,
     val revision: Long,
+    val strategy: String? = null,
+    val strictRoles: Boolean = false,
+    val tasks: List<AgentTeamTaskSpec> = emptyList(),
+    val objective: String? = null,
+    val projectId: String? = null,
+    val shareKnowledge: Boolean = false,
 )
 
 @Serializable
@@ -30,6 +40,7 @@ data class AgentTeamRole(
     val assistantId: String? = null,
     val subagentId: String? = null,
     val bindingRevision: Long = 1,
+    val fallbackModels: List<String> = emptyList(),
 )
 
 @Serializable
@@ -50,6 +61,40 @@ data class AgentTeam(
     val sequence: Long,
     val notes: List<AgentTeamNote> = emptyList(),
     val limits: AgentTeamLimits? = null,
+    val strategy: String? = null,
+    val strictRoles: Boolean = false,
+    val artifacts: List<AgentTeamArtifact> = emptyList(),
+    val coordinationVersion: Int? = null,
+    val knowledge: List<AgentTeamKnowledge> = emptyList(),
+)
+
+@Serializable
+data class AgentTeamKnowledge(
+    val rootRunId: String,
+    val taskKey: String,
+    val key: String,
+    val text: String,
+    val artifacts: List<AgentTeamKnowledgeArtifact> = emptyList(),
+)
+
+@Serializable
+data class AgentTeamKnowledgeArtifact(
+    val key: String,
+    val version: Int,
+    val title: String,
+    val text: String,
+)
+
+@Serializable
+data class AgentTeamArtifact(
+    val key: String,
+    val version: Int,
+    val title: String,
+    val text: String,
+    val mediaIds: List<String> = emptyList(),
+    val taskKey: String,
+    val childRunId: String,
+    val createdAt: String,
 )
 
 @Serializable
@@ -74,6 +119,15 @@ data class AgentTeamTask(
     val reason: String? = null,
     val attempts: List<AgentTeamAttempt> = emptyList(),
     val findings: List<AgentTeamFinding> = emptyList(),
+    val requiredFindings: List<String> = emptyList(),
+    val requiredArtifacts: List<String> = emptyList(),
+    val independentReview: Boolean = false,
+    val resources: List<String> = emptyList(),
+    val maxAttempts: Int? = null,
+    val expectedResult: String? = null,
+    val maxRequests: Int? = null,
+    val resultSchema: AgentTeamResultSchema? = null,
+    val readResources: List<String> = emptyList(),
 )
 
 @Serializable
@@ -86,6 +140,41 @@ data class AgentTeamAttempt(
     val inputs: List<AgentTeamInput> = emptyList(),
     val decision: String? = null,
     val reason: String? = null,
+    val role: String? = null,
+    val acceptance: String? = null,
+    val instructions: String? = null,
+    val resultRef: String? = null,
+    val resultTruncated: Boolean = false,
+    val requirements: AgentTeamRequirements? = null,
+    val model: String? = null,
+    val fallbackReason: String? = null,
+    val completedAt: Long? = null,
+    val admittedAt: Long? = null,
+)
+
+@Serializable
+data class AgentTeamResultProperty(
+    val type: String,
+)
+
+@Serializable
+data class AgentTeamResultSchema(
+    val type: String,
+    val properties: Map<String, AgentTeamResultProperty>,
+    val required: List<String>,
+)
+
+@Serializable
+data class AgentTeamRequirements(
+    val requiredFindings: List<String> = emptyList(),
+    val requiredArtifacts: List<String> = emptyList(),
+    val independentReview: Boolean = false,
+    val resources: List<String> = emptyList(),
+    val maxAttempts: Int? = null,
+    val expectedResult: String? = null,
+    val maxRequests: Int? = null,
+    val resultSchema: AgentTeamResultSchema? = null,
+    val readResources: List<String> = emptyList(),
 )
 
 @Serializable
@@ -100,6 +189,14 @@ data class AgentTeamFinding(
     val key: String,
     val text: String,
     val mediaIds: List<String> = emptyList(),
+    val artifactKeys: List<String> = emptyList(),
+    val artifactVersions: List<AgentTeamArtifactRef> = emptyList(),
+)
+
+@Serializable
+data class AgentTeamArtifactRef(
+    val key: String,
+    val version: Int,
 )
 
 @Serializable
@@ -112,6 +209,9 @@ data class AgentTeamNote(
     val deliveredAt: String? = null,
     val senderRunId: String? = null,
     val recipientRunId: String? = null,
+    val kind: String = "info",
+    val replyTo: String? = null,
+    val acknowledgedAt: String? = null,
 )
 
 @Serializable
@@ -141,6 +241,15 @@ data class AgentTeamTaskSpec(
     val acceptance: String,
     val dependsOn: List<String>,
     val allowMessages: Boolean = false,
+    val requiredFindings: List<String> = emptyList(),
+    val requiredArtifacts: List<String> = emptyList(),
+    val independentReview: Boolean = false,
+    val resources: List<String> = emptyList(),
+    val maxAttempts: Int? = null,
+    val expectedResult: String? = null,
+    val maxRequests: Int? = null,
+    val resultSchema: AgentTeamResultSchema? = null,
+    val readResources: List<String> = emptyList(),
 )
 
 @Serializable

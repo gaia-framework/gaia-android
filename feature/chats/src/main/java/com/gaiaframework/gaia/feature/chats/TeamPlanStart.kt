@@ -25,6 +25,9 @@ import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.domain.chat.TeamChange
 import com.gaiaframework.gaia.core.model.AgentTeamCatalog
 import com.gaiaframework.gaia.core.ui.ExpandedEditorDialog
+import com.gaiaframework.gaia.core.ui.TeamRequirementFields
+import com.gaiaframework.gaia.core.ui.TeamRequirements
+import com.gaiaframework.gaia.core.ui.TeamStrategyPicker
 
 @Composable
 internal fun TeamPlanStart(
@@ -39,7 +42,7 @@ internal fun TeamPlanStart(
     Text("No plan yet. Let the lead decide how to proceed, or add the first task yourself.")
     Button(onClick = { open = true }, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) { Text("Start a plan") }
     if (open) {
-        FirstTask(catalog.limits?.messaging ?: catalog.messaging, { open = false }) {
+        FirstTask(catalog, { open = false }) {
             open = false
             submit(it)
         }
@@ -48,11 +51,14 @@ internal fun TeamPlanStart(
 
 @Composable
 private fun FirstTask(
-    messaging: Boolean,
+    catalog: AgentTeamCatalog,
     dismiss: () -> Unit,
     submit: (TeamChange.Start) -> Unit,
 ) {
+    val messaging = catalog.limits?.messaging ?: catalog.messaging
     var draft by remember { mutableStateOf(PlanDraft()) }
+    var strategy by remember { mutableStateOf<String?>(null) }
+    var requirements by remember { mutableStateOf(TeamRequirements()) }
     ExpandedEditorDialog("Start a plan", dismiss) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Start a plan", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
@@ -69,6 +75,12 @@ private fun FirstTask(
             TeamField(draft.role, "Role name") { draft = draft.copy(role = it.take(80)) }
             TeamField(draft.instructions, "Instructions") { draft = draft.copy(instructions = it.take(12_000)) }
             TeamField(draft.criteria, "Acceptance criteria") { draft = draft.copy(criteria = it.take(2_000)) }
+            if (catalog.supportsCoordination) {
+                TeamStrategyPicker(strategy, true) { strategy = it }
+                TeamRequirementFields(requirements, catalog.limits?.maxAttempts, true, catalog.supportsProjectCoordination) {
+                    requirements = it
+                }
+            }
             if (messaging) {
                 TeamCheck("Allow peer messages", draft.messages) { draft = draft.copy(messages = it) }
                 Text("Both tasks must be active and allow messages.", style = MaterialTheme.typography.bodySmall)
@@ -77,8 +89,11 @@ private fun FirstTask(
         HorizontalDivider()
         Button(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
-            enabled = draft.complete,
-            onClick = { submit(draft.start(messaging)) },
+            enabled = draft.complete && requirements.valid(catalog.limits?.maxAttempts),
+            onClick = {
+                val start = draft.start(messaging)
+                submit(start.copy(task = requirements.applyTo(start.task), strategy = strategy))
+            },
         ) { Text("Create plan") }
     }
 }

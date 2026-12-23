@@ -3,8 +3,33 @@
 ## Agent Teams
 
 Run `:core:network:testDebugUnitTest` and `:feature:chats:testDebugUnitTest`,
-then run `AgentTeamAcceptanceTest` in the chats instrumentation suite. The
-API 26 pull request job includes these four offline scenarios.
+as well as `:feature:tasks:testDebugUnitTest`. Run `AgentTeamAcceptanceTest`
+and `TeamCoordinationAcceptanceTest` in the chats instrumentation suite.
+The API 26 pull request job includes both classes.
+
+On a server advertising coordination version 1, open **Create → Agent Teams**
+and save a task plan with dependencies. Pin it to an agent step in a workflow.
+Confirm that editing the team requires choosing the new revision explicitly.
+Check the dependency map, peer replies and workspace history. A review must
+reject incomplete evidence and must exclude artifacts from earlier attempts.
+
+On a server with coordination version 2, edit the team from a project chat.
+Add two tool-capable fallback models, reorder them, limit the team to the
+project and enable **Reuse project knowledge**. Save and reopen to verify
+the order and scope. Removing the project restriction must clear consent.
+Confirm a subsequent run of the same project team shows only accepted
+findings from successful runs in **Workspace → Project knowledge**, with
+the source run and linked artifact version. In Hybrid or Automatic mode,
+check that a transient provider
+failure before any action records the actual model and fallback reason
+on the attempt. Confirm other projects do not expose that team.
+
+Give two tasks shared read access to the same resource and a third
+exclusive access. Both readers may run together. The writer must wait
+until both release their locks, including across runtimes and renewals.
+The editor must reject entering one name in both lists on a single task.
+A version 1 server must keep task editing and workflow selection, without
+the new permission, shared read controls or fallback model pickers.
 
 For provider testing, use a disposable chat with Agent Teams enabled on the
 server. Select **Agent delegation** in chat settings, choose **Agent Teams**,

@@ -16,6 +16,7 @@ private val EXACT_ROUTES =
         "voice/translate" to GaiaRoute.Voice,
         "create" to GaiaRoute.Create,
         "assistants" to GaiaRoute.Assistants,
+        "agent-teams" to GaiaRoute.AgentTeams,
         "prompts" to GaiaRoute.Prompts,
         "projects" to GaiaRoute.Projects,
         "tasks" to GaiaRoute.Tasks,

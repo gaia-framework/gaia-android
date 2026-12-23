@@ -25,8 +25,12 @@ data class TeamPresetState(
     val available get() = catalog?.enabled == true
     val presets get() = catalog?.presets.orEmpty()
 
-    fun permits(choice: TeamChoice?) =
-        choice == null || (available && (choice.presetId == null || presets.any { it.id == choice.presetId }))
+    fun presetsFor(projectId: String?) = presets.filter { it.projectId == null || it.projectId == projectId }
+
+    fun permits(
+        choice: TeamChoice?,
+        projectId: String? = null,
+    ) = choice == null || (available && (choice.presetId == null || presetsFor(projectId).any { it.id == choice.presetId }))
 }
 
 /** Keep the original operation key for an exact retry and apply the server receipt directly.

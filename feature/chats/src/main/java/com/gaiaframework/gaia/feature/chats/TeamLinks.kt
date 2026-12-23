@@ -22,6 +22,7 @@ import com.gaiaframework.gaia.core.model.AgentTeam
 import com.gaiaframework.gaia.core.model.AgentTeamAttempt
 import com.gaiaframework.gaia.core.model.AgentTeamEvent
 import com.gaiaframework.gaia.core.model.AgentTeamNote
+import com.gaiaframework.gaia.core.model.AgentTeamTask
 import com.gaiaframework.gaia.core.model.MediaPage
 import com.gaiaframework.gaia.core.model.Subagent
 
@@ -75,11 +76,11 @@ internal fun TeamActivity(
     board: AgentTeam,
     links: TeamLinks,
 ) {
-    val approvals = board.tasks.flatMap { it.attempts }.filter(links::needsApproval)
+    val approvals = board.pendingApprovals(links)
     LazyColumn(Modifier.testTag("AgentTeamActivity"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (approvals.isNotEmpty()) {
             item { ActivityHeading("Tool approvals") }
-            items(approvals, key = { it.childRunId }) { AttemptLink(it, links) }
+            items(approvals, key = { it.childRunId }) { ApprovalCard(it, board, links) }
         }
         if (board.notes.isNotEmpty()) {
             item { ActivityHeading("Peer messages") }
@@ -90,7 +91,7 @@ internal fun TeamActivity(
         items(view.events, key = { it.sequence }) { event ->
             val title = listOfNotNull(event.taskKey, event.kind.label(), event.actor.label()).joinToString(" · ")
             TeamDetail(title, assignmentTimestamp(event.createdAt) ?: event.createdAt)
-            event.reason?.let { Text(it) }
+            event.reason?.let { Text(it.teamReason()) }
             board.attemptFor(event)?.let { AttemptLink(it, links) }
             HorizontalDivider()
         }
@@ -102,13 +103,30 @@ private fun ActivityHeading(title: String) {
     Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 }
 
+internal fun AgentTeam.attemptRole(
+    task: AgentTeamTask,
+    attempt: AgentTeamAttempt?,
+): String {
+    val role = attempt?.role ?: task.role
+    return roles.firstOrNull { it.key == role }?.name ?: role
+}
+
+internal fun AgentTeamNote.kindLabel() =
+    when (kind) {
+        "info" -> "Information"
+        "assistance" -> "Assistance request"
+        "review" -> "Review request"
+        else -> kind.label()
+    }
+
 @Composable
-private fun PeerMessage(
+internal fun PeerMessage(
     note: AgentTeamNote,
     board: AgentTeam,
     links: TeamLinks,
 ) {
     val from = board.tasks.firstOrNull { it.key == note.from }
+    val sender = from?.attempts?.singleOrNull { it.childRunId == note.senderRunId }
     val to = board.tasks.firstOrNull { it.key == note.to }
     val recipient = to?.attempts?.singleOrNull { it.childRunId == note.recipientRunId }
     val status = note.deliveryLabel(board, recipient)
@@ -116,15 +134,64 @@ private fun PeerMessage(
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("${note.from} → ${note.to} · $status", style = MaterialTheme.typography.labelLarge)
             if (from != null && to != null) {
-                Text("${board.roleName(from)} → ${board.roleName(to)}", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "${board.attemptRole(from, sender)} → ${board.attemptRole(to, recipient)}",
+                    style = MaterialTheme.typography.titleSmall,
+                )
             }
+            NoteContext(note, board)
             Text(note.text)
-            Text("Sent · ${assignmentTimestamp(note.createdAt) ?: note.createdAt}", style = MaterialTheme.typography.bodySmall)
-            note.deliveredAt?.let {
-                Text("Retrieved · ${assignmentTimestamp(it) ?: it}", style = MaterialTheme.typography.bodySmall)
-            }
-            if (recipient != null) AttemptLink(recipient, links)
+            DeliveryTimes(note)
+            NoteAttempts(sender, recipient, links)
         }
+    }
+}
+
+@Composable
+private fun NoteContext(
+    note: AgentTeamNote,
+    board: AgentTeam,
+) {
+    val attention = note.kind in setOf("blocker", "assistance")
+    Text(
+        note.kindLabel(),
+        style = MaterialTheme.typography.labelLarge,
+        color = if (attention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+    )
+    note.replyTo?.let { id ->
+        val replied = board.notes.firstOrNull { it.id == id }
+        Text(
+            "Reply to ${replied?.from ?: "earlier message"} · ${replied?.text.orEmpty().take(120)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun NoteAttempts(
+    sender: AgentTeamAttempt?,
+    recipient: AgentTeamAttempt?,
+    links: TeamLinks,
+) {
+    if (sender != null) {
+        Text("Sender", style = MaterialTheme.typography.labelMedium)
+        AttemptLink(sender, links)
+    }
+    if (recipient != null) {
+        Text("Recipient", style = MaterialTheme.typography.labelMedium)
+        AttemptLink(recipient, links)
+    }
+}
+
+@Composable
+private fun DeliveryTimes(note: AgentTeamNote) {
+    Text("Sent · ${assignmentTimestamp(note.createdAt) ?: note.createdAt}", style = MaterialTheme.typography.bodySmall)
+    note.deliveredAt?.let {
+        Text("Retrieved · ${assignmentTimestamp(it) ?: it}", style = MaterialTheme.typography.bodySmall)
+    }
+    note.acknowledgedAt?.let {
+        Text("Acknowledged · ${assignmentTimestamp(it) ?: it}", style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -132,9 +199,10 @@ internal fun AgentTeamNote.deliveryLabel(
     board: AgentTeam,
     recipient: AgentTeamAttempt?,
 ) = when {
+    acknowledgedAt != null -> "Acknowledged"
     deliveredAt != null -> "Retrieved"
     !isTeamInProgress(board.status) -> "Not retrieved"
     recipient == null -> "Retrieval unknown"
-    recipient.status in setOf("completed", "failed", "cancelled") -> "Not retrieved"
+    recipient.completedAt != null || recipient.status in setOf("completed", "failed", "cancelled") -> "Not retrieved"
     else -> "Pending retrieval"
 }

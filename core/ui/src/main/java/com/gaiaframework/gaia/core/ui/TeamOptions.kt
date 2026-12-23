@@ -24,6 +24,7 @@ import com.gaiaframework.gaia.core.domain.chat.TeamPresetState
 import com.gaiaframework.gaia.core.model.AgentTeamPreset
 import com.gaiaframework.gaia.core.model.AgentTeamRole
 import com.gaiaframework.gaia.core.model.Assistant
+import com.gaiaframework.gaia.core.model.CatalogModel
 import com.gaiaframework.gaia.core.model.TeamChoice
 
 data class TeamOptions(
@@ -32,6 +33,9 @@ data class TeamOptions(
     val enabled: Boolean,
     val choice: TeamChoice?,
     val editable: Boolean,
+    val projectId: String? = null,
+    val models: List<CatalogModel> = emptyList(),
+    val requestModels: (() -> Unit)? = null,
 ) {
     val mode get() =
         when {
@@ -41,7 +45,8 @@ data class TeamOptions(
         }
     val canChange get() = editable && !state.saving
     val modeName get() = if (mode == "team" && !state.available) "Agent Teams unavailable" else mode
-    val selected get() = state.presets.firstOrNull { it.id == choice?.presetId }
+    val available get() = state.presetsFor(projectId)
+    val selected get() = available.firstOrNull { it.id == choice?.presetId }
 }
 
 @Composable
@@ -95,16 +100,16 @@ private fun PresetControls(
             state.receipt?.takeIf { it != options.choice }?.let(onSelect)
         }
     }
-    TeamChoicePicker(state.presets, options.choice?.presetId, options.canChange, onSelect)
-    current?.roles?.forEach { role ->
-        Text("${role.name} · ${role.assistantLabel(options.assistants)}", style = MaterialTheme.typography.bodyMedium)
-    }
+    TeamChoicePicker(options.available, options.choice?.presetId, options.canChange, onSelect)
+    current?.let { SelectedTeam(it, options) }
     FlowRow {
         TextButton(enabled = options.canChange, onClick = { edit = AgentTeamPreset("", "", listOf(newTeamRole()), 0) }) {
             Text("New team")
         }
         if (current != null) {
-            TextButton(enabled = options.canChange, onClick = { edit = current }) { Text("Edit roles") }
+            TextButton(enabled = options.canChange, onClick = { edit = current }) {
+                Text(if (state.catalog?.supportsCoordination == true) "Edit team" else "Edit roles")
+            }
             TextButton(enabled = options.canChange, onClick = { delete = current }) { Text("Delete") }
         }
     }
@@ -134,6 +139,23 @@ private fun AgentTeamRole.assistantLabel(assistants: List<Assistant>): String {
 }
 
 @Composable
+private fun SelectedTeam(
+    current: AgentTeamPreset,
+    options: TeamOptions,
+) {
+    if (current.shareKnowledge && current.projectId != null) {
+        Text("Project knowledge enabled", style = MaterialTheme.typography.labelLarge)
+    }
+    if (current.tasks.isNotEmpty()) {
+        Text("${current.tasks.size} tasks · Revision ${current.revision}", style = MaterialTheme.typography.labelLarge)
+        current.objective?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    }
+    current.roles.forEach { role ->
+        Text("${role.name} · ${role.assistantLabel(options.assistants)}", style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
 fun TeamChoicePicker(
     presets: List<AgentTeamPreset>,
     selected: String?,
@@ -157,7 +179,7 @@ internal fun PresetError(text: String) {
 }
 
 @Composable
-private fun DeleteTeam(
+internal fun DeleteTeam(
     preset: AgentTeamPreset,
     state: TeamPresetState,
     dismiss: () -> Unit,

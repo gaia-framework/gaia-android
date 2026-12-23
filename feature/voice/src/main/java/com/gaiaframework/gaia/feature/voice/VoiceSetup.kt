@@ -257,7 +257,14 @@ private fun VoiceTeamChoice(
     if (state.canChooseTeam) {
         VoiceSetupToggle("Use Agent Teams", state.teamSelected) { onAction(VoiceAction.SelectTeam(it)) }
         if (state.teamSelected) {
-            TeamChoicePicker(state.teamCatalog?.presets.orEmpty(), state.teamPresetId, true) {
+            TeamChoicePicker(
+                state.teamCatalog
+                    ?.presets
+                    .orEmpty()
+                    .filter { it.projectId == null },
+                state.teamPresetId,
+                true,
+            ) {
                 onAction(VoiceAction.SelectTeam(true, it.presetId))
             }
             Text("Specialists share a plan. Extra model calls may increase usage.")
