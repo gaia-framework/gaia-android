@@ -9,6 +9,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
@@ -285,7 +287,9 @@ class AgentTeamAcceptanceTest {
             compose.onNodeWithText("Role name").performScrollTo().performTextInput("Investigator")
             compose.onNodeWithText("Instructions").performScrollTo().performTextInput("Find the smallest failing input.")
             compose.onNodeWithText("Acceptance criteria").performScrollTo().performTextInput("Share a reproducible sample.")
-            compose.onNodeWithText("Allow peer messages").performScrollTo().performClick()
+            val peerMessages = compose.onNodeWithText("Allow peer messages")
+            peerMessages.performScrollTo().assertIsOff().activateEditorAction()
+            peerMessages.assertIsOn()
             capture("start")
             compose.onNodeWithText("Create plan").performClick()
             compose.waitUntil(10_000) {
