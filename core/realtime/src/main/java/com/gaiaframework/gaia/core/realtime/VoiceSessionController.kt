@@ -41,6 +41,8 @@ class VoiceSessionController
                     .putExtra(EXTRA_NOISE_REDUCTION, configuration.noiseReductionEnabled)
                     .putExtra(EXTRA_PLAY_TRANSLATED_AUDIO, configuration.playTranslatedAudio)
                     .putExtra(EXTRA_SUPPORTS_SUBAGENTS, configuration.supportsSubagents)
+                    .putExtra(EXTRA_SUPPORTS_TEAMS, configuration.supportsAgentTeams)
+                    .putExtra(EXTRA_TEAM_PRESET, configuration.teamPresetId)
                     .putExtra(EXTRA_RUNTIME, configuration.runtime)
                     .putExtra(EXTRA_CATALOG_MODEL_ID, configuration.catalogModelId)
             ContextCompat.startForegroundService(context, intent)
@@ -98,6 +100,8 @@ class VoiceSessionController
             const val EXTRA_TARGET_LANGUAGE = "targetLanguage"
             const val EXTRA_NOISE_REDUCTION = "noiseReduction"
             const val EXTRA_PLAY_TRANSLATED_AUDIO = "playTranslatedAudio"
+            const val EXTRA_TEAM_PRESET = "teamPreset"
+            const val EXTRA_SUPPORTS_TEAMS = "supportsAgentTeams"
             const val EXTRA_SUPPORTS_SUBAGENTS = "supportsSubagents"
             const val EXTRA_RUNTIME = "runtime"
             const val EXTRA_CATALOG_MODEL_ID = "catalogModelId"

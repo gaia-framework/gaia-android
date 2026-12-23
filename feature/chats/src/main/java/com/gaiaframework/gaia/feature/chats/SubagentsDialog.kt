@@ -121,10 +121,17 @@ internal fun SubagentsContent(
         Surface(Modifier.fillMaxSize().focusRequester(initialFocus).focusable(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Subagents", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    Text(state.inspectorTitle, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     TextButton(onClick = onDismiss) { Text("Done") }
                 }
-                SubagentInspectorHistory(state, viewModel, displayState, onOpenLink)
+                val teams = viewModel.board
+                if (teams != null && state.taskGroups.any { it.teamMode }) {
+                    AgentTeamInspector(state, teams, viewModel) {
+                        SubagentInspectorHistory(state, viewModel, displayState, onOpenLink)
+                    }
+                } else {
+                    SubagentInspectorHistory(state, viewModel, displayState, onOpenLink)
+                }
             }
         }
     }
@@ -180,7 +187,12 @@ private fun androidx.compose.foundation.layout.ColumnScope.SubagentInspectorHist
     display: ChatsUiState,
     onOpenLink: (String) -> Unit,
 ) {
-    val navigation = remember(state.selectedId) { SubagentHistoryNavigation() }
+    val navigation =
+        remember(state.selectedId) {
+            SubagentHistoryNavigation().apply {
+                assignmentId = state.teamHistoryAssignment
+            }
+        }
     val requestId = navigation.instruction(state)
     val listState = rememberFocusedSubagentList(state)
     LaunchedEffect(state.loading, requestId, navigation.revision, navigation.tab) {
@@ -202,7 +214,11 @@ private fun androidx.compose.foundation.layout.ColumnScope.SubagentInspectorHist
     ) {
         item("retained-explanation") {
             Text(
-                "Retained in this conversation for future assignments.",
+                if (state.isTeam) {
+                    "Select an agent to review assignments, tool approvals and messages."
+                } else {
+                    "Retained in this conversation for future assignments."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -239,8 +255,10 @@ private fun LazyListScope.selectedWorkerHistory(
         )
     }
     if (navigation.tab == "Assignments") subagentAssignmentHistory(state, display) { navigation.select(it, model) }
-    item("new-worker") {
-        TextButton(onClick = { model.selectWorker(null) }, enabled = !state.busy) { Text("New subagent") }
+    if (state.showInstructionComposer) {
+        item("new-worker") {
+            TextButton(onClick = { model.selectWorker(null) }, enabled = !state.busy) { Text("New subagent") }
+        }
     }
 }
 
@@ -249,7 +267,7 @@ private fun LazyListScope.subagentHistoryComposer(
     navigation: SubagentHistoryNavigation,
     model: SubagentsViewModel,
 ) {
-    if (state.parentRunId != null && navigation.tab == "All activity" && navigation.assignmentId == null) {
+    if (state.showInstructionComposer && navigation.tab == "All activity" && navigation.assignmentId == null) {
         item("composer") { ChildTaskComposer(state, model) }
     }
     state.unconfirmedInstruction?.let { pending ->
@@ -306,6 +324,7 @@ private fun WorkerSummary(
     ) {
         Column(Modifier.padding(12.dp).testTag("SubagentWorker:${worker.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SubagentSummaryContent(worker, "Subagent ${index + 1}")
+            if (state.isTeam) TeamWorkerRoles(viewModel.board, worker.id, state.parentRunId)
         }
     }
 }

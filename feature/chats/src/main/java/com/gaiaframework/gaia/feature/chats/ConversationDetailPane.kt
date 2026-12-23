@@ -543,10 +543,9 @@ internal fun ChatConfigurationDialog(
                 }
                 ChatMemoryOptions(state, callActive, onAction)
                 ChatDelegationOption(state, onAction)
-                Text(
-                    "GAIA may delegate work to child tasks. Each child keeps its own history and approvals.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                if (!state.teamPresets.available && state.effectiveTeam == null) {
+                    Text("Each subagent keeps its own history and approvals.", style = MaterialTheme.typography.bodySmall)
+                }
 
                 if (state.selectedConversationId == null) {
                     AssistantChoices(state.assistants, state.selectedAssistantId, onAction)
@@ -582,6 +581,7 @@ private fun ChatDelegationOption(
     state: ChatsUiState,
     onAction: (ChatsAction) -> Unit,
 ) {
+    LaunchedEffect(Unit) { onAction(ChatsAction.TeamPresets()) }
     if (state.delegationRecoveryRequired) {
         Text("Delegation permission is unconfirmed.")
         TextButton(onClick = { onAction(ChatsAction.Refresh) }) { Text("Recover delegation settings") }
@@ -592,6 +592,8 @@ private fun ChatDelegationOption(
                 onAction(ChatsAction.SelectAssistant(state.selectedAssistantId))
             }) { Text("Retry assistant settings") }
         }
+    } else if (state.teamPresets.available || state.effectiveTeam != null) {
+        TeamDelegationOptions(state, onAction)
     } else {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Allow delegation", modifier = Modifier.weight(1f))

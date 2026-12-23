@@ -48,5 +48,6 @@ internal fun ChatsUiState.unanchoredSubagentParents(
     rows: List<ChatTimelineRow> = timeline(),
 ): List<String> {
     val anchored = rows.mapNotNull { subagentParent(it.message) }.toSet()
-    return (delegatedParentIds + acceptedVoiceParents).filterNot { it in anchored }
+    val activeTeam = activeRunId.takeIf { effectiveTeam != null }
+    return (delegatedParentIds + acceptedVoiceParents + listOfNotNull(activeTeam)).distinct().filterNot { it in anchored }
 }

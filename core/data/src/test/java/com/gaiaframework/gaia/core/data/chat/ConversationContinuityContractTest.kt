@@ -39,6 +39,20 @@ class ConversationContinuityContractTest {
 
     @After fun shutdown() = server.shutdown()
 
+    @Test fun pinnedConversationRetainsTeamAndPaging() =
+        runBlocking {
+            val chat =
+                """{"id":"chat","title":"Team","model":"model","pinRevision":4,"pinnedAt":"2026-12-01T00:00:00Z",
+                    "messagePagingSupported":true,"delegation":{"enabled":true,"mode":"team","teamId":"review"}}"""
+            server.enqueue(MockResponse().setBody(chat))
+            val row = repository.conversation("chat")
+            assertEquals("review", row.agentTeam?.presetId)
+            assertTrue(row.delegationEnabled)
+            assertEquals(true, row.messagePagingSupported)
+            assertEquals(4L, row.pinRevision)
+            assertEquals("2026-12-01T00:00:00Z", row.pinnedAt)
+        }
+
     @Test fun pinSendsObservedRevisionAndDesiredState() =
         runBlocking {
             server.enqueue(MockResponse().setBody(summary))

@@ -2,16 +2,21 @@ package com.gaiaframework.gaia.feature.chats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gaiaframework.gaia.core.domain.chat.AgentTeamRepository
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.chat.PendingSubagentOperation
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
 import com.gaiaframework.gaia.core.domain.chat.SubagentRepository
+import com.gaiaframework.gaia.core.domain.features.MediaRepository
+import com.gaiaframework.gaia.core.model.AgentTeamAttempt
+import com.gaiaframework.gaia.core.model.AgentTeamSummary
 import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.GaiaServiceException
 import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunRecovery
 import com.gaiaframework.gaia.core.model.RunStatus
 import com.gaiaframework.gaia.core.model.Subagent
+import com.gaiaframework.gaia.core.model.SubagentPage
 import com.gaiaframework.gaia.core.model.normalizeSubagentName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -58,6 +63,8 @@ data class SubagentTaskGroup(
     val parent: Run,
     val workers: List<Subagent>,
     val error: String? = null,
+    val team: AgentTeamSummary? = null,
+    val teamMode: Boolean = false,
 )
 
 @HiltViewModel
@@ -67,7 +74,10 @@ class SubagentsViewModel
         private val workers: SubagentRepository,
         private val runs: RunRepository,
         private val conversations: ConversationRepository,
+        teams: AgentTeamRepository? = null,
+        media: MediaRepository? = null,
     ) : ViewModel() {
+        internal val board = teams?.let { AgentTeamController(viewModelScope, it) }
         private val mutableState = MutableStateFlow(SubagentsUiState())
         private val inspector = ChildRunInspector(workers, runs, conversations)
         val state = mutableState.asStateFlow()
@@ -100,6 +110,7 @@ class SubagentsViewModel
         }
 
         fun clearPrivateState() {
+            board?.clear()
             generation += 1
             refreshSequence += 1
             observation?.cancel()
@@ -121,7 +132,10 @@ class SubagentsViewModel
             if (authorizationObserved && authorizationScope == null) return
             inspectionVisible = inspect
             if (this.conversationId != conversationId || mutableState.value.preferredParentChanged(preferredRunId, lastPreferredParentId)) {
-                if (this.conversationId != conversationId) acknowledgedApprovals.clear()
+                if (this.conversationId != conversationId) {
+                    acknowledgedApprovals.clear()
+                    board?.clear()
+                }
                 if (this.conversationId != null) mutableInspectorOpen.value = false
                 this.conversationId = conversationId
                 lastPreferredParentId = preferredRunId
@@ -425,6 +439,28 @@ class SubagentsViewModel
             }
         }
 
+        internal val teamLibrary: TeamLibrary? =
+            media?.let { repository ->
+                TeamLibrary { query, cursor ->
+                    val owner = generation
+                    val page = repository.mediaPage(query = query, cursor = cursor)
+                    check(owner == generation)
+                    page
+                }
+            }
+
+        internal val teamEvidence: suspend (AgentTeamAttempt) -> List<TeamEvidence> = { attempt ->
+            val snapshot = state.value
+            val owner = generation
+            val worker = snapshot.workers.single { it.id == attempt.subagentId }
+            val child = runs.run(attempt.childRunId)
+            require(child.parentRunId == snapshot.parentRunId && child.id == attempt.childRunId)
+            require(child.subagentId == worker.id && child.conversationId == worker.conversationId)
+            val messages = conversations.messages(worker.conversationId)
+            check(owner == generation)
+            messages.evidenceFor(child)
+        }
+
         private suspend fun verifiedActiveParent(
             conversation: String,
             candidate: Run?,
@@ -554,17 +590,23 @@ private fun isCurrentObservation(
     sequence: Long,
 ) = owner == generation && refresh == sequence
 
-private suspend fun SubagentRepository.allWorkers(parentId: String): List<Subagent> =
-    buildList {
-        var cursor: String? = null
-        val seen = mutableSetOf<String>()
-        do {
-            val page = list(parentId, cursor)
-            addAll(page.items)
-            cursor = page.nextCursor
-            check(cursor == null || seen.add(cursor)) { "Repeated child task cursor" }
-        } while (cursor != null)
-    }
+private suspend fun SubagentRepository.allWorkers(parentId: String): SubagentPage {
+    var first: SubagentPage? = null
+    val children =
+        buildList {
+            var cursor: String? = null
+            val seen = mutableSetOf<String>()
+            do {
+                val page = list(parentId, cursor)
+                if (first == null) first = page
+                addAll(page.items)
+                cursor = page.nextCursor
+                check(cursor == null || seen.add(cursor)) { "Repeated child task cursor" }
+            } while (cursor != null)
+        }
+
+    return checkNotNull(first).copy(items = children, nextCursor = null)
+}
 
 private suspend fun SubagentRepository.readGroups(
     parents: List<Run>,
@@ -580,30 +622,36 @@ private suspend fun SubagentRepository.readGroups(
             }.awaitAll()
     }
 
+private fun SubagentTaskGroup.settledFor(parent: Run) =
+    error == null && !parent.isOpenParent() && workers.isNotEmpty() && workers.all { it.state == "closed" }
+
 private suspend fun SubagentRepository.readGroup(
     parent: Run,
     prior: SubagentTaskGroup?,
     knownWorkers: List<Subagent>,
     gate: Semaphore,
 ): SubagentTaskGroup {
+    if (prior?.settledFor(parent) == true) return prior.copy(parent = parent)
     val retained = prior?.workers.orEmpty()
-    val settled = !parent.isOpenParent() && retained.isNotEmpty() && retained.all { it.state == "closed" }
-    if (prior?.error == null && settled) {
-        return SubagentTaskGroup(parent, retained)
-    }
-    val children =
+    val page =
         runCatching {
-            gate.withPermit { allWorkers(parent.id).retainingWorkerContext(retained + knownWorkers) }
+            gate.withPermit { allWorkers(parent.id) }
         }.getOrElse { error ->
             if (error is CancellationException) throw error
-            return SubagentTaskGroup(parent, retained, "Some task activity is unavailable. Reconnecting…")
+            // Preserve the known delegation mode while reconnecting. Standard subagent
+            // instructions must never become available just because a team read failed.
+            return (prior ?: SubagentTaskGroup(parent, retained)).copy(
+                parent = parent,
+                error = "Some task activity is unavailable. Reconnecting…",
+            )
         }
+    val children = page.items.retainingWorkerContext(retained + knownWorkers)
     check(
         children.all {
             it.parentConversationId?.let { owner -> owner == parent.conversationId } ?: (it.parentRunId == parent.id)
         },
     ) { "Worker task ownership changed" }
-    return SubagentTaskGroup(parent, children)
+    return SubagentTaskGroup(parent, children, team = page.team, teamMode = page.teamMode || page.team != null)
 }
 
 /** Recheck acknowledged waiting overviews, since a different request can later use the same Run. */

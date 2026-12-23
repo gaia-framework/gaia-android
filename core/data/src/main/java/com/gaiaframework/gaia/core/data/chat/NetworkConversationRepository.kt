@@ -10,6 +10,7 @@ import com.gaiaframework.gaia.core.model.ChatDefaults
 import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.NewConversation
+import com.gaiaframework.gaia.core.model.TeamChoice
 import com.gaiaframework.gaia.core.model.WorkUpdates
 import com.gaiaframework.gaia.core.network.AssistantApi
 import com.gaiaframework.gaia.core.network.GaiaApi
@@ -22,6 +23,7 @@ import com.gaiaframework.gaia.core.network.dto.RenameConversationDto
 import com.gaiaframework.gaia.core.network.dto.UpdateDelegationDto
 import com.gaiaframework.gaia.core.network.dto.UpdateInstructionsDto
 import com.gaiaframework.gaia.core.network.dto.WorkUpdatesDto
+import com.gaiaframework.gaia.core.network.dto.delegationDto
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
@@ -104,13 +106,6 @@ class NetworkConversationRepository
             throw if (failure.code() in setOf(401, 403, 404)) HistoryUnavailable() else failure
         }
 
-        private suspend fun authorizedSummary(id: String): ConversationSummary =
-            try {
-                conversation(id).also { check(it.id == id) }
-            } catch (failure: HttpException) {
-                throw if (failure.code() in setOf(401, 403, 404)) HistoryUnavailable() else failure
-            }
-
         override suspend fun create(request: NewConversation): ConversationSummary =
             api
                 .createConversation(
@@ -120,7 +115,7 @@ class NetworkConversationRepository
                         request.instructions,
                         request.assistantId?.let(::JsonPrimitive),
                         request.settings,
-                        request.delegationEnabled?.let(::DelegationDto),
+                        request.delegationEnabled?.let { delegationDto(it, request.agentTeam) },
                         fresh = request.fresh,
                         workUpdates = request.workUpdates?.wire,
                     ),
@@ -165,10 +160,24 @@ class NetworkConversationRepository
             api.updateConversationDelegation(id, UpdateDelegationDto(DelegationDto(enabled)))
         }
 
+        override suspend fun updateTeam(
+            id: String,
+            choice: TeamChoice,
+        ) {
+            api.updateConversationDelegation(id, UpdateDelegationDto(delegationDto(true, choice)))
+        }
+
         override suspend fun rename(
             id: String,
             title: String,
         ) = api.renameConversation(id, RenameConversationDto(title))
+    }
+
+private suspend fun ConversationRepository.authorizedSummary(id: String): ConversationSummary =
+    try {
+        conversation(id).also { check(it.id == id) }
+    } catch (failure: HttpException) {
+        throw if (failure.code() in setOf(401, 403, 404)) HistoryUnavailable() else failure
     }
 
 private fun ConversationDto.toModel(): ConversationSummary =
@@ -187,6 +196,7 @@ private fun ConversationDto.toModel(): ConversationSummary =
         workUpdates = WorkUpdates.entries.firstOrNull { it.wire == workUpdates },
         projectId = projectId,
         delegationEnabled = delegation?.enabled == true,
+        agentTeam = delegation?.teamChoice(),
         reasoningEffort = (settings?.get("reasoningEffort") as? JsonPrimitive)?.contentOrNull,
         llmSettings = settings,
         pinnedAt = pinnedAt.takeIf { pinRevision != null },

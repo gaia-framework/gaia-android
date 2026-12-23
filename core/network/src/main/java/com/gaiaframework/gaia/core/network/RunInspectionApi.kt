@@ -4,9 +4,9 @@ import com.gaiaframework.gaia.core.network.dto.ConversationInspectionDto
 import com.gaiaframework.gaia.core.network.dto.ExperienceBatchDto
 import com.gaiaframework.gaia.core.network.dto.FeedbackReceiptDto
 import com.gaiaframework.gaia.core.network.dto.InspectionConfigurationDto
+import com.gaiaframework.gaia.core.network.dto.RunEvaluationSampleDto
 import com.gaiaframework.gaia.core.network.dto.RunFeedbackDto
 import com.gaiaframework.gaia.core.network.dto.RunInspectionDto
-import kotlinx.serialization.json.JsonObject
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -31,7 +31,7 @@ interface RunInspectionApi {
     @GET("runs/{id}/inspection/sample")
     suspend fun evaluationSample(
         @Path("id") id: String,
-    ): JsonObject
+    ): RunEvaluationSampleDto
 
     @POST("runs/{id}/feedback")
     suspend fun submitRunFeedback(

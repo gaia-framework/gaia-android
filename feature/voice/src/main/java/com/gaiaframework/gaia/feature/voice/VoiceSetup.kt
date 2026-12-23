@@ -38,9 +38,11 @@ import com.gaiaframework.gaia.core.model.VoiceSessionMode
 import com.gaiaframework.gaia.core.ui.GaiaChoice
 import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
 import com.gaiaframework.gaia.core.ui.GaiaExpandableTextField
+import com.gaiaframework.gaia.core.ui.TeamChoicePicker
 import com.gaiaframework.gaia.core.ui.voice.CallVoicePicker
 import com.gaiaframework.gaia.core.ui.voice.LiveDelegationPicker
 import com.gaiaframework.gaia.core.ui.voice.LiveModelHint
+import com.gaiaframework.gaia.core.ui.voice.LocalVoiceSubagentInspector
 
 /** Setup choices are presentation state; starting a session still uses the call owner's permission flow. */
 @Composable
@@ -144,6 +146,7 @@ private fun CallSetup(
     ) { onAction(VoiceAction.SelectModel(it)) }
     CallVoicePicker(state.model, state.selectedVoice) { onAction(VoiceAction.SelectVoice(it)) }
     LiveDelegationPicker(state.model, state.delegationMode) { onAction(VoiceAction.SelectDelegation(it)) }
+    VoiceTeamChoice(state, onAction)
     LiveModelHint(state.model)
     TextButton(onClick = { advanced = !advanced }) {
         val label = if (advanced) R.string.gaia_voice_hide_advanced_call_options else R.string.gaia_voice_advanced_call_options
@@ -244,3 +247,20 @@ private val translationLanguages =
         "ru" to "Russian",
         "vi" to "Vietnamese",
     )
+
+@Composable
+private fun VoiceTeamChoice(
+    state: VoiceUiState,
+    onAction: (VoiceAction) -> Unit,
+) {
+    if (LocalVoiceSubagentInspector.current == null) return
+    if (state.canChooseTeam) {
+        VoiceSetupToggle("Use Agent Teams", state.teamSelected) { onAction(VoiceAction.SelectTeam(it)) }
+        if (state.teamSelected) {
+            TeamChoicePicker(state.teamCatalog?.presets.orEmpty(), state.teamPresetId, true) {
+                onAction(VoiceAction.SelectTeam(true, it.presetId))
+            }
+            Text("Specialists share a plan. Extra model calls may increase usage.")
+        }
+    }
+}

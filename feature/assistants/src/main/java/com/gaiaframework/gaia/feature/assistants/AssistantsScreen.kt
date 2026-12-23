@@ -39,10 +39,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.model.Assistant
+import com.gaiaframework.gaia.core.model.TeamChoice
 import com.gaiaframework.gaia.core.ui.GaiaCatalogCard
 import com.gaiaframework.gaia.core.ui.GaiaCatalogGrid
 import com.gaiaframework.gaia.core.ui.GaiaCatalogSearch
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
+import com.gaiaframework.gaia.core.ui.TeamDelegationSettings
+import com.gaiaframework.gaia.core.ui.TeamOptions
 
 @Composable
 fun AssistantsScreen(
@@ -111,7 +114,9 @@ private fun LazyGridScope.assistantsContent(
     item(span = { GridItemSpan(maxLineSpan) }) { AssistantsHeader(state, onAction) }
     state.draft?.let { draft -> item(span = { GridItemSpan(maxLineSpan) }) { AssistantEditor(draft, state, onAction) } }
     state.selected?.let { assistant ->
-        item(span = { GridItemSpan(maxLineSpan) }) { AssistantDetail(assistant, onAction, openRoute, onDelete = { onDelete(assistant) }) }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            AssistantDetail(assistant, state, onAction, openRoute, onDelete = { onDelete(assistant) })
+        }
     }
     if (state.draft == null && state.selected == null) {
         assistantResults(state, onAction)
@@ -163,6 +168,7 @@ private fun AssistantRow(
 @Composable
 private fun AssistantDetail(
     assistant: Assistant,
+    state: AssistantsUiState,
     onAction: (AssistantsAction) -> Unit,
     openRoute: (String) -> Unit,
     onDelete: () -> Unit,
@@ -185,7 +191,9 @@ private fun AssistantDetail(
                 style = MaterialTheme.typography.labelLarge,
             )
             assistant.instructions?.takeIf { it.isNotBlank() }?.let { Text(it) }
-            AssistantDelegationOption(assistant.delegationEnabled, true) { onAction(AssistantsAction.SetDelegation(it)) }
+            AssistantDelegationOption(assistant.delegationEnabled, assistant.agentTeam, state, onAction) { enabled, team ->
+                onAction(AssistantsAction.SetDelegation(enabled, team))
+            }
             if (!assistant.tools.isNullOrEmpty()) {
                 Text(stringResource(R.string.gaia_assistants_tools_value_2, assistant.tools.orEmpty().joinToString()))
             }
@@ -224,16 +232,29 @@ private fun DeleteAssistantDialog(
 @Composable
 internal fun AssistantDelegationOption(
     enabled: Boolean,
-    editable: Boolean,
-    onChanged: (Boolean) -> Unit,
+    team: TeamChoice?,
+    state: AssistantsUiState,
+    onAction: (AssistantsAction) -> Unit,
+    onChanged: (Boolean, TeamChoice?) -> Unit,
 ) {
+    val editable = !state.busy
+    if (state.teams.available || team != null) {
+        androidx.compose.runtime.key(state.selected?.id) {
+            TeamDelegationSettings(
+                TeamOptions(state.teams, state.items, enabled, team, editable),
+                onChange = { onAction(AssistantsAction.ChangeTeam(it)) },
+                onSelect = onChanged,
+            )
+        }
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Allow delegation", modifier = Modifier.weight(1f))
         androidx.compose.material3.Switch(
             modifier = Modifier.semantics { contentDescription = "Allow delegation" },
             checked = enabled,
             enabled = editable,
-            onCheckedChange = onChanged,
+            onCheckedChange = { onChanged(it, null) },
         )
     }
 }

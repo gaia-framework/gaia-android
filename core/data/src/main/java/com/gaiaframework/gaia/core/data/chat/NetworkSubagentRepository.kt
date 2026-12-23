@@ -53,7 +53,9 @@ class NetworkSubagentRepository
             cursor: String?,
         ): SubagentPage =
             mappedApiCall {
-                api.list(parentRunId, cursor).let { SubagentPage(it.subagents.map(SubagentDto::toModel), it.nextCursor) }
+                api.list(parentRunId, cursor).let {
+                    SubagentPage(it.subagents.map(SubagentDto::toModel), it.nextCursor, it.team, it.teamMode)
+                }
             }
 
         override suspend fun get(id: String): Subagent = mappedApiCall { api.get(id).toModel() }

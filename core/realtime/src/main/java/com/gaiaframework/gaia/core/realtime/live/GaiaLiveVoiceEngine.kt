@@ -194,7 +194,7 @@ class GaiaLiveVoiceEngine
                 synchronized(writeGate) {
                     if (expectedCall != call || !wanted) return
                     selected = prepared.model
-                    requested = configuration.copy(toolNames = prepared.toolNames)
+                    requested = configuration.copy(toolNames = prepared.toolNames, supportsAgentTeams = prepared.agentTeams)
                     conversationId = prepared.conversationId
                     mutableState.update {
                         it.copy(conversationId = prepared.conversationId, textContext = prepared.model.textContext)
@@ -307,6 +307,7 @@ class GaiaLiveVoiceEngine
                                 requested?.voiceInstructions.takeIf { recoverSessionId == null },
                                 if (mediaFactory.rooms == null || websocketFallback) listOf("websocket") else listOf("webrtc", "websocket"),
                                 supportsSubagents = requested?.supportsSubagents == true,
+                                supportsAgentTeams = requested?.supportsAgentTeams == true,
                                 delegationMode = selected?.resolveDelegationMode(requested?.delegationMode),
                             ),
                         ),

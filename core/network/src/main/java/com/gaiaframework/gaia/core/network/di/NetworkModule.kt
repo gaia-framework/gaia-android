@@ -8,6 +8,7 @@ import com.gaiaframework.gaia.core.model.LayerDocumentRequest
 import com.gaiaframework.gaia.core.network.AccountAccessApi
 import com.gaiaframework.gaia.core.network.AccountApi
 import com.gaiaframework.gaia.core.network.ActivityApi
+import com.gaiaframework.gaia.core.network.AgentTeamsClient
 import com.gaiaframework.gaia.core.network.AnswerApi
 import com.gaiaframework.gaia.core.network.ApiKeysApi
 import com.gaiaframework.gaia.core.network.AssistantApi
@@ -451,6 +452,8 @@ object SpeechApiProviders {
 @Module
 @InstallIn(SingletonComponent::class)
 object SubagentApiProviders {
+    @Provides fun agentTeamsClient(retrofit: Retrofit): AgentTeamsClient = retrofit.create(AgentTeamsClient::class.java)
+
     @Provides fun subagentApi(retrofit: Retrofit): SubagentApi = retrofit.create(SubagentApi::class.java)
 }
 

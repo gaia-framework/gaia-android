@@ -45,8 +45,8 @@ internal fun AssistantEditor(
                 enabled = !state.busy,
             )
             AssistantToolChoices(draft, state, onAction)
-            AssistantDelegationOption(draft.delegationEnabled, !state.busy) {
-                onAction(AssistantsAction.UpdateDraft(draft.copy(delegationEnabled = it)))
+            AssistantDelegationOption(draft.delegationEnabled, draft.agentTeam, state, onAction) { enabled, team ->
+                onAction(AssistantsAction.UpdateDraft(draft.copy(delegationEnabled = enabled, agentTeam = team)))
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Button(
