@@ -3,12 +3,15 @@
 ## Agent Teams
 
 Run `:core:network:testDebugUnitTest` and `:feature:chats:testDebugUnitTest`,
-then run `AgentTeamAcceptanceTest` in the chats instrumentation suite. These
-checks use local fixtures. For provider testing, use a disposable chat with
-Agent Teams enabled on the server. Select **Agent delegation** in chat settings,
-choose **Agent Teams**, and create a saved team with two assistant roles.
-Open **Subagents** from a chat or Live call. Check that **Plan** shows why a
-dependent task waits, that **Agents** opens the selected attempt and that
+then run `AgentTeamAcceptanceTest` in the chats instrumentation suite. The
+API 26 pull request job includes these four offline scenarios.
+
+For provider testing, use a disposable chat with Agent Teams enabled on the
+server. Select **Agent delegation** in chat settings, choose **Agent Teams**,
+and create a saved team with two assistant roles.
+Open **Agent Team** from the chat or the subagent inspector in a Live call.
+Check that **Plan** shows why a dependent task waits, that **Agents** opens
+the selected attempt and that
 **Activity** shows ordered decisions and peer messages. An acceptance
 decision must leave unrelated tool approvals untouched. Switch accounts and
 confirm that the previous owner's plan is unavailable. Repeat with Teams
@@ -33,7 +36,9 @@ file from another page of the Media Library, then remove it and check that
 the result stays selected. Processing files should be hidden. In Activity,
 open an earlier attempt for a reused worker and check that a pending approval
 from a newer attempt cannot be granted there. Peer messages require two
-active assignments with messaging enabled.
+active assignments with messaging enabled. Tap the peer message count on
+the plan and verify that it opens Activity. If the connection drops while
+saving, the retry action should appear only on the affected plan.
 
 To replay responses from a disposable provider run in the Kotlin decoder, set
 `GAIA_ANDROID_TEAM_FIXTURE` to the absolute path of a local JSON array and run
