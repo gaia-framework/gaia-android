@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.17.0 - 2026-12-23
+
 ### Agent Teams
 
 - Choose Agent Teams in chat, a saved assistant or a compatible Live call.
