@@ -13,6 +13,9 @@ import java.util.concurrent.atomic.AtomicLong
 /** Test-only queue observations. No credentials, message contents or audio samples are retained. */
 internal class NativeVoiceSocketProbe {
     @Volatile private var liveSocket: WebSocket? = null
+
+    @Volatile var syntheticTurn: NativeVoiceTurnDiagnostics? = null
+
     val videoFramesSent = AtomicLong()
 
     fun disconnectOwnedLiveSocket() {
@@ -57,7 +60,10 @@ internal class NativeVoiceSocketProbe {
             override fun send(bytes: ByteString): Boolean {
                 val queued = socket.queueSize()
 
-                return socket.send(bytes).also { if (!it) record("binary", bytes.size.toLong(), queued, false) }
+                return socket.send(bytes).also { accepted ->
+                    syntheticTurn?.observe(bytes, queued, accepted)
+                    if (!accepted) record("binary", bytes.size.toLong(), queued, false)
+                }
             }
         }
 

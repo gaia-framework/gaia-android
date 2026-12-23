@@ -5,11 +5,19 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+### Images
+
 - Prepare layers from saved images with Ideogram 4.6, choose objects or editable
   text, and open prepared layers directly in chat. Nano Banana 3 images still
   default to their original editor.
 - Compare the original, undo changes, save a draft, or export PNG and SVG from
   native Android controls in the layer editor.
+
+### Chats
+
+- Pin and unpin chats from **Conversation options** on supported servers. Search includes pinned chats and Home keeps its activity order.
+- Read long histories in pages, open cited messages directly and jump to the latest messages. Loading a page alone no longer marks it read.
+- Preview earlier discussions from supported chat and call replies without leaving your current conversation. Fresh chats keep their existing privacy rules.
 
 ## v1.16.0 - 2026-12-22
 

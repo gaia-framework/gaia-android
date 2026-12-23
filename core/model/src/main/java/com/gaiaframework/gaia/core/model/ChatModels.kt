@@ -19,6 +19,9 @@ data class ConversationSummary(
     val fresh: Boolean? = null,
     val projectId: String? = null,
     val workUpdates: WorkUpdates? = null,
+    val pinRevision: Long? = null,
+    val pinnedAt: String? = null,
+    val messagePagingSupported: Boolean? = null,
 )
 
 data class NewConversation(
@@ -43,6 +46,7 @@ data class ConversationMessage(
     val voice: MessageVoice? = null,
     val runId: String? = null,
     val webSources: MessageWebSources? = null,
+    val conversationSources: List<ConversationSource> = emptyList(),
 )
 
 data class MessageVoice(

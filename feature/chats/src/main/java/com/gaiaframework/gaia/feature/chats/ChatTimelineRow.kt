@@ -10,15 +10,20 @@ internal data class ChatTimelineRow(
     val message: ConversationMessage,
 )
 
-internal fun ChatsUiState.timeline(): List<ChatTimelineRow> {
-    val rows =
-        messages.map {
-            ChatTimelineRow(
-                presentationAliases[it.id] ?: it.id,
-                it.copy(content = it.content.fold(emptyList(), RunContentReconciliation::upsert)),
-            )
-        }
+internal fun ChatsUiState.persistedRows(): List<ChatTimelineRow> =
+    messages.map {
+        ChatTimelineRow(
+            presentationAliases[it.id] ?: it.id,
+            it.copy(content = it.content.fold(emptyList(), RunContentReconciliation::upsert)),
+        )
+    }
+
+internal fun ChatsUiState.timeline(rows: List<ChatTimelineRow> = persistedRows()): List<ChatTimelineRow> {
     if (!hasStreamedMessage()) return reconcileToolOwners(rows)
+    return streamedRows(rows)
+}
+
+private fun ChatsUiState.streamedRows(rows: List<ChatTimelineRow>): List<ChatTimelineRow> {
     val runId = presentationRunId ?: activeRunId
     val streamKey = "run:${runId ?: "recovery"}"
     val matchingId = matchingResult(messages)?.id
@@ -34,7 +39,7 @@ internal fun ChatsUiState.timeline(): List<ChatTimelineRow> {
     val message =
         if (resultIndex < 0) {
             ConversationMessage(
-                streamKey,
+                resultMessageId ?: streamKey,
                 null,
                 "assistant",
                 null,
@@ -43,9 +48,13 @@ internal fun ChatsUiState.timeline(): List<ChatTimelineRow> {
                 selectedConversationId.orEmpty(),
                 runId = runId,
                 webSources = streamedWebSources,
+                conversationSources = streamedSources,
             )
         } else {
-            rows[resultIndex].message.withStreamedContent(content, streamedWebSources)
+            val saved = rows[resultIndex].message
+            saved.withStreamedContent(content, streamedWebSources).copy(
+                conversationSources = streamedSources.ifEmpty { saved.conversationSources },
+            )
         }
 
     return reconcileToolOwners(
@@ -59,16 +68,22 @@ internal fun ChatsUiState.timeline(): List<ChatTimelineRow> {
     )
 }
 
-private fun ChatsUiState.hasStreamedMessage(): Boolean = streamedContent.isNotEmpty() || streamedWebSources != null
+private fun ChatsUiState.hasStreamedMessage(): Boolean = streamedContent.isNotEmpty() || hasStreamedSources()
+
+private fun ChatsUiState.hasStreamedSources(): Boolean = streamedWebSources != null || streamedSources.isNotEmpty()
 
 internal fun ChatsUiState.retainStreamedResult(): ChatsUiState {
     val id = resultMessageId ?: return this
     val conversationId = selectedConversationId ?: return this
-    val sources = streamedWebSources ?: return this
+    val sources = streamedWebSources
+    if (!hasStreamedSources()) return this
     val index = messages.indexOfFirst { it.id == id && it.conversationId == conversationId }
     val existing = messages.getOrNull(index)
     val message = existing ?: ConversationMessage(id, null, "assistant", null, emptyList(), null, conversationId)
-    val result = message.withStreamedContent(canonicalResultContent(existing?.content, streamedContent), sources)
+    val result =
+        message.withStreamedContent(canonicalResultContent(existing?.content, streamedContent), sources).copy(
+            conversationSources = streamedSources.ifEmpty { message.conversationSources },
+        )
     val retained = messages.toMutableList()
 
     if (index < 0) retained.add(result) else retained[index] = result
@@ -111,6 +126,7 @@ internal fun ChatsUiState.withSavedMessages(values: List<ConversationMessage>): 
         resultMessageId = result.id,
         streamedContent = emptyList(),
         streamedWebSources = null,
+        streamedSources = emptyList(),
         reasoning = "",
         isLoadingMessages = false,
     )

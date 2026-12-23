@@ -116,9 +116,14 @@ internal fun conversationListLoaded(
 ): ChatsUiState {
     val missing = state.conversations.none { it.id == state.selectedConversationId }
     val selected = conversations.firstOrNull { it.id == state.selectedConversationId }
+    val previous = state.conversations.associateBy { it.id }
     val loaded =
         state.copy(
-            conversations = conversations,
+            conversations = conversations.map { it.withKnownPin(previous[it.id]) },
+            preview =
+                state.preview?.takeIf { preview ->
+                    selected?.fresh == false && conversations.any { it.id == preview.source.conversationId }
+                },
             isLoading = false,
             delegationEnabled = selected?.delegationEnabled ?: state.delegationEnabled,
         )
@@ -161,4 +166,12 @@ internal fun reduceAssistantSelection(
         ),
         ChatCommand.Remote.SelectAssistant(id),
     )
+}
+
+/** A complete list refresh can remove a previously authorized chat without a delete event. */
+internal fun ChatsUiState.removedSelection(values: List<ConversationSummary>): String? {
+    val id = selectedConversationId ?: return null
+    val selected = conversations.firstOrNull { it.id == id } ?: return null
+    if (selected.messagePagingSupported != true || values.any { it.id == id }) return null
+    return id
 }

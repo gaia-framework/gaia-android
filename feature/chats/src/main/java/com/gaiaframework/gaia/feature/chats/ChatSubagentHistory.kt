@@ -43,7 +43,10 @@ internal class ChatSubagentHistory(
     }
 }
 
-internal fun ChatsUiState.unanchoredSubagentParents(acceptedVoiceParents: Set<String> = emptySet()): List<String> {
-    val anchored = timeline().mapNotNull { subagentParent(it.message) }.toSet()
+internal fun ChatsUiState.unanchoredSubagentParents(
+    acceptedVoiceParents: Set<String> = emptySet(),
+    rows: List<ChatTimelineRow> = timeline(),
+): List<String> {
+    val anchored = rows.mapNotNull { subagentParent(it.message) }.toSet()
     return (delegatedParentIds + acceptedVoiceParents).filterNot { it in anchored }
 }

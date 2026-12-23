@@ -58,7 +58,6 @@ import com.gaiaframework.gaia.core.model.Assistant
 import com.gaiaframework.gaia.core.model.ImageToolPolicy
 import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionState
-import com.gaiaframework.gaia.core.ui.ChatTimelinePosition
 import com.gaiaframework.gaia.core.ui.ChatTimelineViewport
 import com.gaiaframework.gaia.core.ui.DeskShortcut
 import com.gaiaframework.gaia.core.ui.GaiaChoice
@@ -129,6 +128,7 @@ internal fun ConversationDetailPane(
         }
     }
 
+    ChatSourcePreview(state, callActive, onAction)
     if (showConfiguration) {
         LaunchedEffect(state.selectedConversationId) {
             if (state.selectedConversationId == null) onAction(ChatsAction.RefreshChatDefaults)
@@ -206,29 +206,43 @@ fun ConversationTimeline(
         state.usingTool(),
     )
     val companionRun = activeCompanionRun(state.selectedConversationId)
-    val rows = state.timeline()
+    val savedRows = remember(state.messages, state.presentationAliases) { state.persistedRows() }
+    val rows =
+        remember(
+            savedRows,
+            state.streamedContent,
+            state.streamedWebSources,
+            state.streamedSources,
+            state.presentationRunId,
+            state.activeRunId,
+            state.resultMessageId,
+        ) { state.timeline(savedRows) }
     val citedIndex = rows.citedIndex(state.sourceMessageId)
     val transcript = remember(rows, state.selectedConversationId) { AnswerTranscript(rows, state.selectedConversationId) }
     val navigation = remember(state.selectedConversationId, state.sourceMessageId) { AnswerNavigation() }
     val actions = state.answerActions(onAction, navigation::jump)
-    val position = navigation.position(rows, ChatTimelinePosition(latestRequest, state.sourceMessageId, citedIndex))
+    val fallback = state.initialPosition(rows, latestRequest)
+    val position = navigation.position(rows, fallback)
+    val offset = if (state.window.older != null) 1 else 0
     val inspectable = LocalInspector.current != null
     CompositionLocalProvider(LocalTranscript provides transcript, LocalAnswerActions provides actions) {
         ChatTimelineViewport(
             conversationKey = state.selectedConversationId,
             ready = !state.isLoadingMessages,
-            position = position,
+            position = position.offsetForWindow(offset, state.timelineObserver(rows, onAction)),
             modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp),
         ) {
             if (state.isLoadingMessages) item { LoadingMessages() }
-            if (!state.isLoadingMessages && state.messages.isEmpty() && state.streamedContent.isEmpty()) {
+            if (state.showIntroduction) {
                 item { NewChatIntro(state) }
             }
 
+            if (state.window.older != null) pageControl(state.window, TranscriptDirection.Older, onAction)
             messageItems(state, rows, state.statusAnchors(rows, companionRun, inspectable), onOpenLink, onAction)
+            pageFooter(state.window, onAction)
             missingCitation(state, citedIndex)
 
-            val unanchored = state.unanchoredSubagentParents()
+            val unanchored = state.unanchoredSubagentParents(rows = rows)
             items(unanchored.size, key = { "unanchored-subagents:${unanchored[it]}" }) { index ->
                 UnanchoredSubagentActivity(state, unanchored[index], onOpenLink)
             }

@@ -110,6 +110,7 @@ data class RunRecovery(
     val voiceContext: VoiceClarificationContext? = null,
     val partialMessageId: String? = null,
     val webSources: MessageWebSources? = null,
+    val conversationSources: List<ConversationSource> = emptyList(),
 )
 
 data class RunEvent(

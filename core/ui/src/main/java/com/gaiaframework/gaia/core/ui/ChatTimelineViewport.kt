@@ -15,6 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +26,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -38,6 +41,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -48,7 +54,49 @@ data class ChatTimelinePosition(
     val latestRequest: Int = 0,
     val anchorKey: String? = null,
     val anchorIndex: Int? = null,
+    val observer: ChatTimelineObserver? = null,
 )
+
+data class ChatTimelineObserver(
+    val onVisible: (Set<Any>) -> Unit,
+    val onLatest: (() -> Unit)? = null,
+    val onNearStart: (() -> Unit)? = null,
+    val onNearEnd: (() -> Unit)? = null,
+    val newMessages: Boolean = false,
+)
+
+/** Report stable keys only after a foreground frame, never during initial layout or a fling. */
+@Composable
+private fun ObserveTimeline(
+    list: LazyListState,
+    observer: ChatTimelineObserver,
+    follow: TimelineFollowing,
+) {
+    val latest by rememberUpdatedState(observer)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(list, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snapshotFlow {
+                val layout = list.layoutInfo
+                if (list.isScrollInProgress) {
+                    emptySet()
+                } else {
+                    layout.visibleItemsInfo
+                        .filter {
+                            it.size > 0 && it.offset < layout.viewportEndOffset && it.offset + it.size > layout.viewportStartOffset
+                        }.mapTo(linkedSetOf()) { it.key }
+                }
+            }.collectLatest { keys ->
+                withFrameNanos { }
+                withFrameNanos { }
+                if (keys.isNotEmpty()) {
+                    latest.onVisible(keys)
+                    follow.prefetch(list, latest)
+                }
+            }
+        }
+    }
+}
 
 /** Follows streaming until the reader scrolls back; the end anchor handles oversized messages. */
 @Composable
@@ -59,7 +107,7 @@ fun ChatTimelineViewport(
     position: ChatTimelinePosition = ChatTimelinePosition(),
     content: LazyListScope.() -> Unit,
 ) {
-    key(conversationKey) { TimelineViewport(ready, modifier, position, content) }
+    key(conversationKey) { TimelineViewport(ready, modifier, position, position.observer, content) }
 }
 
 @Composable
@@ -67,6 +115,7 @@ private fun TimelineViewport(
     ready: Boolean,
     modifier: Modifier,
     position: ChatTimelinePosition,
+    observer: ChatTimelineObserver?,
     content: LazyListScope.() -> Unit,
 ) {
     val list = rememberLazyListState()
@@ -76,7 +125,6 @@ private fun TimelineViewport(
     val resumeAfterUserScroll = remember { mutableStateOf(false) }
     val follow = remember { TimelineFollowing(following, resumeAfterUserScroll) }
     FocusTimelineCitation(list, ready, position, following)
-    val scope = rememberCoroutineScope()
     val scrollIntent =
         remember {
             object : NestedScrollConnection {
@@ -87,6 +135,7 @@ private fun TimelineViewport(
                     if (source == NestedScrollSource.UserInput) {
                         if (available.y > 0f) following.value = false
                         resumeAfterUserScroll.value = available.y < 0f
+                        follow.direction = available.y
                     }
                     return Offset.Zero
                 }
@@ -94,6 +143,7 @@ private fun TimelineViewport(
         }
     val nearBottom = with(LocalDensity.current) { 48.dp.roundToPx() }
     FollowTimeline(list, ready, follow, position.latestRequest, nearBottom)
+    if (ready && observer != null) ObserveTimeline(list, observer, follow)
     Box(modifier) {
         CompositionLocalProvider(LocalChatContentInteraction provides { following.value = false }) {
             LazyColumn(
@@ -105,19 +155,7 @@ private fun TimelineViewport(
                 item(key = "timeline-end") { Spacer(Modifier.height(1.dp)) }
             }
         }
-        if (ready && !following.value && list.canScrollForward) {
-            Surface(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = 3.dp,
-            ) {
-                GaiaIconButton(stringResource(R.string.gaia_scroll_latest), Icons.Outlined.ArrowDownward, {
-                    following.value = true
-                    scope.launch { list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1) }
-                })
-            }
-        }
+        if (ready) LatestButton(observer, following, list, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -143,7 +181,26 @@ private fun FocusTimelineCitation(
 private class TimelineFollowing(
     val following: MutableState<Boolean>,
     val resumeAfterUserScroll: MutableState<Boolean>,
-)
+) {
+    var direction = 0f
+
+    // One adjacent page at most per completed gesture. A layout change, restoration
+    // or source preview cannot by itself trigger successive page reads.
+    fun prefetch(
+        list: LazyListState,
+        observer: ChatTimelineObserver,
+    ) {
+        val intent = direction
+        direction = 0f
+        val layout = list.layoutInfo
+        val first = layout.visibleItemsInfo.firstOrNull()?.index ?: return
+        val last = layout.visibleItemsInfo.lastOrNull()?.index ?: return
+        when {
+            intent > 0f && first <= 3 -> observer.onNearStart?.invoke()
+            intent < 0f && last >= layout.totalItemsCount - 5 -> observer.onNearEnd?.invoke()
+        }
+    }
+}
 
 @Composable
 private fun FollowTimeline(
@@ -220,6 +277,40 @@ private fun FollowLatestRequest(
             handledRequest = latestRequest
             following.value = true
             if (list.layoutInfo.totalItemsCount > 0) list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1)
+        }
+    }
+}
+
+@Composable
+private fun LatestButton(
+    observer: ChatTimelineObserver?,
+    following: MutableState<Boolean>,
+    list: LazyListState,
+    modifier: Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    if (observer?.onLatest != null) {
+        Surface(
+            modifier = modifier.padding(12.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            shadowElevation = 3.dp,
+        ) {
+            TextButton(onClick = observer.onLatest) {
+                Text(if (observer.newMessages) "New messages · Jump to latest" else "Jump to latest")
+            }
+        }
+    } else if (!following.value && list.canScrollForward) {
+        Surface(
+            modifier = modifier.padding(12.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shadowElevation = 3.dp,
+        ) {
+            GaiaIconButton(stringResource(R.string.gaia_scroll_latest), Icons.Outlined.ArrowDownward, {
+                following.value = true
+                scope.launch { list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1) }
+            })
         }
     }
 }
