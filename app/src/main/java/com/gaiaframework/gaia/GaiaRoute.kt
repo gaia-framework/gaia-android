@@ -36,6 +36,9 @@ internal sealed interface GaiaRoute : NavKey {
     data object Assistants : GaiaRoute
 
     @Serializable
+    data object AgentTeams : GaiaRoute
+
+    @Serializable
     data object Prompts : GaiaRoute
 
     @Serializable
@@ -150,7 +153,7 @@ internal fun GaiaRoute.topLevelDestination(): TopLevelDestination =
         GaiaRoute.Home -> TopLevelDestination.HOME
         GaiaRoute.Chats, is GaiaRoute.Chat -> TopLevelDestination.CHATS
         GaiaRoute.Voice, is GaiaRoute.VoiceCall -> TopLevelDestination.VOICE
-        GaiaRoute.Create, GaiaRoute.Assistants, GaiaRoute.Prompts, GaiaRoute.Speech,
+        GaiaRoute.Create, GaiaRoute.Assistants, GaiaRoute.AgentTeams, GaiaRoute.Prompts, GaiaRoute.Speech,
         GaiaRoute.Transcription, GaiaRoute.Media, is GaiaRoute.MediaItem,
         ->
             TopLevelDestination.CREATE

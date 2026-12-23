@@ -24,6 +24,7 @@ internal fun WorkflowStepControls(
         when (kind) {
             "tool" -> toolFunctionField(node, model, change)
             "agent" -> {
+                TeamWorkflowField(node, model, change)
                 AgentToolsField(node, model, change)
                 null
             }

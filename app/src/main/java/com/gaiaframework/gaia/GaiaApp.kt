@@ -54,6 +54,7 @@ import com.gaiaframework.gaia.core.ui.companion.CompanionOverlay
 import com.gaiaframework.gaia.core.ui.rememberHostedAuthTab
 import com.gaiaframework.gaia.core.ui.voice.LocalVoiceSubagentInspector
 import com.gaiaframework.gaia.feature.account.AccountScreen
+import com.gaiaframework.gaia.feature.assistants.AgentTeamsScreen
 import com.gaiaframework.gaia.feature.assistants.AssistantsScreen
 import com.gaiaframework.gaia.feature.auth.SignInScreen
 import com.gaiaframework.gaia.feature.auth.SignInServer
@@ -320,7 +321,7 @@ private fun GaiaRoute.contentWidth() =
     when (this) {
         GaiaRoute.Chats, is GaiaRoute.Chat, GaiaRoute.Media, is GaiaRoute.MediaItem,
         GaiaRoute.Home, GaiaRoute.Create, GaiaRoute.More, GaiaRoute.Devices, GaiaRoute.Settings, GaiaRoute.DeskTools,
-        GaiaRoute.Assistants, GaiaRoute.Prompts,
+        GaiaRoute.Assistants, GaiaRoute.AgentTeams, GaiaRoute.Prompts,
         -> 1600.dp
         GaiaRoute.Voice, is GaiaRoute.VoiceCall, is GaiaRoute.Cameras, is GaiaRoute.Insights -> 1120.dp
         GaiaRoute.Speech, GaiaRoute.Transcription,
@@ -369,7 +370,7 @@ private fun GaiaRouteContent(
         when (route) {
             GaiaRoute.Home, GaiaRoute.Chats, is GaiaRoute.Chat, GaiaRoute.Voice, is GaiaRoute.VoiceCall ->
                 TopLevelRouteContent(gaiaRoute, openRoute, openChatLink, onConversationDetailChanged)
-            GaiaRoute.Create, GaiaRoute.Assistants, GaiaRoute.Prompts, GaiaRoute.Speech,
+            GaiaRoute.Create, GaiaRoute.Assistants, GaiaRoute.AgentTeams, GaiaRoute.Prompts, GaiaRoute.Speech,
             GaiaRoute.Transcription, GaiaRoute.Media, is GaiaRoute.MediaItem,
             ->
                 CreateRouteContent(gaiaRoute, openRoute)
@@ -424,6 +425,7 @@ private fun CreateRouteContent(
     when (route) {
         GaiaRoute.Create -> CreateHubScreen(openRoute)
         GaiaRoute.Assistants -> AssistantsScreen(openRoute)
+        GaiaRoute.AgentTeams -> SessionContent { owner -> AgentTeamsScreen(hiltViewModel(viewModelStoreOwner = owner)) }
         GaiaRoute.Prompts -> PromptsScreen(openRoute)
         GaiaRoute.Speech -> SpeechScreen()
         GaiaRoute.Transcription -> NativeTranscriptionScreen()

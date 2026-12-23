@@ -34,7 +34,17 @@ class NetworkAgentTeamRepository
             mappedApiCall {
                 when (change) {
                     is TeamChange.Start ->
-                        client.plan(root, key, TeamPlanDto(change.objective, listOf(change.role), listOf(change.task)))
+                        client.plan(
+                            root,
+                            key,
+                            TeamPlanDto(
+                                change.objective,
+                                listOf(change.role),
+                                listOf(change.task),
+                                change.strategy,
+                            ),
+                        )
+                    is TeamChange.Strategy -> client.edit(root, key, TeamEditDto(change.revision, strategy = change.strategy))
                     is TeamChange.FollowUp ->
                         client.edit(
                             root,
@@ -72,11 +82,19 @@ class NetworkAgentTeamRepository
             key: String,
         ) = mappedApiCall {
             val roles = preset.roles.map { it.copy(subagentId = null, bindingRevision = 1) }
-            if (preset.id.isEmpty()) {
-                client.createPreset(key, TeamPresetDto(preset.name, roles))
-            } else {
-                client.updatePreset(preset.id, key, TeamPresetDto(preset.name, roles, preset.revision))
-            }
+            val dto =
+                TeamPresetDto(
+                    preset.name,
+                    roles,
+                    preset.revision.takeIf { preset.id.isNotEmpty() },
+                    preset.strategy,
+                    preset.strictRoles,
+                    preset.tasks,
+                    preset.objective,
+                    preset.projectId,
+                    shareKnowledge = preset.projectId != null && preset.shareKnowledge,
+                )
+            if (preset.id.isEmpty()) client.createPreset(key, dto) else client.updatePreset(preset.id, key, dto)
         }
 
         override suspend fun delete(

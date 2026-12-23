@@ -4,13 +4,16 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -32,11 +35,12 @@ class ParentProgressPresentationTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             MaterialTheme {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.safeDrawingPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MessageContentItems(content, ChatsUiState(showReasoning = false, showIntermediateMessages = false), {})
                 }
             }
         }
+        awaitInlineText(listOf("First update"))
         compose.onNodeWithText("First update").assertIsDisplayed()
         compose.runOnIdle {
             content =
@@ -59,8 +63,14 @@ class ParentProgressPresentationTest {
         file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    // Markdown parsing can finish after Compose has reached its first idle frame.
+    private fun awaitInlineText(labels: List<String>) {
+        compose.waitUntil(5_000) { labels.all { compose.onNodeWithText(it).isDisplayed() } }
+    }
+
     private fun assertInlineContent() {
         val labels = listOf("Opening answer", "First update", "Lookup", "Interleaved answer", "Second update", "Final answer")
+        awaitInlineText(labels)
         val bounds =
             labels.map {
                 compose

@@ -75,6 +75,7 @@ class WorkflowsViewModel
         internal val repository: WorkflowRepository,
         internal val runs: RunRepository,
         internal val resourceDirectory: WorkflowResourceDirectory? = null,
+        internal val teams: com.gaiaframework.gaia.core.domain.chat.AgentTeamRepository? = null,
     ) : ViewModel() {
         private val mutable = MutableStateFlow(WorkflowsState())
         val state = mutable.asStateFlow()

@@ -34,6 +34,7 @@ class WorkflowResourceDirectory
         suspend fun choices(source: String): List<WorkflowResourceChoice> =
             when (source) {
                 "device" -> deviceChoices()
+                "project" -> projects.list().map { WorkflowResourceChoice(it.id, it.name) }
                 "model" -> projects.models().map { WorkflowResourceChoice(it.id, it.name) }
                 "assistant" -> projects.assistants().map { WorkflowResourceChoice(it.id, it.name) }
                 "mcp-connection" -> mcp.list().endpoints.map { WorkflowResourceChoice(it.id, it.label) }

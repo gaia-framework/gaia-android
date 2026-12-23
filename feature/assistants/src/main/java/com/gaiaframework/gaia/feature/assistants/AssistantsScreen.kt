@@ -241,7 +241,15 @@ internal fun AssistantDelegationOption(
     if (state.teams.available || team != null) {
         androidx.compose.runtime.key(state.selected?.id) {
             TeamDelegationSettings(
-                TeamOptions(state.teams, state.items, enabled, team, editable),
+                TeamOptions(
+                    state.teams,
+                    state.items,
+                    enabled,
+                    team,
+                    editable,
+                    models = state.catalog.chatModels,
+                    requestModels = { onAction(AssistantsAction.RetryCatalog) },
+                ),
                 onChange = { onAction(AssistantsAction.ChangeTeam(it)) },
                 onSelect = onChanged,
             )

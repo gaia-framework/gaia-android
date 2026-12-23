@@ -107,8 +107,9 @@ fun WorkflowsViewModel.exportTemplate() =
 fun WorkflowsViewModel.importTemplate(
     template: String,
     bindings: String,
+    projectId: String? = null,
 ) = action {
-    val item = repository.importTemplate(WorkflowGraphEditor.parse(template), WorkflowGraphEditor.parse(bindings))
+    val item = repository.importTemplate(WorkflowGraphEditor.parse(template), WorkflowGraphEditor.parse(bindings), projectId)
     // The server has already created the draft. A failed read must not offer a second import.
     update { it.copy(template = "", requestedExecution = null) }
     try {

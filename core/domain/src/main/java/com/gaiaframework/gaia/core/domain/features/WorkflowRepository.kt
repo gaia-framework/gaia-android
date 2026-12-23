@@ -102,6 +102,7 @@ interface WorkflowDefinitions {
     suspend fun importTemplate(
         template: JsonObject,
         bindings: JsonObject,
+        projectId: String? = null,
     ): WorkflowRecord
 }
 
