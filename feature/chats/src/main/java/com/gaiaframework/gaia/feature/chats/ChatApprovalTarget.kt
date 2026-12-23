@@ -10,6 +10,7 @@ import com.gaiaframework.gaia.core.ui.canReviewSensitiveCalls
 internal fun ChatsUiState.withRecoveredRun(snapshot: RunRecovery): ChatsUiState =
     copy(runs = runs.filter { it.conversationId == snapshot.run.conversationId }).withRunMetadata(snapshot.run).copy(
         activeRunId = snapshot.run.id,
+        streamedSources = snapshot.conversationSources,
         selectedConversationId = snapshot.run.conversationId,
         delegationEnabled = recoveredDelegation(snapshot.run.conversationId),
         agentTeam = recoveredTeam(snapshot.run.conversationId),

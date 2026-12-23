@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.feature.chats
 
+import androidx.lifecycle.SavedStateHandle
 import com.gaiaframework.gaia.core.domain.chat.AgentTeamRepository
 import com.gaiaframework.gaia.core.domain.chat.ChatDraftStore
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
@@ -30,6 +31,7 @@ class ChatDependencies
         val answers: AnswerAccount? = null,
         val inspection: RunInspectionRepository? = null,
         val teams: AgentTeamRepository? = null,
+        val savedState: SavedStateHandle = SavedStateHandle(),
     )
 
 internal data class ChatRunStart(

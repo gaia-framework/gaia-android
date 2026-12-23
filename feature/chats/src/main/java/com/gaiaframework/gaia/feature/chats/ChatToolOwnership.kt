@@ -57,6 +57,7 @@ private fun projectToolOwners(
             }
         }
     if (content.isEmpty() &&
+        row.message.conversationSources.isEmpty() &&
         row.message.webSources
             ?.entries
             .isNullOrEmpty()

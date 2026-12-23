@@ -64,6 +64,7 @@ import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.model.generatedMusicIds
 import com.gaiaframework.gaia.core.model.generatedVideoIds
+import com.gaiaframework.gaia.core.ui.ConversationSources
 import com.gaiaframework.gaia.core.ui.DeskReviews
 import com.gaiaframework.gaia.core.ui.GaiaMarkdown
 import com.gaiaframework.gaia.core.ui.GeneratedMusicCard
@@ -427,6 +428,9 @@ internal fun VoiceTaskContent(
     onReview: (VoiceReviewAction) -> Unit,
 ) {
     MessageSourcesMenu(task.webSources)
+    if (task.run.resultMessageId != null && task.conversationSources.isNotEmpty()) {
+        ConversationSources(task.conversationSources) { onReview(VoiceReviewAction.Preview(task.run.id, it)) }
+    }
 
     task.partialContent.forEachIndexed { index, content ->
         key(task.run.id, RunContentReconciliation.identity(content) ?: "${content.type}:$index") {

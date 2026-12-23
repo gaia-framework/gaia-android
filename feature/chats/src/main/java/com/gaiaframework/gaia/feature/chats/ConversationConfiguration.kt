@@ -118,7 +118,11 @@ internal fun conversationListLoaded(
     val selected = conversations.firstOrNull { it.id == state.selectedConversationId }
     val loaded =
         state.copy(
-            conversations = conversations,
+            conversations = state.reconcilePins(conversations),
+            preview =
+                state.preview?.takeIf { preview ->
+                    selected?.fresh == false && conversations.any { it.id == preview.source.conversationId && it.fresh == false }
+                },
             isLoading = false,
             delegationEnabled = selected?.delegationEnabled ?: state.delegationEnabled,
             agentTeam = if (selected != null) selected.agentTeam else state.agentTeam,
@@ -126,6 +130,12 @@ internal fun conversationListLoaded(
     if (selected == null || selected.id == state.savingFreshId) return loaded
     if (missing && !state.configurationEdited) return loaded.applyConversationConfiguration(selected)
     return loaded.copy(fresh = selected.fresh, workUpdates = selected.workUpdates)
+}
+
+private fun ChatsUiState.reconcilePins(incoming: List<ConversationSummary>): List<ConversationSummary> {
+    val previous = conversations.associateBy { it.id }
+    // A complete list is authoritative, including a rollback to a server without navigation fields.
+    return incoming.map { if (it.pinRevision == null) it else it.withKnownPin(previous[it.id]) }
 }
 
 private fun ChatsUiState.applyConversationConfiguration(conversation: ConversationSummary): ChatsUiState =
@@ -163,4 +173,12 @@ internal fun reduceAssistantSelection(
         ),
         ChatCommand.Remote.SelectAssistant(id),
     )
+}
+
+/** A complete list refresh can remove a previously authorized chat without a delete event. */
+internal fun ChatsUiState.removedSelection(values: List<ConversationSummary>): String? {
+    val id = selectedConversationId ?: return null
+    val selected = conversations.firstOrNull { it.id == id } ?: return null
+    if (selected.messagePagingSupported != true || values.any { it.id == id }) return null
+    return id
 }

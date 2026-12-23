@@ -60,6 +60,10 @@ private fun applyFresh(
         current.copy(
             conversations = current.conversations.map { if (it.id == id) it.copy(fresh = fresh) else it },
             fresh = if (current.selectedConversationId == id) fresh else current.fresh,
+            preview =
+                current.preview?.takeUnless {
+                    fresh != false && (id == current.selectedConversationId || id == it.source.conversationId)
+                },
         )
     }
 }

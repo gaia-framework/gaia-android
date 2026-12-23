@@ -83,6 +83,127 @@ see [release](release.md#building-a-release-apk-yourself).
 
 ## Instrumented tests
 
+### Conversation continuity
+
+Run `ConversationContinuityPresentationTest`, `ConversationOrganizationTest`
+and `ChatScrollPresentationTest` with the development instrumentation runner.
+The first fixture checks the pin menu and restored section state, an
+anchored history window, jump to latest, source previews at standard
+and doubled font sizes, and Fresh isolation.
+Pass `-e continuityScreenshots true` to capture synthetic examples in the
+debug app cache as `continuity-*.png`. These fixtures use controlled state.
+They do not authenticate to a hosted server or connect to a voice provider.
+
+For the opt-in server case, configure a local disposable fixture with an
+unpinned **Android testing** chat and an **Atlas release journal** chat
+containing exactly 100,000 messages. Pass a private reverse-forwarded
+`NativeAcceptanceConnection` bridge URL as `continuityBridge` and the
+stable message ID for sequence 50,000 as `continuityAnchor`. Allow only
+the conversation list, the journal’s page route and pin changes for the
+Android test chat. This case confirms the pin through a fresh list, reads
+older, newer and anchored pages, then restores the unpinned state. It
+does not send a message or mark the journal read. Remove the port
+reverse and dispose of the fixture session afterward.
+
+For shared-device verification, run only
+`ConversationContinuityPresentationTest#sharedServerReleaseChats`.
+Pass `continuitySharedBridge` and `pinnedRelease` (true or false).
+It reads the signed-in conversation list, searches for the two “Release”
+rows and checks their grouping without mutating the account.
+
+For the reverse direction, use `CrossDeviceContinuityTest` with a private
+`crossDeviceBridge` session on a disposable loopback server. Select each
+step explicitly through `crossDeviceStep`. The **send** and **recall** steps can incur
+provider charges. Never run these steps against a retained account.
+
+1. `create` makes one ordinary, unpinned Launch chat. Read the resulting ID
+   from the debug app cache file `cross-device-create.json`.
+2. Populate that chat with 49,998 synthetic messages outside Android.
+   Pass the ID as `androidId` and run `send` once. The test checks the
+   sequence and scope, sends a single Windows launch decision with no
+   tools, waits for the answer and reads back the last page.
+3. Add `shortId` for a nonempty chat with up to 50 messages. Run `time`
+   for alternating reads. `cross-device-time.json` contains the first
+   request and ten subsequent samples per conversation in microseconds.
+   These measure SDK page retrieval and decoding, excluding rendering.
+4. Reuse `sharedServerReleaseChats` with `sharedTitle=Launch`, both IDs,
+   the bridge and the expected pin state of the short chat. The fixture
+   checks both ordinary IDs, plus any same-title project or Fresh rows.
+   Use `showSharedHistory` with `historyBridge`, `androidId` and
+   `midpointId` for message 25,000. This opens the original turn and
+   jumps to the latest page without marking either read.
+
+To check cross-language retrieval, seed an ordinary English conversation
+where the user first picks teal for winter workshop badges, then changes
+the decision to violet. Pass the conversation as `ownerChatId` and the
+correction as `ownerMessageId`. Run the `recall` step to ask in Spanish from
+a new chat with only the three read-only conversation tools enabled.
+The test checks for violet and requires the correction as the only source.
+The new chat ID is in `cross-device-recall.json` in the debug app cache.
+
+Use `ConversationEvidenceAcceptanceTest#openOriginalOwnerStatement` to
+check a source on the latest page of an ordinary synthetic chat after a
+voice or multilingual exchange. Pass the disposable loopback bridge as
+`evidenceBridge`, the answering chat as `answerChatId`, and the original
+owner statement as `ownerChatId`, `ownerMessageId` and `ownerSequence`.
+The latest assistant reply is checked by default. To check an earlier
+reply on the same page, supply its precise `answerMessageId`.
+Supply all expected statement IDs in `expectedMessageIds` separated by
+commas to reject missing, duplicated or unrelated links in that answer.
+The test expands the source list, taps the matching citation, verifies the
+owner statement through the server's scoped preview and returns to the
+answer. Repeat for each expected statement. Set `dark=true` for dark mode.
+Enable `continuityScreenshots=true` only for synthetic data. Pull the
+`evidence-answer.png` and `evidence-preview.png` files from the debug
+app cache, then remove them.
+
+The separately opted-in `NativeVoiceContinuityTest` can incur provider
+charges. Use a disposable loopback server, an isolated test account and
+synthetic inputs only. Supply `continuityVoiceBridge`,
+`nativeVoiceInterruption=true` and a configured `nativeVoiceModelId`
+whose preferred transport is WebSocket. Never grant microphone permission
+for this fixture. It replaces the audio device with an in-memory sink and
+disables the room transport. The call still uses the app’s Voice screen,
+voice engine, socket protocol and session repository.
+
+The private bridge supplies the ordinary `NativeAcceptanceConnection`
+session, a conversation UUID at `GET /conversation`, and two mono 24 kHz
+PCM16LE utterances at `GET /pcm` and `GET /continue`. The first is at
+most ten seconds. Return empty bytes for the second to run one turn.
+Each turn must produce new, final caller and assistant captions as well
+as speech output. Previous captions cannot satisfy the next turn.
+For multi-turn retrieval, set `firstAnswerTerms` to comma-separated
+synthetic terms expected in the first spoken answer. This waits for
+finalized assistant captions containing all the terms before the second
+utterance, so an acknowledgement alone cannot trigger an interruption.
+It receives the two raw replies at `POST /response1` and `/response2`,
+synthetic screen captures at `/screen1` and `/screen2`, and numeric
+call diagnostics at `/result`. Transcribe the replies independently,
+check the authorized retrieval trace, and compare the two topics with
+the seeded decision. Repeat in Fresh and with recall disabled. A passing
+transport assertion alone cannot establish a grounded answer. Keep the
+fixture path, credentials and media private. Revoke the temporary
+session and remove the reverse ports after testing.
+
+On a managed connection or turn timeout, inspect the test bridge's
+`/result` or pull `cache/voice-continuity-failure.json` from the debug app
+and remove that file afterwards. The failure report contains only phase,
+connection state, timing and counts. Compare remaining input bytes,
+nonzero frames accepted by the local socket, final caption counts and
+output bytes for each turn. A local socket write alone cannot establish
+provider receipt. The original assertion remains authoritative even when
+the diagnostic upload fails. Run `NativeVoiceTurnDiagnosticsTest` without
+a backend to check the counters and failure handling.
+
+`ConversationContinuityContractTest` runs Retrofit against a loopback server
+and checks pin requests, cursor encoding, preview scope and failure behavior.
+`ConversationContinuityTest` traverses 100,000 generated rows in 50-message
+pages and checks retention, stable IDs, read receipts, source isolation and
+pin conflicts. On a disposable signed-in device also open an earlier message,
+background and kill the app process, then resume the task from Recents.
+Verify the same message is visible with the draft intact and the source
+preview did not clear an unread badge.
+
 Run the connected suite on an emulator or device you have selected, and the API 26
 suite on the Gradle-managed `api26Phone` device:
 

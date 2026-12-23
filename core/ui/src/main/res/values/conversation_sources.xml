@@ -1,0 +1,14 @@
+<resources>
+    <string name="gaia_source_from">From %1$s</string>
+    <string name="gaia_source_number">Source %1$d of %2$d · %3$s</string>
+    <string name="gaia_source_less">Fewer sources</string>
+    <string name="gaia_source_more">+%1$d more</string>
+    <string name="gaia_source_unavailable">Source unavailable</string>
+    <string name="gaia_source_return">Back to answer</string>
+    <string name="gaia_source_open">Open chat</string>
+    <string name="gaia_source_user">You</string>
+    <string name="gaia_source_assistant">GAIA</string>
+    <string name="gaia_source_attachment">Open the original chat to view this attachment.</string>
+    <string name="gaia_history_new_messages">New messages · Jump to latest</string>
+    <string name="gaia_history_latest">Jump to latest</string>
+</resources>

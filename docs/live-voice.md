@@ -109,6 +109,13 @@ not enable call recording. An unavailable camera leaves audio connected.
 
 ## Calls, Activity and recordings
 
+When a completed task in **Call activity** cites another conversation, use
+the **From** link to read the original turn. **Back to answer** closes the
+preview without changing the active call. The preview never acknowledges the
+source as read. Supported servers fetch a single result at its message ID.
+Answer a topic clarification by speaking or typing as usual. A topic choice
+does not confirm a pending action.
+
 The server's model catalog decides whether a call uses WebSocket media, self-hosted
 LiveKit or LiveKit Cloud. The authenticated GAIA socket is always the control
 channel, and Android never connects directly to OpenAI. The app uses a fallback

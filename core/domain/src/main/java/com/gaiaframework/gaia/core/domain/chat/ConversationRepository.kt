@@ -26,6 +26,12 @@ interface ConversationRepository {
         includeIntermediate: Boolean = true,
     ): List<ConversationMessage>
 
+    suspend fun pin(
+        id: String,
+        pinned: Boolean,
+        revision: Long,
+    ): ConversationSummary = error("Pinning is unavailable")
+
     suspend fun create(request: NewConversation): ConversationSummary
 
     suspend fun markRead(

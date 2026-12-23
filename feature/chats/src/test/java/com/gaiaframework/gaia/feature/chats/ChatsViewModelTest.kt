@@ -1,7 +1,10 @@
 package com.gaiaframework.gaia.feature.chats
 
 import com.gaiaframework.gaia.core.domain.chat.ChatDraftStore
+import com.gaiaframework.gaia.core.domain.chat.ConversationHistory
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
+import com.gaiaframework.gaia.core.domain.chat.MessagePage
+import com.gaiaframework.gaia.core.domain.chat.PageRequest
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
 import com.gaiaframework.gaia.core.domain.features.AssistantRepository
 import com.gaiaframework.gaia.core.domain.features.SettingsRepository
@@ -18,6 +21,7 @@ import com.gaiaframework.gaia.core.model.RunEvent
 import com.gaiaframework.gaia.core.model.RunRecovery
 import com.gaiaframework.gaia.core.model.RunStatus
 import com.gaiaframework.gaia.core.model.UserEvent
+import com.gaiaframework.gaia.core.model.VoiceConnectionState
 import com.gaiaframework.gaia.core.notifications.ActiveConversationTracker
 import com.gaiaframework.gaia.core.realtime.VoiceSessionController
 import com.gaiaframework.gaia.core.realtime.VoiceSessionState
@@ -1114,11 +1118,59 @@ class ChatsViewModelTest {
             coVerify(exactly = 1) { conversations.delete(item.id) }
         }
 
-    private fun viewModel() =
+    @Test
+    fun `only accepted live input leaves the older reading position and fetches the actual tail`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val chat = conversation("one").copy(messagePagingSupported = true, lastReadMessageSequence = 2)
+            stubFoundation(listOf(chat))
+            val repository = mockk<PagedChats>()
+            val old = message("old", chat.id)
+            val latest = message("latest", chat.id).copy(sequence = 2)
+            val tail = MessagePage(listOf(latest), latest = 2)
+            val voices = MutableStateFlow(VoiceSessionState())
+            every { voiceSessions.state } returns voices
+            coEvery { drafts.write(any()) } returns Unit
+            coEvery { drafts.clear() } returns Unit
+            coEvery { repository.conversations() } returns listOf(chat)
+            coEvery { repository.page(chat.id, PageRequest(around = old.id)) } returns
+                MessagePage(listOf(old), newer = "next", latest = 2, atLatest = false)
+            coEvery { repository.page(chat.id, PageRequest()) } returns tail
+
+            val vm = viewModel(repository)
+            advanceUntilIdle()
+            vm.onAction(ChatsAction.ScreenVisibilityChanged("screen", true))
+            vm.onAction(ChatsAction.Initialize("chat/one?messageId=old"))
+            advanceUntilIdle()
+            assertEquals(listOf(old), vm.state.value.messages)
+            vm.onAction(ChatsAction.Viewed(chat.id, setOf(old.id)))
+            voices.value = VoiceSessionState(live = true, conversationId = chat.id, connection = VoiceConnectionState.ACTIVE)
+            coEvery { voiceSessions.sendInput(any(), any(), any()) } throws IOException("Offline")
+            vm.onAction(ChatsAction.DraftChanged("Send to call"))
+            vm.onAction(ChatsAction.Send())
+            advanceUntilIdle()
+            assertEquals("Send to call", vm.state.value.draft)
+            assertEquals(0, vm.state.value.window.latestRequest)
+            assertEquals(listOf(old), vm.state.value.messages)
+
+            coEvery { voiceSessions.sendInput(any(), any(), any()) } returns Unit
+            vm.onAction(ChatsAction.Send())
+            advanceUntilIdle()
+            assertEquals("", vm.state.value.draft)
+            assertEquals(listOf(latest), vm.state.value.messages)
+            assertNull(vm.state.value.sourceMessageId)
+            assertEquals(1, vm.state.value.window.latestRequest)
+            coVerify(exactly = 1) { repository.page(chat.id, PageRequest()) }
+        }
+
+    private interface PagedChats :
+        ConversationRepository,
+        ConversationHistory
+
+    private fun viewModel(chatRepository: ConversationRepository = conversations) =
         ChatsViewModel(
             dependencies =
                 ChatDependencies(
-                    conversations = conversations,
+                    conversations = chatRepository,
                     runs = runs,
                     drafts = drafts,
                     assistants = assistants,

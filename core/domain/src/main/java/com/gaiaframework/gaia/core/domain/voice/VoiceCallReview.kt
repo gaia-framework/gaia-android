@@ -1,15 +1,20 @@
 package com.gaiaframework.gaia.core.domain.voice
 
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
+import com.gaiaframework.gaia.core.domain.chat.PageRequest
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
 import com.gaiaframework.gaia.core.domain.chat.SubagentRepository
+import com.gaiaframework.gaia.core.domain.chat.preview
+import com.gaiaframework.gaia.core.domain.chat.transcript
 import com.gaiaframework.gaia.core.domain.features.MediaRepository
 import com.gaiaframework.gaia.core.domain.features.VerifiedDeskSchedules
 import com.gaiaframework.gaia.core.domain.features.hasVerifiedSchedules
+import com.gaiaframework.gaia.core.model.ConversationSource
 import com.gaiaframework.gaia.core.model.MediaExport
 import com.gaiaframework.gaia.core.model.PendingRunApproval
 import com.gaiaframework.gaia.core.model.RunRecovery
 import com.gaiaframework.gaia.core.model.RunStatus
+import com.gaiaframework.gaia.core.model.SourcePreview
 import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.model.approvalPreviewErrors
 import kotlinx.coroutines.CancellationException
@@ -39,9 +44,15 @@ data class VoiceReviewState(
     val openingArtifact: Boolean = false,
     val artifact: MediaExport? = null,
     val error: String? = null,
+    val preview: SourcePreview? = null,
 )
 
 sealed interface VoiceReviewAction {
+    data class Preview(
+        val runId: String? = null,
+        val source: ConversationSource? = null,
+    ) : VoiceReviewAction
+
     sealed interface Transfer : VoiceReviewAction
 
     data class OpenArtifact(
@@ -171,6 +182,7 @@ class VoiceCallReview(
         action: VoiceReviewAction,
     ) {
         when (action) {
+            is VoiceReviewAction.Preview -> mutableState.previewSource(scope, action, conversations) { identity }
             is VoiceReviewAction.Transfer -> transfers.act(scope, action)
             is VoiceReviewAction.AnswerDraft ->
                 mutableState.update {
@@ -179,10 +191,13 @@ class VoiceCallReview(
             VoiceReviewAction.StopReplay -> stopPlayback()
             is VoiceReviewAction.Replay -> replay(scope, listOf(action.mediaId))
             is VoiceReviewAction.ReplayMany -> replay(scope, action.mediaIds)
-            is VoiceReviewAction.PlaybackOutcome ->
-                if (action.revision == playbackRequest) playNext(scope, action.errorMessage)
+            is VoiceReviewAction.PlaybackOutcome -> playbackOutcome(scope, action)
             else -> submit(scope, action)
         }
+    }
+
+    private val playbackOutcome: (CoroutineScope, VoiceReviewAction.PlaybackOutcome) -> Unit = { scope, action ->
+        if (action.revision == playbackRequest) playNext(scope, action.errorMessage)
     }
 
     private fun selectSession(
@@ -220,7 +235,8 @@ class VoiceCallReview(
             val result =
                 if (resultId != null && recovery.run.status in TERMINAL) {
                     conversations
-                        .messages(recovery.run.conversationId)
+                        .transcript(recovery.run.conversationId, PageRequest(around = resultId, limit = 1))
+                        .messages
                         .firstOrNull { it.id == resultId }
                         ?: error("Final task content has not arrived")
                 } else {
@@ -232,6 +248,7 @@ class VoiceCallReview(
             publish(
                 recovery.copy(
                     partialContent = result?.content ?: recovery.partialContent,
+                    conversationSources = result?.conversationSources ?: recovery.conversationSources,
                     webSources =
                         result?.webSources ?: recovery.webSources,
                 ),
@@ -528,7 +545,11 @@ private fun RunRecovery.withHydratedResult(
     if (hydratedResultId != resultId) return this
     if (prior == null || prior.run.id != run.id || prior.run.resultMessageId != resultId) return this
 
-    return copy(partialContent = prior.partialContent, webSources = prior.webSources ?: webSources)
+    return copy(
+        partialContent = prior.partialContent,
+        webSources = prior.webSources ?: webSources,
+        conversationSources = prior.conversationSources,
+    )
 }
 
 private fun VoiceReviewAction.runIdentity(): String? =
@@ -538,3 +559,22 @@ private fun VoiceReviewAction.runIdentity(): String? =
         is VoiceReviewAction.Answer -> runId
         else -> null
     }
+
+private fun MutableStateFlow<VoiceReviewState>.previewSource(
+    scope: CoroutineScope,
+    action: VoiceReviewAction.Preview,
+    conversations: ConversationRepository,
+    identity: () -> String?,
+) {
+    val session = identity() ?: return
+    update { it.copy(preview = null) }
+    val source = action.source ?: return
+    val task = value.tasks.firstOrNull { it.run.id == action.runId && source in it.conversationSources } ?: return
+    val answer = task.run.resultMessageId ?: return
+    val pending = SourcePreview(source)
+    update { it.copy(preview = pending) }
+    scope.launch {
+        val result = conversations.preview(source, task.run.conversationId, answer)
+        update { if (session == identity() && it.preview === pending) it.copy(preview = result) else it }
+    }
+}

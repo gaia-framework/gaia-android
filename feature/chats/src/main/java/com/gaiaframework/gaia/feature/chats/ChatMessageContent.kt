@@ -38,6 +38,7 @@ import com.gaiaframework.gaia.core.model.generatedMusicIds
 import com.gaiaframework.gaia.core.model.generatedVideoIds
 import com.gaiaframework.gaia.core.ui.ChatAudioAttachment
 import com.gaiaframework.gaia.core.ui.ChatVideoAttachment
+import com.gaiaframework.gaia.core.ui.ConversationSources
 import com.gaiaframework.gaia.core.ui.GaiaCopyButton
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
 import com.gaiaframework.gaia.core.ui.GaiaMarkdown
@@ -86,6 +87,9 @@ internal fun ChatMessageCard(
                 )
             }
             MessageSubagentActivity(message, settings, onOpenLink, subagents)
+            if (!isUser && settings.fresh == false && message.conversationSources.isNotEmpty()) {
+                ConversationSources(message.conversationSources) { onAction(ChatsAction.Preview(it, message.id)) }
+            }
             MessageActions(message, settings.speakingMessageId == message.id, onOpenLink, onAction, settings.inspectionRunId(message))
         }
     }
