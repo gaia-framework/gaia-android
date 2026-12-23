@@ -38,6 +38,7 @@ internal fun RunInspectionDto.toInspectionModel(): RunInspection =
         feedbackEnabled = feedbackEnabled,
         feedback = feedback?.toInspectionModel(),
         versions = versions?.toInspectionModel(),
+        team = team?.toInspectionModel(),
     )
 
 internal fun RunContextDto.toInspectionModel(): RunContext =

@@ -41,6 +41,21 @@ class NativeRunInspectionTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun inspectTeamRunFromConversation() {
+        val arguments = InstrumentationRegistry.getArguments()
+        val bridge = arguments.getString("teamInspectionBridge")
+        if (bridge != null) {
+            verify(bridge, requireNotNull(arguments.getString("teamInspectionConversation")), team = true)
+        } else {
+            MockWebServer().use { server ->
+                server.dispatcher = InspectorDispatcher(server, team = true)
+                server.start()
+                verify("http://127.0.0.1:${server.port}", "chat", team = true)
+            }
+        }
+    }
+
+    @Test
     fun inspectAnswerTimingTreeAndFeedback() {
         val arguments = InstrumentationRegistry.getArguments()
         val bridge = arguments.getString("runInspectionBridge")
@@ -60,6 +75,7 @@ class NativeRunInspectionTest {
     private fun verify(
         bridge: String,
         conversation: String?,
+        team: Boolean = false,
     ) {
         val fixture =
             runBlocking {
@@ -83,6 +99,12 @@ class NativeRunInspectionTest {
                         ChatsScreen(initialRoute = "chat/${conversation ?: "new"}", viewModel = model)
                     }
                 }
+            }
+            if (team) {
+                val checks = TeamInspectionChecks(compose)
+                checks.verify()
+                runBlocking { checks.verifyExport(requireNotNull(fixture.dependencies.inspection), requireNotNull(conversation)) }
+                return
             }
             if (conversation == null) {
                 compose.waitUntil(20_000) {
@@ -191,8 +213,9 @@ class NativeRunInspectionTest {
     }
 }
 
-private class InspectorDispatcher(
+internal class InspectorDispatcher(
     private val server: MockWebServer,
+    private val team: Boolean = false,
 ) : Dispatcher() {
     val feedback = AtomicInteger()
     private val conversation = """{"id":"chat","title":"Synthetic","model":"openai/gpt-5.4-mini"}"""
@@ -225,14 +248,21 @@ private class InspectorDispatcher(
                     """{"runs":[{"id":"run","conversationId":"chat","status":"completed","resultMessageId":"result"}]}"""
                 "/api/v1/runs/experience/config" ->
                     """{"inspectionEnabled":true,"conversationInspectionEnabled":true,"sampleRate":0}"""
-                "/api/v1/runs/conversations/chat/inspection" -> page(request.requestUrl?.queryParameter("before"))
+                "/api/v1/runs/conversations/chat/inspection" ->
+                    if (team) TeamInspectionFixture.page else page(request.requestUrl?.queryParameter("before"))
+                "/api/v1/runs/run/inspection/sample" -> TeamInspectionFixture.sample
+                "/api/v1/runs/first/inspection" -> TeamInspectionFixture.firstChild
                 "/api/v1/runs/run/inspection" ->
-                    """
-                    {"runId":"run","status":"completed","createdAt":"2026-01-01T01:00:00Z","completedAt":"2026-01-01T01:00:01Z",
-                    "usage":{},"gaps":[],"timeline":[],"feedbackEnabled":true,"context":{},"versions":{"release":"1.2.3"},
-                    "diagnostics":{"operations":[{"kind":"attempt","status":"returned","durationMs":140,"at":"2026-01-01T01:00:00Z"}]},
-                    "tree":{"nodes":[],"usage":{},"partial":true}}
-                    """.trimIndent()
+                    if (team) {
+                        TeamInspectionFixture.parent
+                    } else {
+                        """
+                        {"runId":"run","status":"completed","createdAt":"2026-01-01T01:00:00Z","completedAt":"2026-01-01T01:00:01Z",
+                        "usage":{},"gaps":[],"timeline":[],"feedbackEnabled":true,"context":{},"versions":{"release":"1.2.3"},
+                        "diagnostics":{"operations":[{"kind":"attempt","status":"returned","durationMs":140,"at":"2026-01-01T01:00:00Z"}]},
+                        "tree":{"nodes":[],"usage":{},"partial":true}}
+                        """.trimIndent()
+                    }
                 "/api/v1/runs/run/feedback" -> {
                     val payload = JSONObject(request.body.readUtf8())
                     if (payload.getString("rating") == "negative" && payload.getString("reason") == "slow") feedback.incrementAndGet()

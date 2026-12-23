@@ -237,6 +237,28 @@ The chat must reopen the composer and keep the partial response without sending 
 
 ### Run inspector
 
+`NativeRunInspectionTest#inspectTeamRunFromConversation` opens a team through
+conversation inspection, checks multiple prerequisites, repeated reviews,
+pre-assignment decisions, usage by worker, task and revision, allowances,
+peer retrieval and the worker timeline. It opens the
+original child despite a later revision, navigates back and checks the
+repository's sanitized evaluation JSON. The default uses an isolated HTTP
+fixture. Run the same test with `teamInspectionBridge` and
+`teamInspectionConversation` for read-only checks against a disposable
+loopback bridge. Supply `teamInspectionTask` and `teamInspectionAttempt`
+for a retained child on the first team turn (defaults `draft` and `1`).
+Supply `teamInspectionReviewTask` to open an accepted task with review history.
+Only use `nativeScreenshotPrefix` with synthetic data on a disposable
+emulator. Check both compact and wide layouts.
+
+`TeamInspectionTransportTest` compares conversation, parent, child and
+evaluation responses using the Android Retrofit interface. It runs against
+the same offline fixture by default. For a direct read-only check, reverse
+an isolated loopback port serving just those four GET requests. Supply
+`teamInspectionPort`, `teamInspectionConversation` and `teamInspectionRun`.
+Use a completed synthetic turn with its first child retained. No account
+credentials are sent by this test.
+
 `NativeRunInspectionTest` uses a local HTTP fixture by default. Check both the
 phone sheet and the two-pane dialog at 840 dp or wider. For a live check, supply
 `runInspectionBridge` pointing at a disposable reversed loopback acceptance

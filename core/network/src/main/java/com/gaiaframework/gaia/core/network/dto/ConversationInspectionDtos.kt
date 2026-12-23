@@ -29,6 +29,7 @@ data class InspectionTurnDto(
     val historyMessages: Long? = null,
     val inputContextTokens: Long? = null,
     val versions: RunVersionsDto? = null,
+    val team: TeamTurnSummaryDto? = null,
 )
 
 @Serializable

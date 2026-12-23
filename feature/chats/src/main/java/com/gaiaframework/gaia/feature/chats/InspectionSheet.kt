@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
@@ -126,9 +127,33 @@ private fun InspectorContent(
             )
         }
         state.conversation?.let { ConversationInspector(it, state, controller, wide) }
-        key(state.current) {
-            state.run?.let { run -> InspectorLists(run, state.busy, controller, wide) }
+        InspectorPages(state, controller, wide)
+    }
+}
+
+@Composable
+private fun InspectorPages(
+    state: InspectionState,
+    controller: RunInspectorController,
+    wide: Boolean,
+) {
+    // Keep the parent viewport while a child is open. Popping a run drops its layout.
+    state.path.forEach { id ->
+        key(id) {
+            val layout = remember { InspectionLayout() }
+            state.run?.takeIf { it.runId == id }?.let { run -> InspectorLists(run, state.busy, controller, wide, layout) }
         }
+    }
+}
+
+private class InspectionLayout {
+    val summary = LazyListState()
+    val details = LazyListState()
+    var expanded by mutableStateOf(setOf("Agent team", "Timeline"))
+        private set
+
+    fun toggle(title: String) {
+        expanded = if (title in expanded) expanded - title else expanded + title
     }
 }
 
@@ -138,26 +163,32 @@ private fun InspectorLists(
     busy: Boolean,
     controller: RunInspectorController,
     wide: Boolean,
+    layout: InspectionLayout,
 ) {
-    var expanded by remember { mutableStateOf(setOf("Timeline")) }
-    val toggle = { title: String ->
-        expanded = if (title in expanded) expanded - title else expanded + title
-    }
+    val expanded = layout.expanded
+    val toggle = layout::toggle
+    val team = remember(run) { run.team?.let { TeamInspectionView(it, run) } }
     val details: LazyListScope.() -> Unit = {
+        if (team != null) teamDetails(team, controller::show, expanded, toggle)
         inspectionDetails(run, controller, expanded, toggle)
     }
     val contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)
     if (wide) {
         Row(Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.weight(0.38f).testTag("inspection-summary"), contentPadding = contentPadding) {
+            LazyColumn(Modifier.weight(0.38f).testTag("inspection-summary"), state = layout.summary, contentPadding = contentPadding) {
                 item { Summary(run, busy, controller::rate) }
                 usageAndContext(run, controller, busy, expanded, toggle)
             }
             VerticalDivider()
-            LazyColumn(Modifier.weight(0.62f).testTag("inspection-details"), contentPadding = contentPadding, content = details)
+            LazyColumn(
+                Modifier.weight(0.62f).testTag("inspection-details"),
+                state = layout.details,
+                contentPadding = contentPadding,
+                content = details,
+            )
         }
     } else {
-        LazyColumn(Modifier.fillMaxSize().testTag("inspection-details"), contentPadding = contentPadding) {
+        LazyColumn(Modifier.fillMaxSize().testTag("inspection-details"), state = layout.details, contentPadding = contentPadding) {
             item { Summary(run, busy, controller::rate) }
             details()
             usageAndContext(run, controller, busy, expanded, toggle)

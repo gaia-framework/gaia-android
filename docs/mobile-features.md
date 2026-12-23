@@ -675,6 +675,39 @@ Refresh for an updated snapshot. If feedback is available after a run ends,
 select **Yes** or choose **No** and a reason. This updates feedback for the current
 run. It never repeats a tool or starts a new run.
 
+### Inspect a team
+
+On supported servers, **Agent teams** in **Inspect conversation** lists the
+team turns on the current page. Select **Inspect team run** or open **Inspect
+run** from a reply. **Agent team** shows how many tasks were accepted, how
+long the team took and how many attempts overlapped at their peak.
+
+- **Task dependencies** groups tasks by prerequisite level. Expand a task to
+  see its wait, usage and attempts. **Review history** lists each decision
+  in time order with its reviewer, including decisions before assignment
+  and repeated reviews of the same attempt. Older records may show only
+  the decision saved on each attempt.
+- **Worker timeline** places attempts on a shared time scale. Bars include
+  waits. Expand an attempt to see the model, usage, closed approval waits,
+  pending approval and review delay. **Inspect child run** opens that exact
+  attempt when its run is available. Use the back arrow to return.
+- **Team usage and cost** counts the lead and each retained descendant once.
+  A worker number groups repeat assignments within this team. Attempts show
+  the role at admission when available. If the server omits worker numbers,
+  the breakdown groups attempts by task. **Current role** indicates that
+  the role at admission was unavailable. Requested revisions are
+  already included. Reported and estimated costs are separate and use micro-units.
+  Partial records, missing token reports and unpriced requests can leave gaps.
+- **Budget allowances** shows the used and remaining reservation limits
+  the server supplies. A reservation can differ from the final charge.
+- **Peer messages** shows which attempt sent and retrieved a message, without
+  its contents. Retrieval confirms the inbox was read. It cannot show whether
+  the worker acted on the message.
+
+**Export evaluation sample** saves team counts and eligible tree totals
+separately from lead usage. It excludes task details, run identifiers and
+message bodies. Only complete trees qualify for exported totals.
+
 Servers can enable sampled timing reports via the authenticated
 `/runs/experience/config` endpoint. A missing or unavailable endpoint disables
 optional measurements. Each sample contains a stage and elapsed milliseconds.

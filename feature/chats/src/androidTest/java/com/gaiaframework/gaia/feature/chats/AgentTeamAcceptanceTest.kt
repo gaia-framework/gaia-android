@@ -99,7 +99,7 @@ class AgentTeamAcceptanceTest {
             compose.onNodeWithText("Plan").performClick()
             compose.onNodeWithText("Activity").performClick()
             compose.onNodeWithText("Peer messages").assertIsDisplayed()
-            compose.onNodeWithText("A → B · Delivered").assertIsDisplayed()
+            compose.onNodeWithText("A → B · Retrieved").assertIsDisplayed()
             capture("activity")
             compose.onNodeWithText("Agents").performClick()
             compose.onNodeWithText("Investigator", substring = true).assertIsDisplayed()
