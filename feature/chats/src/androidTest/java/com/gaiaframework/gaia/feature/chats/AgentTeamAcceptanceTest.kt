@@ -5,14 +5,20 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -99,7 +105,7 @@ class AgentTeamAcceptanceTest {
             compose.onNodeWithText("Plan").performClick()
             compose.onNodeWithText("Activity").performClick()
             compose.onNodeWithText("Peer messages").assertIsDisplayed()
-            compose.onNodeWithText("A → B · Delivered").assertIsDisplayed()
+            compose.onNodeWithText("A → B · Retrieved").assertIsDisplayed()
             capture("activity")
             compose.onNodeWithText("Agents").performClick()
             compose.onNodeWithText("Investigator", substring = true).assertIsDisplayed()
@@ -204,13 +210,17 @@ class AgentTeamAcceptanceTest {
         compose.onNodeWithText("New team").performScrollTo().performClick()
         compose.onNodeWithText("Team name").performTextInput("Export team")
         compose.onNodeWithText("Role 1").performTextInput("Investigator")
-        compose.onNodeWithTag("choice-picker-Assistant for role 1").performScrollTo().performClick()
+        compose.onNodeWithTag("choice-picker-Assistant for role 1").performScrollTo().activateEditorAction()
         compose.onNodeWithText("Export specialist").performClick()
-        compose.onNodeWithText("Add role").performScrollTo().performClick()
+        compose.onNodeWithText("Add role").performScrollTo().activateEditorAction()
         compose.onNodeWithText("Role 2").performScrollTo().performTextInput("Reviewer")
-        compose.onNodeWithText("Save and use team").performClick()
+        val save = compose.onNodeWithText("Save and use team")
+        save.activateEditorAction()
+        // The underlying settings dialog also shows the error. Wait for the editor's own message.
+        val failure = compose.onNode(hasText("Try again") and hasAnySibling(hasText("Save and use team")))
+        compose.waitUntil(5_000) { failure.isDisplayed() }
         compose.onNodeWithText("Reviewer").assertExists()
-        compose.onNodeWithText("Save and use team").performClick()
+        save.activateEditorAction()
         compose.waitUntil(5_000) { state.value.effectiveTeam?.presetId == "saved" }
         compose.onNodeWithText("Investigator · Export specialist").performScrollTo().assertIsDisplayed()
         capture("settings")
@@ -218,7 +228,7 @@ class AgentTeamAcceptanceTest {
         compose.onNodeWithText("Investigator").assertIsDisplayed()
         capture("editor")
         compose.onNodeWithText("Investigator").performScrollTo().performTextReplacement("Researcher")
-        compose.onNodeWithText("Save team").performClick()
+        compose.onNodeWithText("Save team").activateEditorAction()
         compose.onNodeWithText("Researcher · Export specialist").performScrollTo().assertIsDisplayed()
         assertEquals(
             2L,
@@ -226,6 +236,11 @@ class AgentTeamAcceptanceTest {
                 .single()
                 .revision,
         )
+    }
+
+    // The keyboard can move a dialog button between pointer down and up.
+    private fun SemanticsNodeInteraction.activateEditorAction() {
+        assertIsDisplayed().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
     }
 
     @Test

@@ -18,6 +18,7 @@ data class RunInspection(
     val feedbackEnabled: Boolean = false,
     val feedback: RunFeedback? = null,
     val versions: RunVersions? = null,
+    val team: TeamInspection? = null,
 )
 
 data class RunContext(

@@ -9,6 +9,7 @@ import com.gaiaframework.gaia.core.model.AgentTeamAttempt
 import com.gaiaframework.gaia.core.model.AgentTeamCatalog
 import com.gaiaframework.gaia.core.model.AgentTeamEvent
 import com.gaiaframework.gaia.core.model.AgentTeamLimits
+import com.gaiaframework.gaia.core.model.AgentTeamNote
 import com.gaiaframework.gaia.core.model.AgentTeamPreset
 import com.gaiaframework.gaia.core.model.AgentTeamRole
 import com.gaiaframework.gaia.core.model.AgentTeamTask
@@ -84,6 +85,20 @@ class TeamInteractionTest {
         val links = TeamLinks(listOf(worker), { emptyList() }, null, {})
         assertFalse(links.needsApproval(attempt))
         assertTrue(links.needsApproval(attempt.copy(childRunId = "new")))
+    }
+
+    @Test
+    fun closedBoardsEndPendingRetrievalEvenWhenRecipientIsStaleOrMissing() {
+        val note = AgentTeamNote("note", "B", "A", "Check", "now", recipientRunId = attempt.childRunId)
+        val running = attempt.copy(status = "running")
+        val closed = board.copy(status = "completed")
+        assertEquals("Pending retrieval", note.deliveryLabel(board, running))
+        assertEquals("Pending retrieval", note.deliveryLabel(board.copy(status = "sealed"), running))
+        assertEquals("Retrieval unknown", note.deliveryLabel(board, null))
+        assertEquals("Not retrieved", note.deliveryLabel(board, attempt))
+        assertEquals("Not retrieved", note.deliveryLabel(closed, running))
+        assertEquals("Not retrieved", note.deliveryLabel(closed, null))
+        assertEquals("Retrieved", note.copy(deliveredAt = "later").deliveryLabel(closed, null))
     }
 
     @Test

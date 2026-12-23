@@ -21,6 +21,7 @@ data class RunInspectionDto(
     val feedbackEnabled: Boolean = false,
     val feedback: RunFeedbackDto? = null,
     val versions: RunVersionsDto? = null,
+    val team: TeamInspectionDto? = null,
 )
 
 @Serializable

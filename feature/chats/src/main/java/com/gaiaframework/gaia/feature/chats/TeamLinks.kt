@@ -121,19 +121,20 @@ private fun PeerMessage(
             Text(note.text)
             Text("Sent · ${assignmentTimestamp(note.createdAt) ?: note.createdAt}", style = MaterialTheme.typography.bodySmall)
             note.deliveredAt?.let {
-                Text("Delivered · ${assignmentTimestamp(it) ?: it}", style = MaterialTheme.typography.bodySmall)
+                Text("Retrieved · ${assignmentTimestamp(it) ?: it}", style = MaterialTheme.typography.bodySmall)
             }
             if (recipient != null) AttemptLink(recipient, links)
         }
     }
 }
 
-private fun AgentTeamNote.deliveryLabel(
+internal fun AgentTeamNote.deliveryLabel(
     board: AgentTeam,
     recipient: AgentTeamAttempt?,
 ) = when {
-    deliveredAt != null -> "Delivered"
-    board.status != "active" -> "Undelivered"
-    recipient?.status in setOf("completed", "failed", "cancelled") -> "Undelivered"
-    else -> "Pending"
+    deliveredAt != null -> "Retrieved"
+    !isTeamInProgress(board.status) -> "Not retrieved"
+    recipient == null -> "Retrieval unknown"
+    recipient.status in setOf("completed", "failed", "cancelled") -> "Not retrieved"
+    else -> "Pending retrieval"
 }
