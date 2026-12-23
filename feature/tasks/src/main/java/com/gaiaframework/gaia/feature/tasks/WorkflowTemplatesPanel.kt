@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.gaiaframework.gaia.core.model.AgentTeamCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
@@ -32,7 +33,22 @@ import kotlinx.serialization.json.JsonObject
 
 private const val SLOTS_PER_PAGE = 6
 
-private class TemplateValues {
+internal class TemplateValues {
+    var project by mutableStateOf<String?>(null)
+        private set
+
+    fun chooseProject(
+        preview: WorkflowTemplatePreview,
+        id: String?,
+    ) {
+        if (id == project) return
+        project = id
+        for ((team, revision) in preview.teamRevisions) {
+            bindings.remove(team.id)
+            bindings.remove(revision.id)
+        }
+    }
+
     val text = mutableStateMapOf<String, String>()
     val bindings = mutableStateMapOf<String, JsonElement>()
 
@@ -156,10 +172,11 @@ private fun TemplatePreviewPanel(
         }
     }
 
-    if (preview.slots.isNotEmpty()) TemplateInputPages(preview.slots, values)
+    val catalog = importTeamCatalog(preview, model, values)
+    if (preview.fields.isNotEmpty()) TemplateInputPages(preview, values, catalog)
 
-    val ready = !state.busy && values.bindings.size == preview.slots.size
-    val importDraft = { model.importTemplate(source, JsonObject(values.bindings.toMap()).toString()) }
+    val ready = !state.busy && preview.readyToImport(values, catalog)
+    val importDraft = { model.importTemplate(source, JsonObject(values.bindings.toMap()).toString(), values.project) }
     val hasEdits = remember(state.draft, state.name, state.resources, state.selected) { state.hasLocalEdits }
     if (hasEdits) {
         ConfirmWorkflowAction(
@@ -174,16 +191,22 @@ private fun TemplatePreviewPanel(
 
 @Composable
 private fun TemplateInputPages(
-    slots: List<TemplateSlot>,
+    preview: WorkflowTemplatePreview,
     values: TemplateValues,
+    catalog: AgentTeamCatalog?,
 ) {
+    val slots = preview.fields
     var start by remember { mutableIntStateOf(0) }
     val end = minOf(start + SLOTS_PER_PAGE, slots.size)
-    Text("Replacement values · ${values.bindings.size} of ${slots.size} ready", style = MaterialTheme.typography.titleSmall)
+    Text(
+        "Replacement values · ${slots.count { it.id in values.bindings }} of ${slots.size} ready",
+        style = MaterialTheme.typography.titleSmall,
+    )
     Text("Values apply to the new draft only. Use your GAIA connections for credentials.", style = MaterialTheme.typography.bodySmall)
     slots.subList(start, end).forEach { slot ->
         key(slot.id) {
-            TemplateInput(slot, values)
+            val revision = preview.teamRevisions[slot]
+            if (revision == null) TemplateInput(slot, values) else TemplateTeam(slot, revision, values, catalog)
         }
     }
     if (slots.size > SLOTS_PER_PAGE) {

@@ -10,6 +10,9 @@ The API 26 pull request job includes both classes.
 On a server advertising coordination version 1, open **Create → Agent Teams**
 and save a task plan with dependencies. Pin it to an agent step in a workflow.
 Confirm that editing the team requires choosing the new revision explicitly.
+Export and reimport the template. Pick the destination project and saved
+team by name. Changing projects must reset both team fields, keep unrelated
+replacement values, and require choosing a valid revision again.
 Check the dependency map, peer replies and workspace history. A review must
 reject incomplete evidence and must exclude artifacts from earlier attempts.
 

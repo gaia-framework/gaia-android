@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.gaiaframework.gaia.core.domain.chat.AgentTeamRepository
 import com.gaiaframework.gaia.core.domain.chat.TeamPresetState
 import com.gaiaframework.gaia.core.model.AgentTeamCatalog
 import com.gaiaframework.gaia.core.model.AgentTeamPreset
@@ -46,6 +47,15 @@ internal fun TeamWorkflowField(
     var open by remember(model, project, pinned) { mutableStateOf(pinned != null) }
     WorkflowTeamToggle(pinned, revision, open, { open = !open }) { change(setWorkflowTeam(node, null)) }
     if (!open) return
+    val catalog = workflowTeamCatalog(repository, project) ?: return
+    WorkflowTeams(TeamPresetState(catalog).presetsFor(project), pinned, revision) { change(setWorkflowTeam(node, it)) }
+}
+
+@Composable
+internal fun workflowTeamCatalog(
+    repository: AgentTeamRepository,
+    project: String?,
+): AgentTeamCatalog? {
     var retry by remember(repository, project) { mutableIntStateOf(0) }
     val lookup = workflowLookup(repository, project, retry) { repository.catalog() }
     val catalog = lookup.value
@@ -56,8 +66,9 @@ internal fun TeamWorkflowField(
         }
         catalog == null -> Text("Loading teams…")
         !catalog.enabled || !catalog.supportsCoordination -> Text("This server does not support team steps.")
-        else -> WorkflowTeams(catalog, project, pinned, revision) { change(setWorkflowTeam(node, it)) }
+        else -> return catalog
     }
+    return null
 }
 
 @Composable
@@ -77,14 +88,13 @@ private fun WorkflowTeamToggle(
 }
 
 @Composable
-private fun WorkflowTeams(
-    catalog: AgentTeamCatalog,
-    project: String?,
+internal fun WorkflowTeams(
+    available: List<AgentTeamPreset>,
     pinned: String?,
     revision: String?,
+    label: String = "Agent team",
     select: (AgentTeamPreset) -> Unit,
 ) {
-    val available = TeamPresetState(catalog).presetsFor(project)
     val current = available.find { it.id == pinned && it.revision.toString() == revision }
     if (pinned != null && current == null) {
         Text("This team revision is unavailable. Choose a current team or remove the pin.")
@@ -94,7 +104,7 @@ private fun WorkflowTeams(
         return
     }
     GaiaChoicePicker(
-        "Agent team",
+        label,
         current?.id.orEmpty(),
         available.map { GaiaChoice(it.id, it.name, "Revision ${it.revision} · ${it.roles.size} roles") },
     ) { id -> select(available.first { it.id == id }) }

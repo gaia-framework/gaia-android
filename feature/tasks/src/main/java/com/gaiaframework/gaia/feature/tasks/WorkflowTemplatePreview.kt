@@ -15,12 +15,16 @@ internal data class WorkflowTemplatePreview(
     val name: String,
     val steps: Int,
     val slots: List<TemplateSlot>,
-)
+) {
+    val teamRevisions = slots.pairedTeamRevisions(steps)
+    val fields = slots.filterNot { it in teamRevisions.values }
+}
 
 internal data class TemplateSlot(
     val id: String,
     val label: String,
     val type: String,
+    val path: List<String> = emptyList(),
 ) {
     fun parse(text: String): JsonElement? {
         if (text.isBlank()) return null
@@ -57,7 +61,8 @@ internal fun previewWorkflowTemplate(source: String): Result<WorkflowTemplatePre
                 val slot = it.jsonObject
                 val type = slot.textValue("type")
                 require(type in setOf("string", "number", "json"))
-                TemplateSlot(slot.textValue("id"), slot.textValue("label"), type)
+                val path = slot["path"]?.jsonArray?.map { field -> field.jsonPrimitive.content }.orEmpty()
+                TemplateSlot(slot.textValue("id"), slot.textValue("label"), type, path)
             }
         require(slots.distinctBy { it.id }.size == slots.size)
         WorkflowTemplatePreview(template.textValue("name"), nodes.size, slots)
