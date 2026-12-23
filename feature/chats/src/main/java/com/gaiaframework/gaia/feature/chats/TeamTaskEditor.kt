@@ -78,11 +78,12 @@ internal data class TaskDraft(
             !conflictsWith(board)
 
     fun conflictsWith(board: AgentTeam) =
-        !fresh && board.tasks.any {
-            val predecessor = requirements.independent && it.key in dependencies
-            val dependent = it.independentReview && editing != null && editing in it.dependsOn
-            (predecessor || dependent) && it.role == role
-        }
+        !fresh &&
+            board.tasks.any {
+                val predecessor = requirements.independent && it.key in dependencies
+                val dependent = it.independentReview && editing != null && editing in it.dependsOn
+                (predecessor || dependent) && it.role == role
+            }
 
     fun change(
         board: AgentTeam,

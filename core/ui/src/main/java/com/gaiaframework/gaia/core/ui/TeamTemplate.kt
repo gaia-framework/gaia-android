@@ -194,6 +194,13 @@ private fun AgentTeamTaskSpec.requirements() =
         readResources.joinToString(),
     )
 
+private fun AgentTeamPreset.validKey(
+    key: String,
+    original: AgentTeamTaskSpec?,
+) = key.isTaskKey() && (original != null || tasks.none { it.key == key })
+
+private fun AgentTeamTaskSpec.isSpecified() = instructions.isNotBlank() && acceptance.isNotBlank()
+
 @Composable
 private fun TaskEditor(
     draft: AgentTeamPreset,
@@ -207,9 +214,9 @@ private fun TaskEditor(
     val limits = catalog?.limits
     var task by remember { mutableStateOf(original ?: AgentTeamTaskSpec("", draft.roles.first().key, "", "", emptyList())) }
     var requirements by remember { mutableStateOf(task.requirements()) }
-    val keyValid = task.key.isTaskKey() && (original != null || draft.tasks.none { it.key == task.key })
+    val keyValid = draft.validKey(task.key, original)
     val problem = draft.dependencyIssue(task.copy(independentReview = requirements.independent), limits)
-    val complete = keyValid && task.instructions.isNotBlank() && task.acceptance.isNotBlank() && requirements.valid(limits?.maxAttempts)
+    val complete = keyValid && task.isSpecified() && requirements.valid(limits?.maxAttempts)
     ExpandedEditorDialog("Template task", close) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Template task", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
