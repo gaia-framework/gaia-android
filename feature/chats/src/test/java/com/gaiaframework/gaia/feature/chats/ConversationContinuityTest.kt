@@ -78,10 +78,19 @@ class ConversationContinuityTest {
         assertEquals(values, loaded.conversations)
         assertEquals(listOf(other), conversationGroups(values, "Older").first)
         val partial = other.copy(pinRevision = null, pinnedAt = null, messagePagingSupported = null)
-        val stale = conversationListLoaded(loaded, listOf(conversation, partial))
-        assertEquals(listOf(pin, other.copy(messagePagingSupported = null)), stale.conversations)
+        assertEquals(other.copy(messagePagingSupported = null), partial.withKnownPin(other))
+        val stale = conversationListLoaded(loaded, listOf(conversation, other))
+        assertEquals(listOf(pin, other), stale.conversations)
         val newer = conversationListLoaded(stale, listOf(conversation.copy(pinRevision = 5)))
         assertNull(newer.conversations.single().pinnedAt)
+    }
+
+    @Test fun completeLegacyListRemovesThePinAndItsActionAfterServerRollback() {
+        val pinned = conversation.copy(pinRevision = 7, pinnedAt = "2026-12-01T00:00:00Z")
+        val legacy = conversation.copy(pinRevision = null, messagePagingSupported = null)
+        val loaded = conversationListLoaded(state.value.copy(conversations = listOf(pinned)), listOf(legacy))
+        assertEquals(legacy, loaded.conversations.single())
+        assertTrue(conversationGroups(loaded.conversations, "").first.isEmpty())
     }
 
     @Test fun disablingPinsDuringAWriteRemovesTheActionEvenAfterALateResponse() =

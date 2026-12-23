@@ -119,7 +119,8 @@ internal fun conversationListLoaded(
     val previous = state.conversations.associateBy { it.id }
     val loaded =
         state.copy(
-            conversations = conversations.map { it.withKnownPin(previous[it.id]) },
+            // A complete list is authoritative, including a rollback to a server without navigation fields.
+            conversations = conversations.map { if (it.pinRevision == null) it else it.withKnownPin(previous[it.id]) },
             preview =
                 state.preview?.takeIf { preview ->
                     selected?.fresh == false && conversations.any { it.id == preview.source.conversationId && it.fresh == false }
