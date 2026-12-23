@@ -4,6 +4,7 @@ import com.gaiaframework.gaia.core.domain.chat.ChatMediaUploads
 import com.gaiaframework.gaia.core.domain.chat.RunRecoveryScheduler
 import com.gaiaframework.gaia.core.domain.chat.RunRecoveryStore
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
+import com.gaiaframework.gaia.core.model.ConversationSource
 import com.gaiaframework.gaia.core.model.MessageWebSources
 import com.gaiaframework.gaia.core.model.NewRun
 import com.gaiaframework.gaia.core.model.PendingRunApproval
@@ -162,6 +163,7 @@ class NetworkRunRepository
                 partialMessageId = value.partialMessage?.messageId,
                 statusDetail = value.statusDetail,
                 webSources = MessageWebSources.fromJson(value.partialMessage?.webSources),
+                conversationSources = ConversationSource.fromJson(value.partialMessage?.conversationSources),
                 voiceContext =
                     value.voiceContext?.let {
                         VoiceClarificationContext(

@@ -103,4 +103,26 @@
     <string name="gaia_video_end">End (s)</string>
     <string name="gaia_video_apply">Apply</string>
     <string name="gaia_video_reset_review">Reset video review</string>
+
+    <string name="gaia_chats_pinned">Pinned</string>
+    <string name="gaia_chats_recent">Recent</string>
+    <string name="gaia_chats_pin">Pin chat</string>
+    <string name="gaia_chats_unpin">Unpin chat</string>
+    <string name="gaia_chats_saving_pin">Saving pin…</string>
+    <string name="gaia_chats_open">Open conversation</string>
+    <string name="gaia_chats_show_options">Show conversation options</string>
+    <string name="gaia_chats_expand">Expand pinned chats</string>
+    <string name="gaia_chats_collapse">Collapse pinned chats</string>
+    <string name="gaia_chats_expanded">Expanded</string>
+    <string name="gaia_chats_collapsed">Collapsed</string>
+    <string name="gaia_chats_unread">Unread</string>
+    <string name="gaia_chats_read">Read</string>
+    <string name="gaia_chats_project">Project</string>
+    <string name="gaia_chats_assistant">Assistant</string>
+    <string name="gaia_chats_fresh">Fresh</string>
+    <string name="gaia_chats_last_active">Last active %1$s</string>
+    <string name="gaia_chats_loading_messages">Loading messages…</string>
+    <string name="gaia_chats_retry_messages">Could not load messages. Retry</string>
+    <string name="gaia_chats_older_messages">Load older messages</string>
+    <string name="gaia_chats_newer_messages">Load newer messages</string>
 </resources>

@@ -122,6 +122,7 @@ data class RunRecoveryPartialMessageDto(
     val messageId: String? = null,
     val contentItems: List<RunContentDto> = emptyList(),
     val webSources: JsonElement? = null,
+    val conversationSources: JsonElement? = null,
 )
 
 @Serializable

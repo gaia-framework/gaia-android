@@ -39,6 +39,10 @@ internal sealed interface ChatCommand {
 
         data object Refresh : Remote
 
+        data class History(
+            val action: ChatsAction.History,
+        ) : Remote
+
         data object RefreshConversations : Remote
 
         data object RefreshChatDefaults : Remote
@@ -130,7 +134,7 @@ internal object ChatActionReducer {
         val draft = launch.prompt.ifBlank { restoredDraft.takeIf { it.conversationId == null }?.text.orEmpty() }
         val defaults = state.composerDefaults
 
-        return state.copy(
+        return state.clearTranscript().copy(
             selectedConversationId = null,
             interactiveRequested = false,
             sourceMessageId = null,
@@ -151,7 +155,6 @@ internal object ChatActionReducer {
             reasoningEffortOverridden =
                 launch.assistantId == null && defaults.reasoningEffortsByModel.containsKey(defaults.model),
             configurationEdited = false,
-            messages = emptyList(),
             runs = emptyList(),
             draft = draft,
             attachments = emptyList(),
@@ -373,6 +376,7 @@ internal object ChatActionReducer {
         action: ChatsAction.Conversation,
     ): ChatReduction =
         when (action) {
+            is ChatsAction.History -> ChatReduction(state, ChatCommand.Remote.History(action))
             is ChatsAction.Naming -> reduceConversationNaming(state, action)
             is ChatsAction.RequestDelete -> ChatReduction(state.copy(deleteCandidate = action.conversation))
             ChatsAction.DismissDelete -> ChatReduction(state.copy(deleteCandidate = null))

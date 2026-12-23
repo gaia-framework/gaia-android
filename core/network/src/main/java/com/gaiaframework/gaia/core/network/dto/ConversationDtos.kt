@@ -28,6 +28,9 @@ data class ConversationDto(
     val fresh: Boolean? = null,
     val projectId: String? = null,
     val workUpdates: String? = null,
+    val pinRevision: Long? = null,
+    val pinnedAt: String? = null,
+    val messagePagingSupported: Boolean? = null,
 )
 
 @Serializable
@@ -70,4 +73,20 @@ data class MessageVoiceDto(
     val kind: String,
     val taskId: String? = null,
     val contextRevision: Long? = null,
+)
+
+@Serializable
+data class PinConversationDto(
+    val pinned: Boolean,
+    val pinRevision: Long,
+    val clientMutationId: String,
+)
+
+@Serializable
+data class MessagePageDto(
+    val messages: kotlinx.serialization.json.JsonArray,
+    val olderCursor: String? = null,
+    val newerCursor: String? = null,
+    val latestMessageSequence: Long? = null,
+    val atLatest: Boolean,
 )

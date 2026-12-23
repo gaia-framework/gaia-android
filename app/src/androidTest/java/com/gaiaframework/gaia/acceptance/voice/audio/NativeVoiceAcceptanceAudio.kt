@@ -29,7 +29,14 @@ internal class NativeVoiceAcceptanceAudio(
     private val deviceFactory: LiveVoiceAudioFactory = AndroidLiveVoiceAudioFactory(context),
     private val captureClockNanos: () -> Long = System::nanoTime,
     private val captureDispatcher: CoroutineDispatcher? = null,
+    private val reportFailureToTest: Boolean = false,
 ) : LiveVoiceAudioFactory {
+    @Volatile private var captureFailure: Throwable? = null
+
+    fun checkCapture() {
+        captureFailure?.let { throw it }
+    }
+
     private var inputOffset = 0
     private var inputFailed = false
 
@@ -38,6 +45,7 @@ internal class NativeVoiceAcceptanceAudio(
     fun beginLogicalCall() {
         inputOffset = 0
         inputFailed = false
+        captureFailure = null
     }
 
     @Synchronized
@@ -173,10 +181,11 @@ internal class NativeVoiceAcceptanceAudio(
                                 pacing.captureCompleted(captureClockNanos())
                             }
                         } catch (error: Throwable) {
-                            if (error !is CancellationException) {
-                                synchronized(this@NativeVoiceAcceptanceAudio) { inputFailed = true }
-                            }
-                            throw error
+                            if (error is CancellationException) throw error
+                            synchronized(this@NativeVoiceAcceptanceAudio) { inputFailed = true }
+                            if (!reportFailureToTest) throw error
+                            // The fixture owner rethrows on the test thread so its finally block can close the call.
+                            captureFailure = error
                         }
                     }
             }

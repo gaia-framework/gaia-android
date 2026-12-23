@@ -8,6 +8,8 @@ import com.gaiaframework.gaia.core.network.dto.CreateRunResponseDto
 import com.gaiaframework.gaia.core.network.dto.EditMaskReceiptDto
 import com.gaiaframework.gaia.core.network.dto.EditMaskUploadDto
 import com.gaiaframework.gaia.core.network.dto.EmptyDto
+import com.gaiaframework.gaia.core.network.dto.MessagePageDto
+import com.gaiaframework.gaia.core.network.dto.PinConversationDto
 import com.gaiaframework.gaia.core.network.dto.ReadConversationDto
 import com.gaiaframework.gaia.core.network.dto.RenameConversationDto
 import com.gaiaframework.gaia.core.network.dto.RunDto
@@ -26,6 +28,7 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.QueryMap
 
 interface ChatPolicyApi : ChatDefaultsApi {
     @PUT("conversations/{id}")
@@ -41,7 +44,22 @@ interface ChatPolicyApi : ChatDefaultsApi {
     )
 }
 
+interface ConversationNavigationApi {
+    @GET("conversations/{id}/messages/page")
+    suspend fun messagePage(
+        @Path("id") id: String,
+        @QueryMap parameters: Map<String, String>,
+    ): MessagePageDto
+
+    @PUT("conversations/{id}/pin")
+    suspend fun pinConversation(
+        @Path("id") id: String,
+        @Body request: PinConversationDto,
+    ): ConversationDto
+}
+
 interface GaiaApi :
+    ConversationNavigationApi,
     ChatPolicyApi,
     ChatUploadApi,
     ComputerApi,

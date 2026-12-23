@@ -566,6 +566,41 @@ Saving a rule does not run its effects; an enabled rule runs when its trigger oc
 
 ## Chats
 
+### Pin a conversation
+
+In **Chats**, open **Conversation options** or press and hold a row, then
+choose **Pin chat**. Tap **Pinned** to collapse or expand the group.
+Pinned rows have a pin icon. The heading counts follow the search.
+Searching shows matching pinned conversations even when the group is
+collapsed. Clearing the search restores the previous group state. Use
+the local activity date and the Project or Assistant details to tell
+similarly named chats apart. Matching titles have searchable numbers such as
+**Release (2)**. Moving a chat between groups does not change its number
+or rename the chat. **Unpin chat** returns a row to
+its place in recent activity. Home always follows recent activity. Pinning
+a Fresh, project or Assistant chat does not change who can read it or what
+GAIA can recall. On older servers the pin action is hidden.
+
+### Read earlier messages
+
+Supported servers send up to 50 messages at a time. Scrolling toward
+the edge of a page can load the adjacent page. Use **Load older messages**
+at the top, **Load newer messages** at the bottom, or **Jump to latest** to
+return to the latest window. GAIA keeps up to three pages in memory. A linked
+message opens at the cited turn. When you send from an older page, GAIA returns to the
+latest messages once the chat or Live call accepts your input. A failed
+send keeps your reading position. Pending work and approvals are checked
+independently of that window. A gap in unread messages can leave a chat
+marked unread until you view those messages.
+
+When a reply includes a **From** link, tap it to preview the original
+message. **Back to answer** keeps your place and draft. **Open chat** opens
+the cited conversation when you have access and the call has ended. A
+preview does not mark the source read. Fresh chats hide these links.
+If the discussion is no longer available, the preview says **Source unavailable**.
+
+### Video attachments
+
 Choose **+ → Attach MP4** with a video-capable model. Select one or more videos.
 Tap **Play video** to watch a sent clip in GAIA. Back returns to the conversation.
 You can continue with another model and return to a video-capable model to
