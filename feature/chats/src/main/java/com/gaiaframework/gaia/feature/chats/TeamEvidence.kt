@@ -79,6 +79,9 @@ internal fun TeamReview(
                 TeamField(instructions, "Revised instructions") { instructions = it.take(12_000) }
                 Text("The task returns to the plan for a new attempt.", style = MaterialTheme.typography.bodySmall)
             }
+            if (action == "abandon") {
+                Text("This ends the task and blocks work that depends on it.", color = MaterialTheme.colorScheme.error)
+            }
             if (action == "accept" && latest != null) {
                 Text(
                     "Accepting unlocks dependent work. Tool calls still need their own approval.",

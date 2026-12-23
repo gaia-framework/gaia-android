@@ -7,7 +7,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -94,6 +94,9 @@ class AgentTeamAcceptanceTest {
             }
             compose.onNodeWithText("Investigate exports").assertIsDisplayed()
             capture("plan")
+            compose.onNodeWithText("1 peer message").performClick()
+            compose.onNodeWithText("Use the empty sample.").assertIsDisplayed()
+            compose.onNodeWithText("Plan").performClick()
             compose.onNodeWithText("Activity").performClick()
             compose.onNodeWithText("Peer messages").assertIsDisplayed()
             compose.onNodeWithText("A → B · Delivered").assertIsDisplayed()

@@ -622,23 +622,28 @@ private suspend fun SubagentRepository.readGroups(
             }.awaitAll()
     }
 
+private fun SubagentTaskGroup.settledFor(parent: Run) =
+    error == null && !parent.isOpenParent() && workers.isNotEmpty() && workers.all { it.state == "closed" }
+
 private suspend fun SubagentRepository.readGroup(
     parent: Run,
     prior: SubagentTaskGroup?,
     knownWorkers: List<Subagent>,
     gate: Semaphore,
 ): SubagentTaskGroup {
+    if (prior?.settledFor(parent) == true) return prior.copy(parent = parent)
     val retained = prior?.workers.orEmpty()
-    val settled = !parent.isOpenParent() && retained.isNotEmpty() && retained.all { it.state == "closed" }
-    if (prior?.error == null && settled) {
-        return checkNotNull(prior).copy(parent = parent)
-    }
     val page =
         runCatching {
             gate.withPermit { allWorkers(parent.id) }
         }.getOrElse { error ->
             if (error is CancellationException) throw error
-            return SubagentTaskGroup(parent, retained, "Some task activity is unavailable. Reconnecting…")
+            // Preserve the known delegation mode while reconnecting. Standard subagent
+            // instructions must never become available just because a team read failed.
+            return (prior ?: SubagentTaskGroup(parent, retained)).copy(
+                parent = parent,
+                error = "Some task activity is unavailable. Reconnecting…",
+            )
         }
     val children = page.items.retainingWorkerContext(retained + knownWorkers)
     check(

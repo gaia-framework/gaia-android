@@ -13,6 +13,8 @@ import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
 import com.gaiaframework.gaia.core.model.VoiceSessionSnapshot
 import com.gaiaframework.gaia.core.model.allowedChatTools
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -47,24 +49,26 @@ class VoiceCallContext(
 
         // The server resolves opt-in, including an inherited assistant. A capability only
         // describes whether this client can inspect delegated work on this deployment.
-        val catalog = teamCatalog(configuration.supportsSubagents, model.delegatedWork)
-        val conversation =
-            configuration.conversationId?.let { conversations.conversation(it) } ?: createConversation(configuration, catalog)
-
-        require(configuration.conversationId == null || conversation.id == configuration.conversationId)
-        return PreparedVoiceCall(
-            model,
-            conversation.id,
-            configuration.toolNames?.allowedChatTools(conversation.fresh),
-            catalog != null,
-        )
+        return coroutineScope {
+            val existing = configuration.conversationId?.let { async { conversations.conversation(it) } }
+            val catalog = teamCatalog(configuration, model.delegatedWork)
+            val conversation = existing?.await() ?: createConversation(configuration, catalog)
+            require(configuration.conversationId == null || conversation.id == configuration.conversationId)
+            PreparedVoiceCall(
+                model,
+                conversation.id,
+                configuration.toolNames?.allowedChatTools(conversation.fresh),
+                catalog != null,
+            )
+        }
     }
 
     private suspend fun teamCatalog(
-        inspector: Boolean,
+        configuration: VoiceSessionConfiguration,
         delegatedWork: Boolean,
     ): AgentTeamCatalog? {
-        if (!inspector || !delegatedWork) return null
+        if (!configuration.supportsSubagents || !delegatedWork) return null
+        if (configuration.conversationId == null && !configuration.supportsAgentTeams) return null
         return withTimeoutOrNull(2_000L) {
             runCatching { teams?.catalog()?.takeIf { it.enabled } }
                 .onFailure { if (it is CancellationException) throw it }

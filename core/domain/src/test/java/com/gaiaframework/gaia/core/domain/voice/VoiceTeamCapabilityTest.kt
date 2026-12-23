@@ -2,7 +2,9 @@ package com.gaiaframework.gaia.core.domain.voice
 
 import com.gaiaframework.gaia.core.domain.chat.AgentTeamRepository
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
+import com.gaiaframework.gaia.core.domain.features.SettingsRepository
 import com.gaiaframework.gaia.core.model.AgentTeamCatalog
+import com.gaiaframework.gaia.core.model.AppSettings
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.RealtimeVoice
 import com.gaiaframework.gaia.core.model.VoiceModel
@@ -10,7 +12,9 @@ import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -57,6 +61,17 @@ class VoiceTeamCapabilityTest {
             coEvery { teams.catalog() } returns AgentTeamCatalog(true)
             assertTrue(context.prepare(call).agentTeams)
             coVerify(exactly = 0) { chats.create(any()) }
+        }
+
+    @Test
+    fun newStandardCallSkipsTeamDiscovery() =
+        runTest {
+            val settings = mockk<SettingsRepository>()
+            every { settings.settings } returns flowOf(AppSettings())
+            coEvery { chats.create(any()) } returns ConversationSummary("new", "Chat", "model", null, null, false, null, null, null, null)
+            val created = VoiceCallContext(voices, chats, settings, teams).prepare(call.copy(conversationId = null))
+            assertFalse(created.agentTeams)
+            coVerify(exactly = 0) { teams.catalog() }
         }
 
     @Test

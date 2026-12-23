@@ -7,6 +7,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,9 +35,13 @@ internal fun TeamActions(
     if (task.state !in setOf("ready", "blocked", "waiting", "review")) return
     var selected by remember(task.revision) { mutableStateOf<String?>(null) }
     val choices = task.actions(board)
-    FlowRow {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         choices.forEach { action ->
-            TextButton(onClick = { selected = action }) { Text(action.actionLabel()) }
+            when (action) {
+                "accept", "assign" -> FilledTonalButton(onClick = { selected = action }) { Text(action.actionLabel()) }
+                "abandon" -> TextButton(onClick = { selected = action }) { Text("Abandon", color = MaterialTheme.colorScheme.error) }
+                else -> TextButton(onClick = { selected = action }) { Text(action.actionLabel()) }
+            }
         }
     }
     selected?.let { action ->

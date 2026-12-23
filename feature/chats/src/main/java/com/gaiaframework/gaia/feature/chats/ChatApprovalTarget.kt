@@ -4,6 +4,7 @@ import com.gaiaframework.gaia.core.domain.features.VerifiedDeskSchedules
 import com.gaiaframework.gaia.core.model.RunContentReconciliation
 import com.gaiaframework.gaia.core.model.RunExecutionPause
 import com.gaiaframework.gaia.core.model.RunRecovery
+import com.gaiaframework.gaia.core.model.TeamChoice
 import com.gaiaframework.gaia.core.ui.canReviewSensitiveCalls
 
 internal fun ChatsUiState.withRecoveredRun(snapshot: RunRecovery): ChatsUiState =
@@ -32,8 +33,12 @@ internal fun ChatsUiState.withRecoveredRun(snapshot: RunRecovery): ChatsUiState 
         showConversationList = false,
     )
 
-private fun ChatsUiState.recoveredTeam(id: String?) =
-    if (selectedConversationId == id) agentTeam else conversations.firstOrNull { it.id == id }?.agentTeam
+private fun ChatsUiState.recoveredTeam(id: String?): TeamChoice? {
+    val current = selectedConversationId == id
+    if (current && delegationSaving) return agentTeam
+    val saved = conversations.firstOrNull { it.id == id } ?: return agentTeam.takeIf { current }
+    return saved.agentTeam.takeIf { saved.delegationEnabled }
+}
 
 private fun ChatsUiState.recoveredDelegation(conversationId: String?): Boolean? {
     val sameConversation = selectedConversationId == conversationId

@@ -26,8 +26,9 @@ internal data class AgentTeamViewState(
     val notice: String? = null,
     val saving: Boolean = false,
     val retry: Boolean = false,
+    val awaitingRefresh: Boolean = false,
 ) {
-    val editable: Boolean get() = board?.status == "active" && !saving && error == null && !retry
+    val editable: Boolean get() = board?.status == "active" && !saving && !awaitingRefresh && error == null && !retry
 }
 
 internal class AgentTeamController(
@@ -42,7 +43,7 @@ internal class AgentTeamController(
 
     private val mutable = MutableStateFlow(AgentTeamViewState())
     val state = mutable.asStateFlow()
-    private var pending: Command? = null
+    private val pending = mutableMapOf<String, Command>()
     private var observing: Job? = null
     private var writing: Job? = null
     private var visible = false
@@ -53,7 +54,8 @@ internal class AgentTeamController(
         planned: Boolean = true,
     ) {
         if (mutable.value.root != root) {
-            mutable.value = AgentTeamViewState(root = root, retry = pending != null, saving = writing?.isActive == true)
+            val saving = writing?.isActive == true
+            mutable.value = AgentTeamViewState(root = root, retry = root in pending && !saving, saving = saving)
         }
         hasPlan = planned || mutable.value.board != null
         if (hasPlan) mutable.update { it.copy(creating = null) }
@@ -69,7 +71,7 @@ internal class AgentTeamController(
     fun clear() {
         stop()
         writing?.cancel()
-        pending = null
+        pending.clear()
         mutable.value = AgentTeamViewState()
     }
 
@@ -91,10 +93,12 @@ internal class AgentTeamController(
                         check(board.rootRunId == root)
                         val events = readActivity(board)
                         ensureActive()
-                        mutable.update { it.copy(board = board, events = events, creating = null, error = null) }
+                        mutable.update { it.copy(board = board, events = events, creating = null, error = null, awaitingRefresh = false) }
                     }.onFailure { error ->
                         if (error is CancellationException) throw error
+                        ensureActive()
                         if ((error as? GaiaServiceException)?.statusCode in setOf(401, 403, 404)) {
+                            pending.remove(root)
                             mutable.value = AgentTeamViewState(root = root, error = "Plan unavailable. Check your access.")
                             return@launch
                         }
@@ -141,13 +145,14 @@ internal class AgentTeamController(
             } else {
                 current.editable
             }
-        if (!permitted || pending != null) return
-        pending = Command(checkNotNull(current.root), change, UUID.randomUUID().toString())
+        val root = current.root ?: return
+        if (!permitted || root in pending) return
+        pending[root] = Command(root, change, UUID.randomUUID().toString())
         retry()
     }
 
     fun retry() {
-        val command = pending ?: return
+        val command = pending[mutable.value.root] ?: return
         if (writing?.isActive == true) return
         observing?.cancel()
         mutable.update { it.copy(saving = true, retry = false, notice = null) }
@@ -157,30 +162,35 @@ internal class AgentTeamController(
                     teams.submit(command.root, command.change, command.key)
                     ensureActive()
                 }.onSuccess {
-                    pending = null
-                    if (command.change is TeamChange.Start && command.root == mutable.value.root) {
+                    pending.remove(command.root)
+                    if (command.root == mutable.value.root) {
                         hasPlan = true
-                        mutable.update { it.copy(creating = null) }
+                        mutable.update { it.copy(creating = null, awaitingRefresh = true, notice = "Change saved.") }
                     }
-                    mutable.update { it.copy(saving = false, retry = false, notice = "Change saved.") }
                 }.onFailure { error ->
-                    failed(error)
+                    ensureActive()
+                    failed(command, error)
                 }
+                mutable.update { it.copy(saving = false, retry = it.root in pending) }
                 refresh()
             }
     }
 
-    private fun failed(error: Throwable) {
+    private fun failed(
+        command: Command,
+        error: Throwable,
+    ) {
         if (error is CancellationException) throw error
         val status = (error as? GaiaServiceException)?.statusCode
-        val creating = pending?.change is TeamChange.Start && pending?.root == mutable.value.root
+        if (status != null && status in 400..499 && status !in setOf(408, 429)) pending.remove(command.root)
+        if (command.root != mutable.value.root) return
+        val creating = command.change is TeamChange.Start
         if (creating && status == 409) {
             hasPlan = true
             mutable.update { it.copy(creating = null) }
         }
-        if (status != null && status in 400..499 && status !in setOf(408, 429)) pending = null
         val message = failureNotice(status, creating)
-        mutable.update { it.copy(saving = false, retry = pending != null, notice = message) }
+        mutable.update { it.copy(notice = message, awaitingRefresh = status == 409) }
     }
 
     private fun failureNotice(
@@ -189,7 +199,7 @@ internal class AgentTeamController(
     ) = when {
         creating && status == 409 -> "This run changed. Refreshing the plan before you continue."
         status == 409 -> "The plan changed. Review the latest decisions before trying again."
-        pending != null -> "Save unconfirmed. Retry the original request on its original plan."
+        mutable.value.root in pending -> null
         else -> "Change declined. Check the task state and permissions."
     }
 }

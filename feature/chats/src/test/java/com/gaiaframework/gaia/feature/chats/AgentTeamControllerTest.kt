@@ -11,6 +11,7 @@ import com.gaiaframework.gaia.core.model.GaiaServiceException
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -36,7 +37,7 @@ class AgentTeamControllerTest {
     }
 
     @Test
-    fun lostResponseKeepsKeyRootAndPayloadWhenReadingALaterPlan() =
+    fun lostResponseCanOnlyBeRetriedInItsPlanWithTheOriginalKeyAndPayload() =
         runTest {
             val requests = mutableListOf<String>()
             coEvery { teams.submit("parent", change, capture(requests)) } throws IOException() andThen Unit
@@ -54,22 +55,52 @@ class AgentTeamControllerTest {
             assertTrue(controller.state.value.retry)
             controller.observe("later")
             runCurrent()
+            assertFalse(controller.state.value.retry)
+            assertTrue(controller.state.value.editable)
             assertTrue(
                 controller.state.value.events
                     .isEmpty(),
             )
             controller.retry()
             runCurrent()
+            assertEquals(1, requests.size)
+            controller.observe("parent")
+            runCurrent()
+            assertTrue(controller.state.value.retry)
+            controller.retry()
+            runCurrent()
             assertEquals(2, requests.size)
             assertEquals(requests.first(), requests.last())
             assertEquals(
-                "later",
+                "parent",
                 controller.state.value.board
                     ?.rootRunId,
             )
             assertFalse(controller.state.value.retry)
             controller.clear()
             assertNull(controller.state.value.board)
+        }
+
+    @Test
+    fun staleBoardCannotBeEditedAgainWhileTheSavedRevisionIsLoading() =
+        runTest {
+            val updated = CompletableDeferred<AgentTeam>()
+            val controller = AgentTeamController(backgroundScope, teams)
+            controller.observe("parent")
+            runCurrent()
+            coEvery { teams.submit("parent", change, any()) } returns Unit
+            coEvery { teams.board("parent") } coAnswers { updated.await() }
+            controller.submit(change)
+            runCurrent()
+            assertFalse(controller.state.value.editable)
+            controller.submit(change)
+            runCurrent()
+            coVerify(exactly = 1) { teams.submit(any(), any(), any()) }
+            updated.complete(snapshot.copy(revision = 4))
+            runCurrent()
+            assertTrue(controller.state.value.editable)
+            val current = controller.state.value
+            assertEquals(4L, current.board?.revision)
         }
 
     @Test

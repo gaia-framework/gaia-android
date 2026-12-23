@@ -78,6 +78,7 @@ internal fun ColumnScope.AgentTeamInspector(
                 model.selectRun(it.childRunId)
                 tab = "Agents"
             },
+            onActivity = { tab = "Activity" },
         )
     }
 }
@@ -125,6 +126,7 @@ private fun TeamBoardContent(
     tab: String,
     teams: AgentTeamController,
     actions: TeamLinks,
+    onActivity: () -> Unit,
 ) {
     val board = view.board
     view.error?.let {
@@ -132,7 +134,11 @@ private fun TeamBoardContent(
         TextButton(onClick = teams::refresh) { Text("Refresh plan") }
     }
     view.notice?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall) }
-    if (view.retry) TextButton(onClick = teams::retry) { Text("Retry original change") }
+    if (view.retry) {
+        Text("This plan has an unconfirmed change. Retry to check whether it was saved.")
+        TextButton(onClick = teams::retry) { Text("Retry original change") }
+    }
+    if (view.saving && board != null) Text("Saving change…", style = MaterialTheme.typography.bodySmall)
     if (board == null) {
         if (view.error == null) TeamWithoutBoard(view, tab, teams)
         return
@@ -140,7 +146,7 @@ private fun TeamBoardContent(
     if (tab == "Activity") {
         TeamActivity(view, board, actions)
     } else {
-        TeamPlan(board, view.editable, actions, teams::submit)
+        androidx.compose.runtime.key(board.rootRunId) { TeamPlan(board, view.editable, actions, teams::submit, onActivity) }
     }
 }
 
@@ -164,6 +170,7 @@ private fun TeamPlan(
     editable: Boolean,
     actions: TeamLinks,
     submit: (TeamChange) -> Unit,
+    onActivity: () -> Unit,
 ) {
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -174,7 +181,13 @@ private fun TeamPlan(
     LazyColumn(Modifier.testTag("AgentTeamPlan"), state = scroll, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             PlanHeader(board, navigate)
-            if (editable) TeamFollowUp(board, submit)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (editable) TeamFollowUp(board, submit)
+                val count = board.notes.size
+                if (count > 0) {
+                    TextButton(onClick = onActivity) { Text(if (count == 1) "1 peer message" else "$count peer messages") }
+                }
+            }
         }
         items(board.tasks, key = { it.key }) { task ->
             TeamTask(board, task, actions, navigate) {
