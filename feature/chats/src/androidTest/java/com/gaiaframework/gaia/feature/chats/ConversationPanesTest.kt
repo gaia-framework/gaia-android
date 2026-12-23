@@ -21,7 +21,8 @@ class ConversationPanesTest {
 
     @Test
     fun listAndDetailShareExpandedSpaceAndActiveSessionsKeepFullWidth() {
-        val expanded = 900.dp * compose.activity.resources.configuration.fontScale.coerceAtLeast(1f)
+        val fontScale = compose.activity.resources.configuration.fontScale
+        val expanded = 900.dp * fontScale.coerceAtLeast(1f)
         val width = mutableStateOf(expanded)
         val showList = mutableStateOf(true)
         val allowSplit = mutableStateOf(true)
