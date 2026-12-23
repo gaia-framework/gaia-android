@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.18.0 - 2026-12-23
+
 ### Agent Teams
 
 - Save roles and task plans from Create → Agent Teams, choose a coordination
