@@ -68,6 +68,7 @@ internal data class TaskDraft(
     val dependencies: List<String>,
     val messages: Boolean,
     val requirements: TeamRequirements = TeamRequirements(),
+    val editing: String? = null,
 ) {
     fun validFor(board: AgentTeam) =
         instructions.isNotBlank() &&
@@ -77,7 +78,11 @@ internal data class TaskDraft(
             !conflictsWith(board)
 
     fun conflictsWith(board: AgentTeam) =
-        requirements.independent && !fresh && board.tasks.any { it.key in dependencies && it.role == role }
+        !fresh && board.tasks.any {
+            val predecessor = requirements.independent && it.key in dependencies
+            val dependent = it.independentReview && editing != null && editing in it.dependsOn
+            (predecessor || dependent) && it.role == role
+        }
 
     fun change(
         board: AgentTeam,
@@ -123,6 +128,7 @@ internal fun AgentTeam.draft(task: AgentTeamTask?) =
             task?.resultSchema.toResultFields(),
             task?.readResources.orEmpty().joinToString(),
         ),
+        editing = task?.key,
     )
 
 @Composable
@@ -175,7 +181,7 @@ internal fun TeamTaskEditor(
                     draft = draft.copy(requirements = it)
                 }
                 if (draft.conflictsWith(snapshot)) {
-                    Text("Choose a different worker from the prerequisites.", color = MaterialTheme.colorScheme.error)
+                    Text("An independent review and its prerequisites must use different roles.", color = MaterialTheme.colorScheme.error)
                 }
             }
             if (snapshot.limits?.messaging == true) {

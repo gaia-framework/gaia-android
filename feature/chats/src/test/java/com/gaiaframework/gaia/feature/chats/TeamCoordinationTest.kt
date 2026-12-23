@@ -146,6 +146,7 @@ class TeamCoordinationTest {
         val draft = board.draft(review)
         assertTrue(draft.validFor(board))
         assertFalse(draft.copy(role = "author").validFor(board))
+        assertFalse(board.draft(source).copy(role = "qa").validFor(board))
         assertFalse(board.draft(null).fresh)
         val edit = draft.change(board, review)
         assertEquals(review.requiredFindings, edit.task.requiredFindings)

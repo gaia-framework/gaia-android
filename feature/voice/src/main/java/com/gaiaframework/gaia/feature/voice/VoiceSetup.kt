@@ -258,10 +258,7 @@ private fun VoiceTeamChoice(
         VoiceSetupToggle("Use Agent Teams", state.teamSelected) { onAction(VoiceAction.SelectTeam(it)) }
         if (state.teamSelected) {
             TeamChoicePicker(
-                state.teamCatalog
-                    ?.presets
-                    .orEmpty()
-                    .filter { it.projectId == null },
+                state.teams.presetsFor(null),
                 state.teamPresetId,
                 true,
             ) {

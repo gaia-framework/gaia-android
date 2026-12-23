@@ -49,6 +49,21 @@ private fun AgentTeamPreset.fits(limits: AgentTeamLimits?): Boolean =
 
 private fun AgentTeamPreset.hasSharedRole(task: AgentTeamTaskSpec) = tasks.any { it.key in task.dependsOn && it.role == task.role }
 
+internal fun AgentTeamPreset.dependencyIssue(
+    edited: AgentTeamTaskSpec,
+    limits: AgentTeamLimits?,
+): String? {
+    val others = tasks.filterNot { it.key == edited.key }
+    val links = others.sumOf { it.dependsOn.size } + edited.dependsOn.size
+    return when {
+        limits != null && links > limits.maxDependencies -> "The plan allows up to ${limits.maxDependencies} dependencies."
+        edited.independentReview && hasSharedRole(edited) -> "Choose a different role from the prerequisites for independent review."
+        others.any { it.independentReview && edited.key in it.dependsOn && it.role == edited.role } ->
+            "A dependent review uses this role. Choose a different role."
+        else -> null
+    }
+}
+
 internal fun List<AgentTeamTaskSpec>.allowedSources(key: String): List<AgentTeamTaskSpec> {
     val unavailable = mutableSetOf(key)
     do {
@@ -193,6 +208,7 @@ private fun TaskEditor(
     var task by remember { mutableStateOf(original ?: AgentTeamTaskSpec("", draft.roles.first().key, "", "", emptyList())) }
     var requirements by remember { mutableStateOf(task.requirements()) }
     val keyValid = task.key.isTaskKey() && (original != null || draft.tasks.none { it.key == task.key })
+    val problem = draft.dependencyIssue(task.copy(independentReview = requirements.independent), limits)
     val complete = keyValid && task.instructions.isNotBlank() && task.acceptance.isNotBlank() && requirements.valid(limits?.maxAttempts)
     ExpandedEditorDialog("Template task", close) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -235,9 +251,10 @@ private fun TaskEditor(
                 requirements = it
             }
         }
+        problem?.let { PresetError(it) }
         Button(
             onClick = { save(requirements.applyTo(task)) },
-            enabled = complete,
+            enabled = complete && problem == null,
             modifier = Modifier.fillMaxWidth().padding(12.dp),
         ) { Text("Keep task") }
     }
