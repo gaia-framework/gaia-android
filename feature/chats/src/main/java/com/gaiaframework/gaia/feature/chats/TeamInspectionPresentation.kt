@@ -10,6 +10,8 @@ import com.gaiaframework.gaia.core.model.TeamTurnSummary
 
 internal fun Int.attemptCount() = if (this == 1) "1 attempt" else "$this attempts"
 
+internal fun isTeamInProgress(status: String) = status == "active" || status == "sealed"
+
 internal fun TeamTurnSummary.label() = "${status.displayKey()} · $accepted of $tasks accepted · ${attempts.attemptCount()}"
 
 internal data class AssignmentAttempt(
@@ -61,7 +63,7 @@ internal class TeamInspectionView(
             }.sortedBy { it.offset ?: Long.MAX_VALUE }
     private val missing = attempts.any { it.child == null } || team.summary.attempts != attempts.size
     val partial = team.partial || run.tree?.partial != false || missing
-    val active = team.summary.status in setOf("active", "sealed")
+    val active = isTeamInProgress(team.summary.status)
     val byWorker = attempts.groupBy { it.worker ?: "Task · ${it.task.key}" }
     val revisions = attempts.filter { it.detail.revisionRequested }
     val levels = assignmentLevels(team.assignments)

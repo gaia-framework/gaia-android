@@ -128,13 +128,13 @@ private fun PeerMessage(
     }
 }
 
-private fun AgentTeamNote.deliveryLabel(
+internal fun AgentTeamNote.deliveryLabel(
     board: AgentTeam,
     recipient: AgentTeamAttempt?,
 ) = when {
     deliveredAt != null -> "Retrieved"
+    !isTeamInProgress(board.status) -> "Not retrieved"
     recipient == null -> "Retrieval unknown"
-    board.status != "active" -> "Not retrieved"
     recipient.status in setOf("completed", "failed", "cancelled") -> "Not retrieved"
     else -> "Pending retrieval"
 }
