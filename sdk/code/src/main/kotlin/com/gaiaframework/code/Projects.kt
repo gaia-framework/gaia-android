@@ -1,6 +1,8 @@
 package com.gaiaframework.code
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -9,12 +11,24 @@ data class CodeProjects(
     val version: Long,
     val projects: List<CodeProject>,
     val items: List<Membership>,
+    val linkedChecks: List<LinkedCheck> = emptyList(),
 ) {
     private val bySession by lazy { items.associateBy { it.sessionId } }
 
     fun item(id: String) = bySession[id]
 
     fun archived(session: CodeSession) = !session.active && item(session.id)?.archivedVersion == session.version
+}
+
+@Serializable
+data class LinkedCheck(
+    val sessionId: String,
+    val version: Long,
+    val revision: String,
+    val requestId: String,
+) {
+    fun matches(session: CodeSession) =
+        requestId.isNotBlank() && sessionId == session.id && version == session.version && revision == session.review?.revision
 }
 
 @Serializable
@@ -33,6 +47,17 @@ data class Membership(
 )
 
 sealed class ProjectChange {
+    class LinkChecks(
+        val first: String,
+        val second: String,
+    ) : ProjectChange() {
+        init {
+            require(first.isNotBlank() && second.isNotBlank() && first != second)
+        }
+    }
+
+    data object UnlinkChecks : ProjectChange()
+
     class Create(
         val name: String,
     ) : ProjectChange()
@@ -74,6 +99,17 @@ sealed class ProjectChange {
         buildJsonObject {
             put("version", version)
             when (val change = this@ProjectChange) {
+                is LinkChecks -> {
+                    put("action", "linkChecks")
+                    put(
+                        "sessionIds",
+                        buildJsonArray {
+                            add(change.first)
+                            add(change.second)
+                        },
+                    )
+                }
+                UnlinkChecks -> put("action", "unlinkChecks")
                 is Create -> {
                     put("action", "create")
                     put("name", change.name.trim())

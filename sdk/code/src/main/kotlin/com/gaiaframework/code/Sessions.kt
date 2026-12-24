@@ -23,6 +23,7 @@ data class CodeCapabilities(
     val worktreeStatus: Boolean = false,
     val routines: Boolean = false,
     val ci: Boolean = false,
+    val linkedChecks: Boolean = false,
 ) {
     val canChooseTurnModel get() = turnModels && models.distinct().size > 1
 
@@ -64,11 +65,21 @@ data class CodeSession(
     val interruptedBase: String? = null,
     val github: Boolean = false,
     val pushed: String? = null,
+    val routine: CodeRoutineRef? = null,
+    val queuedPrompt: String? = null,
 ) {
     val active get() = state in setOf("queued", "running", "stopping")
     val stoppable get() = state == "queued" || state == "running"
     val resumable get() = state in setOf("review", "failed", "stopped")
 }
+
+@Serializable
+data class CodeRoutineRef(
+    val id: String,
+    val name: String,
+    val kind: String,
+    val revision: String,
+)
 
 @Serializable
 data class CodeTurn(
@@ -107,9 +118,9 @@ data class CodeCheck(
 )
 
 /** Keep the same object after uncertain delivery. A new decision needs a new request ID. */
-sealed class CodeCommand {
-    val requestId = UUID.randomUUID().toString()
-
+sealed class CodeCommand(
+    val requestId: String = UUID.randomUUID().toString(),
+) {
     class RunRoutine(
         val routine: CodeRoutine,
         access: CodeCapabilities,
@@ -133,7 +144,12 @@ sealed class CodeCommand {
 
     class Review(
         val decision: CodeDecision,
-    ) : CodeCommand()
+        saved: LinkedCheck? = null,
+    ) : CodeCommand(saved?.requestId ?: UUID.randomUUID().toString()) {
+        init {
+            require(saved == null || (decision.action == CodeAction.RERUN && saved.matches(decision.session)))
+        }
+    }
 
     class Stop(
         val session: CodeSession,

@@ -5,6 +5,9 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- The Kotlin Code SDK now recognizes routine runs and queued instructions so linked task clients can block conflicting requests.
+- Paired clients can save or forget a check pair and resume matching reviews with the original server request IDs.
+
 - Added **More → Code preview** for supported accounts. Start a task on an approved repository,
   monitor it, stop active work, inspect history, checkpoints, changes and test results,
   and send follow-up instructions.

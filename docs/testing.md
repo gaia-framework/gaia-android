@@ -33,6 +33,13 @@ Verify independent dependency resolution with a fresh consumer outside the
 checkout. The Gradle wrapper launches the build, and the sample resolves
 `com.gaiaframework:gaia-code-sdk:0.1.0-local` only from the file repository.
 
+`CodeClientTest` covers optional routine references and queued instructions
+on session snapshots. Linked task clients use these fields to prevent a
+second turn on an occupied task and to keep routine runs out of handoff
+destinations. Older responses without either field remain readable.
+It also checks the link and unlink payloads and rejects saved check IDs
+when the task, version or review revision no longer matches.
+
 ```powershell
 $repo = (Resolve-Path sdk/code/build/repository).Path
 $sample = Join-Path $env:TEMP ("gaia-code-consumer-" + [Guid]::NewGuid())

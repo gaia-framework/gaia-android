@@ -8,6 +8,41 @@ import org.junit.Test
 
 class CodeClientTest {
     @Test
+    fun linkedChecksCarryOnlyBoundReviewRequestIds() =
+        runTest {
+            val session = CodeClient { _, _ -> CodeReply(200, snapshot(1, "review")) }.detail("a b")
+            val review = session.copy(review = CodeReview("rev", "diff"))
+            val access = CodeCapabilities(enabled = true, version = 1, canReview = true, actions = setOf("rerun"))
+            val decision = CodeDecision(review, CodeAction.RERUN, access)
+            val saved = LinkedCheck(review.id, review.version, "rev", "original")
+            assertEquals("original", CodeCommand.Review(decision, saved).requestId)
+            assertTrue(runCatching { CodeCommand.Review(decision, saved.copy(version = 2)) }.isFailure)
+            assertTrue(runCatching { CodeCommand.Review(decision, saved.copy(revision = "old")) }.isFailure)
+            assertTrue(runCatching { CodeCommand.Review(decision, saved.copy(sessionId = "other")) }.isFailure)
+            assertTrue(runCatching { ProjectChange.LinkChecks("a", "a") }.isFailure)
+            assertEquals(
+                """{"version":7,"action":"linkChecks","sessionIds":["a","b"]}""",
+                ProjectChange.LinkChecks("a", "b").payload(7),
+            )
+            assertEquals("""{"version":8,"action":"unlinkChecks"}""", ProjectChange.UnlinkChecks.payload(8))
+        }
+
+    @Test
+    fun routineAndQueueFlagsAreOptionalOnOlderHosts() =
+        runTest {
+            val legacy = snapshot(1, "review")
+            val routine = """{"id":"a","name":"Inspect","kind":"review","revision":"v1"}"""
+            var response = legacy.dropLast(1) + ""","routine":$routine,"queuedPrompt":"next"}"""
+            val api = CodeClient { _, _ -> CodeReply(200, response) }
+            val current = api.detail("a b")
+            assertEquals("a", current.routine?.id)
+            assertEquals("next", current.queuedPrompt)
+            response = legacy
+            val older = api.detail("a b")
+            assertTrue(older.routine == null && older.queuedPrompt == null)
+        }
+
+    @Test
     fun unsupportedOrMissingCapabilityNeverEnablesCode() =
         runTest {
             for (status in listOf(200, 401, 403, 404)) {
