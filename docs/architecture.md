@@ -12,6 +12,112 @@ Every cohesive screen exposes immutable `UiState` through `StateFlow` and accept
 
 GAIA content is online-first. There is no Room content cache. Proto DataStore is limited to the encrypted refresh-token envelope and explicit restoration metadata such as account/environment identifiers, settings, cursors, drafts, pending run IDs, and routes. WorkManager carries no content or credentials; it schedules network-constrained recovery from a pending run ID already held by the repository. User-created speech clips and explicitly requested temporary share/export files are the only content files written locally.
 
+## Code pilot
+
+The More screen checks Code v1 capabilities with the existing session-scoped
+Retrofit client. Sign-in does not depend on this check. No Code entry appears for
+unavailable, denied, disabled or unknown versions. The private feature store
+clears its ViewModel when the signed-in generation changes. Only the Code
+destination marker can enter the saved navigation stack.
+
+The `:sdk:code` Kotlin/JVM module supplies the CodeSessions interface and v1
+models through `:core:domain`. It handles decoding, safe path segments, opaque
+request IDs and expected versions. The `:core:network` adapter injects the
+existing authenticated transport and disables automatic connection retries.
+Credentials, sign-in UI and server selection stay in the host. The SDK keeps no
+account or content cache. The Android application retains drafts, snapshots and
+uncertain requests only in the active sign-in's memory.
+
+While resumed, the Assistant polls an open running session every three seconds
+and a review every fifteen seconds. A delayed poll cannot overwrite a later
+Stop or user navigation. Follow-up history and checkpoint references are
+read-only and visible only with review access. A command with uncertain
+delivery can be retried with the original request ID.
+Version conflicts refresh the snapshot and ask the user to review before
+another command. A user may choose to check sessions instead. After process death,
+inspect server state before submitting the same request again.
+
+A server may advertise `actions` on Code v1 capabilities. The SDK and UI check
+these grants, a known review state, review visibility and an exact revision.
+File comments use paths from the changed-file list and optional positive line
+numbers. Commit and push each require a separate confirmation. Partial diffs
+cannot be published. Push also requires a reported commit SHA and destination.
+The request carries the expected version and revision. The server resolves
+and verifies the actual destination. A changed snapshot invalidates an open
+decision. There is no direct Git transport on Android.
+
+With `routines`, the Assistant shows server-approved routines for known
+targets. Review the exact repository, branch, host, prompt and model before
+starting a run. Checks use the configured checks without a model. Assistant
+users may confirm a schedule of 1–30 runs every 60–10,080 minutes, or cancel
+the remaining runs by schedule ID. Clients submit the ID, revision and
+request ID. They never supply replacement instructions. Scheduling requires
+Assistant authority on the server. No routine automatically publishes work.
+
+When `ci` and review access are available, **GitHub checks** fetches a
+read-only snapshot for a pushed session. The client rejects mismatched
+SHAs, labels incomplete check lists and identifies checks for an older push.
+Refreshing the snapshot does not rerun the workflow.
+
+**Open in GAIA Code** appears on session details when a compatible Android
+client is installed with a matching package signature. The Assistant opens
+an explicit, signature-protected activity. Its two extras are an opaque
+session ID and a digest of the configured API base URL. The digest verifies
+the selected server without suggesting or changing it. A launch never
+transfers a login token, prompt, transcript or approval. The independent
+Code app checks its own grant, permissions, membership and current snapshot.
+If either app uses a different signing certificate the handoff is disabled.
+The Assistant continues to work on its own.
+
+With `canPair`, a user can explicitly request a short-lived code for a trusted
+GAIA Code client. The secure dialog drops the code on expiry, dismissal or
+backgrounding. It does not copy a token, log a code, or save either in app state.
+
+The Assistant shows interrupted session state and any retained changes. It can
+issue a fresh pairing code while viewing an interrupted task. Only a paired
+GAIA Code client can request a retained snapshot or confirm recovery.
+
+The Assistant keeps developer tools out of its build. The independent
+`gaia-code-android` app consumes the same local SDK and pairs separately.
+Only that app sends file edits and terminal input. The Assistant can use
+`projects` to group and pin Code sessions. Project commands carry their own
+catalog version and leave session approvals untouched. Both Android apps
+follow session cursors and keep the newest version of each task. When
+`archive` is enabled, an inactive task can be archived or restored from
+its menu. A change in the task version returns it to the active list.
+The session browser retains filters in memory across navigation. It lists pinned
+tasks once, then projects and unassigned tasks. A follow-up can specify a model
+when `turnModels` is enabled and multiple models are advertised. Both clients
+omit unchanged overrides and display the model returned in each history entry.
+With `worktreeStatus`, local reviews check the checkout against the saved
+version on open, refresh and polling. Stale or offline reviews block publication.
+Rerunning checks on changed files produces a fresh review.
+
+Code review and attention notifications open the Assistant's Code section.
+Only an exact `open_url` action with `/code?session=<opaque ID>` is accepted.
+Android treats a Firebase data message as a wake-up. It checks the signed-in
+account, inbox, server capabilities and current task before posting a generic
+alert hidden from the lock screen. The single-use tap carries the notification
+ID and a binding to the installation and authorization session. The app
+revalidates these on tap, including unread and unarchived status. A task
+must also belong to the current session list before its detail can open.
+Opening an alert never reruns checks, approves a change or changes a schedule.
+
+An approved routine can include its five most recent runs. Both apps display
+the saved check outcome separately from the task state. Choosing a run
+refreshes access and opens the original session without submitting a new one.
+
+When `reviewScopes` is enabled, review can compare the last turn, working tree, index and commits.
+Only Branch enables review actions. Diff files fold independently, with
+separate old and new line numbers for mixed patches. A full-file addition
+or deletion shows just its populated gutter. Omission markers remain visible.
+The target picker displays the authorized host, branch and reasoning model.
+A local agent target follows the same server policy and uses its target ID.
+A `local: true` target can offer configured checks, review and commits, but
+neither Android client offers push. GAIA Code also excludes terminal access
+and checkpoint restores for that target.
+See [the SDK and client checks](testing.md#code-pilot).
+
 ## Module groups
 
 - `app` is the Android composition root and owns dependency injection, Navigation 3, App Links, launcher shortcuts, and recovery workers.

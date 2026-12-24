@@ -1,0 +1,113 @@
+package com.gaiaframework.code
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+@Serializable
+data class CodeProjects(
+    val version: Long,
+    val projects: List<CodeProject>,
+    val items: List<Membership>,
+) {
+    private val bySession by lazy { items.associateBy { it.sessionId } }
+
+    fun item(id: String) = bySession[id]
+
+    fun archived(session: CodeSession) = !session.active && item(session.id)?.archivedVersion == session.version
+}
+
+@Serializable
+data class CodeProject(
+    val id: String,
+    val name: String,
+    val pinned: Boolean,
+)
+
+@Serializable
+data class Membership(
+    val sessionId: String,
+    val pinned: Boolean,
+    val projectId: String? = null,
+    val archivedVersion: Long? = null,
+)
+
+sealed class ProjectChange {
+    class Create(
+        val name: String,
+    ) : ProjectChange()
+
+    class Rename(
+        val projectId: String,
+        val name: String,
+    ) : ProjectChange()
+
+    class Remove(
+        val projectId: String,
+    ) : ProjectChange()
+
+    class Assign(
+        val sessionId: String,
+        val projectId: String?,
+    ) : ProjectChange()
+
+    class Pin(
+        val sessionId: String,
+        val pinned: Boolean,
+    ) : ProjectChange()
+
+    class Archive(
+        val session: CodeSession,
+        val archived: Boolean,
+    ) : ProjectChange() {
+        init {
+            require(!session.active && session.version > 0)
+        }
+    }
+
+    class PinProject(
+        val projectId: String,
+        val pinned: Boolean,
+    ) : ProjectChange()
+
+    internal fun payload(version: Long) =
+        buildJsonObject {
+            put("version", version)
+            when (val change = this@ProjectChange) {
+                is Create -> {
+                    put("action", "create")
+                    put("name", change.name.trim())
+                }
+                is Rename -> {
+                    put("action", "rename")
+                    put("projectId", change.projectId)
+                    put("name", change.name.trim())
+                }
+                is Remove -> {
+                    put("action", "remove")
+                    put("projectId", change.projectId)
+                }
+                is Assign -> {
+                    put("action", "assign")
+                    put("sessionId", change.sessionId)
+                    put("projectId", change.projectId)
+                }
+                is Pin -> {
+                    put("action", "pin")
+                    put("sessionId", change.sessionId)
+                    put("pinned", change.pinned)
+                }
+                is Archive -> {
+                    put("action", "archive")
+                    put("sessionId", change.session.id)
+                    put("sessionVersion", change.session.version)
+                    put("archived", change.archived)
+                }
+                is PinProject -> {
+                    put("action", "pinProject")
+                    put("projectId", change.projectId)
+                    put("pinned", change.pinned)
+                }
+            }
+        }.toString()
+}

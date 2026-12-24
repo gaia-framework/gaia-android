@@ -26,6 +26,8 @@ import com.gaiaframework.gaia.core.network.auth.NetworkOAuthGateway
 import com.gaiaframework.gaia.core.network.auth.OAuthApi
 import com.gaiaframework.gaia.core.network.di.InsightApiProvider
 import com.gaiaframework.gaia.core.notifications.InsightPushDelivery
+import com.gaiaframework.gaia.feature.code.CodeScreen
+import com.gaiaframework.gaia.feature.code.CodeViewModel
 import com.gaiaframework.gaia.feature.insights.InsightDestination
 import com.gaiaframework.gaia.feature.insights.InsightsScreen
 import kotlinx.serialization.json.Json
@@ -63,6 +65,7 @@ internal class InsightNotificationFixture(
     val resumed = AtomicInteger()
     val fixture = InsightFixture(pushEnabled = true)
     val assignments = AssignmentNotificationFixture()
+    val code = CodeNotificationFixture(notifications)
 
     @Volatile var main: MainActivity? = null
 
@@ -84,7 +87,7 @@ internal class InsightNotificationFixture(
                             reads.incrementAndGet()
                             MockResponse().setResponseCode(204)
                         }
-                        else -> assignments.response(request, reads) ?: fixture.dispatch(request)
+                        else -> code.response(request, reads) ?: assignments.response(request, reads) ?: fixture.dispatch(request)
                     }
             }
     }
@@ -103,6 +106,7 @@ internal class InsightNotificationFixture(
         val sessions = SessionManager(profile, NetworkOAuthGateway(api.create(OAuthApi::class.java)), LocalSession(session != null))
         activity.sessions = sessions
         activity.notifications = notifications
+        activity.codePush = code.delivery(profile)
         // Use the same client generation guard as production, before onCreate restores the session.
         val client = OkHttpClient.Builder().addInterceptor(AccessTokenInterceptor(sessions)).build()
         activity.insightPush =
@@ -130,6 +134,9 @@ internal class InsightNotificationFixture(
                         if (route is GaiaRoute.Insights) {
                             val model = remember(route) { insightModel(configuration.apiBaseUrl) }
                             InsightsScreen(model, InsightDestination(InsightScope(), route.id, false)) { _, _ -> }
+                        } else if (route is GaiaRoute.Code) {
+                            val model = remember(route) { CodeViewModel(code.client) }
+                            CodeScreen(model, route.sessionId, route.requestGeneration)
                         } else {
                             Text(if (route is GaiaRoute.Activity) "Assignment ${route.id}" else "Fixture home")
                         }

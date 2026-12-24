@@ -62,6 +62,8 @@ import com.gaiaframework.gaia.feature.chats.ChatScreenNavigation
 import com.gaiaframework.gaia.feature.chats.ChatsScreen
 import com.gaiaframework.gaia.feature.chats.GoogleDownloadSessionScope
 import com.gaiaframework.gaia.feature.chats.LocalGoogleDownload
+import com.gaiaframework.gaia.feature.code.CodeEntry
+import com.gaiaframework.gaia.feature.code.CodeScreen
 import com.gaiaframework.gaia.feature.devices.DevicesScreen
 import com.gaiaframework.gaia.feature.home.HomeScreen
 import com.gaiaframework.gaia.feature.integrations.GoogleIntegrationSessionScope
@@ -321,7 +323,7 @@ private fun GaiaRoute.contentWidth() =
     when (this) {
         GaiaRoute.Chats, is GaiaRoute.Chat, GaiaRoute.Media, is GaiaRoute.MediaItem,
         GaiaRoute.Home, GaiaRoute.Create, GaiaRoute.More, GaiaRoute.Devices, GaiaRoute.Settings, GaiaRoute.DeskTools,
-        GaiaRoute.Assistants, GaiaRoute.AgentTeams, GaiaRoute.Prompts,
+        GaiaRoute.Assistants, GaiaRoute.AgentTeams, GaiaRoute.Prompts, is GaiaRoute.Code,
         -> 1600.dp
         GaiaRoute.Voice, is GaiaRoute.VoiceCall, is GaiaRoute.Cameras, is GaiaRoute.Insights -> 1120.dp
         GaiaRoute.Speech, GaiaRoute.Transcription,
@@ -441,6 +443,23 @@ private fun CreateRouteContent(
 }
 
 @Composable
+private fun CodeHub(
+    route: GaiaRoute,
+    openRoute: (String) -> Unit,
+    onSignOut: () -> Unit,
+) {
+    SessionContent { owner ->
+        if (route is GaiaRoute.Code) {
+            CodeScreen(hiltViewModel(viewModelStoreOwner = owner), route.sessionId, route.requestGeneration)
+        } else {
+            CodeEntry(hiltViewModel(viewModelStoreOwner = owner)) { available ->
+                MoreHubScreen(openRoute, onSignOut, codeEnabled = available)
+            }
+        }
+    }
+}
+
+@Composable
 private fun MoreRouteContent(
     route: GaiaRoute,
     openRoute: (String) -> Unit,
@@ -448,7 +467,7 @@ private fun MoreRouteContent(
     onSignOut: () -> Unit,
 ) {
     when (route) {
-        GaiaRoute.More -> MoreHubScreen(openRoute, onSignOut)
+        GaiaRoute.More, is GaiaRoute.Code -> CodeHub(route, openRoute, onSignOut)
         GaiaRoute.ApiKeys, is GaiaRoute.Cameras, GaiaRoute.Tasks, is GaiaRoute.Watchers, is GaiaRoute.Workflows, GaiaRoute.Projects,
         GaiaRoute.Computers, is GaiaRoute.ComputerDesktop, is GaiaRoute.Identity, is GaiaRoute.Insights, is GaiaRoute.Activity,
         -> PrivateMoreRouteContent(route, openRoute)
@@ -481,5 +500,3 @@ private fun MoreRouteContent(
             }
     }
 }
-
-private fun isOAuthCallback(uri: Uri): Boolean = uri.path == "/oauth/native/android/callback"

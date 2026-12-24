@@ -90,6 +90,12 @@ internal sealed interface GaiaRoute : NavKey {
     data object Projects : GaiaRoute
 
     @Serializable
+    data class Code(
+        val sessionId: String? = null,
+        val requestGeneration: Long = 0,
+    ) : GaiaRoute
+
+    @Serializable
     data object Notifications : GaiaRoute
 
     @Serializable
@@ -162,6 +168,7 @@ internal fun GaiaRoute.topLevelDestination(): TopLevelDestination =
         is GaiaRoute.Watchers,
         is GaiaRoute.Workflows,
         GaiaRoute.Projects,
+        is GaiaRoute.Code,
         GaiaRoute.Notifications,
         is GaiaRoute.Integrations,
         GaiaRoute.Devices,
@@ -194,6 +201,7 @@ internal fun nativeActionRoute(
     if (requested.startsWith("activity-insights/")) {
         requested.activityInsightRoute()?.let { return it }
     }
+    codeRoute(requested, generation)?.let { return it }
     val destination = nativeGaiaRoute(requested)
     return if (destination is GaiaRoute.Chat && requested.substringBefore('?') == "chat/new") {
         destination.copy(requestGeneration = generation)
@@ -201,6 +209,18 @@ internal fun nativeActionRoute(
         destination
     }
 }
+
+private fun codeRoute(
+    requested: String,
+    generation: Long,
+): GaiaRoute.Code? =
+    if (requested == "code") {
+        GaiaRoute.Code()
+    } else {
+        com.gaiaframework.gaia.core.domain.notifications.CodeAlert
+            .session(requested)
+            ?.let { GaiaRoute.Code(it, generation) }
+    }
 
 internal fun MutableList<NavKey>.navigateTo(route: GaiaRoute) {
     val existingIndex = indexOfLast { it == route }

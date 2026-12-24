@@ -1,0 +1,191 @@
+package com.gaiaframework.code
+
+import kotlinx.serialization.Serializable
+import java.util.UUID
+
+@Serializable
+data class CodeCapabilities(
+    val enabled: Boolean = false,
+    val version: Int = 0,
+    val canCreate: Boolean = false,
+    val canReview: Boolean = false,
+    val targets: List<CodeTarget> = emptyList(),
+    val actions: Set<String> = emptySet(),
+    val canPair: Boolean = false,
+    val model: String? = null,
+    val models: List<String> = emptyList(),
+    val interactive: Boolean = false,
+    val reviewScopes: Boolean = false,
+    val projects: Boolean = false,
+    val sideChat: Boolean = false,
+    val archive: Boolean = false,
+    val turnModels: Boolean = false,
+    val worktreeStatus: Boolean = false,
+    val routines: Boolean = false,
+    val ci: Boolean = false,
+) {
+    val canChooseTurnModel get() = turnModels && models.distinct().size > 1
+
+    fun turnModel(choice: String?): String? = choice?.takeIf { canChooseTurnModel && it in models }
+
+    val supported get() = enabled && version == 1
+}
+
+@Serializable
+data class CodeTarget(
+    val id: String,
+    val name: String,
+    val branch: String,
+    val host: String,
+    val shell: Boolean = false,
+    val interactive: Boolean = false,
+    val local: Boolean = false,
+)
+
+@Serializable
+data class CodeSession(
+    val id: String,
+    val title: String,
+    val repository: String,
+    val branch: String,
+    val host: String,
+    val model: String,
+    val state: String,
+    val version: Long,
+    val updatedAt: String,
+    val message: String? = null,
+    val review: CodeReview? = null,
+    val targetId: String? = null,
+    val destination: String? = null,
+    val commitSha: String? = null,
+    val comments: List<CodeComment> = emptyList(),
+    val history: List<CodeTurn> = emptyList(),
+    val checkpoints: List<String> = emptyList(),
+    val interruptedBase: String? = null,
+    val github: Boolean = false,
+    val pushed: String? = null,
+) {
+    val active get() = state in setOf("queued", "running", "stopping")
+    val stoppable get() = state == "queued" || state == "running"
+    val resumable get() = state in setOf("review", "failed", "stopped")
+}
+
+@Serializable
+data class CodeTurn(
+    val prompt: String,
+    val summary: String = "",
+    val model: String? = null,
+)
+
+@Serializable
+data class CodeReview(
+    val revision: String,
+    val diff: String,
+    val truncated: Boolean = false,
+    val checks: List<CodeCheck> = emptyList(),
+    val base: String? = null,
+    val files: List<CodeFile> = emptyList(),
+) {
+    val changeSummary: String get() {
+        val fileCount = if (files.size == 1) "1 changed file" else "${files.size} changed files"
+        val passed = checks.count { it.status == "passed" }
+        val results =
+            when (checks.size) {
+                0 -> "No checks recorded"
+                1 -> if (passed == 1) "1 check passed" else "Check has not passed"
+                else -> "$passed of ${checks.size} checks passed"
+            }
+        return "$fileCount · $results"
+    }
+}
+
+@Serializable
+data class CodeCheck(
+    val name: String,
+    val status: String,
+    val output: String? = null,
+)
+
+/** Keep the same object after uncertain delivery. A new decision needs a new request ID. */
+sealed class CodeCommand {
+    val requestId = UUID.randomUUID().toString()
+
+    class RunRoutine(
+        val routine: CodeRoutine,
+        access: CodeCapabilities,
+    ) : CodeCommand() {
+        init {
+            require(routine.target(access) != null)
+        }
+    }
+
+    class Start(
+        val targetId: String,
+        val prompt: String,
+        val model: String? = null,
+    ) : CodeCommand()
+
+    class Turn(
+        val session: CodeSession,
+        val prompt: String,
+        val model: String? = null,
+    ) : CodeCommand()
+
+    class Review(
+        val decision: CodeDecision,
+    ) : CodeCommand()
+
+    class Stop(
+        val session: CodeSession,
+    ) : CodeCommand()
+}
+
+enum class Checkout {
+    CURRENT,
+    CHANGED,
+    OFFLINE,
+    UNVERIFIED,
+    ;
+
+    fun allows(action: CodeAction) = this == CURRENT || this == CHANGED && action == CodeAction.RERUN
+}
+
+interface CodeSessions {
+    val handoffBinding: String? get() = null
+
+    suspend fun checkout(
+        session: CodeSession,
+        access: CodeCapabilities?,
+    ): Checkout
+
+    suspend fun review(
+        id: String,
+        scope: ReviewScope,
+    ): CodeReview
+
+    suspend fun routines(access: CodeCapabilities): List<CodeRoutine>
+
+    suspend fun schedule(change: ScheduleChange): List<CodeRoutine>
+
+    suspend fun ci(
+        session: CodeSession,
+        access: CodeCapabilities,
+    ): HostedCi
+
+    suspend fun projects(): CodeProjects
+
+    suspend fun changeProjects(
+        version: Long,
+        change: ProjectChange,
+    ): CodeProjects
+
+    suspend fun capabilities(): CodeCapabilities
+
+    suspend fun pairing(): CodePairing
+
+    suspend fun sessions(): List<CodeSession>
+
+    suspend fun detail(id: String): CodeSession
+
+    suspend fun submit(command: CodeCommand): CodeSession
+}

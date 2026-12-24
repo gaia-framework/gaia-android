@@ -48,7 +48,8 @@ fun Context.postGaiaNotification(
             launchIntent,
             policy or PendingIntent.FLAG_IMMUTABLE,
         )
-    val activityTag = insightBinding?.takeIf { isActivityLink(deepLink) }
+    val code = isCodeAlertLink(deepLink)
+    val activityTag = insightBinding?.takeIf { isActivityLink(deepLink) || code }
     val notification =
         NotificationCompat
             .Builder(this, CHANNEL_ID)
@@ -57,6 +58,7 @@ fun Context.postGaiaNotification(
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
+            .setVisibility(if (code) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PRIVATE)
             .setOnlyAlertOnce(activityTag != null)
             .setContentIntent(pendingIntent)
             .build()

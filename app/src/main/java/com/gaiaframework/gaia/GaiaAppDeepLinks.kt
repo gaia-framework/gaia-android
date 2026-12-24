@@ -5,12 +5,15 @@ import com.gaiaframework.gaia.core.model.NativeExternalFlow
 import com.gaiaframework.gaia.core.notifications.NotificationDeepLink
 import com.gaiaframework.gaia.core.notifications.isActivityLink
 
+internal fun isOAuthCallback(uri: Uri): Boolean = uri.path == "/oauth/native/android/callback"
+
 internal fun deepLinkRoute(
     uri: Uri?,
     webOrigin: String? = null,
 ): String = uri?.toGaiaRoute(webOrigin).orEmpty()
 
 internal fun DeepLinkRequest.toRoute(): GaiaRoute {
+    if (sessionGeneration != null && codeSession != null) return GaiaRoute.Code(codeSession, generation)
     nativeReturn?.let { result ->
         return when (result.flow) {
             NativeExternalFlow.ACCOUNT_ACCESS -> GaiaRoute.Account(result)

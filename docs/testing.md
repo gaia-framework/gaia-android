@@ -1,5 +1,73 @@
 # Testing
 
+## Code pilot
+
+Build the Kotlin SDK and verify the Assistant integration. Use a disposable
+emulator for the device checks. The instrumentation test uses a sanitized
+Calendar run snapshot as an Android test asset. It drives synthetic requests
+through the real client and Compose UI. It does not use production credentials.
+
+```powershell
+.\gradlew.bat :sdk:code:test :sdk:code:publishPilotPublicationToPilotRepository
+.\gradlew.bat :core:network:testDebugUnitTest --tests "*AssistantCodeTest" :feature:code:testDebugUnitTest
+.\gradlew.bat :feature:code:connectedDebugAndroidTest
+.\gradlew.bat :core:notifications:testDebugUnitTest :app:testDevelopmentDebugUnitTest --tests "*CodeRouteTest"
+```
+
+The notification tests use synthetic data messages. They check redaction,
+invalid links, stale or archived alerts, account access and task state.
+The Compose tests cover navigation from an authorized notification and
+recent routine history. To check the push channel itself, use a configured
+test Firebase installation, verify the generic alert after a Code review,
+then verify it cannot reopen the task after switching accounts.
+
+For Android's system notification and tap handling without Firebase, install
+the development debug APK and its Android test APK on a disposable emulator.
+Run `InsightNotificationEntryTest` with `-e gaiaNotificationFixture true`.
+This grants notification permission to the disposable app. The Code cases
+post a local data message twice, open the single notification from the shade,
+and recreate the activity. They verify one read and one navigation, restore
+the selected review, and reject a different account or a changed task.
+
+Verify independent dependency resolution with a fresh consumer outside the
+checkout. The Gradle wrapper launches the build, and the sample resolves
+`com.gaiaframework:gaia-code-sdk:0.1.0-local` only from the file repository.
+
+```powershell
+$repo = (Resolve-Path sdk/code/build/repository).Path
+$sample = Join-Path $env:TEMP ("gaia-code-consumer-" + [Guid]::NewGuid())
+Copy-Item samples/code-consumer -Destination $sample -Recurse
+.\gradlew.bat -p $sample "-PpilotRepo=$repo" run
+```
+
+The sample's in-memory login exercises transport ownership, creating a task,
+reconnecting from a second client and issuing a second turn. It does not
+authenticate against a live identity provider. Never reuse an Assistant token
+for a separate Code app.
+
+The optional live test uses an explicitly selected disposable emulator whose
+AVD name starts with `GaiaCode`. Build the instrumentation APK first. Supply
+a local, untracked QA JSON file outside this checkout with `endpoint` set to
+`http://127.0.0.1:24562/api/v1`, a disposable Code-scoped `token`, and a
+`sessionId` that is ready for review. Keep the token off the command line.
+The Node helper opens a temporary ADB reverse socket, filters the session list,
+and forwards requests to that one session with the credential kept on the host.
+It accepts no publication requests. The first command after assembly is
+read-only. The last adds a review comment and reruns checks once.
+
+```powershell
+.\gradlew.bat :feature:code:assembleDebugAndroidTest
+node scripts/code-device-smoke.cjs emulator-5582 ../android-qa.json
+node scripts/code-device-smoke.cjs emulator-5582 ../android-qa.json --mutate
+```
+
+For a server test, sign in to an approved pilot server and open **More → Code
+preview**. Check the target branch and host, then create a task. Close and
+reopen the app while the task runs. Reopen the session, review the diff and
+check output, send a follow-up and stop it. Sign out and verify no prior details
+appear in a second account. A server without Code must retain the normal More
+menu and all other Assistant workflows.
+
 ## Agent Teams
 
 Run `:core:network:testDebugUnitTest` and `:feature:chats:testDebugUnitTest`,

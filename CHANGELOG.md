@@ -5,6 +5,15 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Added **More → Code preview** for supported accounts. Start a task on an approved repository,
+  monitor it, stop active work, inspect history, checkpoints, changes and test results,
+  and send follow-up instructions.
+  Supported servers can also enable line comments, reruns, separately confirmed commits and
+  pushes, and short-lived pairing codes for GAIA Code.
+- Added a local, versioned Kotlin Code SDK and an independent consumer test.
+- Added optional Code projects, pinned and recent sessions, Git review scopes,
+  file folding and paired line numbers for patch review.
+
 ## v1.18.0 - 2026-12-23
 
 ### Agent Teams

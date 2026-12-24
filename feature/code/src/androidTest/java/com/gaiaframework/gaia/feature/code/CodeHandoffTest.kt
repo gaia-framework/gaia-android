@@ -1,0 +1,32 @@
+package com.gaiaframework.gaia.feature.code
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
+import com.gaiaframework.code.CodeClient
+import com.gaiaframework.code.CodeHandoff
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+
+/** Optional local two-APK test. The target account and HTTP peer are both synthetic. */
+class CodeHandoffTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun sameSignatureSessionOnly() {
+        val port = InstrumentationRegistry.getArguments().getString("pilotPort")
+        assumeTrue(port != null)
+        val client = CodeClient("http://127.0.0.1:$port/api/v1/") { _, _ -> error("No requests") }
+        val route = requireNotNull(CodeHandoff.parse("handoff", client.handoffBinding))
+        val intent = requireNotNull(compose.activity.codeIntent(route))
+        assertEquals(setOf(CodeHandoff.SESSION, CodeHandoff.BINDING), intent.extras?.keySet())
+        assertNull(intent.data)
+        compose.setContent { OpenCode("handoff", client.handoffBinding, true) }
+        compose.onNodeWithText("Open in GAIA Code").performClick()
+    }
+}

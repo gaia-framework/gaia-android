@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.core.notifications
 
 import com.gaiaframework.gaia.core.common.MarkdownPreview
+import com.gaiaframework.gaia.core.domain.notifications.CodeAlert
 
 internal data class FcmNotificationPayload(
     val id: String,
@@ -21,7 +22,17 @@ internal object FcmPayloadParser {
         fallbackBody: String?,
     ): FcmNotificationPayload? {
         if (!data.hasSupportedSchema()) return null
+        if (CodeAlert.accepts(data["type"])) return code(data)
         if (data["type"] == ACTIVITY_UPDATE) return activity(data)
+        return standard(data, fallbackMessageId, fallbackTitle, fallbackBody)
+    }
+
+    private fun standard(
+        data: Map<String, String>,
+        fallbackMessageId: String?,
+        fallbackTitle: String?,
+        fallbackBody: String?,
+    ): FcmNotificationPayload? {
         val id = notificationId(data, fallbackMessageId) ?: return null
         return if (data.isInsight()) {
             FcmNotificationPayload(
@@ -51,6 +62,13 @@ internal object FcmPayloadParser {
             url = data["url"]?.takeIf { it.length <= MAX_URL_LENGTH },
             conversationId = data["conversationId"]?.safeIdentifier(),
         )
+
+    private fun code(data: Map<String, String>): FcmNotificationPayload? {
+        val id = data["notificationId"]?.safeIdentifier() ?: return null
+        val url = data["url"]?.takeIf { it.isNotBlank() }
+        if (url != null && CodeAlert.action("open_url", url) == null) return null
+        return FcmNotificationPayload(id, data["type"], "GAIA", "Open Code to review an update.", url, null)
+    }
 
     private fun activity(data: Map<String, String>): FcmNotificationPayload? {
         val id = data["notificationId"]?.safeIdentifier() ?: return null

@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.core.notifications
 import android.net.Uri
 import com.gaiaframework.gaia.core.auth.SessionManager
 import com.gaiaframework.gaia.core.domain.features.SettingsRepository
+import com.gaiaframework.gaia.core.domain.notifications.CodeAlert
 import com.gaiaframework.gaia.core.domain.notifications.PushRegistrationCoordinator
 import com.gaiaframework.gaia.core.model.AuthSessionState
 import com.google.firebase.FirebaseApp
@@ -32,6 +33,8 @@ class GaiaFirebaseMessagingService : FirebaseMessagingService() {
 
     @Inject lateinit var insightPush: InsightPushDelivery
 
+    @Inject lateinit var codePush: CodePushDelivery
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onNewToken(token: String) {
@@ -41,7 +44,7 @@ class GaiaFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         if (FirebaseApp.getApps(this).isEmpty()) return
-        val assignment = message.data["type"] == ACTIVITY_UPDATE
+        val assignment = message.data["type"] == ACTIVITY_UPDATE || CodeAlert.accepts(message.data["type"])
         if (assignment || message.data["type"] == "insight.available" || message.data["category"] == "insights") {
             receivePrivateAlert(message, assignment)
             return
@@ -64,16 +67,22 @@ class GaiaFirebaseMessagingService : FirebaseMessagingService() {
                     if (!eligible()) return@withTimeoutOrNull
                     if (sessions.state.value == AuthSessionState.Restoring) sessions.restore()
                     val auth = sessions.state.value as? AuthSessionState.SignedIn ?: return@withTimeoutOrNull
-                    insightPush.deliver(this@GaiaFirebaseMessagingService, message, auth) {
-                        val current = sessions.state.value as? AuthSessionState.SignedIn
-                        current?.sessionGeneration == auth.sessionGeneration &&
-                            current.authorizationSessionId == auth.authorizationSessionId &&
-                            eligible() &&
-                            settings.settings.first().pushNotificationsEnabled
+                    val stillCurrent: suspend () -> Boolean = { authorized(auth) && eligible() }
+                    if (CodeAlert.accepts(message.data["type"])) {
+                        codePush.deliver(this@GaiaFirebaseMessagingService, message, auth, stillCurrent)
+                    } else {
+                        insightPush.deliver(this@GaiaFirebaseMessagingService, message, auth, stillCurrent)
                     }
                 }
             }
         }
+    }
+
+    private suspend fun authorized(auth: AuthSessionState.SignedIn): Boolean {
+        val current = sessions.state.value as? AuthSessionState.SignedIn
+        return current?.sessionGeneration == auth.sessionGeneration &&
+            current.authorizationSessionId == auth.authorizationSessionId &&
+            settings.settings.first().pushNotificationsEnabled
     }
 
     private fun RemoteMessage.notificationEnvelope(): NotificationEnvelope? {

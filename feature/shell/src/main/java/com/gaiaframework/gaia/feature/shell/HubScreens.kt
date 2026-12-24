@@ -58,12 +58,13 @@ fun CreateHubScreen(onAction: (String) -> Unit) =
 fun MoreHubScreen(
     onAction: (String) -> Unit,
     onSignOut: () -> Unit,
+    codeEnabled: Boolean = false,
 ) {
     var confirmingSignOut by rememberSaveable { mutableStateOf(false) }
 
     FeatureListScreen(
         title = stringResource(R.string.gaia_shell_more),
-        actions = moreActions(),
+        actions = moreActions(codeEnabled),
         onAction = { action ->
             if (action.route == "sign-out") confirmingSignOut = true else onAction(action.route)
         },
@@ -81,9 +82,10 @@ fun MoreHubScreen(
 }
 
 @Composable
-private fun moreActions(): List<FeatureAction> =
-    listOf(
+private fun moreActions(codeEnabled: Boolean): List<FeatureAction> =
+    listOfNotNull(
         FeatureAction("Projects", "Project chats, knowledge and memories", "projects"),
+        if (codeEnabled) FeatureAction("Code preview", "Start a coding task, follow progress and review changes", "code") else null,
         FeatureAction("Watchers", "Conditions, alerts and check history", "watchers"),
         FeatureAction("Workflows", "Design automations and review executions", "workflows"),
         FeatureAction("Tasks", "Scheduled reminders, AI work and execution history", "tasks"),
