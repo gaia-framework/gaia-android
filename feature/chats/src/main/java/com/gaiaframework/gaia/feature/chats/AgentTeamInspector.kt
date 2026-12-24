@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +33,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gaiaframework.gaia.core.domain.chat.TeamChange
 import com.gaiaframework.gaia.core.model.AgentTeam
+import com.gaiaframework.gaia.core.model.AgentTeamAttempt
 import com.gaiaframework.gaia.core.model.AgentTeamTask
 import com.gaiaframework.gaia.core.ui.GaiaChoice
 import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
@@ -55,11 +55,8 @@ internal fun ColumnScope.AgentTeamInspector(
         history()
         return
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("Plan", "Agents", "Activity").forEach { title ->
-            FilterChip(tab == title, { tab = title }, label = { Text(title) })
-        }
-    }
+    val tabs = view.tabsFor(root)
+    TeamTabs(tabs, tab) { tab = it }
     val available = observeTeamPlan(selected, state.activeParent?.id, teams)
     val current = view.takeIf { it.root == root }
     if (tab == "Agents") {
@@ -78,7 +75,7 @@ internal fun ColumnScope.AgentTeamInspector(
                 model.selectRun(it.childRunId)
                 tab = "Agents"
             },
-            onActivity = { tab = "Activity" },
+            navigateTab = { tab = if (it in tabs) it else "Activity" },
         )
     }
 }
@@ -110,15 +107,22 @@ internal fun TeamWorkerRoles(
     if (controller == null) return
     val view by controller.state.collectAsStateWithLifecycle()
     val board = view.board?.takeIf { it.rootRunId == root } ?: return
-    val work = board.tasks.filter { task -> task.attempts.any { it.subagentId == worker } }
+    val work = board.workerAssignments(worker)
     if (work.isNotEmpty()) {
         Text(
-            work.joinToString(" · ") { "${it.key} · ${board.roleName(it)}" },
+            work.joinToString("\n"),
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.labelLarge,
         )
     }
 }
+
+private fun AgentTeamViewState.tabsFor(current: String) =
+    if (board?.strategy != null && root == current) {
+        listOf("Plan", "Reviews", "Agents", "Dependencies", "Workspace", "Messages", "Activity")
+    } else {
+        listOf("Plan", "Agents", "Activity")
+    }
 
 @Composable
 private fun TeamBoardContent(
@@ -126,9 +130,31 @@ private fun TeamBoardContent(
     tab: String,
     teams: AgentTeamController,
     actions: TeamLinks,
-    onActivity: () -> Unit,
+    navigateTab: (String) -> Unit,
 ) {
     val board = view.board
+    TeamNotices(view, teams)
+    if (board == null) {
+        if (view.error == null) TeamWithoutBoard(view, tab, teams)
+        return
+    }
+    androidx.compose.runtime.key(board.rootRunId, tab) {
+        when (tab) {
+            "Activity" -> TeamActivity(view, board, actions)
+            "Workspace" -> TeamWorkspace(board, actions)
+            "Messages" -> MessageThreads(board, actions)
+            "Dependencies" -> DependencyMap(board, actions)
+            "Reviews" -> TeamReviews(board, actions, view.editable, teams::submit)
+            else -> TeamPlan(board, view.editable, actions, teams::submit, navigateTab)
+        }
+    }
+}
+
+@Composable
+private fun TeamNotices(
+    view: AgentTeamViewState,
+    teams: AgentTeamController,
+) {
     view.error?.let {
         Text(it, color = MaterialTheme.colorScheme.error)
         TextButton(onClick = teams::refresh) { Text("Refresh plan") }
@@ -138,16 +164,7 @@ private fun TeamBoardContent(
         Text("This plan has an unconfirmed change. Retry to check whether it was saved.")
         TextButton(onClick = teams::retry) { Text("Retry original change") }
     }
-    if (view.saving && board != null) Text("Saving change…", style = MaterialTheme.typography.bodySmall)
-    if (board == null) {
-        if (view.error == null) TeamWithoutBoard(view, tab, teams)
-        return
-    }
-    if (tab == "Activity") {
-        TeamActivity(view, board, actions)
-    } else {
-        androidx.compose.runtime.key(board.rootRunId) { TeamPlan(board, view.editable, actions, teams::submit, onActivity) }
-    }
+    if (view.saving && view.board != null) Text("Saving change…", style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
@@ -170,29 +187,28 @@ private fun TeamPlan(
     editable: Boolean,
     actions: TeamLinks,
     submit: (TeamChange) -> Unit,
-    onActivity: () -> Unit,
+    navigateTab: (String) -> Unit,
 ) {
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val groups = remember(board.tasks) { board.planGroups() }
+    val positions = remember(groups) { groups.dependencyPositions() }
     val navigate: (String) -> Unit = { key ->
-        val index = board.tasks.indexOfFirst { it.key == key }
-        if (index >= 0) scope.launch { scroll.animateScrollToItem(index + 1) }
+        positions[key]?.let { index -> scope.launch { scroll.animateScrollToItem(index) } }
     }
     LazyColumn(Modifier.testTag("AgentTeamPlan"), state = scroll, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             PlanHeader(board, navigate)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (editable) TeamFollowUp(board, submit)
-                val count = board.notes.size
-                if (count > 0) {
-                    TextButton(onClick = onActivity) { Text(if (count == 1) "1 peer message" else "$count peer messages") }
-                }
-            }
+            if (board.strategy != null) ExecutionStrategy(board, editable, submit)
+            PlanShortcuts(board, editable, actions, submit, navigateTab)
         }
-        items(board.tasks, key = { it.key }) { task ->
-            TeamTask(board, task, actions, navigate) {
-                val role = board.roles.firstOrNull { it.key == task.role }
-                if (editable && role != null) TeamActions(board, task, role, actions, submit)
+        groups.forEach { group ->
+            item { SectionTitle("${group.first().state.planTitle()} (${group.size})") }
+            items(group, key = { it.key }) { task ->
+                TeamTask(board, task, actions, navigate) {
+                    val role = board.roles.firstOrNull { it.key == task.role }
+                    if (editable && role != null) TeamActions(board, task, role, actions, submit)
+                }
             }
         }
     }
@@ -238,6 +254,7 @@ private fun TeamTask(
             TaskStatus(task, board.limits?.messaging == true)
             Text(task.instructions)
             TeamDetail("Acceptance criteria", task.acceptance)
+            TaskRequirements(task)
             if (task.dependsOn.isNotEmpty()) {
                 Text("Depends on", style = MaterialTheme.typography.labelLarge)
                 task.dependsOn.forEach { id ->
@@ -247,7 +264,7 @@ private fun TeamTask(
                     }
                 }
             }
-            task.reason?.takeIf { it != task.attempts.lastOrNull()?.reason }?.let { TeamDetail("Reason", it) }
+            task.reason?.takeIf { it != task.attempts.lastOrNull()?.reason }?.let { TeamDetail("Reason", it.teamReason()) }
             TeamAttempts(task, actions)
             controls()
         }
@@ -307,20 +324,57 @@ private fun TeamParentSelector(
 }
 
 @Composable
-private fun TeamAttempts(
+private fun AttemptContext(
+    attempt: AgentTeamAttempt,
+    task: AgentTeamTask,
+) {
+    AttemptModel(attempt)
+    attempt.requirements?.let { original ->
+        if (original.resources != task.resources) {
+            TeamDetail("Original exclusive resources", original.resources.joinToString().ifEmpty { "None" })
+        }
+        if (original.readResources != task.readResources) {
+            TeamDetail("Original shared reads", original.readResources.joinToString().ifEmpty { "None" })
+        }
+    }
+    attempt.role?.takeIf { it != task.role }?.let { TeamDetail("Original role", it) }
+    attempt.instructions?.takeIf { it != task.instructions }?.let { TeamDetail("Original instructions", it) }
+    attempt.acceptance?.takeIf { it != task.acceptance }?.let { TeamDetail("Original criteria", it) }
+    attempt.requirements
+        ?.expectedResult
+        ?.takeIf { it != task.expectedResult }
+        ?.let { TeamDetail("Original expected result", it) }
+}
+
+@Composable
+internal fun TeamAttempts(
     task: AgentTeamTask,
     links: TeamLinks,
 ) {
     task.attempts.forEach { attempt ->
         HorizontalDivider()
+        Text("Attempt ${attempt.attempt} · ${attempt.status.label()}", style = MaterialTheme.typography.labelLarge)
         attempt.inputs.forEach { TeamDetail("Source", "${it.taskKey} · ${it.findingKey} · revision ${it.revision}") }
-        attempt.result?.let { TeamDetail("Result", it) }
+        AttemptTimes(attempt)
+        AttemptContext(attempt, task)
+        attempt.result?.let { TeamDetail(if (attempt.resultTruncated) "Result preview" else "Result", it) }
+        if (attempt.resultTruncated) Text("Open the attempt for the full result.", style = MaterialTheme.typography.bodySmall)
         attempt.decision?.let { TeamDetail("Decision", it.label()) }
-        attempt.reason?.let { TeamDetail("Reason", it) }
+        attempt.reason?.let { TeamDetail("Reason", it.teamReason()) }
         AttemptLink(attempt, links)
     }
+    SharedFindings(task)
+}
+
+@Composable
+private fun SharedFindings(task: AgentTeamTask) {
     task.findings.forEach {
         TeamDetail("Shared finding · ${it.key}", it.text)
-        if (it.mediaIds.isNotEmpty()) Text(evidenceCount(it.mediaIds.size))
+        EvidenceFiles(it.mediaIds)
+        if (it.artifactVersions.isNotEmpty()) {
+            TeamDetail("Artifacts", it.artifactVersions.joinToString { artifact -> "${artifact.key} v${artifact.version}" })
+        } else if (it.artifactKeys.isNotEmpty()) {
+            TeamDetail("Artifacts", it.artifactKeys.joinToString())
+        }
     }
 }

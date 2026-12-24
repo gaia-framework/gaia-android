@@ -82,6 +82,26 @@ class AgentTeamControllerTest {
         }
 
     @Test
+    fun lostResourceLockIsExplainedAndNotRetried() =
+        runTest {
+            val controller = AgentTeamController(backgroundScope, teams)
+            controller.observe("parent")
+            runCurrent()
+            coEvery { teams.submit("parent", change, any()) } throws GaiaServiceException(409, "team_resource_lost", "Lost")
+            controller.submit(change)
+            runCurrent()
+            assertFalse(controller.state.value.retry)
+            assertTrue(
+                controller.state.value.notice
+                    .orEmpty()
+                    .contains("resource lock"),
+            )
+            controller.retry()
+            runCurrent()
+            coVerify(exactly = 1) { teams.submit(any(), any(), any()) }
+        }
+
+    @Test
     fun staleBoardCannotBeEditedAgainWhileTheSavedRevisionIsLoading() =
         runTest {
             val updated = CompletableDeferred<AgentTeam>()

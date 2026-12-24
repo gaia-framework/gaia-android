@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gaiaframework.gaia.core.domain.chat.AgentTeamRepository
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
+import com.gaiaframework.gaia.core.domain.chat.TeamPresetState
 import com.gaiaframework.gaia.core.domain.features.RealtimeRepository
 import com.gaiaframework.gaia.core.domain.features.SettingsRepository
 import com.gaiaframework.gaia.core.domain.voice.VoiceCallReview
@@ -18,6 +19,7 @@ import com.gaiaframework.gaia.core.model.AppSettings
 import com.gaiaframework.gaia.core.model.MediaExport
 import com.gaiaframework.gaia.core.model.PresentationTool
 import com.gaiaframework.gaia.core.model.RealtimeProvider
+import com.gaiaframework.gaia.core.model.TeamChoice
 import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
@@ -60,6 +62,7 @@ data class VoiceUiState(
     val export: MediaExport? = null,
     val error: String? = null,
 ) {
+    internal val teams get() = TeamPresetState(teamCatalog)
     val canChooseTeam: Boolean
         get() = model?.isLive == true && model?.delegatedWork == true && conversationId.isBlank() && teamCatalog?.enabled == true
     val provider: RealtimeProvider?
@@ -431,6 +434,7 @@ internal fun VoiceUiState.startError(mode: VoiceSessionMode): String? =
         mode == VoiceSessionMode.Translation -> translationError()
         selectedProvider.isBlank() -> "No realtime provider is available."
         model == null -> "Choose an available voice model."
+        newTeamCall(mode) && !teams.permits(TeamChoice(teamPresetId)) -> "Choose an available team or turn off Agent Teams."
         mode == VoiceSessionMode.Inline && conversationId.isBlank() -> "Choose a conversation for an inline call."
         else -> null
     }
@@ -449,8 +453,8 @@ private const val TRANSLATION_PROVIDER = "openai"
 
 private fun VoiceUiState.newTeamCall(mode: VoiceSessionMode) = mode == VoiceSessionMode.Call && canChooseTeam && teamSelected
 
-private fun VoiceUiState.chooseTeam(action: VoiceAction.SelectTeam): VoiceUiState {
+internal fun VoiceUiState.chooseTeam(action: VoiceAction.SelectTeam): VoiceUiState {
     if (!canChooseTeam) return this
-    if (action.presetId != null && teamCatalog?.presets?.none { it.id == action.presetId } == true) return this
+    if (action.enabled && !teams.permits(TeamChoice(action.presetId))) return this
     return copy(teamSelected = action.enabled, teamPresetId = action.presetId.takeIf { action.enabled })
 }

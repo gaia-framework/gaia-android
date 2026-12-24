@@ -189,12 +189,14 @@ class NetworkWorkflowRepository
         override suspend fun importTemplate(
             template: JsonObject,
             bindings: JsonObject,
+            projectId: String?,
         ): WorkflowRecord =
             api
                 .importTemplate(
                     buildJsonObject {
                         put("template", template)
                         put("bindings", bindings)
+                        projectId?.let { put("projectId", it) }
                     },
                 ).workflow
                 .toModel()

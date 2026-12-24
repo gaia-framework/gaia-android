@@ -34,6 +34,9 @@ import com.gaiaframework.gaia.core.model.AgentTeamTaskSpec
 import com.gaiaframework.gaia.core.ui.ExpandedEditorDialog
 import com.gaiaframework.gaia.core.ui.GaiaChoice
 import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
+import com.gaiaframework.gaia.core.ui.TeamRequirementFields
+import com.gaiaframework.gaia.core.ui.TeamRequirements
+import com.gaiaframework.gaia.core.ui.toResultFields
 import java.util.UUID
 
 internal fun AgentTeam.roleName(task: AgentTeamTask) = roles.firstOrNull { it.key == task.role }?.name ?: task.role
@@ -55,7 +58,7 @@ internal fun AgentTeam.dependencyLimit(editing: String?): Int {
     return ((limits?.maxDependencies ?: Int.MAX_VALUE) - used).coerceIn(0, 64)
 }
 
-private val AgentTeam.hasRoleSpace get() = roles.size < minOf(64, limits?.maxTasks ?: 64)
+private val AgentTeam.hasRoleSpace get() = !strictRoles && roles.size < minOf(64, limits?.maxTasks ?: 64)
 
 internal data class TaskDraft(
     val role: String,
@@ -64,8 +67,23 @@ internal data class TaskDraft(
     val acceptance: String,
     val dependencies: List<String>,
     val messages: Boolean,
+    val requirements: TeamRequirements = TeamRequirements(),
+    val editing: String? = null,
 ) {
-    fun validFor(board: AgentTeam) = instructions.isNotBlank() && acceptance.isNotBlank() && board.roles.any { it.key == role }
+    fun validFor(board: AgentTeam) =
+        instructions.isNotBlank() &&
+            acceptance.isNotBlank() &&
+            board.roles.any { it.key == role } &&
+            requirements.valid(board.limits?.maxAttempts) &&
+            !conflictsWith(board)
+
+    fun conflictsWith(board: AgentTeam) =
+        !fresh &&
+            board.tasks.any {
+                val predecessor = requirements.independent && it.key in dependencies
+                val dependent = it.independentReview && editing != null && editing in it.dependsOn
+                (predecessor || dependent) && it.role == role
+            }
 
     fun change(
         board: AgentTeam,
@@ -88,7 +106,7 @@ internal data class TaskDraft(
                 dependencies,
                 messages && board.limits?.messaging == true,
             )
-        return TeamChange.FollowUp(board.revision, spec, newRole)
+        return TeamChange.FollowUp(board.revision, requirements.applyTo(spec), newRole)
     }
 }
 
@@ -100,6 +118,18 @@ internal fun AgentTeam.draft(task: AgentTeamTask?) =
         task?.acceptance.orEmpty(),
         task?.dependsOn.orEmpty(),
         task?.allowMessages == true,
+        TeamRequirements(
+            task?.requiredFindings.orEmpty().joinToString(),
+            task?.requiredArtifacts.orEmpty().joinToString(),
+            task?.resources.orEmpty().joinToString(),
+            task?.independentReview == true,
+            task?.maxAttempts?.toString().orEmpty(),
+            task?.expectedResult.orEmpty(),
+            task?.maxRequests?.toString().orEmpty(),
+            task?.resultSchema.toResultFields(),
+            task?.readResources.orEmpty().joinToString(),
+        ),
+        editing = task?.key,
     )
 
 @Composable
@@ -147,6 +177,14 @@ internal fun TeamTaskEditor(
             TeamField(draft.instructions, "Instructions") { draft = draft.copy(instructions = it.take(12_000)) }
             TeamField(draft.acceptance, "Acceptance criteria") { draft = draft.copy(acceptance = it.take(2_000)) }
             Dependencies(snapshot, task, candidates, draft.dependencies) { draft = draft.copy(dependencies = it) }
+            if (snapshot.strategy != null) {
+                TeamRequirementFields(draft.requirements, snapshot.limits?.maxAttempts, true, (snapshot.coordinationVersion ?: 0) >= 2) {
+                    draft = draft.copy(requirements = it)
+                }
+                if (draft.conflictsWith(snapshot)) {
+                    Text("An independent review and its prerequisites must use different roles.", color = MaterialTheme.colorScheme.error)
+                }
+            }
             if (snapshot.limits?.messaging == true) {
                 TeamCheck("Allow peer messages", draft.messages) { draft = draft.copy(messages = it) }
                 Text(

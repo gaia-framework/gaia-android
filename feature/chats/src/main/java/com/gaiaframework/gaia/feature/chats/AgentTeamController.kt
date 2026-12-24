@@ -189,14 +189,16 @@ internal class AgentTeamController(
             hasPlan = true
             mutable.update { it.copy(creating = null) }
         }
-        val message = failureNotice(status, creating)
+        val message = failureNotice(status, creating, (error as? GaiaServiceException)?.errorCode)
         mutable.update { it.copy(notice = message, awaitingRefresh = status == 409) }
     }
 
     private fun failureNotice(
         status: Int?,
         creating: Boolean,
+        code: String?,
     ) = when {
+        code == "team_resource_lost" -> "A resource lock expired. Review the latest attempt before trying again."
         creating && status == 409 -> "This run changed. Refreshing the plan before you continue."
         status == 409 -> "The plan changed. Review the latest decisions before trying again."
         mutable.value.root in pending -> null

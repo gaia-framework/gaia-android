@@ -315,7 +315,7 @@ internal object ChatActionReducer {
     ): ChatReduction {
         val enabled = action.enabled
         val team = action.team.takeIf { enabled }
-        if (!state.teamPresets.permits(team)) return ChatReduction(state)
+        if (!state.teamPresets.permits(team, state.selectedProjectId)) return ChatReduction(state)
         if (state.delegationSaving || state.isSending) return ChatReduction(state)
         return ChatReduction(
             state.copy(delegationEnabled = enabled, agentTeam = team, delegationSaving = state.selectedConversationId != null),

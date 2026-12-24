@@ -45,6 +45,7 @@ timeout --signal=TERM --kill-after=30s 20m \
 # App instrumentation does not discover the chat library's separate native test package.
 chat_tests=(
   com.gaiaframework.gaia.feature.chats.AgentTeamAcceptanceTest
+  com.gaiaframework.gaia.feature.chats.TeamCoordinationAcceptanceTest
   com.gaiaframework.gaia.feature.chats.SubagentsDialogAcceptanceTest
   com.gaiaframework.gaia.feature.chats.ParentProgressPresentationTest
   com.gaiaframework.gaia.feature.chats.ConversationPanesTest

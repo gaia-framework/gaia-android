@@ -42,6 +42,12 @@ sealed interface TeamChange {
         val objective: String,
         val role: AgentTeamRole,
         val task: AgentTeamTaskSpec,
+        val strategy: String? = null,
+    ) : TeamChange
+
+    data class Strategy(
+        val revision: Long,
+        val strategy: String,
     ) : TeamChange
 
     data class Assign(

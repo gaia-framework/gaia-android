@@ -5,6 +5,19 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.18.0 - 2026-12-23
+
+### Agent Teams
+
+- Save roles and task plans from Create → Agent Teams, choose a coordination
+  strategy and pin a team revision to a workflow step on compatible servers.
+- On compatible servers, choose ordered fallback models per saved role, set
+  shared read or exclusive resource access and opt a project team into
+  reusing accepted findings. Inspect prior evidence and fallback reasons.
+- Review task dependencies, threaded peer messages and workspace revisions.
+  Check required findings and artifact evidence against the current attempt
+  before accepting a result.
+
 ## v1.17.0 - 2026-12-23
 
 ### Agent Teams

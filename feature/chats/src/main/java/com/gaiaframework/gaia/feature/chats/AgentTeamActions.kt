@@ -56,7 +56,7 @@ internal fun TeamActions(
                 submit(it)
             }
         } else {
-            TeamReview(task, action, links, { selected = null }) {
+            links.TeamReview(board, task, action, { selected = null }) {
                 selected = null
                 submit(it)
             }
@@ -64,9 +64,12 @@ internal fun TeamActions(
     }
 }
 
+private fun AgentTeamTask.hasAttemptsLeft(board: AgentTeam) =
+    attempts.size < minOf(maxAttempts ?: Int.MAX_VALUE, board.limits?.maxAttempts ?: Int.MAX_VALUE)
+
 private fun AgentTeamTask.actions(board: AgentTeam) =
     buildList {
-        val remaining = attempts.size < (board.limits?.maxAttempts ?: Int.MAX_VALUE)
+        val remaining = hasAttemptsLeft(board)
         if (state == "ready" && remaining) add("assign")
         if (state == "review" && attempts.lastOrNull()?.status == "completed") add("accept")
         if (canRequestRevision && remaining) add("revise")
@@ -106,8 +109,13 @@ private fun TeamAssignment(
                     source.findings.forEach { finding ->
                         val ref = AgentTeamInput(source.key, source.revision, finding.key)
                         val files = if (finding.mediaIds.isEmpty()) "" else " · ${evidenceCount(finding.mediaIds.size)}"
+                        val artifacts =
+                            finding.artifactKeys
+                                .takeIf { it.isNotEmpty() }
+                                ?.joinToString(prefix = " · ")
+                                .orEmpty()
                         TeamCheck(
-                            "${source.key} · Revision ${source.revision}$files\n${finding.text}",
+                            "${source.key} · Revision ${source.revision}$files$artifacts\n${finding.text}",
                             ref in inputs,
                             ref in inputs || inputs.size < 8,
                         ) { inputs = if (it) inputs + ref else inputs - ref }
