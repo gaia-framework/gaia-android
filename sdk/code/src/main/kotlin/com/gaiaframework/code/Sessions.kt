@@ -24,6 +24,10 @@ data class CodeCapabilities(
     val routines: Boolean = false,
     val ci: Boolean = false,
     val linkedChecks: Boolean = false,
+    val ranges: Boolean = false,
+    val extensions: List<CodeExtension> = emptyList(),
+    val mergePreview: Boolean = false,
+    val rebase: Boolean = false,
 ) {
     val canChooseTurnModel get() = turnModels && models.distinct().size > 1
 
@@ -41,6 +45,7 @@ data class CodeTarget(
     val shell: Boolean = false,
     val interactive: Boolean = false,
     val local: Boolean = false,
+    val agentDebug: Boolean = false,
 )
 
 @Serializable
@@ -67,11 +72,21 @@ data class CodeSession(
     val pushed: String? = null,
     val routine: CodeRoutineRef? = null,
     val queuedPrompt: String? = null,
+    val commitRevision: String? = null,
+    val pullRequest: String? = null,
+    val debugEvidence: List<DebugEvidence> = emptyList(),
 ) {
     val active get() = state in setOf("queued", "running", "stopping")
     val stoppable get() = state == "queued" || state == "running"
     val resumable get() = state in setOf("review", "failed", "stopped")
 }
+
+@Serializable
+data class DebugEvidence(
+    val label: String,
+    val revision: String,
+    val jpeg: String,
+)
 
 @Serializable
 data class CodeRoutineRef(
@@ -126,7 +141,7 @@ sealed class CodeCommand(
         access: CodeCapabilities,
     ) : CodeCommand() {
         init {
-            require(routine.target(access) != null)
+            require(routine.ready && routine.target(access) != null)
         }
     }
 
@@ -134,12 +149,14 @@ sealed class CodeCommand(
         val targetId: String,
         val prompt: String,
         val model: String? = null,
+        val allowDebug: Boolean = false,
     ) : CodeCommand()
 
     class Turn(
         val session: CodeSession,
         val prompt: String,
         val model: String? = null,
+        val allowDebug: Boolean = false,
     ) : CodeCommand()
 
     class Review(
@@ -167,6 +184,42 @@ enum class Checkout {
 }
 
 interface CodeSessions {
+    suspend fun rebase(
+        task: CodeSession,
+        access: CodeCapabilities,
+        previous: RebasePlan? = null,
+    ): RebasePlan
+
+    suspend fun applyRebase(
+        plan: RebasePlan,
+        access: CodeCapabilities,
+    ): CodeSession
+
+    suspend fun range(
+        session: CodeSession,
+        access: CodeCapabilities,
+        range: RevisionRange,
+    ): CodeReview
+
+    suspend fun extension(
+        session: CodeSession,
+        access: CodeCapabilities,
+        extension: CodeExtension,
+    ): GuestResult
+
+    suspend fun merge(
+        session: CodeSession,
+        access: CodeCapabilities,
+        path: String,
+    ): MergePreview
+
+    suspend fun resolve(
+        session: CodeSession,
+        access: CodeCapabilities,
+        preview: MergePreview,
+        content: String,
+    ): CodeSession
+
     val handoffBinding: String? get() = null
 
     suspend fun checkout(

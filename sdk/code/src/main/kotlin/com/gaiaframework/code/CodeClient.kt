@@ -2,8 +2,11 @@ package com.gaiaframework.code
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.io.IOException
 import java.net.URLEncoder
+import java.util.UUID
 
 /** Bound to a single login. Encode only the root URL in the host app. Null body means GET. */
 fun interface CodeTransport {
@@ -52,6 +55,93 @@ class CodeClient(
         id: String,
         scope: ReviewScope,
     ): CodeReview = request("${path(id)}/diff?scope=${scope.wireName}")
+
+    override suspend fun rebase(
+        task: CodeSession,
+        access: CodeCapabilities,
+        previous: RebasePlan?,
+    ): RebasePlan {
+        require(task.canRebase(access) && (previous == null || previous.task == task))
+        val response = request<RebasePreview>(path(task.id) + "/rebase", previous?.payload(false))
+        return RebasePlan(task, response.checked(task, previous), previous?.choices.orEmpty())
+    }
+
+    override suspend fun applyRebase(
+        plan: RebasePlan,
+        access: CodeCapabilities,
+    ): CodeSession {
+        val task = plan.task
+        require(task.canRebase(access))
+        val result = request<CodeSession>(path(task.id) + "/rebase", plan.payload(true)).checked(task.id)
+        if (result.version <= task.version || result.targetId != task.targetId) throw CodeFailure(409)
+        return result
+    }
+
+    private fun encoded(value: String) = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+
+    override suspend fun range(
+        session: CodeSession,
+        access: CodeCapabilities,
+        range: RevisionRange,
+    ): CodeReview {
+        require(range.available(session, access))
+        val route = path(session.id) + "/diff?scope=range&from=" + encoded(range.from) + "&to=" + encoded(range.to)
+        val review = request<CodeReview>(route)
+        if (review.base != range.from || review.revision != range.to) throw CodeFailure(409)
+        return review
+    }
+
+    override suspend fun extension(
+        session: CodeSession,
+        access: CodeCapabilities,
+        extension: CodeExtension,
+    ): GuestResult {
+        require(extension in session.extensions(access))
+        val body =
+            buildJsonObject {
+                put("version", session.version)
+                put("requestId", UUID.randomUUID().toString())
+                put("extensionId", extension.id)
+                put("extensionRevision", extension.revision)
+                put("command", extension.command)
+            }
+        val result = request<GuestResult>(path(session.id) + "/terminal", body.toString())
+        val returned = result.session.checked(session.id)
+        if (returned.version < session.version || returned.targetId != session.targetId) throw CodeFailure(409)
+        return result
+    }
+
+    override suspend fun merge(
+        session: CodeSession,
+        access: CodeCapabilities,
+        path: String,
+    ): MergePreview {
+        require(access.mergePreview && session.managed(access) && path.isNotBlank())
+        val preview = request<MergePreview>(this.path(session.id) + "/file?path=" + encoded(path) + "&merge=target")
+        if (!preview.validFor(path)) throw CodeFailure(409)
+        return preview
+    }
+
+    override suspend fun resolve(
+        session: CodeSession,
+        access: CodeCapabilities,
+        preview: MergePreview,
+        content: String,
+    ): CodeSession {
+        require(access.mergePreview && session.managed(access) && preview.validFor(preview.path) && preview.resolved(content))
+        val body =
+            buildJsonObject {
+                put("version", session.version)
+                put("requestId", UUID.randomUUID().toString())
+                put("path", preview.path)
+                put("revision", preview.revision)
+                put("mergeRevision", preview.mergeRevision)
+                put("content", content)
+            }
+        val result = request<CodeSession>(path(session.id) + "/file", body.toString()).checked(session.id)
+        if (result.version < session.version || result.targetId != session.targetId) throw CodeFailure(409)
+        return result
+    }
 
     override suspend fun routines(access: CodeCapabilities): List<CodeRoutine> {
         require(access.supported && access.routines)
@@ -146,12 +236,27 @@ class CodeClient(
             }
             is CodeCommand.Start -> {
                 require(command.prompt.isNotBlank() && command.targetId.isNotBlank())
-                val body = Mutation(command.requestId, command.targetId, command.prompt, model = command.model)
+                val body =
+                    Mutation(
+                        command.requestId,
+                        command.targetId,
+                        command.prompt,
+                        model = command.model,
+                        allowDebug = command.allowDebug.takeIf { it },
+                    )
                 request<CodeSession>(SESSIONS, format.encodeToString(body)).checked()
             }
             is CodeCommand.Turn -> {
                 require(command.session.resumable && command.prompt.isNotBlank())
-                val body = Mutation(command.requestId, prompt = command.prompt, version = command.session.version, model = command.model)
+                require(!command.allowDebug || command.session.queuedPrompt == null)
+                val body =
+                    Mutation(
+                        command.requestId,
+                        prompt = command.prompt,
+                        version = command.session.version,
+                        model = command.model,
+                        allowDebug = command.allowDebug.takeIf { it },
+                    )
                 mutate(command.session, "turns", body)
             }
             is CodeCommand.Review -> {
@@ -217,6 +322,7 @@ class CodeClient(
         val targetId: String? = null,
         val prompt: String? = null,
         val model: String? = null,
+        val allowDebug: Boolean? = null,
         val version: Long? = null,
         val action: String? = null,
         val revision: String? = null,

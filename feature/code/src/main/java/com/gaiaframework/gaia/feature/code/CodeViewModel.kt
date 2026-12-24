@@ -122,7 +122,7 @@ class CodeViewModel
 
         internal val runRoutine: (CodeRoutine) -> Unit = { routine ->
             val access = current.permissions
-            if (current.canRequest(routine) && access != null) {
+            if (routine.ready && current.canRequest(routine) && access != null) {
                 current = current.copy(catalog = null)
                 submit(CodeCommand.RunRoutine(routine, access))
             }

@@ -5,6 +5,14 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- The Kotlin Code SDK supports server-provided debugger catalogs, launch and test modes,
+  conditional breakpoints, stack and thread selection, expandable variables, watches
+  and browser controls on managed shells. The SDK accepts browser evidence
+  and explicit debugging consent for individual tasks and follow-ups.
+- Managed branches can preview a rebase, carry conflict choices forward and explicitly apply an approved plan.
+- Approved Code routines show their prerequisite checks and wait for a passing result before enabling **Run once**.
+- The Kotlin Code SDK supports managed revision comparisons, bound merge previews and approved workspace extensions with browser reports.
+
 - The Kotlin Code SDK now recognizes routine runs and queued instructions so linked task clients can block conflicting requests.
 - Paired clients can save or forget a check pair and resume matching reviews with the original server request IDs.
 

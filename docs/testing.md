@@ -40,6 +40,26 @@ destinations. Older responses without either field remain readable.
 It also checks the link and unlink payloads and rejects saved check IDs
 when the task, version or review revision no longer matches.
 
+`ManagedWorkspaceTest` verifies saved revision pairs, matching extension
+commands, guest browser evidence, conflict markers and explicit merge saves
+bound to both the reviewed file and the target branch tip. For approved
+routines, a missing or failed prerequisite result must disable **Run once**
+while history and schedule management remain available. Reopen the catalog
+after the required checks pass.
+
+`DebuggerTest` checks structured action payloads, runtime and path checks,
+breakpoint limits and pause-state controls. `AdvancedDebuggerTest` checks that only
+advertised adapters can launch, breakpoint conditions stay aligned with their
+lines, paused selections refer to the current snapshot and browser clicks stay
+within the guest viewport. `CodeClientTest` covers per-turn debugger consent,
+rejection of consent with a queued prompt and optional browser evidence. No
+runtime tools ship in the Assistant APK.
+`RebaseTest` exercises successive
+conflict previews, rejects stale target tips and excludes dirty or published
+branches. The standalone Code app owns device tests for both workflows.
+Use a disposable unpublished task for the live rebase preview and cancel
+at the final confirmation.
+
 ```powershell
 $repo = (Resolve-Path sdk/code/build/repository).Path
 $sample = Join-Path $env:TEMP ("gaia-code-consumer-" + [Guid]::NewGuid())

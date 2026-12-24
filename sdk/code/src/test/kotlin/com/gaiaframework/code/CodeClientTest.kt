@@ -8,6 +8,29 @@ import org.junit.Test
 
 class CodeClientTest {
     @Test
+    fun isolatedDebuggingIsExplicitAndOnlyAppliesToOneImmediateTurn() =
+        runTest {
+            val bodies = mutableListOf<String>()
+            val base = snapshot(1, "review")
+            val response = base.dropLast(1) + ""","debugEvidence":[{"label":"Before","revision":"sha","jpeg":"jpeg"}]}"""
+            val api =
+                CodeClient { _, body ->
+                    bodies += requireNotNull(body)
+                    CodeReply(200, response)
+                }
+            val session = api.submit(CodeCommand.Start("lab", "Fix", allowDebug = true))
+            assertEquals("Before", session.debugEvidence.single().label)
+            api.submit(CodeCommand.Turn(session, "Verify"))
+            api.submit(CodeCommand.Turn(session, "Investigate", allowDebug = true))
+            assertTrue(bodies[0].contains(""""allowDebug":true"""))
+            assertFalse(bodies[1].contains("allowDebug"))
+            assertTrue(bodies[2].contains(""""allowDebug":true"""))
+            val queued = CodeCommand.Turn(session.copy(queuedPrompt = "next"), "Wait", allowDebug = true)
+            assertTrue(runCatching { api.submit(queued) }.exceptionOrNull() is IllegalArgumentException)
+            assertEquals(3, bodies.size)
+        }
+
+    @Test
     fun linkedChecksCarryOnlyBoundReviewRequestIds() =
         runTest {
             val session = CodeClient { _, _ -> CodeReply(200, snapshot(1, "review")) }.detail("a b")

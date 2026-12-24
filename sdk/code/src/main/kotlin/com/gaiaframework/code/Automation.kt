@@ -22,7 +22,17 @@ data class CodeRoutine(
     val model: String? = null,
     val schedule: CodeSchedule? = null,
     val recentRuns: List<RoutineRun> = emptyList(),
+    val requiresPassing: String? = null,
+    val prerequisiteMet: Boolean? = null,
 ) {
+    val ready get() = requiresPassing == null || prerequisiteMet == true
+
+    fun requirement(catalog: List<CodeRoutine>): String? =
+        requiresPassing?.let { id ->
+            val source = catalog.singleOrNull { it.id == id }?.name ?: id
+            if (ready) "Passed · $source" else "Run $source and wait for passing checks before starting."
+        }
+
     val history get() = recentRuns.filter { it.id.matches(SESSION_ID) }.distinctBy { it.id }.take(MAX_RUNS)
 
     val checksOnly get() = kind == "checks"

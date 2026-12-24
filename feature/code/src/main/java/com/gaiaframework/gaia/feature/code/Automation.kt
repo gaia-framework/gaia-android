@@ -68,7 +68,7 @@ private fun Routines(
                     if (choice == null) {
                         RoutineList(catalog, access) { selected = it }
                     } else {
-                        ApprovedDefinition(choice, access)
+                        ApprovedDefinition(choice, access, catalog)
                         if (scheduling) {
                             RoutineSchedule(choice, access, busy, model.schedule)
                         } else {
@@ -88,13 +88,22 @@ private fun Routines(
             if (choice == null) {
                 TextButton(close, enabled = !busy) { Text("Done") }
             } else if (!scheduling) {
-                Button({ model.runRoutine(choice) }, enabled = !busy) { Text("Run once") }
+                RunRoutineButton(choice, busy, model.runRoutine)
             }
         },
         dismissButton = {
             if (choice != null) TextButton({ if (scheduling) scheduling = false else selected = null }, enabled = !busy) { Text("Back") }
         },
     )
+}
+
+@Composable
+private fun RunRoutineButton(
+    routine: CodeRoutine,
+    busy: Boolean,
+    run: (CodeRoutine) -> Unit,
+) {
+    Button({ run(routine) }, enabled = !busy && routine.ready) { Text("Run once") }
 }
 
 @Composable
@@ -120,9 +129,11 @@ private fun RoutineList(
 private fun ApprovedDefinition(
     item: CodeRoutine,
     access: CodeCapabilities,
+    catalog: List<CodeRoutine>,
 ) {
     val target = item.target(access) ?: return
     Text(item.name, style = MaterialTheme.typography.titleMedium)
+    item.requirement(catalog)?.let { Text(it) }
     Text("${target.name} · ${target.branch}\n${target.host} · ${target.id}")
     Text(if (item.checksOnly) "Configured checks · No model" else "${item.kind} · ${item.model}")
     if (item.prompt.isNotBlank()) {

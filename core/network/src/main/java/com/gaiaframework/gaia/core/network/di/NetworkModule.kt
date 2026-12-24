@@ -344,14 +344,18 @@ private fun sessionRetrofit(
 
 @Module
 @InstallIn(SingletonComponent::class)
-object AuthenticatedApiProviders {
+object AssistantCodeApiProvider {
     @Provides
     fun assistantCode(
         retrofit: Retrofit,
         @AuthenticatedHttpClient client: OkHttpClient,
         sessions: SessionManager,
     ): CodeSessions = codeSessions(sessionRetrofit(retrofit, client, sessions))
+}
 
+@Module
+@InstallIn(SingletonComponent::class)
+object AuthenticatedApiProviders {
     @Provides fun mcpApi(retrofit: Retrofit): McpApi = retrofit.create(McpApi::class.java)
 
     @Provides
