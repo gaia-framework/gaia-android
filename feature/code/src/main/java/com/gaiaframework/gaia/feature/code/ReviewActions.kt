@@ -42,6 +42,7 @@ internal fun LazyListScope.reviewActions(
     session.commitSha?.let { sha ->
         item { Metadata("Commit $sha") }
     }
+    session.pullRequest?.let { url -> item { Metadata("Draft pull request · $url") } }
     val actions = CodeAction.entries.filter { it.available(session, permissions) }
     if (actions.isNotEmpty()) {
         item {
@@ -80,6 +81,7 @@ private val CodeAction.label: String
             CodeAction.RERUN -> "Rerun checks"
             CodeAction.COMMIT -> "Commit changes"
             CodeAction.PUSH -> "Push commit"
+            CodeAction.DRAFT -> "Open draft pull request"
         }
 
 @Composable
@@ -90,7 +92,7 @@ private fun DecisionButton(
 ) {
     val session = state.detail ?: return
     val permissions = state.permissions ?: return
-    var pending by remember(action) { mutableStateOf<CodeSession?>(null) }
+    var pending by remember(action, permissions) { mutableStateOf<CodeSession?>(null) }
     OutlinedButton(
         onClick = {
             if (action == CodeAction.RERUN) {
@@ -128,7 +130,8 @@ private fun DecisionDialog(
                 if (stale) {
                     Text("This review changed. Close and check the latest revision.", color = MaterialTheme.colorScheme.error)
                 } else {
-                    DecisionContent(reviewed, action, input) { input = it }
+                    val base = permissions.targets.singleOrNull { it.id == reviewed.targetId }?.branch
+                    DecisionContent(reviewed, action, input, base) { input = it }
                 }
             }
         },
@@ -140,7 +143,13 @@ private fun DecisionDialog(
                     onClose()
                 },
             ) {
-                Text(if (action == CodeAction.COMMENT) "Post comment" else "Confirm ${action.wireName}")
+                Text(
+                    when (action) {
+                        CodeAction.COMMENT -> "Post comment"
+                        CodeAction.DRAFT -> "Open draft"
+                        else -> "Confirm ${action.wireName}"
+                    },
+                )
             }
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
@@ -153,7 +162,11 @@ private data class DecisionInput(
     val line: String = "",
 ) {
     fun valid(action: CodeAction): Boolean =
-        (action == CodeAction.PUSH || body.isNotBlank()) && (line.isEmpty() || line.toIntOrNull()?.let { it > 0 } == true)
+        when (action) {
+            CodeAction.DRAFT -> CodeDecision.draftTitleValid(body)
+            CodeAction.PUSH -> true
+            else -> body.isNotBlank() && (line.isEmpty() || line.toIntOrNull()?.let { it > 0 } == true)
+        }
 
     fun decision(
         action: CodeAction,
@@ -167,6 +180,7 @@ private fun DecisionContent(
     session: CodeSession,
     action: CodeAction,
     input: DecisionInput,
+    base: String?,
     update: (DecisionInput) -> Unit,
 ) {
     val review = session.review ?: return
@@ -179,20 +193,32 @@ private fun DecisionContent(
         Metadata("Revision ${review.revision}")
         Metadata(review.changeSummary)
         session.destination?.let { Text("Destination · $it") }
-        if (action == CodeAction.PUSH) {
-            Text("Push commit ${session.commitSha} to this destination?")
-        } else {
-            Text("This creates a commit in the checkout. Pushing requires a separate decision.")
+        when (action) {
+            CodeAction.PUSH -> Text("Push commit ${session.commitSha} to this destination?")
+            CodeAction.DRAFT -> {
+                Text("Open a draft pull request from ${session.branch} into $base?")
+                Metadata("Pushed commit ${session.pushed}")
+            }
+            else -> Text("This creates a commit in the checkout. Pushing requires a separate decision.")
         }
     }
     if (action != CodeAction.PUSH) {
+        val draft = action == CodeAction.DRAFT
+        val label = when (action) {
+            CodeAction.COMMENT -> "Comment"
+            CodeAction.DRAFT -> "Pull request title"
+            else -> "Commit message"
+        }
         OutlinedTextField(
             value = input.body,
             onValueChange = { update(input.copy(body = it)) },
-            label = { Text(if (action == CodeAction.COMMENT) "Comment" else "Commit message") },
+            label = { Text(label) },
+            singleLine = draft,
+            isError = draft && input.body.isNotEmpty() && !CodeDecision.draftTitleValid(input.body),
+            supportingText = if (draft) { { Text("${input.body.length} / 200") } } else null,
             modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            maxLines = 5,
+            minLines = if (draft) 1 else 2,
+            maxLines = if (draft) 1 else 5,
         )
     }
 }

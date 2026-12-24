@@ -31,6 +31,7 @@ enum class CodeAction(
     COMMENT("comment"),
     COMMIT("commit"),
     PUSH("push"),
+    DRAFT("draft"),
     ;
 
     fun available(
@@ -40,17 +41,19 @@ enum class CodeAction(
         val review = session.review ?: return false
         if (!capabilities.supported || !capabilities.canReview || wireName !in capabilities.actions) return false
         if (session.state != "review" || review.revision.isBlank()) return false
-        if ((this == COMMIT || this == PUSH) && (review.checks.isEmpty() || review.checks.any { it.status != "passed" })) {
-            return false
-        }
+        if (this == RERUN || this == COMMENT) return true
+        if (review.truncated || review.checks.isEmpty() || review.checks.any { it.status != "passed" }) return false
+        if (this == COMMIT) return session.commitRevision != review.revision && review.diff.isNotBlank()
+
+        val sha = session.commitSha?.takeIf { it.isNotBlank() } ?: return false
+        if (session.destination.isNullOrBlank()) return false
+        if (session.commitRevision != null && session.commitRevision != review.revision) return false
+        val target = capabilities.targets.singleOrNull { it.id == session.targetId }
+        if (target?.local == true || (session.targetId != null && target == null)) return false
+        if (session.github && (capabilities.interactive || target == null || target.branch.isBlank())) return false
         return when (this) {
-            COMMIT -> !review.truncated && review.diff.isNotBlank()
-            PUSH ->
-                !review.truncated &&
-                    !session.destination.isNullOrBlank() &&
-                    !session.commitSha.isNullOrBlank() &&
-                    capabilities.targets.none { it.id == session.targetId && it.local }
-            else -> true
+            PUSH -> session.pushed != sha
+            DRAFT -> session.github && session.pushed == sha && session.pullRequest == null
         }
     }
 }
@@ -73,7 +76,12 @@ class CodeDecision(
                 require(line == null || path != null && line > 0)
             }
             CodeAction.COMMIT -> require(!body.isNullOrBlank() && path == null && line == null)
+            CodeAction.DRAFT -> require(draftTitleValid(body) && path == null && line == null)
             else -> require(body == null && path == null && line == null)
         }
+    }
+
+    companion object {
+        fun draftTitleValid(body: String?): Boolean = !body.isNullOrBlank() && body.length <= 200 && body.none { it == '\n' || it == '\r' }
     }
 }

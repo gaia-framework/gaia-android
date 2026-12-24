@@ -26,6 +26,10 @@ data class DebugSnapshot(
 ) {
     val active get() = state != "ended" && state != "error"
     val paused get() = state == "paused"
+
+    val selectedFrame get() = frameId?.let { selected -> frames.find { it.id == selected } } ?: frames.firstOrNull()
+    val sourcePath get() = (selectedFrame?.path ?: path).takeIf(DebugRuntime::safePath)
+    val sourceLine get() = (selectedFrame?.line ?: line)?.takeIf { sourcePath != null && it > 0 }
 }
 
 @Serializable
@@ -65,6 +69,18 @@ data class DebugRuntime(
     val modes: List<String> = listOf("run"),
 ) {
     fun valid(path: String): Boolean = safePath(path) && extensions.any { it.startsWith(".") && path.endsWith(it) }
+
+    fun initialSources(entry: String): List<String> =
+        when {
+            id == "browser" && entry.endsWith(".html") -> listOf(".js", ".jsx", ".ts", ".tsx", ".mjs")
+            id.startsWith("dotnet") && (entry.endsWith(".csproj") || entry.endsWith(".dll")) -> listOf(".cs")
+            else -> emptyList()
+        }
+
+    fun validSource(
+        entry: String,
+        source: String,
+    ): Boolean = safePath(source) && initialSources(entry).any(source::endsWith)
 
     companion object {
         val NODE = DebugRuntime("node", "Node.js", listOf(".js", ".cjs", ".mjs"))

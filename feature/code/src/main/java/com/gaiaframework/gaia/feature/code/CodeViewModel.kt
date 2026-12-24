@@ -240,7 +240,7 @@ class CodeViewModel
             when {
                 current.viewingNew && current.creating && target != null -> {
                     val model = current.chosenModel
-                    if (model != null && model !in current.permissions?.models.orEmpty())return
+                    if (model != null && model !in current.permissions?.models.orEmpty()) return
                     submit(CodeCommand.Start(target.id, prompt, model))
                 }
                 detail?.resumable == true -> {
@@ -399,6 +399,10 @@ private fun CodeSession.withoutReview() =
         history = emptyList(),
         checkpoints = emptyList(),
         interruptedBase = null,
+        debugEvidence = emptyList(),
+        commitRevision = null,
+        queuedPrompt = null,
+        pullRequest = null,
     )
 
 private fun CodeSession.visibleFor(permissions: CodeCapabilities?) = if (permissions?.canReview == true) this else withoutReview()
@@ -435,7 +439,7 @@ private fun CodeState.withDetail(
         detail = value.visibleFor(permissions),
         hosted = hosted?.takeIf { detail?.id == value.id && value.canInspectCi(permissions) && it.sha == value.pushed },
         checkout = checkout,
-        scope = if (same)scope else ReviewScope.BRANCH,
+        scope = if (same) scope else ReviewScope.BRANCH,
         diff = diff.takeIf { same },
         sessions = sessions.withSnapshot(value.summary()),
         chosenModel = chosenModel.takeIf { value.id == detail?.id },

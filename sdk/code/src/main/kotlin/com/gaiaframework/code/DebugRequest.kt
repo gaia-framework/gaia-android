@@ -52,6 +52,7 @@ class DebugRequest(
     val enabled: Boolean? = null,
     val x: Int? = null,
     val y: Int? = null,
+    val breakpointPath: String? = null,
 ) {
     val lines = lines.distinct().sorted()
     val conditions = conditions.toMap()
@@ -60,9 +61,10 @@ class DebugRequest(
         require(this.lines.size <= MAX_BREAKPOINTS && this.lines.all { it in 1..MAX_LINE })
         if (action == DebugAction.START) {
             require(runtime != null && path != null && runtime.valid(path))
+            if (breakpointPath != null) require(this.lines.isNotEmpty() && runtime.validSource(path, breakpointPath))
             require(mode == null || (mode in setOf("run", "test") && mode in runtime.modes))
         } else {
-            require(runtime == null && mode == null)
+            require(runtime == null && mode == null && breakpointPath == null)
             if (path != null) require(action == DebugAction.BREAKPOINTS && DebugRuntime.safePath(path))
             require(action == DebugAction.BREAKPOINTS || this.lines.isEmpty())
         }
@@ -90,7 +92,10 @@ class DebugRequest(
     ): Boolean {
         if (!action.available(debug)) return false
         val catalog = adapters ?: DebugRuntime.legacy
-        if (action == DebugAction.START) return runtime in catalog && (adapters != null || (mode == null && conditions.isEmpty()))
+        if (action == DebugAction.START) {
+            return runtime in catalog &&
+                (adapters != null || (mode == null && conditions.isEmpty() && breakpointPath == null))
+        }
         if (action == DebugAction.STOP) return true
         val selected = catalog.find { it.id == debug?.runtime } ?: return false
         if (action.feature != null && action.feature !in selected.features) return false
@@ -116,6 +121,7 @@ class DebugRequest(
         runtime?.let { put("runtime", it.id) }
         path?.let { put("path", it) }
         mode?.let { put("mode", it) }
+        breakpointPath?.let { put("breakpointPath", it) }
         if (action == DebugAction.START || action == DebugAction.BREAKPOINTS) {
             put("lines", buildJsonArray { lines.forEach { add(it) } })
             if (conditions.isNotEmpty()) {

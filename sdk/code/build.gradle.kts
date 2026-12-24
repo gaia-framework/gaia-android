@@ -5,6 +5,11 @@ plugins {
     `maven-publish`
 }
 
+// Keep an included SDK build independent of the Assistant's :sdk:code outputs.
+if (project == rootProject) {
+    layout.buildDirectory.set(layout.projectDirectory.dir("build/standalone"))
+}
+
 group = "com.gaiaframework"
 version = "0.1.0-local"
 

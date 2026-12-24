@@ -72,7 +72,7 @@ private fun additionColor(surface: Color): Color = if (surface.luminance() < 0.4
         remember(patch, colors, type) {
             androidx.compose.ui.text.buildAnnotatedString {
                 patch.lines.forEachIndexed { index, row ->
-                    if (index != 0)append('\n')
+                    if (index != 0) append('\n')
                     val color =
                         when {
                             row.new != null && row.old == null -> added

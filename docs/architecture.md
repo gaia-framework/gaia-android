@@ -20,6 +20,11 @@ unavailable, denied, disabled or unknown versions. The private feature store
 clears its ViewModel when the signed-in generation changes. Only the Code
 destination marker can enter the saved navigation stack.
 
+The standalone GAIA Code Android app includes `sdk/code` as a Gradle
+composite. Its standalone settings reuse the Android version catalog.
+The Assistant uses the same sources directly as a subproject. This
+keeps the two applications’ builds and generated outputs separate.
+
 The `:sdk:code` Kotlin/JVM module supplies the CodeSessions interface and v1
 models through `:core:domain`. It handles decoding, safe path segments, opaque
 request IDs and expected versions. The `:core:network` adapter injects the
@@ -91,6 +96,9 @@ when `turnModels` is enabled and multiple models are advertised. Both clients
 omit unchanged overrides and display the model returned in each history entry.
 With `worktreeStatus`, local reviews check the checkout against the saved
 version on open, refresh and polling. Stale or offline reviews block publication.
+A hosted draft pull request requires an additional Assistant confirmation
+with a title, destination, source and base branch and the exact pushed SHA.
+The paired Code application directs these approvals to the Assistant.
 Rerunning checks on changed files produces a fresh review.
 
 Code review and attention notifications open the Assistant's Code section.

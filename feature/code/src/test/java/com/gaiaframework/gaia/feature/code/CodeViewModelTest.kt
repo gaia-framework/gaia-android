@@ -206,12 +206,14 @@ class CodeViewModelTest {
         }
 
     @Test
-    fun revokingReviewRemovesTaskHistoryAndCheckpoints() =
+    fun revokingReviewRemovesTaskHistoryCheckpointsAndEvidence() =
         runTest {
             var review = true
             val item =
                 """{"id":"demo","title":"Fix","repository":"Calendar","branch":"develop","host":"Runner",
                  "model":"test","state":"review","version":2,"updatedAt":"today","checkpoints":["checkpoint"],
+                 "debugEvidence":[{"revision":"tree","label":"After","jpeg":"test"}],
+                 "pullRequest":"https://example.test/pull/1","commitRevision":"tree","queuedPrompt":"Private",
                  "history":[{"prompt":"Run checks","summary":"Checks passed"}]}"""
             val api =
                 CodeClient { path, _ ->
@@ -231,10 +233,16 @@ class CodeViewModelTest {
             )
             model.open("demo")
             assertEquals("Checks passed", requireNotNull(model.state.value.detail).history.single().summary)
+            assertTrue(model.state.value.sessions.single().debugEvidence.isEmpty())
+            assertEquals("After", requireNotNull(model.state.value.detail).debugEvidence.single().label)
             review = false
             model.discover()
             val hidden = requireNotNull(model.state.value.detail)
             assertTrue(hidden.history.isEmpty() && hidden.checkpoints.isEmpty())
+            assertTrue(hidden.debugEvidence.isEmpty())
+            assertNull(hidden.pullRequest)
+            assertNull(hidden.commitRevision)
+            assertNull(hidden.queuedPrompt)
         }
 
     @Test

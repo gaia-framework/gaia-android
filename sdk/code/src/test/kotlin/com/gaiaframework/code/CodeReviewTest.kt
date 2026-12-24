@@ -56,8 +56,43 @@ class CodeReviewTest {
     }
 
     @Test
+    fun publicationRequiresCurrentCommitAndSeparateAssistantApproval() =
+        runTest {
+            val target = CodeTarget("host", "Calendar", "develop", "Runner")
+            val access = permissions.copy(targets = listOf(target), actions = permissions.actions + "draft")
+            val task = session.copy(github = true, targetId = "host", commitRevision = "r2")
+            val pushed = task.copy(pushed = task.commitSha)
+            assertFalse(CodeAction.COMMIT.available(task, access))
+            assertTrue(CodeAction.PUSH.available(task, access))
+            assertFalse(CodeAction.PUSH.available(task.copy(commitRevision = "older"), access))
+            assertFalse(CodeAction.PUSH.available(task, access.copy(interactive = true)))
+            assertFalse(CodeAction.PUSH.available(pushed, access))
+            assertFalse(CodeAction.DRAFT.available(task, access))
+            assertFalse(CodeAction.DRAFT.available(pushed.copy(pullRequest = "https://example.test/1"), access))
+            assertFalse(CodeAction.DRAFT.available(pushed.copy(github = false), access))
+            assertFalse(CodeAction.DRAFT.available(pushed.copy(commitRevision = "other"), access))
+            assertFalse(CodeAction.DRAFT.available(pushed, access.copy(interactive = true)))
+            assertFalse(CodeAction.DRAFT.available(pushed, access.copy(targets = emptyList())))
+            for (invalid in listOf("", "a\nb", "a\rb", "x".repeat(201))) {
+                assertTrue(runCatching { CodeDecision(pushed, CodeAction.DRAFT, access, invalid) }.isFailure)
+            }
+            val api =
+                CodeClient { route, body ->
+                    assertEquals("code/sessions/demo/actions", route)
+                    val fields = Json.parseToJsonElement(requireNotNull(body)).jsonObject
+                    assertEquals("draft", fields.getValue("action").jsonPrimitive.content)
+                    assertEquals("Fix calendar", fields.getValue("body").jsonPrimitive.content)
+                    assertEquals("7", fields.getValue("version").jsonPrimitive.content)
+                    assertEquals("r2", fields.getValue("revision").jsonPrimitive.content)
+                    CodeReply(200, Json.encodeToString(pushed.copy(version = 8, pullRequest = "https://example.test/2")))
+                }
+            val result = api.submit(CodeCommand.Review(CodeDecision(pushed, CodeAction.DRAFT, access, "Fix calendar")))
+            assertEquals("https://example.test/2", result.pullRequest)
+        }
+
+    @Test
     fun everyActionRequiresAllowedReviewOnKnownVersion() {
-        for (action in CodeAction.entries) {
+        for (action in CodeAction.entries.filter { it != CodeAction.DRAFT }) {
             assertTrue(action.available(session, permissions))
             assertFalse(action.available(session.copy(state = "running"), permissions))
             assertFalse(action.available(session.copy(review = null), permissions))
@@ -86,7 +121,7 @@ class CodeReviewTest {
     fun actionsBindSnapshotAndHaveSeparateReceiptIds() =
         runTest {
             val ids = mutableSetOf<String>()
-            for (action in CodeAction.entries) {
+            for (action in CodeAction.entries.filter { it != CodeAction.DRAFT }) {
                 val api =
                     CodeClient { path, body ->
                         assertEquals("code/sessions/demo/actions", path)

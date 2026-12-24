@@ -136,7 +136,7 @@ private fun LazyListScope.reviewContent(review: CodeReview) {
         }
         if (review.truncated) Text("Showing part of the diff.", color = MaterialTheme.colorScheme.primary)
     }
-    if (review.diff.isBlank() && review.files.isEmpty())item { Metadata("No changes in this scope.") }
+    if (review.diff.isBlank() && review.files.isEmpty()) item { Metadata("No changes in this scope.") }
     item { ReviewPatch(review) }
 }
 

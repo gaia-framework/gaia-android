@@ -30,6 +30,49 @@ class AdvancedDebuggerTest {
           "exception":"Error","breakOnExceptions":true,"page":"Hello","points":[{"path":"src/store.ts","line":9,"condition":"count == 3"}]}""",
         )
 
+    @Test fun projectLaunchSeparatesEntryAndBreakpointSource() {
+        val browser = DebugRuntime("browser", "Browser", listOf(".html"))
+        val dotnet = DebugRuntime("dotnet-release", ".NET", listOf(".csproj", ".dll"))
+        val web = DebugRequest(DebugAction.START, browser, "index.html", listOf(4), breakpointPath = "src/App.tsx")
+        val app = DebugRequest(DebugAction.START, dotnet, "Test/App.csproj", listOf(2), breakpointPath = "Test/Main.cs")
+        assertEquals(
+            "src/App.tsx",
+            web
+                .payload("lease", 1)
+                .getValue("breakpointPath")
+                .jsonPrimitive.content,
+        )
+        assertEquals(
+            "Test/Main.cs",
+            app
+                .payload("lease", 2)
+                .getValue("breakpointPath")
+                .jsonPrimitive.content,
+        )
+        assertFalse(DebugRequest(DebugAction.START, browser, "index.html").payload("lease", 3).containsKey("breakpointPath"))
+        assertTrue(dotnet.validSource("build/App.dll", "Program.cs"))
+        for (path in listOf("../App.tsx", "/root.tsx", ".env.js", "App.cs")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                DebugRequest(DebugAction.START, browser, "index.html", listOf(1), breakpointPath = path)
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            DebugRequest(DebugAction.STOP, breakpointPath = "src/App.tsx")
+        }
+    }
+
+    @Test fun selectedFrameResolvesTheCurrentFileAndLine() {
+        val entry = DebugSnapshot("paused", "browser", "index.html")
+        val frames = listOf(DebugFrame("event", "src/App.tsx", 7, 2), DebugFrame("main", "src/Main.tsx", 4, 3))
+        val selected = entry.copy(frames = frames, frameId = 3)
+        assertEquals("src/Main.tsx", selected.sourcePath)
+        assertEquals(4, selected.sourceLine)
+        assertEquals(7, selected.copy(frameId = null).sourceLine)
+        val mixed = entry.copy(frames = listOf(frames.first(), frames.last().copy(id = null)))
+        assertEquals(7, mixed.sourceLine)
+        assertEquals(null, selected.copy(frames = listOf(DebugFrame("system", "/external.js", 9, 3))).sourceLine)
+    }
+
     @Test fun launchUsesAdvertisedExtensionsAndModes() {
         val request = DebugRequest(DebugAction.START, runtime, "app.tsx", mode = "test")
         assertTrue(request.allowed(null, catalog))

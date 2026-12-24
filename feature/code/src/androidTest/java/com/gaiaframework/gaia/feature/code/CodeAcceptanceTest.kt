@@ -285,6 +285,50 @@ class CodeAcceptanceTest {
     }
 
     @Test
+    fun draftPullRequestRequiresItsOwnTitleAndConfirmation() {
+        val writes = mutableListOf<JSONObject>()
+        val state =
+            JSONObject(snapshot())
+                .put("targetId", "calendar")
+                .put("branch", "topic")
+                .put("destination", "example/calendar")
+                .put("github", true)
+                .put("pushed", "reviewed-sha")
+                .put("commitSha", "reviewed-sha")
+        state.put("commitRevision", state.getJSONObject("review").getString("revision"))
+        val access = """{"enabled":true,"version":1,"canReview":true,"actions":["push","draft"],
+            "targets":[{"id":"calendar","name":"Calendar","host":"Runner","branch":"main"}]}"""
+        val client =
+            CodeClient { path, body ->
+                when {
+                    path == "code/capabilities" -> CodeReply(200, access)
+                    path == "code/sessions" -> CodeReply(200, """{"sessions":[$state]}""")
+                    body == null -> CodeReply(200, state.toString())
+                    else -> {
+                        writes.add(JSONObject(body))
+                        state.put("version", state.getLong("version") + 1)
+                        state.put("pullRequest", "https://example.test/pull/1")
+                        CodeReply(200, state.toString())
+                    }
+                }
+            }
+        show(CodeViewModel(client), dark = false)
+        compose.onNodeWithText("Fix the timezone test").performClick()
+        reviewAction("Open draft pull request")
+        compose.onNodeWithText("Open a draft pull request from topic into main?").assertExists()
+        compose.onNodeWithText("Open draft").assertIsNotEnabled()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(0, writes.size)
+        reviewAction("Open draft pull request")
+        compose.onNodeWithText("Pull request title").performTextInput("Correct timezone")
+        compose.onNodeWithText("Open draft").performClick()
+        compose.waitForIdle()
+        assertEquals("draft", writes.single().getString("action"))
+        assertEquals("Correct timezone", writes.single().getString("body"))
+        compose.onNodeWithText("Open draft pull request").assertDoesNotExist()
+    }
+
+    @Test
     fun interruptedTaskOffersPairingButCannotRecoverOrCommit() {
         val task =
             org.json
