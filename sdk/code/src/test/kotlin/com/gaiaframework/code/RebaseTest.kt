@@ -36,6 +36,14 @@ class RebaseTest {
             commitRevision = "tree",
             review = CodeReview("tree", "", base = "old"),
         )
+    private val applied =
+        task.copy(
+            version = 5,
+            commitSha = "replayed",
+            commitRevision = "new-tree",
+            review = CodeReview("new-tree", "", base = "new"),
+        )
+
     private val conflict = RebaseConflict("a", "binary", listOf("a.png"))
     private val first = RebasePreview("head", "old", "new", 2, false, listOf(conflict))
 
@@ -51,7 +59,7 @@ class RebaseTest {
                             0 -> Json.encodeToString(first)
                             1 -> Json.encodeToString(first.copy(conflicts = listOf(conflict.copy(id = "b", kind = "rename"))))
                             2 -> Json.encodeToString(first.copy(ready = true, conflicts = emptyList()))
-                            else -> Json.encodeToString(task.copy(version = 5))
+                            else -> Json.encodeToString(applied)
                         }
                     CodeReply(200, result)
                 }
@@ -94,6 +102,34 @@ class RebaseTest {
                         .jsonPrimitive.content
                 },
             )
+        }
+
+    @Test fun rejectsConflictsFromDifferentPlansOrAlreadyResolvedSteps() {
+        val plan = RebasePlan(task, first).choose("a", RebaseSide.TASK)
+        val next = first.copy(conflicts = listOf(conflict.copy(id = "b")))
+        listOf(
+            first,
+            next.copy(commits = first.commits + 1),
+            next.copy(ready = true),
+            next.copy(conflicts = emptyList()),
+        ).forEach { response ->
+            assertTrue(runCatching { response.checked(task, plan) }.exceptionOrNull() is CodeFailure)
+        }
+        assertTrue(runCatching { first.copy(base = "other").checked(task) }.exceptionOrNull() is CodeFailure)
+    }
+
+    @Test fun applyRequiresTheReviewedTargetAndAnUnpublishedTask() =
+        runTest {
+            val plan = RebasePlan(task, first.copy(ready = true, conflicts = emptyList()))
+            listOf(
+                applied.copy(review = CodeReview("new-tree", "", base = "other")),
+                applied.copy(pushed = "remote"),
+                applied.copy(branch = "other"),
+                applied.copy(commitRevision = "old"),
+            ).forEach { response ->
+                val client = CodeClient { _, _ -> CodeReply(200, Json.encodeToString(response)) }
+                assertTrue(runCatching { client.applyRebase(plan, access) }.exceptionOrNull() is CodeFailure)
+            }
         }
 
     @Test fun currentTargetNeedsNoBranchRewrite() =

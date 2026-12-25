@@ -43,14 +43,22 @@ data class RebasePreview(
         val old = prior?.preview
         if (head != session.commitSha ||
             base.isBlank() ||
+            session.review?.base?.let { it != base } == true ||
             target.isBlank() ||
             commits < 0 ||
+            upToDate &&
+            !ready ||
+            ready != conflicts.isEmpty() ||
             old != null &&
-            (old.head != head || old.base != base || old.target != target) ||
-            ready &&
-            conflicts.isNotEmpty() ||
+            (old.head != head || old.base != base || old.target != target || old.commits != commits) ||
+            conflicts.any { it.id in prior?.choices.orEmpty() } ||
             conflicts.distinctBy { it.id }.size != conflicts.size ||
-            conflicts.any { it.id.isBlank() || it.kind !in setOf("rename", "binary", "text") || it.paths.isEmpty() }
+            conflicts.any {
+                it.id.isBlank() ||
+                    it.kind !in setOf("rename", "binary", "text") ||
+                    it.paths.isEmpty() ||
+                    it.paths.any(String::isBlank)
+            }
         ) {
             throw CodeFailure(409)
         }

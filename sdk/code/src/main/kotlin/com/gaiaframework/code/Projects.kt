@@ -12,8 +12,15 @@ data class CodeProjects(
     val projects: List<CodeProject>,
     val items: List<Membership>,
     val linkedChecks: List<LinkedCheck> = emptyList(),
+    val checkBatch: List<LinkedCheck> = emptyList(),
 ) {
     private val bySession by lazy { items.associateBy { it.sessionId } }
+
+    val validCheckBatch get() =
+        checkBatch.size in 2..8 &&
+            checkBatch.distinctBy { it.sessionId }.size == checkBatch.size &&
+            checkBatch.distinctBy { it.requestId }.size == checkBatch.size &&
+            checkBatch.all { it.sessionId.isNotBlank() && it.requestId.isNotBlank() && it.version > 0 && it.revision.isNotBlank() }
 
     fun item(id: String) = bySession[id]
 
@@ -47,6 +54,29 @@ data class Membership(
 )
 
 sealed class ProjectChange {
+    /** Send only the versions and revisions reviewed by the caller. Request IDs come from the server. */
+    class SaveCheckBatch(
+        sessions: List<CodeSession>,
+    ) : ProjectChange() {
+        internal val reviews =
+            sessions.map { row ->
+                val revision = row.review?.revision
+                require(row.id.isNotBlank() && row.version > 0 && row.state == "review")
+                require(!revision.isNullOrBlank() && row.queuedPrompt.isNullOrEmpty())
+                buildJsonObject {
+                    put("sessionId", row.id)
+                    put("version", row.version)
+                    put("revision", revision)
+                }
+            }
+
+        init {
+            require(sessions.size in 2..8 && sessions.distinctBy { it.id }.size == sessions.size)
+        }
+    }
+
+    data object ForgetCheckBatch : ProjectChange()
+
     class LinkChecks(
         val first: String,
         val second: String,
@@ -99,6 +129,11 @@ sealed class ProjectChange {
         buildJsonObject {
             put("version", version)
             when (val change = this@ProjectChange) {
+                is SaveCheckBatch -> {
+                    put("action", "saveCheckBatch")
+                    put("reviews", buildJsonArray { change.reviews.forEach { add(it) } })
+                }
+                ForgetCheckBatch -> put("action", "forgetCheckBatch")
                 is LinkChecks -> {
                     put("action", "linkChecks")
                     put(

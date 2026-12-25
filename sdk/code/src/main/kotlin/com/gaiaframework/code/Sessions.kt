@@ -28,6 +28,8 @@ data class CodeCapabilities(
     val extensions: List<CodeExtension> = emptyList(),
     val mergePreview: Boolean = false,
     val rebase: Boolean = false,
+    val checkBatches: Boolean = false,
+    val workflows: Boolean = false,
 ) {
     val canChooseTurnModel get() = turnModels && models.distinct().size > 1
 
@@ -233,6 +235,11 @@ interface CodeSessions {
     ): CodeReview
 
     suspend fun routines(access: CodeCapabilities): List<CodeRoutine>
+
+    suspend fun workflow(
+        access: CodeCapabilities,
+        change: WorkflowChange? = null,
+    ): CodeWorkflow? = throw CodeFailure(403)
 
     suspend fun schedule(change: ScheduleChange): List<CodeRoutine>
 

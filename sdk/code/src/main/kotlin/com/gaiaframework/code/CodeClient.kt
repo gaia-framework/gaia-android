@@ -73,7 +73,13 @@ class CodeClient(
         val task = plan.task
         require(task.canRebase(access))
         val result = request<CodeSession>(path(task.id) + "/rebase", plan.payload(true)).checked(task.id)
-        if (result.version <= task.version || result.targetId != task.targetId) throw CodeFailure(409)
+        if (result.version <= task.version ||
+            result.targetId != task.targetId ||
+            !result.canRebase(access) ||
+            result.review?.base != plan.preview.target
+        ) {
+            throw CodeFailure(409)
+        }
         return result
     }
 
@@ -146,6 +152,16 @@ class CodeClient(
     override suspend fun routines(access: CodeCapabilities): List<CodeRoutine> {
         require(access.supported && access.routines)
         return request<RoutineList>("code/routines").routines
+    }
+
+    override suspend fun workflow(
+        access: CodeCapabilities,
+        change: WorkflowChange?,
+    ): CodeWorkflow? {
+        require(access.supported && access.routines && access.workflows)
+        val result = request<WorkflowView>("code/workflow", change?.payload()).workflow
+        require(change == null || result != null && change.matches(result))
+        return result
     }
 
     override suspend fun schedule(change: ScheduleChange): List<CodeRoutine> =
