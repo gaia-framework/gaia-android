@@ -107,6 +107,25 @@ class CodeClientTest {
         }
 
     @Test
+    fun stopResolvesTruncatedRepliesWithoutRetargetingNewWork() =
+        runTest {
+            var current = snapshot(3).dropLast(1) + ""","attempt":"first"}"""
+            var writes = 0
+            val client =
+                CodeClient { _, body ->
+                    if (body == null) return@CodeClient CodeReply(200, current)
+                    writes++
+                    current = snapshot(4).dropLast(1) + ""","attempt":"next"}"""
+                    CodeReply(202, "{")
+                }
+            val first = client.detail("a b")
+            val next = client.stopAndRefresh(CodeCommand.Stop(first))
+            assertEquals("next", next.attempt)
+            assertFalse(next.sameWorkAs(first))
+            assertEquals(1, writes)
+        }
+
+    @Test
     fun denyBeforeTransportOnUnsafeIdAndRejectMismatchedDetails() =
         runTest {
             var calls = 0
