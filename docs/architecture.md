@@ -14,6 +14,13 @@ GAIA content is online-first. There is no Room content cache. Proto DataStore is
 
 ## Code pilot
 
+The standalone Kotlin Code SDK exposes optional question and context compaction
+metadata in both the task list and detail. A reply or skip uses the outstanding
+question ID. A rename carries the title observed before editing. Clients should
+refresh after a lost confirmation without automatically repeating the request.
+These operations require the corresponding server capability. Older servers
+retain their existing task and review behavior.
+
 The More screen checks Code v1 capabilities with the existing session-scoped
 Retrofit client. Sign-in does not depend on this check. No Code entry appears for
 unavailable, denied, disabled or unknown versions. The private feature store
@@ -32,6 +39,17 @@ existing authenticated transport and disables automatic connection retries.
 Credentials, sign-in UI and server selection stay in the host. The SDK keeps no
 account or content cache. The Android application retains drafts, snapshots and
 uncertain requests only in the active sign-in's memory.
+
+The standalone Code client can also send `BrowserInput` through a running
+browser debugger lease. The runtime must advertise `browserInput`, and the
+snapshot may explicitly disable it on an older guest. The SDK checks text,
+keys, viewport coordinates and wheel distances before serializing a request.
+Adapters advertising `browserViewport` may receive a requested launch size.
+A guest acknowledging the actual dimensions can be resized with
+`BrowserInput.Resize`. The SDK checks coordinates against the acknowledged
+frame. Older guests default to a 1280 × 720 viewport.
+Each action carries the current lease ID and sequence. Session retries and
+arbitrary script or URL submission are outside this input API.
 
 While resumed, the Assistant polls an open running session every three seconds
 and a review every fifteen seconds. A delayed poll cannot overwrite a later

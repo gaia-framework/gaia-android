@@ -23,7 +23,17 @@ data class DebugSnapshot(
     val breakOnExceptions: Boolean = false,
     val watches: List<DebugVariable> = emptyList(),
     val expanded: List<DebugVariable> = emptyList(),
+    val browserInput: Boolean? = null,
+    val viewportWidth: Int? = null,
+    val viewportHeight: Int? = null,
 ) {
+    val resizable get() = viewportWidth != null && viewportHeight != null && BrowserViewport.valid(viewportWidth, viewportHeight)
+    val viewport get() =
+        when {
+            viewportWidth == null && viewportHeight == null -> BrowserViewport.legacy
+            resizable -> BrowserViewport(requireNotNull(viewportWidth), requireNotNull(viewportHeight))
+            else -> null
+        }
     val active get() = state != "ended" && state != "error"
     val paused get() = state == "paused"
 

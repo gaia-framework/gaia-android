@@ -30,6 +30,8 @@ data class CodeCapabilities(
     val rebase: Boolean = false,
     val checkBatches: Boolean = false,
     val workflows: Boolean = false,
+    val questions: Boolean = false,
+    val renameSessions: Boolean = false,
 ) {
     val canChooseTurnModel get() = turnModels && models.distinct().size > 1
 
@@ -77,6 +79,8 @@ data class CodeSession(
     val commitRevision: String? = null,
     val pullRequest: String? = null,
     val debugEvidence: List<DebugEvidence> = emptyList(),
+    val question: AgentQuestion? = null,
+    val compaction: ContextCompaction? = null,
 ) {
     val active get() = state in setOf("queued", "running", "stopping")
     val stoppable get() = state == "queued" || state == "running"
@@ -103,6 +107,7 @@ data class CodeTurn(
     val prompt: String,
     val summary: String = "",
     val model: String? = null,
+    val clarifications: List<Clarification> = emptyList(),
 )
 
 @Serializable
@@ -262,6 +267,19 @@ interface CodeSessions {
     suspend fun sessions(): List<CodeSession>
 
     suspend fun detail(id: String): CodeSession
+
+    suspend fun answer(
+        session: CodeSession,
+        access: CodeCapabilities,
+        questionId: String,
+        response: QuestionResponse,
+    ): CodeSession = throw CodeFailure(403)
+
+    suspend fun rename(
+        session: CodeSession,
+        access: CodeCapabilities,
+        title: String,
+    ): CodeSession = throw CodeFailure(403)
 
     suspend fun submit(command: CodeCommand): CodeSession
 }

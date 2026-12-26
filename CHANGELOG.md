@@ -5,6 +5,14 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- The Kotlin Code SDK exposes optional agent questions, context compaction
+  progress and session renaming. Replies and skips target a single question.
+
+- The Kotlin Code SDK now supports bounded keyboard, scroll, history and
+  reload actions when a running Chromium adapter advertises `browserInput`.
+  Compatible `browserViewport` guests also support adaptive launch dimensions
+  and resizing with bounds checks against the active viewport.
+
 - The Kotlin Code SDK supports server-provided debugger catalogs, launch and test modes,
   conditional breakpoints, stack and thread selection, expandable variables, watches
   and browser controls on managed shells. The SDK accepts browser evidence

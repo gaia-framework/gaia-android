@@ -26,6 +26,7 @@ enum class DebugAction(
     EXCEPTIONS("exceptions", "Pause on exceptions", "exceptions"),
     CAPTURE("capture", "Capture page", "browser"),
     CLICK("click", "Click", "browser"),
+    BROWSER_INPUT("browserInput", "Interact with page", "browserInput"),
     ;
 
     fun available(debug: DebugSnapshot?) =
@@ -33,6 +34,7 @@ enum class DebugAction(
             START -> debug?.active != true
             STOP -> debug?.active == true
             PAUSE, CLICK -> debug?.state == "running"
+            BROWSER_INPUT -> debug?.state == "running" && debug.runtime == "browser" && debug.browserInput != false
             BREAKPOINTS, EXCEPTIONS, RESTART, CAPTURE -> debug?.paused == true || debug?.state == "running"
             else -> debug?.paused == true
         }
@@ -53,6 +55,8 @@ class DebugRequest(
     val x: Int? = null,
     val y: Int? = null,
     val breakpointPath: String? = null,
+    val input: BrowserInput? = null,
+    val viewport: BrowserViewport? = null,
 ) {
     val lines = lines.distinct().sorted()
     val conditions = conditions.toMap()
@@ -79,8 +83,12 @@ class DebugRequest(
         require((action == DebugAction.EXPAND) == (reference != null) && (reference == null || reference > 0))
         require((action == DebugAction.WATCH) == (expression != null) && (expression == null || validWatch(expression)))
         require((action == DebugAction.EXCEPTIONS) == (enabled != null))
+        require((action == DebugAction.BROWSER_INPUT) == (input != null))
+        if (viewport != null && action != DebugAction.CLICK) {
+            require(action == DebugAction.START && runtime?.id == "browser" && "browserViewport" in runtime.features)
+        }
         if (action == DebugAction.CLICK) {
-            require(x != null && x in 0..1279 && y != null && y in 0..719)
+            require(x != null && y != null && (viewport ?: BrowserViewport.legacy).contains(x, y))
         } else {
             require(x == null && y == null)
         }
@@ -99,6 +107,9 @@ class DebugRequest(
         if (action == DebugAction.STOP) return true
         val selected = catalog.find { it.id == debug?.runtime } ?: return false
         if (action.feature != null && action.feature !in selected.features) return false
+        if (action == DebugAction.CLICK && debug?.viewport != (viewport ?: BrowserViewport.legacy)) return false
+        if (input is BrowserInput.Scroll && debug?.viewport != input.viewport) return false
+        if (input is BrowserInput.Resize && ("browserViewport" !in selected.features || debug?.resizable != true)) return false
         if (conditions.isNotEmpty() && "conditional" !in selected.features) return false
         if (adapters == null && (path != null || action == DebugAction.RESTART)) return false
         return when (action) {
@@ -122,6 +133,10 @@ class DebugRequest(
         path?.let { put("path", it) }
         mode?.let { put("mode", it) }
         breakpointPath?.let { put("breakpointPath", it) }
+        if (action == DebugAction.START && viewport != null) {
+            put("width", viewport.width)
+            put("height", viewport.height)
+        }
         if (action == DebugAction.START || action == DebugAction.BREAKPOINTS) {
             put("lines", buildJsonArray { lines.forEach { add(it) } })
             if (conditions.isNotEmpty()) {
@@ -135,6 +150,7 @@ class DebugRequest(
         enabled?.let { put("enabled", it) }
         x?.let { put("x", it) }
         y?.let { put("y", it) }
+        input?.writeTo(this)
     }
 
     companion object {

@@ -204,6 +204,52 @@ class CodeClient(
 
     override suspend fun detail(id: String): CodeSession = request<CodeSession>(path(id)).checked(id)
 
+    override suspend fun answer(
+        session: CodeSession,
+        access: CodeCapabilities,
+        questionId: String,
+        response: QuestionResponse,
+    ): CodeSession {
+        require(access.supported && access.questions)
+        require(questionId.isNotBlank() && session.question?.id == questionId)
+        val body =
+            buildJsonObject {
+                put("questionId", questionId)
+                when (response) {
+                    is QuestionResponse.Reply -> put("answer", response.text)
+                    QuestionResponse.Skip -> put("skip", true)
+                }
+            }
+        val updated = sessionChange(session, "answer", body.toString())
+        if (updated.question?.id == questionId) throw CodeFailure(409)
+        return updated
+    }
+
+    override suspend fun rename(
+        session: CodeSession,
+        access: CodeCapabilities,
+        title: String,
+    ): CodeSession {
+        require(access.supported && access.renameSessions)
+        require(validSessionTitle(title))
+        val body =
+            buildJsonObject {
+                put("title", title.trim())
+                put("previousTitle", session.title)
+            }
+        return sessionChange(session, "rename", body.toString())
+    }
+
+    private suspend fun sessionChange(
+        session: CodeSession,
+        action: String,
+        body: String,
+    ): CodeSession {
+        val result = request<CodeSession>("${path(session.checked().id)}/$action", body).checked(session.id)
+        if (result.version <= session.version || result.targetId != session.targetId) throw CodeFailure(409)
+        return result
+    }
+
     @Serializable
     private data class Freshness(
         val current: Boolean,
