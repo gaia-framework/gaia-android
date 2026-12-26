@@ -53,6 +53,13 @@ class SpeechClip(
 )
 
 @Serializable
+data class VoiceHistory(
+    val messages: List<VoiceMessage>,
+    val before: String? = null,
+    val after: String? = null,
+)
+
+@Serializable
 data class VoiceMessage(
     val id: String,
     val speaker: String,
@@ -206,11 +213,37 @@ class CodeSpeech(
     suspend fun history(sessionId: String): List<VoiceMessage> {
         require(sessionId.isNotBlank())
         val query = URLEncoder.encode(sessionId, "UTF-8").replace("+", "%20")
-        return request<History>("voice/history?sessionId=$query")
-            .messages
-            .filter { it.id.isNotBlank() && it.speaker in setOf("assistant", "user") }
-            .distinctBy { it.id }
+        return request<VoiceHistory>("voice/history?sessionId=$query").visible().messages
     }
+
+    suspend fun historyPage(
+        sessionId: String,
+        before: String? = null,
+        after: String? = null,
+    ): VoiceHistory {
+        require(sessionId.isNotBlank() && (before == null || after == null))
+        val query = URLEncoder.encode(sessionId, "UTF-8").replace("+", "%20")
+        val key = if (before != null) "before" else "after"
+        val cursor =
+            (before ?: after)
+                ?.let {
+                    require(it.isNotBlank() && it.length <= 64)
+                    "&$key=" + URLEncoder.encode(it, "UTF-8").replace("+", "%20")
+                }.orEmpty()
+        val page = request<VoiceHistory>("voice/history?sessionId=$query&limit=80$cursor")
+        for (next in listOfNotNull(page.before, page.after)) {
+            require(next.isNotBlank() && next.length <= 64 && next != before && next != after)
+        }
+        return page.visible()
+    }
+
+    private fun VoiceHistory.visible() =
+        copy(
+            messages =
+                messages
+                    .filter { it.id.isNotBlank() && it.speaker in setOf("assistant", "user") }
+                    .distinctBy { it.id },
+        )
 
     suspend fun replay(
         sessionId: String,
@@ -240,9 +273,5 @@ class CodeSpeech(
 
     @Serializable private class Stopped(
         val closed: Boolean,
-    )
-
-    @Serializable private class History(
-        val messages: List<VoiceMessage>,
     )
 }

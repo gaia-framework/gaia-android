@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Support windowed GAIA Code history, direct turn lookup and paging through saved voice messages in the Kotlin SDK.
+
 - Search Code models by provider or model name. Reasoning settings follow
   the selected model. The Kotlin SDK supports explicit paired session
   permissions, per-target automatic approval lists and immediate revocation.

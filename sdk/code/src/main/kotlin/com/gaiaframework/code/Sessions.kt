@@ -114,7 +114,10 @@ data class CodeSession(
     val queuedReasoningEffort: String? = null,
     val approval: ToolApproval? = null,
     val permissions: SessionPermissions? = null,
+    val historyStart: Int = 0,
+    val historyTotal: Int? = null,
 ) {
+    val turnCount get() = historyTotal ?: (historyStart + history.size)
     val active get() = state in setOf("queued", "running", "stopping")
     val canQueue get() = state == "running" && !attempt.isNullOrBlank() && queuedPrompt == null
     val stoppable get() = state == "queued" || state == "running"
@@ -134,6 +137,13 @@ data class CodeRoutineRef(
     val name: String,
     val kind: String,
     val revision: String,
+)
+
+@Serializable
+data class TurnPage(
+    val historyStart: Int,
+    val historyTotal: Int,
+    val history: List<CodeTurn>,
 )
 
 @Serializable
@@ -314,6 +324,12 @@ interface CodeSessions {
     suspend fun sessions(): List<CodeSession>
 
     suspend fun detail(id: String): CodeSession
+
+    /** Ascending page at an absolute turn position in this conversation. */
+    suspend fun history(
+        id: String,
+        start: Int,
+    ): TurnPage = throw CodeFailure(404)
 
     suspend fun activityDetail(
         session: CodeSession,

@@ -207,6 +207,19 @@ class CodeClient(
 
     override suspend fun detail(id: String): CodeSession = request<CodeSession>(path(id)).checked(id)
 
+    override suspend fun history(
+        id: String,
+        start: Int,
+    ): TurnPage {
+        require(start >= 0)
+        val page = request<TurnPage>("${path(id)}/history?start=$start")
+        val remaining = page.historyTotal.toLong() - start
+        if (page.historyStart != start || remaining < 0 || page.history.size.toLong() != minOf(40L, remaining)) {
+            throw CodeFailure(502)
+        }
+        return page
+    }
+
     override suspend fun activityDetail(
         session: CodeSession,
         entry: RunEntry,
@@ -438,6 +451,7 @@ class CodeClient(
 
     private fun CodeSession.checked(expectedId: String = id): CodeSession {
         require(id == expectedId && version > 0)
+        require(historyStart >= 0 && historyStart.toLong() + history.size <= turnCount.toLong())
         path(id)
         return this
     }
