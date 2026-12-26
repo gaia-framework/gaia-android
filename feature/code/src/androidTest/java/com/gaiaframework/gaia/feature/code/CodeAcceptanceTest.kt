@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
@@ -20,6 +24,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.code.CodeClient
@@ -256,8 +261,8 @@ class CodeAcceptanceTest {
         show(CodeViewModel(client), dark = true)
         compose.onNodeWithText("Fix the timezone test").performClick()
         reviewAction("Task history")
-        compose.onNodeWithText("Reviewed the failing assertion.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("retained-base").performScrollTo().assertIsDisplayed()
+        reviewItem("Reviewed the failing assertion.").assertIsDisplayed()
+        reviewItem("retained-base").assertIsDisplayed()
         capture("actions")
         reviewAction("Add comment")
         compose.onNodeWithText("Whole revision").performClick()
@@ -391,6 +396,43 @@ class CodeAcceptanceTest {
     }
 
     @Test
+    fun activeHistoryShowsOnlyPublicSummariesInOrder() {
+        val state = JSONObject(snapshot()).put("state", "running")
+        state.remove("review")
+        val history =
+            """[{"prompt":"Review the time zone change","activity":{"id":"run","startedAt":"now","status":"running","entries":[
+            {"kind":"reasoning","text":"Check the calendar rules.","at":"now"},
+            {"kind":"tool","text":"Internal tool details","at":"now"},
+            {"kind":"progress","text":"Reviewing tests.","at":"now"},
+            {"kind":"reasoning","text":"Check the day boundary.","at":"now"}]}}]"""
+        state.put("history", org.json.JSONArray(history))
+        val client =
+            CodeClient { path, _ ->
+                when (path) {
+                    "code/capabilities" -> CodeReply(200, reviewCapabilities)
+                    "code/sessions" -> CodeReply(200, """{"sessions":[$state]}""")
+                    else -> CodeReply(200, state.toString())
+                }
+            }
+        show(CodeViewModel(client), dark = false)
+        compose.onNodeWithText("Fix the timezone test").performClick()
+        reviewAction("Task history")
+        val toggle = compose.onNodeWithText("Show reasoning (2)").performScrollTo()
+        toggle.assertHeightIsAtLeast(48.dp).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+        compose.onNodeWithText("Reviewing tests.").assertDoesNotExist()
+        capture("reasoning-collapsed")
+        toggle.performClick()
+        compose.onNodeWithText("Hide reasoning (2)").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
+        compose.onNodeWithText("Internal tool details").assertDoesNotExist()
+        compose.onNodeWithText("Check the day boundary.").performScrollTo().assertIsDisplayed()
+        val first = compose.onNodeWithText("Check the calendar rules.").fetchSemanticsNode().boundsInRoot
+        val progress = compose.onNodeWithText("Reviewing tests.").fetchSemanticsNode().boundsInRoot
+        val last = compose.onNodeWithText("Check the day boundary.").fetchSemanticsNode().boundsInRoot
+        assertTrue(first.top < progress.top && progress.top < last.top)
+        capture("reasoning-expanded")
+    }
+
+    @Test
     fun pairingRequiresExplicitUserRequest() {
         var requests = 0
         val client =
@@ -418,9 +460,13 @@ class CodeAcceptanceTest {
         """{"enabled":true,"version":1,"canReview":true,"canPair":true,"actions":["comment","rerun","commit","push"]}"""
 
     private fun reviewAction(label: String) {
+        reviewItem(label).performClick()
+    }
+
+    private fun reviewItem(label: String): androidx.compose.ui.test.SemanticsNodeInteraction {
         val lists = compose.onAllNodes(hasScrollToIndexAction())
         lists[lists.fetchSemanticsNodes().size - 1].performScrollToNode(hasText(label))
-        compose.onNodeWithText(label).performClick()
+        return compose.onNodeWithText(label)
     }
 
     private fun show(

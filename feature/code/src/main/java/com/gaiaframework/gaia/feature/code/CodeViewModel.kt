@@ -228,6 +228,7 @@ class CodeViewModel
             value: String = current.draft,
             targetId: String? = current.targetId,
             chosenModel: String? = current.chosenModel,
+            effort: ReasoningChoice? = current.reasoningChoice,
         ) {
             if (current.locked) return
             current =
@@ -235,15 +236,8 @@ class CodeViewModel
                     draft = value,
                     targetId = targetId,
                     chosenModel = chosenModel,
-                    reasoningChoice = current.reasoningChoice.takeIf { chosenModel == current.chosenModel },
+                    reasoningChoice = effort.takeIf { chosenModel == current.chosenModel },
                 )
-        }
-
-        internal fun chooseReasoning(effort: String?) {
-            val model = current.composerModel ?: return
-            if (current.locked || !current.showComposer) return
-            if (effort != null && effort !in current.permissions?.effortsFor(model).orEmpty()) return
-            current = current.copy(reasoningChoice = ReasoningChoice(model, effort))
         }
 
         internal fun back(checkUncertain: Boolean = false) {
@@ -306,9 +300,8 @@ class CodeViewModel
                     if (task.version >= observed.version) current = current.withDetail(task, checkout)
                 },
                 onFailure = {
-                    val status = (it as? CodeFailure)?.status
                     current =
-                        if (it is IOException && (status == null || status == 408 || status >= 500)) {
+                        if (it.isTransientRead()) {
                             current.copy(reconnecting = true)
                         } else {
                             current.afterFailure(it, null)
@@ -361,6 +354,19 @@ class CodeViewModel
             }
         }
     }
+
+internal fun CodeViewModel.chooseReasoning(effort: String?) {
+    val current = state.value
+    val model = current.composerModel ?: return
+    if (current.locked || !current.showComposer) return
+    if (effort != null && effort !in current.permissions?.effortsFor(model).orEmpty()) return
+    draft(effort = ReasoningChoice(model, effort))
+}
+
+private fun Throwable.isTransientRead(): Boolean {
+    val status = (this as? CodeFailure)?.status
+    return this is IOException && (status == null || status == 408 || status >= 500)
+}
 
 internal suspend fun CodeViewModel.enter() {
     if (state.value.busy) return

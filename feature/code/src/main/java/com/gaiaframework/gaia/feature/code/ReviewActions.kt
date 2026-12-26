@@ -143,18 +143,19 @@ private fun DecisionDialog(
                     onClose()
                 },
             ) {
-                Text(
-                    when (action) {
-                        CodeAction.COMMENT -> "Post comment"
-                        CodeAction.DRAFT -> "Open draft"
-                        else -> "Confirm ${action.wireName}"
-                    },
-                )
+                Text(action.confirmationLabel)
             }
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
     )
 }
+
+private val CodeAction.confirmationLabel get() =
+    when (this) {
+        CodeAction.COMMENT -> "Post comment"
+        CodeAction.DRAFT -> "Open draft"
+        else -> "Confirm $wireName"
+    }
 
 private data class DecisionInput(
     val body: String = "",
@@ -202,25 +203,32 @@ private fun DecisionContent(
             else -> Text("This creates a commit in the checkout. Pushing requires a separate decision.")
         }
     }
-    if (action != CodeAction.PUSH) {
-        val draft = action == CodeAction.DRAFT
-        val label = when (action) {
+    if (action != CodeAction.PUSH) DecisionField(action, input, update)
+}
+
+@Composable private fun DecisionField(
+    action: CodeAction,
+    input: DecisionInput,
+    update: (DecisionInput) -> Unit,
+) {
+    val draft = action == CodeAction.DRAFT
+    val label =
+        when (action) {
             CodeAction.COMMENT -> "Comment"
             CodeAction.DRAFT -> "Pull request title"
             else -> "Commit message"
         }
-        OutlinedTextField(
-            value = input.body,
-            onValueChange = { update(input.copy(body = it)) },
-            label = { Text(label) },
-            singleLine = draft,
-            isError = draft && input.body.isNotEmpty() && !CodeDecision.draftTitleValid(input.body),
-            supportingText = if (draft) { { Text("${input.body.length} / 200") } } else null,
-            modifier = Modifier.fillMaxWidth(),
-            minLines = if (draft) 1 else 2,
-            maxLines = if (draft) 1 else 5,
-        )
-    }
+    OutlinedTextField(
+        value = input.body,
+        onValueChange = { update(input.copy(body = it)) },
+        label = { Text(label) },
+        singleLine = draft,
+        isError = draft && input.body.isNotEmpty() && !CodeDecision.draftTitleValid(input.body),
+        supportingText = if (draft) ({ Text("${input.body.length} / 200") }) else null,
+        modifier = Modifier.fillMaxWidth(),
+        minLines = if (draft) 1 else 2,
+        maxLines = if (draft) 1 else 5,
+    )
 }
 
 @Composable

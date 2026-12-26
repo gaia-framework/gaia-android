@@ -5,6 +5,12 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Search Code models by provider or model name. Reasoning settings follow
+  the selected model. The Kotlin SDK supports explicit paired session
+  permissions, per-target automatic approval lists and immediate revocation.
+- Inspect public reasoning summaries from Code task history during active
+  and completed turns, with accessible expand and collapse controls.
+
 - The Kotlin Code SDK decodes optional tool metadata and last-request context
   alongside per-turn activity and token totals. Consumers can fetch a saved
   patch or command output on demand. Queued follow-ups and stop requests

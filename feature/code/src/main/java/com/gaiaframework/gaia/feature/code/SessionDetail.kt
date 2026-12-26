@@ -16,10 +16,11 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,13 +30,16 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -44,6 +48,7 @@ import com.gaiaframework.code.CodeReview
 import com.gaiaframework.code.CodeSession
 import com.gaiaframework.code.ReviewScope
 import com.gaiaframework.code.canInspectCi
+import com.gaiaframework.code.matchingModels
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 
 @Composable
@@ -53,6 +58,7 @@ internal fun SessionDetail(
 ) {
     val session = state.detail
     val review = session?.review
+    var showHistory by rememberSaveable(session?.id) { mutableStateOf(false) }
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(bottom = 96.dp),
@@ -73,12 +79,14 @@ internal fun SessionDetail(
             } else {
                 item { Metadata("Switch to Branch to comment or approve the full revision.") }
             }
-            sessionHistory(session)
         }
+        state.historySession?.let { sessionHistory(it, showHistory) { showHistory = !showHistory } }
     }
 }
 
 private val CodeState.canShowScopes get() = permissions?.reviewScopes == true && detail?.state == "review"
+
+private val CodeState.historySession get() = detail?.takeIf { permissions?.canReview == true }
 
 @Composable private fun InterruptedNotice(
     state: CodeState,
@@ -197,35 +205,88 @@ private fun Targets(
             if (levels.isNotEmpty()) Text(" · ${effortLabel(current)}")
             Icon(Icons.Outlined.ArrowDropDown, null)
         }
-        DropdownMenu(open, { open = false }) {
-            if (canChange) {
-                models.forEach { candidate ->
-                    DropdownMenuItem(
-                        text = { Text(candidate) },
-                        onClick = {
-                            model.draft(chosenModel = candidate.takeUnless { it == state.detail?.model })
-                            if (permissions.effortsFor(candidate).isEmpty()) open = false
-                        },
-                        trailingIcon = { if (candidate == selected) Icon(Icons.Outlined.Check, "Selected") },
-                    )
-                }
+    }
+    if (!open) return
+    AlertDialog(
+        title = { Text("Model") },
+        onDismissRequest = { open = false },
+        confirmButton = { TextButton({ open = false }) { Text("Done") } },
+        text = {
+            ModelChoices(state, model, models.takeIf { canChange }.orEmpty(), levels) { open = false }
+        },
+    )
+}
+
+@Composable private fun ModelChoices(
+    state: CodeState,
+    model: CodeViewModel,
+    models: List<String>,
+    levels: List<String>,
+    close: () -> Unit,
+) {
+    val focus = LocalFocusManager.current
+    var query by remember { mutableStateOf("") }
+    val matches = remember(query, models) { models.matchingModels(query) }
+    LazyColumn {
+        if (models.isNotEmpty()) {
+            item { SearchModels(query) { query = it } }
+            if (matches.isEmpty()) item { Text("No matching models", Modifier.padding(vertical = 12.dp)) }
+            items(matches) { candidate ->
+                val selected = candidate == state.composerModel
+                DropdownMenuItem(
+                    text = { Text(candidate) },
+                    onClick = {
+                        focus.clearFocus()
+                        if (!selected) model.draft(chosenModel = candidate.takeUnless { it == state.detail?.model })
+                        if (state.permissions?.effortsFor(candidate).isNullOrEmpty()) close()
+                    },
+                    trailingIcon = { if (selected) Icon(Icons.Outlined.Check, "Selected") },
+                )
             }
-            if (levels.isNotEmpty()) {
-                if (canChange) HorizontalDivider()
-                Text("Reasoning effort", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
-                (listOf(null) + levels).forEach { effort ->
-                    DropdownMenuItem(
-                        text = { Text(if (effort == null) "Auto · Model default" else effortLabel(effort)) },
-                        onClick = {
-                            model.chooseReasoning(effort)
-                            open = false
-                        },
-                        trailingIcon = { if (current == effort) Icon(Icons.Outlined.Check, "Selected") },
-                    )
-                }
+        }
+        if (levels.isNotEmpty() && (models.isEmpty() || state.composerModel in matches)) {
+            efforts(levels, state.reasoningEffort) {
+                model.chooseReasoning(it)
+                close()
             }
         }
     }
+}
+
+private fun LazyListScope.efforts(
+    levels: List<String>,
+    selected: String?,
+    choose: (String?) -> Unit,
+) {
+    item {
+        HorizontalDivider()
+        Text("Reasoning effort", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
+    }
+    items(listOf(null) + levels) { effort ->
+        DropdownMenuItem(
+            text = { Text(if (effort == null) "Auto · Model default" else effortLabel(effort)) },
+            onClick = { choose(effort) },
+            trailingIcon = { if (selected == effort) Icon(Icons.Outlined.Check, "Selected") },
+        )
+    }
+}
+
+@Composable private fun SearchModels(
+    query: String,
+    change: (String) -> Unit,
+) {
+    OutlinedTextField(
+        query,
+        change,
+        Modifier.fillMaxWidth(),
+        label = { Text("Search models") },
+        singleLine = true,
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton({ change("") }) { Icon(Icons.Outlined.Close, "Clear model search") }
+            }
+        },
+    )
 }
 
 private fun effortLabel(effort: String?) =
@@ -235,15 +296,16 @@ private fun effortLabel(effort: String?) =
         else -> effort.replaceFirstChar { it.uppercase() }
     }
 
+private val CodeState.showTurnModel get() =
+    !viewingNew && (permissions?.canChooseTurnModel == true || permissions?.effortsFor(composerModel)?.isNotEmpty() == true)
+
 @Composable
 private fun Composer(
     state: CodeState,
     model: CodeViewModel,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!state.viewingNew &&
-            (state.permissions?.canChooseTurnModel == true || state.permissions?.effortsFor(state.composerModel)?.isNotEmpty() == true)
-        ) {
+        if (state.showTurnModel) {
             ModelPicker(state, model)
         }
         OutlinedTextField(

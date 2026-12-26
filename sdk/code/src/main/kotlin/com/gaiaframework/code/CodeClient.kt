@@ -258,6 +258,23 @@ class CodeClient(
         return result
     }
 
+    override suspend fun revokePermissions(
+        session: CodeSession,
+        access: CodeCapabilities,
+    ): CodeSession {
+        require(access.supported && access.sessionPermissions && session.permissions?.enabled == true)
+        val body =
+            buildJsonObject {
+                put("version", session.version)
+                put("permissions", format.encodeToJsonElement(SessionPermissions.serializer(), SessionPermissions.Off))
+            }
+        val result = request<CodeSession>("${path(session.checked().id)}/permissions", body.toString()).checked(session.id)
+        if (result.version < session.version || result.targetId != session.targetId || result.permissions?.enabled == true) {
+            throw CodeFailure(409)
+        }
+        return result
+    }
+
     override suspend fun rename(
         session: CodeSession,
         access: CodeCapabilities,
@@ -331,6 +348,7 @@ class CodeClient(
             }
             is CodeCommand.Start -> {
                 require(command.prompt.isNotBlank() && command.targetId.isNotBlank())
+                require(!command.allowDebug || command.permissions?.debug != true)
                 val body =
                     Mutation(
                         command.requestId,
@@ -339,11 +357,14 @@ class CodeClient(
                         model = command.model,
                         reasoningEffort = command.reasoningEffort?.let(::JsonPrimitive),
                         allowDebug = command.allowDebug.takeIf { it },
+                        permissions = command.permissions?.takeIf { it.enabled },
                     )
                 request<CodeSession>(SESSIONS, format.encodeToString(body)).checked()
             }
             is CodeCommand.Turn -> {
                 require(command.session.resumable && command.prompt.isNotBlank())
+                require(!command.allowDebug || command.permissions?.debug != true)
+                require(command.permissions?.enabled != true || command.session.routine == null && command.session.queuedPrompt == null)
                 require(!command.allowDebug || command.session.queuedPrompt == null)
                 val body =
                     Mutation(
@@ -353,6 +374,7 @@ class CodeClient(
                         model = command.model,
                         reasoningEffort = command.session.encodeEffort(command.reasoningEffort),
                         allowDebug = command.allowDebug.takeIf { it },
+                        permissions = command.permissions?.takeIf { it.enabled || command.session.permissions?.enabled == true },
                     )
                 mutate(command.session, "turns", body)
             }
@@ -446,6 +468,7 @@ class CodeClient(
         val line: Int? = null,
         val attempt: String? = null,
         val reasoningEffort: JsonElement? = null,
+        val permissions: SessionPermissions? = null,
     )
 
     private companion object {

@@ -23,11 +23,23 @@ current, historical and queued settings are separate from public reasoning
 summaries. Refreshing after a transient read failure keeps the draft and never
 replays the original write.
 
-The model picker includes a separate effort section only for supported
-models. A pending Code tool approval is distinct from an agent question.
+The model picker searches the authorized catalog locally by provider
+and model. The effort section belongs to the current selection and hides
+when search excludes it. A pending Code tool approval is distinct from an agent question.
 The embedded view directs users to GAIA Code to inspect the actions.
 The SDK validates the exact proposal on an active task before sending the
 approval ID and explicit decision. A failed write requires a fresh read.
+
+Paired clients can submit explicit session permissions for a supported
+checkout. The embedded Assistant has no session permission controls.
+The SDK omits grants by default and never attaches them to queued prompts.
+Immediate revocation sends the session version with both permissions disabled.
+Servers can limit automatic approval to named tools on a specific target.
+
+The embedded task history uses individual lazy rows for turns and checkpoints.
+The detail view gates history on review access even during active work.
+Each turn can reveal its own public reasoning summaries in sequence with
+progress updates. Unknown event kinds and tool internals remain out of this view.
 
 Turn activity, progress summaries and token counts are optional. Last-request
 context includes a usable input budget, output reserve and accuracy. It is

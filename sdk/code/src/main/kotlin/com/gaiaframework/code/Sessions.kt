@@ -34,6 +34,7 @@ data class CodeCapabilities(
     val renameSessions: Boolean = false,
     val reasoningEfforts: Map<String, List<String>> = emptyMap(),
     val toolApprovals: Boolean = false,
+    val sessionPermissions: Boolean = false,
 ) {
     val canChooseTurnModel get() = turnModels && models.distinct().size > 1
 
@@ -75,6 +76,7 @@ data class CodeTarget(
     val interactive: Boolean = false,
     val local: Boolean = false,
     val agentDebug: Boolean = false,
+    val autoApproveTools: List<String> = emptyList(),
 )
 
 @Serializable
@@ -111,6 +113,7 @@ data class CodeSession(
     val reasoningEffort: String? = null,
     val queuedReasoningEffort: String? = null,
     val approval: ToolApproval? = null,
+    val permissions: SessionPermissions? = null,
 ) {
     val active get() = state in setOf("queued", "running", "stopping")
     val canQueue get() = state == "running" && !attempt.isNullOrBlank() && queuedPrompt == null
@@ -191,6 +194,7 @@ sealed class CodeCommand(
         val model: String? = null,
         val allowDebug: Boolean = false,
         val reasoningEffort: String? = null,
+        val permissions: SessionPermissions? = null,
     ) : CodeCommand()
 
     class Turn(
@@ -199,6 +203,7 @@ sealed class CodeCommand(
         val model: String? = null,
         val allowDebug: Boolean = false,
         val reasoningEffort: String? = session.reasoningEffort.takeIf { model == null || model == session.model },
+        val permissions: SessionPermissions? = null,
     ) : CodeCommand()
 
     class Review(
@@ -327,6 +332,11 @@ interface CodeSessions {
         access: CodeCapabilities,
         proposal: ToolApproval,
         decision: ToolDecision,
+    ): CodeSession = throw CodeFailure(403)
+
+    suspend fun revokePermissions(
+        session: CodeSession,
+        access: CodeCapabilities,
     ): CodeSession = throw CodeFailure(403)
 
     suspend fun rename(
