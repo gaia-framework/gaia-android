@@ -53,7 +53,12 @@ available.
 
 The standalone Kotlin Code SDK exposes optional question and context compaction
 metadata in both the task list and detail. A reply or skip uses the outstanding
-question ID. A rename carries the title observed before editing. Clients should
+question ID. When the server also advertises `groupedQuestions`, an optional
+`items` list carries independent prompts with stable IDs, choices and any
+spoken drafts. The SDK accepts a single ordered response to the entire group,
+requiring an answer or explicit skip for each item. It rejects mixed, stale
+or incomplete responses before dispatch. Tool approval remains separate.
+A rename carries the title observed before editing. Clients should
 refresh after a lost confirmation without automatically repeating the request.
 These operations require the corresponding server capability. Older servers
 retain their existing task and review behavior.

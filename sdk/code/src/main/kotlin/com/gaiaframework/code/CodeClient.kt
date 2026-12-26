@@ -5,8 +5,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.UUID
@@ -237,13 +239,29 @@ class CodeClient(
         response: QuestionResponse,
     ): CodeSession {
         require(access.supported && access.questions)
-        require(questionId.isNotBlank() && session.question?.id == questionId)
+        val question = requireNotNull(session.question)
+        require(questionId.isNotBlank() && question.id == questionId)
+        if (response is QuestionResponse.Group) {
+            require(access.groupedQuestions && question.validGroup)
+            require(response.answers.map { it.id } == question.items?.map { it.id })
+        } else {
+            require(question.items == null)
+        }
         val body =
             buildJsonObject {
                 put("questionId", questionId)
                 when (response) {
                     is QuestionResponse.Reply -> put("answer", response.text)
                     QuestionResponse.Skip -> put("skip", true)
+                    is QuestionResponse.Group ->
+                        putJsonArray("answers") {
+                            response.answers.forEach { item ->
+                                addJsonObject {
+                                    put("id", item.id)
+                                    if (item.answer != null) put("answer", item.answer) else put("skip", true)
+                                }
+                            }
+                        }
                 }
             }
         val updated = sessionChange(session, "answer", body.toString())

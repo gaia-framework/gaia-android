@@ -35,6 +35,7 @@ data class CodeCapabilities(
     val reasoningEfforts: Map<String, List<String>> = emptyMap(),
     val toolApprovals: Boolean = false,
     val sessionPermissions: Boolean = false,
+    val groupedQuestions: Boolean = false,
 ) {
     val canChooseTurnModel get() = turnModels && models.distinct().size > 1
 

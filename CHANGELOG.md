@@ -5,6 +5,9 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Support grouped GAIA Code clarifications and voice drafts in the Kotlin SDK,
+  with one validated submission for all answers and explicit skips.
+
 - Support windowed GAIA Code history, direct turn lookup and paging through saved voice messages in the Kotlin SDK.
 
 - Search Code models by provider or model name. Reasoning settings follow
