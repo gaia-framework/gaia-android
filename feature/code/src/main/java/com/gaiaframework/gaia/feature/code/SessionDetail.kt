@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -109,6 +110,7 @@ private fun LazyListScope.summaryActions(
 ) {
     item {
         Summary(session)
+        if (session.approval != null) Metadata("Open GAIA Code to review the pending actions.")
         OpenCode(session.id, model.handoffBinding, !state.locked)
     }
     if (session.canInspectCi(state.permissions)) {
@@ -171,37 +173,67 @@ private fun Targets(
     }
 }
 
-private val CodeState.selectedModel get() = chosenModel ?: detail?.model ?: permissions?.model ?: "Default"
-
 @Composable private fun ModelPicker(
     state: CodeState,
     model: CodeViewModel,
 ) {
     val permissions = state.permissions ?: return
-    if (permissions.models.size < 2) {
-        Metadata("Model · ${permissions.model ?: permissions.models.singleOrNull() ?: "Default"}")
+    val selected = state.composerModel ?: "Default"
+    val levels = permissions.effortsFor(selected)
+    val models = permissions.models.distinct()
+    val canChange = models.size > 1 && (state.viewingNew || permissions.turnModels)
+    if (!canChange && levels.isEmpty()) {
+        Metadata("Model · $selected")
         return
     }
-    val selected = state.selectedModel
-    var open by remember { mutableStateOf(false) }
+    var open by remember(models, state.locked) { mutableStateOf(false) }
+    val current = state.reasoningEffort
     Box {
         OutlinedButton(
             { open = true },
             enabled = !state.locked,
         ) {
-            Text("Model · " + selected, Modifier.weight(1f, fill = false))
+            Text("Model · $selected", Modifier.weight(1f, fill = false))
+            if (levels.isNotEmpty()) Text(" · ${effortLabel(current)}")
             Icon(Icons.Outlined.ArrowDropDown, null)
         }
         DropdownMenu(open, { open = false }) {
-            permissions.models.distinct().forEach { candidate ->
-                DropdownMenuItem({ Text(candidate) }, {
-                    model.draft(chosenModel = candidate.takeUnless { it == state.detail?.model })
-                    open = false
-                }, trailingIcon = { if (candidate == selected) Icon(Icons.Outlined.Check, "Selected") })
+            if (canChange) {
+                models.forEach { candidate ->
+                    DropdownMenuItem(
+                        text = { Text(candidate) },
+                        onClick = {
+                            model.draft(chosenModel = candidate.takeUnless { it == state.detail?.model })
+                            if (permissions.effortsFor(candidate).isEmpty()) open = false
+                        },
+                        trailingIcon = { if (candidate == selected) Icon(Icons.Outlined.Check, "Selected") },
+                    )
+                }
+            }
+            if (levels.isNotEmpty()) {
+                if (canChange) HorizontalDivider()
+                Text("Reasoning effort", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
+                (listOf(null) + levels).forEach { effort ->
+                    DropdownMenuItem(
+                        text = { Text(if (effort == null) "Auto · Model default" else effortLabel(effort)) },
+                        onClick = {
+                            model.chooseReasoning(effort)
+                            open = false
+                        },
+                        trailingIcon = { if (current == effort) Icon(Icons.Outlined.Check, "Selected") },
+                    )
+                }
             }
         }
     }
 }
+
+private fun effortLabel(effort: String?) =
+    when (effort) {
+        null -> "Auto"
+        "xhigh" -> "Extra high"
+        else -> effort.replaceFirstChar { it.uppercase() }
+    }
 
 @Composable
 private fun Composer(
@@ -209,7 +241,11 @@ private fun Composer(
     model: CodeViewModel,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!state.viewingNew && state.permissions?.canChooseTurnModel == true) ModelPicker(state, model)
+        if (!state.viewingNew &&
+            (state.permissions?.canChooseTurnModel == true || state.permissions?.effortsFor(state.composerModel)?.isNotEmpty() == true)
+        ) {
+            ModelPicker(state, model)
+        }
         OutlinedTextField(
             value = state.draft,
             onValueChange = { model.draft(it) },
@@ -235,7 +271,7 @@ private fun Summary(session: CodeSession) {
         StateLabel(session)
         Text(session.title, style = MaterialTheme.typography.titleLarge)
         Metadata("${session.repository} · ${session.branch} · ${session.host}")
-        Metadata(session.model)
+        Metadata(session.model + session.reasoningEffort?.let { " · ${effortLabel(it)} reasoning" }.orEmpty())
         session.message?.takeIf { it.isNotBlank() }?.let { SelectionContainer { Text(it) } }
     }
 }

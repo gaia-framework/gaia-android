@@ -2,6 +2,9 @@ package com.gaiaframework.code
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.IOException
@@ -204,6 +207,16 @@ class CodeClient(
 
     override suspend fun detail(id: String): CodeSession = request<CodeSession>(path(id)).checked(id)
 
+    override suspend fun activityDetail(
+        session: CodeSession,
+        entry: RunEntry,
+    ): ActivityDetail {
+        val id = requireNotNull(entry.id)
+        require(entry.kind == "tool" && entry.hasDetail && UUID.fromString(id).toString().equals(id, ignoreCase = true))
+        require(session.history.any { it.activity?.entries?.contains(entry) == true })
+        return request("${path(session.checked().id)}/activity/$id")
+    }
+
     override suspend fun answer(
         session: CodeSession,
         access: CodeCapabilities,
@@ -223,6 +236,26 @@ class CodeClient(
         val updated = sessionChange(session, "answer", body.toString())
         if (updated.question?.id == questionId) throw CodeFailure(409)
         return updated
+    }
+
+    override suspend fun decide(
+        session: CodeSession,
+        access: CodeCapabilities,
+        proposal: ToolApproval,
+        decision: ToolDecision,
+    ): CodeSession {
+        require(access.supported && access.toolApprovals && session.state == "running" && session.approval == proposal)
+        require(proposal.id.isNotBlank() && (decision == ToolDecision.REJECT || proposal.reviewable))
+        val body =
+            buildJsonObject {
+                put("approvalId", proposal.id)
+                put("decision", decision.wire)
+            }
+        val result = request<CodeSession>("${path(session.checked().id)}/approval", body.toString()).checked(session.id)
+        if (result.version < session.version || result.targetId != session.targetId || result.approval?.id == proposal.id) {
+            throw CodeFailure(409)
+        }
+        return result
     }
 
     override suspend fun rename(
@@ -304,6 +337,7 @@ class CodeClient(
                         command.targetId,
                         command.prompt,
                         model = command.model,
+                        reasoningEffort = command.reasoningEffort?.let(::JsonPrimitive),
                         allowDebug = command.allowDebug.takeIf { it },
                     )
                 request<CodeSession>(SESSIONS, format.encodeToString(body)).checked()
@@ -317,6 +351,7 @@ class CodeClient(
                         prompt = command.prompt,
                         version = command.session.version,
                         model = command.model,
+                        reasoningEffort = command.session.encodeEffort(command.reasoningEffort),
                         allowDebug = command.allowDebug.takeIf { it },
                     )
                 mutate(command.session, "turns", body)
@@ -336,11 +371,29 @@ class CodeClient(
                     )
                 mutate(session, "actions", body)
             }
+            is CodeCommand.Queue -> {
+                require(command.session.canQueue && command.prompt.trim().length in 1..4000)
+                val body =
+                    Mutation(
+                        command.requestId,
+                        prompt = command.prompt.trim(),
+                        version = command.session.version,
+                        model = command.model,
+                        attempt = command.session.attempt,
+                        reasoningEffort = command.session.encodeEffort(command.reasoningEffort),
+                    )
+                mutate(command.session, "queue", body)
+            }
             is CodeCommand.Stop -> {
                 require(command.session.stoppable)
-                mutate(command.session, "stop", Mutation(command.requestId, version = command.session.version))
+                val body = Mutation(command.requestId, version = command.session.version, attempt = command.session.attempt)
+                mutate(command.session, "stop", body)
             }
         }
+
+    // Omit the field for legacy sessions. An explicit JSON null clears a prior override.
+    private fun CodeSession.encodeEffort(effort: String?): JsonElement? =
+        effort?.let(::JsonPrimitive) ?: JsonNull.takeIf { reasoningEffort != null }
 
     private suspend fun mutate(
         session: CodeSession,
@@ -391,6 +444,8 @@ class CodeClient(
         val body: String? = null,
         val path: String? = null,
         val line: Int? = null,
+        val attempt: String? = null,
+        val reasoningEffort: JsonElement? = null,
     )
 
     private companion object {

@@ -232,9 +232,12 @@ class CodeViewModelTest {
                     .isEmpty(),
             )
             model.open("demo")
-            assertEquals("Checks passed", requireNotNull(model.state.value.detail).history.single().summary)
-            assertTrue(model.state.value.sessions.single().debugEvidence.isEmpty())
-            assertEquals("After", requireNotNull(model.state.value.detail).debugEvidence.single().label)
+            val snapshot = model.state.value
+            val current = requireNotNull(snapshot.detail)
+            val summary = snapshot.sessions.single()
+            assertTrue(summary.debugEvidence.isEmpty())
+            assertEquals("Checks passed", current.history.single().summary)
+            assertEquals("After", current.debugEvidence.single().label)
             review = false
             model.discover()
             val hidden = requireNotNull(model.state.value.detail)
@@ -255,7 +258,11 @@ class CodeViewModelTest {
                     CodeClient { path, body ->
                         when {
                             path == "code/capabilities" ->
-                                CodeReply(200, """{"enabled":true,"version":1,"models":["test","other"],"turnModels":$allow}""")
+                                CodeReply(
+                                    200,
+                                    """{"enabled":true,"version":1,"models":["test","other"],"turnModels":$allow,
+                                        "reasoningEfforts":{"other":["low","high"]}}""",
+                                )
                             path == "code/sessions" -> CodeReply(200, """{"sessions":[${response(1,"review").json}]}""")
                             body != null -> {
                                 sent += body
@@ -269,16 +276,76 @@ class CodeViewModelTest {
             model.browser = com.gaiaframework.code.SessionBrowser("Calendar")
             model.open("demo")
             model.draft("Recheck", chosenModel = "other")
+            model.chooseReasoning("xhigh")
+            assertNull(model.state.value.reasoningEffort)
+            model.chooseReasoning("high")
             model.refresh()
+            assertEquals("high", model.state.value.reasoningEffort)
             assertEquals("other", model.state.value.chosenModel)
             assertEquals("Recheck", model.state.value.draft)
             allow = false
             model.refresh()
             assertNull(model.state.value.chosenModel)
+            assertNull(model.state.value.reasoningEffort)
             model.send()
             assertFalse(sent.single().contains("model"))
+            assertFalse(sent.single().contains("reasoningEffort"))
             model.back()
             assertEquals("Calendar", model.state.value.browser.query)
+        }
+
+    @Test
+    fun appliesReasoningToNewTasksAndResetsWhenReturningToModelDefault() =
+        runTest {
+            val sent = mutableListOf<String>()
+            val capabilities =
+                """{"version":1,"enabled":true,"canCreate":true,"models":["test"],"model":"test",
+                    "targets":[{"id":"demo","name":"Calendar","branch":"main","host":"lab"}],
+                    "reasoningEfforts":{"test":["medium","xhigh"]}}"""
+            val client =
+                CodeClient { path, body ->
+                    when {
+                        path == "code/capabilities" -> CodeReply(200, capabilities)
+                        body == null -> CodeReply(200, """{"sessions":[]}""")
+                        else -> {
+                            sent += body
+                            val task = response(sent.size, "review").json.dropLast(1)
+                            CodeReply(202, task + ""","reasoningEffort":"xhigh"}""")
+                        }
+                    }
+                }
+            val model = CodeViewModel(client)
+            model.enter()
+            model.compose()
+            model.draft("Create")
+            model.chooseReasoning("xhigh")
+            model.send()
+            assertTrue(sent.single().contains(""""reasoningEffort":"xhigh""""))
+            assertEquals("xhigh", model.state.value.reasoningEffort)
+            model.chooseReasoning(null)
+            model.draft("Reset")
+            model.send()
+            assertTrue(sent.last().contains(""""reasoningEffort":null"""))
+        }
+
+    @Test
+    fun aLostPollReconnectsWithoutReplayingTheDraft() =
+        runTest {
+            var calls = 0
+            val model =
+                model { path, body ->
+                    assertNull(body)
+                    assertEquals("code/sessions/demo", path)
+                    if (++calls == 2) CodeReply(503, "") else response(calls, "running")
+                }
+            model.enter()
+            model.open("demo")
+            model.poll()
+            assertTrue(model.state.value.reconnecting)
+            assertTrue(model.state.value.pollable)
+            model.poll()
+            assertFalse(model.state.value.reconnecting)
+            assertEquals(3L, requireNotNull(model.state.value.detail).version)
         }
 
     private fun model(serve: suspend (String, String?) -> CodeReply): CodeViewModel {

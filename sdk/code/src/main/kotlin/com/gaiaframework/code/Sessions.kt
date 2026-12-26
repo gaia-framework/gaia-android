@@ -32,13 +32,38 @@ data class CodeCapabilities(
     val workflows: Boolean = false,
     val questions: Boolean = false,
     val renameSessions: Boolean = false,
+    val reasoningEfforts: Map<String, List<String>> = emptyMap(),
+    val toolApprovals: Boolean = false,
 ) {
     val canChooseTurnModel get() = turnModels && models.distinct().size > 1
 
     fun turnModel(choice: String?): String? = choice?.takeIf { canChooseTurnModel && it in models }
 
+    fun effortsFor(modelId: String?): List<String> =
+        reasoningEfforts[modelId].orEmpty().filter { it.isNotBlank() && it == it.trim() }.distinct()
+
+    /** A deliberate return to automatic is distinct from inheriting the previous turn. */
+    fun reasoningFor(
+        modelId: String?,
+        choice: ReasoningChoice?,
+        previous: CodeSession? = null,
+    ): String? {
+        val candidate =
+            when {
+                choice != null && choice.model == modelId -> choice.effort
+                previous?.model == modelId -> previous?.reasoningEffort
+                else -> null
+            }
+        return candidate?.takeIf { it in effortsFor(modelId) }
+    }
+
     val supported get() = enabled && version == 1
 }
+
+data class ReasoningChoice(
+    val model: String,
+    val effort: String?,
+)
 
 @Serializable
 data class CodeTarget(
@@ -81,8 +106,14 @@ data class CodeSession(
     val debugEvidence: List<DebugEvidence> = emptyList(),
     val question: AgentQuestion? = null,
     val compaction: ContextCompaction? = null,
+    val attempt: String? = null,
+    val queuedModel: String? = null,
+    val reasoningEffort: String? = null,
+    val queuedReasoningEffort: String? = null,
+    val approval: ToolApproval? = null,
 ) {
     val active get() = state in setOf("queued", "running", "stopping")
+    val canQueue get() = state == "running" && !attempt.isNullOrBlank() && queuedPrompt == null
     val stoppable get() = state == "queued" || state == "running"
     val resumable get() = state in setOf("review", "failed", "stopped")
 }
@@ -108,6 +139,8 @@ data class CodeTurn(
     val summary: String = "",
     val model: String? = null,
     val clarifications: List<Clarification> = emptyList(),
+    val activity: RunActivity? = null,
+    val reasoningEffort: String? = null,
 )
 
 @Serializable
@@ -157,6 +190,7 @@ sealed class CodeCommand(
         val prompt: String,
         val model: String? = null,
         val allowDebug: Boolean = false,
+        val reasoningEffort: String? = null,
     ) : CodeCommand()
 
     class Turn(
@@ -164,6 +198,7 @@ sealed class CodeCommand(
         val prompt: String,
         val model: String? = null,
         val allowDebug: Boolean = false,
+        val reasoningEffort: String? = session.reasoningEffort.takeIf { model == null || model == session.model },
     ) : CodeCommand()
 
     class Review(
@@ -174,6 +209,13 @@ sealed class CodeCommand(
             require(saved == null || (decision.action == CodeAction.RERUN && saved.matches(decision.session)))
         }
     }
+
+    class Queue(
+        val session: CodeSession,
+        val prompt: String,
+        val model: String? = null,
+        val reasoningEffort: String? = session.reasoningEffort.takeIf { model == null || model == session.model },
+    ) : CodeCommand()
 
     class Stop(
         val session: CodeSession,
@@ -268,11 +310,23 @@ interface CodeSessions {
 
     suspend fun detail(id: String): CodeSession
 
+    suspend fun activityDetail(
+        session: CodeSession,
+        entry: RunEntry,
+    ): ActivityDetail = throw CodeFailure(404)
+
     suspend fun answer(
         session: CodeSession,
         access: CodeCapabilities,
         questionId: String,
         response: QuestionResponse,
+    ): CodeSession = throw CodeFailure(403)
+
+    suspend fun decide(
+        session: CodeSession,
+        access: CodeCapabilities,
+        proposal: ToolApproval,
+        decision: ToolDecision,
     ): CodeSession = throw CodeFailure(403)
 
     suspend fun rename(

@@ -5,6 +5,11 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- The Kotlin Code SDK decodes optional tool metadata and last-request context
+  alongside per-turn activity and token totals. Consumers can fetch a saved
+  patch or command output on demand. Queued follow-ups and stop requests
+  target the active run.
+
 - The Kotlin Code SDK exposes optional agent questions, context compaction
   progress and session renaming. Replies and skips target a single question.
 

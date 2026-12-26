@@ -14,6 +14,31 @@ GAIA content is online-first. There is no Room content cache. Proto DataStore is
 
 ## Code pilot
 
+The Code composer reads `reasoningEfforts` from capabilities, keyed by exact
+model ID. No advertised levels means no selector. The SDK sends the selected
+wire value on create, follow-up or queue. An untouched follow-up inherits the
+same model’s level. Choosing Auto clears a previous override with an explicit
+JSON null. The absence of a field keeps older servers compatible. A session’s
+current, historical and queued settings are separate from public reasoning
+summaries. Refreshing after a transient read failure keeps the draft and never
+replays the original write.
+
+The model picker includes a separate effort section only for supported
+models. A pending Code tool approval is distinct from an agent question.
+The embedded view directs users to GAIA Code to inspect the actions.
+The SDK validates the exact proposal on an active task before sending the
+approval ID and explicit decision. A failed write requires a fresh read.
+
+Turn activity, progress summaries and token counts are optional. Last-request
+context includes a usable input budget, output reserve and accuracy. It is
+independent of cumulative tokens. Tool captures are separate reads. The SDK
+requires an advertised entry with a UUID in the selected session before
+requesting its patch or output. Keep captures out of persistent storage. Clients
+may display public reasoning summaries supplied by the Code API. The SDK
+binds each queued follow-up to the current attempt and rejects submissions
+when a follow-up is already present. Stop requests carry the attempt when
+available.
+
 The standalone Kotlin Code SDK exposes optional question and context compaction
 metadata in both the task list and detail. A reply or skip uses the outstanding
 question ID. A rename carries the title observed before editing. Clients should

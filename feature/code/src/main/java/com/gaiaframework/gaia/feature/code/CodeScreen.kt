@@ -265,6 +265,9 @@ private fun Status(
         if (state.busy || state.permissions == null && state.error == null) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
     if (state.detail != null) CheckoutNotice(state.checkout)
+    if (state.reconnecting && state.error == null) {
+        Text("Reconnecting… Showing the last update.", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    }
     state.error?.let {
         Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
     }

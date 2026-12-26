@@ -15,6 +15,7 @@ import com.gaiaframework.code.CodeSession
 import com.gaiaframework.code.CodeSessions
 import com.gaiaframework.code.HostedCi
 import com.gaiaframework.code.ProjectChange
+import com.gaiaframework.code.ReasoningChoice
 import com.gaiaframework.code.ReviewScope
 import com.gaiaframework.code.ScheduleChange
 import com.gaiaframework.code.SessionBrowser
@@ -45,10 +46,14 @@ internal data class CodeState(
     val draft: String = "",
     val targetId: String? = null,
     val chosenModel: String? = null,
+    val reasoningChoice: ReasoningChoice? = null,
     val browser: SessionBrowser = SessionBrowser(),
     val checkout: Checkout = Checkout.CURRENT,
+    val reconnecting: Boolean = false,
 ) {
     val showComposer get() = viewingNew || detail?.resumable == true
+    val composerModel get() = chosenModel ?: detail?.model ?: permissions?.model ?: permissions?.models?.singleOrNull()
+    val reasoningEffort get() = permissions?.reasoningFor(composerModel, reasoningChoice, detail)
     val emptyLabel get() = if (sessions.isEmpty()) "No coding sessions yet." else "No matching sessions."
     val enabled get() = permissions?.supported == true
     val creating get() = permissions?.canCreate == true && permissions.targets.isNotEmpty()
@@ -206,6 +211,7 @@ class CodeViewModel
                     current.copy(
                         viewingNew = true,
                         chosenModel = null,
+                        reasoningChoice = null,
                         detail = null,
                         targetId =
                             current.permissions
@@ -223,7 +229,21 @@ class CodeViewModel
             targetId: String? = current.targetId,
             chosenModel: String? = current.chosenModel,
         ) {
-            if (!current.locked) current = current.copy(draft = value, targetId = targetId, chosenModel = chosenModel)
+            if (current.locked) return
+            current =
+                current.copy(
+                    draft = value,
+                    targetId = targetId,
+                    chosenModel = chosenModel,
+                    reasoningChoice = current.reasoningChoice.takeIf { chosenModel == current.chosenModel },
+                )
+        }
+
+        internal fun chooseReasoning(effort: String?) {
+            val model = current.composerModel ?: return
+            if (current.locked || !current.showComposer) return
+            if (effort != null && effort !in current.permissions?.effortsFor(model).orEmpty()) return
+            current = current.copy(reasoningChoice = ReasoningChoice(model, effort))
         }
 
         internal fun back(checkUncertain: Boolean = false) {
@@ -241,11 +261,11 @@ class CodeViewModel
                 current.viewingNew && current.creating && target != null -> {
                     val model = current.chosenModel
                     if (model != null && model !in current.permissions?.models.orEmpty()) return
-                    submit(CodeCommand.Start(target.id, prompt, model))
+                    submit(CodeCommand.Start(target.id, prompt, model, reasoningEffort = current.reasoningEffort))
                 }
                 detail?.resumable == true -> {
                     val model = current.permissions?.turnModel(current.chosenModel)
-                    submit(CodeCommand.Turn(detail, prompt, model))
+                    submit(CodeCommand.Turn(detail, prompt, model, reasoningEffort = current.reasoningEffort))
                 }
             }
         }
@@ -285,7 +305,15 @@ class CodeViewModel
                 onSuccess = { (task, checkout) ->
                     if (task.version >= observed.version) current = current.withDetail(task, checkout)
                 },
-                onFailure = { current = current.afterFailure(it, null) },
+                onFailure = {
+                    val status = (it as? CodeFailure)?.status
+                    current =
+                        if (it is IOException && (status == null || status == 408 || status >= 500)) {
+                            current.copy(reconnecting = true)
+                        } else {
+                            current.afterFailure(it, null)
+                        }
+                },
             )
         }
 
@@ -293,7 +321,7 @@ class CodeViewModel
             execute(command) {
                 val next = api.submit(command)
                 current = current.copy(uncertain = null)
-                if (command !is CodeCommand.Review) current = current.copy(draft = "", chosenModel = null)
+                if (command !is CodeCommand.Review) current = current.copy(draft = "", chosenModel = null, reasoningChoice = null)
                 val checkout = api.checkout(next, current.permissions)
                 current = current.withDetail(next, checkout)
             }
@@ -366,8 +394,10 @@ private fun CodeState.clearSelection() =
         draft = "",
         targetId = null,
         chosenModel = null,
+        reasoningChoice = null,
         error = null,
         uncertain = null,
+        reconnecting = false,
     )
 
 private fun CodeState.withAccess(access: CodeCapabilities): CodeState {
@@ -383,6 +413,10 @@ private fun CodeState.withAccess(access: CodeCapabilities): CodeState {
         diff = diff.takeIf { retainScope },
         scope = if (retainScope) scope else ReviewScope.BRANCH,
         chosenModel = model,
+        reasoningChoice =
+            reasoningChoice?.takeIf {
+                chosenModel == model && (it.effort == null || it.effort in access.effortsFor(it.model))
+            },
     )
 }
 
@@ -402,6 +436,8 @@ private fun CodeSession.withoutReview() =
         debugEvidence = emptyList(),
         commitRevision = null,
         queuedPrompt = null,
+        queuedModel = null,
+        queuedReasoningEffort = null,
         pullRequest = null,
     )
 
@@ -437,12 +473,14 @@ private fun CodeState.withDetail(
     val same = detail?.let { it.id == value.id && it.version == value.version } == true
     return copy(
         detail = value.visibleFor(permissions),
+        reconnecting = false,
         hosted = hosted?.takeIf { detail?.id == value.id && value.canInspectCi(permissions) && it.sha == value.pushed },
         checkout = checkout,
         scope = if (same) scope else ReviewScope.BRANCH,
         diff = diff.takeIf { same },
         sessions = sessions.withSnapshot(value.summary()),
         chosenModel = chosenModel.takeIf { value.id == detail?.id },
+        reasoningChoice = reasoningChoice.takeIf { value.id == detail?.id && it?.model == (chosenModel ?: value.model) },
         draft = if (value.id == detail?.id) draft else "",
         viewingNew = false,
     )
