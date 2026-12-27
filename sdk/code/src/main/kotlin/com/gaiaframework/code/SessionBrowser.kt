@@ -13,24 +13,38 @@ data class SessionBrowser(
     ): List<SessionGroup> {
         val project = catalog?.projects?.find { it.id == projectId }
         val term = query.trim()
-        val filtered =
-            sessions.filter { s ->
-                (!canArchive || (catalog?.archived(s) == true) == archived) &&
-                    (project == null || catalog.item(s.id)?.projectId == project.id) &&
-                    (term.isEmpty() || listOf(s.title, s.repository, s.branch, s.host, s.state, s.model).any { it.contains(term, true) })
+        val pinned = mutableListOf<CodeSession>()
+        val assignments = linkedMapOf<String?, MutableList<CodeSession>>()
+        for (session in sessions) {
+            val membership = catalog?.item(session.id)
+            val hiddenByArchive = canArchive && (catalog?.archived(session) == true) != archived
+            val outsideProject = project != null && membership?.projectId != project.id
+            if (hiddenByArchive || outsideProject || !session.matches(term)) continue
+            if (membership?.pinned == true) {
+                pinned.add(session)
+            } else {
+                assignments.getOrPut(membership?.projectId) { mutableListOf() }.add(session)
             }
-        val (pinned, rest) = filtered.partition { catalog?.item(it.id)?.pinned == true }
-        val assignments = rest.groupBy { catalog?.item(it.id)?.projectId }.toMutableMap()
+        }
         return buildList {
             if (pinned.isNotEmpty()) add(SessionGroup("Pinned", pinned))
             catalog?.projects?.sortedByDescending { it.pinned }?.forEach { entry ->
                 val tasks = assignments.remove(entry.id)
                 if (!tasks.isNullOrEmpty()) add(SessionGroup(entry.name, tasks, entry.pinned))
             }
-            val leftovers = assignments.values.flatten()
+            val leftovers = assignments.values.singleOrNull() ?: assignments.values.flatten()
             if (leftovers.isNotEmpty()) add(SessionGroup(if (catalog?.projects.isNullOrEmpty()) "Recent" else "Unassigned", leftovers))
         }
     }
+
+    private fun CodeSession.matches(term: String): Boolean =
+        term.isEmpty() ||
+            title.contains(term, ignoreCase = true) ||
+            repository.contains(term, ignoreCase = true) ||
+            branch.contains(term, ignoreCase = true) ||
+            host.contains(term, ignoreCase = true) ||
+            state.contains(term, ignoreCase = true) ||
+            model.contains(term, ignoreCase = true)
 }
 
 data class SessionGroup(

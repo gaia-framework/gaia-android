@@ -122,10 +122,10 @@ data class CodeSession(
     val steering: List<SteeringMessage> = emptyList(),
 ) {
     val turnCount get() = historyTotal ?: (historyStart + history.size)
-    val active get() = state in setOf("queued", "running", "stopping")
+    val active get() = state == "queued" || state == "running" || state == "stopping"
     val canQueue get() = state == "running" && !attempt.isNullOrBlank() && queuedPrompt == null
     val stoppable get() = state == "queued" || state == "running"
-    val resumable get() = state in setOf("review", "failed", "stopped")
+    val resumable get() = state == "review" || state == "failed" || state == "stopped"
 
     /** A queued follow-up belongs to the next turn. Steering only targets this live attempt. */
     fun canSteer(access: CodeCapabilities?) =

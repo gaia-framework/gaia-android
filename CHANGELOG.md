@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Reduce memory allocations during GAIA Code session searches and project filtering.
+
 - Support grouped GAIA Code clarifications and voice drafts in the Kotlin SDK,
   with one validated submission for all answers and explicit skips.
 

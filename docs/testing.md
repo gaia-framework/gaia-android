@@ -40,6 +40,14 @@ destinations. Older responses without either field remain readable.
 It also checks the link and unlink payloads and rejects saved check IDs
 when the task, version or review revision no longer matches.
 
+`SessionBrowserTest` checks search across all six session fields and verifies
+project filters, archive rules, pinning and row order with 10,000 synthetic
+sessions. Run it with the standalone SDK from the Android checkout.
+
+```powershell
+.\gradlew.bat -p sdk/code test --tests "*SessionBrowserTest"
+```
+
 `ManagedWorkspaceTest` verifies saved revision pairs, matching extension
 commands, guest browser evidence, conflict markers and explicit merge saves
 bound to both the reviewed file and the target branch tip. For approved
