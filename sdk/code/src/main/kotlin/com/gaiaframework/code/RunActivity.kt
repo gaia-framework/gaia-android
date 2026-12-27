@@ -1,5 +1,6 @@
 package com.gaiaframework.code
 
+import com.gaiaframework.code.agents.AgentChange
 import kotlinx.serialization.Serializable
 
 /** Server-supplied activity for one turn. Counts are scoped to this run. */
@@ -29,6 +30,9 @@ data class RunAgent(
     val summary: String? = null,
     val team: String? = null,
     val context: RunContext? = null,
+    val workspace: String? = null,
+    val changes: List<AgentChange> = emptyList(),
+    val integration: String? = null,
 )
 
 /** Snapshot of the most recent model request, independent of the run's cumulative token counts. */

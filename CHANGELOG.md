@@ -5,6 +5,9 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Add paged public agent transcripts and support for shared workspaces,
+  separate worktrees and advice-only agents in the Kotlin Code SDK.
+
 - Add media inputs, streamed upload and download, saved attachment references
   and optional task delegation with per-agent context to the Kotlin Code SDK.
 

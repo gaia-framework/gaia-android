@@ -1,5 +1,6 @@
 package com.gaiaframework.code
 
+import com.gaiaframework.code.agents.AgentTranscript
 import com.gaiaframework.code.media.CodeAttachment
 import com.gaiaframework.code.media.CodeAttachments
 import kotlinx.serialization.Serializable
@@ -41,8 +42,29 @@ data class CodeCapabilities(
     val steering: Boolean = false,
     val mediaInputs: Map<String, List<String>> = emptyMap(),
     val delegationModes: List<String> = emptyList(),
+    val agentEdits: Boolean = false,
+    val localAgentEdits: Boolean = false,
+    val sharedAgentEdits: Boolean = false,
 ) {
     fun supportsDelegation(mode: String?): Boolean = mode == null || (mode == "standard" || mode == "team") && mode in delegationModes
+
+    fun supportsAgentEdits(
+        mode: String?,
+        targetId: String?,
+    ): Boolean {
+        if (!agentEdits || mode == null || !supportsDelegation(mode)) return false
+        val target = targets.singleOrNull { it.id == targetId } ?: return false
+        return !target.local || localAgentEdits
+    }
+
+    fun supportsAgentWorkspace(
+        mode: String?,
+        targetId: String?,
+        workspace: String?,
+    ): Boolean =
+        workspace == null ||
+            supportsAgentEdits(mode, targetId) &&
+            (workspace == "isolated" || workspace == "shared" && sharedAgentEdits)
 
     val canChooseTurnModel get() = turnModels && models.distinct().size > 1
 
@@ -128,6 +150,8 @@ data class CodeSession(
     val steering: List<SteeringMessage> = emptyList(),
     val queuedAttachments: List<CodeAttachment> = emptyList(),
     val delegation: String? = null,
+    val agentEdits: Boolean = false,
+    val agentWorkspace: String? = null,
 ) {
     val turnCount get() = historyTotal ?: (historyStart + history.size)
     val active get() = state == "queued" || state == "running" || state == "stopping"
@@ -239,6 +263,8 @@ sealed class CodeCommand(
         val permissions: SessionPermissions? = null,
         val attachmentIds: List<String> = emptyList(),
         val delegation: String? = null,
+        val agentEdits: Boolean = false,
+        val agentWorkspace: String? = null,
     ) : CodeCommand()
 
     class Turn(
@@ -385,6 +411,13 @@ interface CodeSessions {
         session: CodeSession,
         entry: RunEntry,
     ): ActivityDetail = throw CodeFailure(404)
+
+    suspend fun agentTranscript(
+        sessionId: String,
+        activityId: String,
+        agentId: String,
+        before: String? = null,
+    ): AgentTranscript = throw CodeFailure(404)
 
     suspend fun answer(
         session: CodeSession,

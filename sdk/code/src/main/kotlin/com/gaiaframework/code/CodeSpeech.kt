@@ -99,6 +99,8 @@ data class VoiceTask(
     val projectId: String? = null,
     val expectedBase: String? = null,
     val delegation: String? = null,
+    val agentEdits: Boolean = false,
+    val agentWorkspace: String? = null,
 )
 
 @Serializable
@@ -169,7 +171,7 @@ class CodeSpeech(
                 put("delegate", true)
                 if (newTask != null) {
                     require(newTask.targetId.isNotBlank() && newTask.model.isNotBlank())
-                    require(newTask.delegation == null || newTask.delegation == "standard" || newTask.delegation == "team")
+                    requireDelegation(newTask.delegation, newTask.agentEdits, newTask.agentWorkspace)
                     put("newTask", json.encodeToJsonElement(newTask))
                 }
             }

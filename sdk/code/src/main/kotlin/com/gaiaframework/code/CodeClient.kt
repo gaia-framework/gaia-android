@@ -1,5 +1,6 @@
 package com.gaiaframework.code
 
+import com.gaiaframework.code.agents.AgentTranscript
 import com.gaiaframework.code.media.CodeAttachments
 import com.gaiaframework.code.media.checkedIds
 import kotlinx.serialization.Serializable
@@ -212,6 +213,29 @@ class CodeClient(
 
     override suspend fun detail(id: String): CodeSession = request<CodeSession>(path(id)).checked(id)
 
+    override suspend fun agentTranscript(
+        sessionId: String,
+        activityId: String,
+        agentId: String,
+        before: String?,
+    ): AgentTranscript {
+        require(activityId.isNotBlank() && activityId.none(Char::isISOControl))
+        require(before == null || before.isNotBlank())
+        val route =
+            buildString {
+                append(path(sessionId))
+                append("/agents/")
+                append(segment(agentId))
+                append("?activity=")
+                append(encoded(activityId))
+                before?.let { append("&before=").append(encoded(it)) }
+            }
+        val page = request<AgentTranscript>(route)
+        require(page.before == null || page.before.isNotBlank() && page.before != before)
+        require(page.messages.all { it.id.isNotBlank() } && page.messages.distinctBy { it.id }.size == page.messages.size)
+        return page
+    }
+
     override suspend fun history(
         id: String,
         start: Int,
@@ -382,7 +406,7 @@ class CodeClient(
             }
             is CodeCommand.Start -> {
                 require(command.prompt.isNotBlank() && command.targetId.isNotBlank())
-                require(command.delegation == null || command.delegation == "standard" || command.delegation == "team")
+                requireDelegation(command.delegation, command.agentEdits, command.agentWorkspace)
                 require(!command.allowDebug || command.permissions?.debug != true)
                 val body =
                     Mutation(
@@ -395,6 +419,8 @@ class CodeClient(
                         permissions = command.permissions?.takeIf { it.enabled },
                         attachmentIds = command.attachmentIds.checkedIds(),
                         delegation = command.delegation,
+                        agentEdits = command.agentEdits,
+                        agentWorkspace = command.agentWorkspace,
                     )
                 request<CodeSession>(SESSIONS, format.encodeToString(body)).checked()
             }
@@ -486,9 +512,11 @@ class CodeClient(
         return this
     }
 
-    private fun path(id: String): String {
+    private fun path(id: String) = "$SESSIONS/${segment(id)}"
+
+    private fun segment(id: String): String {
         require(id.isNotBlank() && id != "." && id != ".." && id.none { it == '/' || it == '\\' || it.isISOControl() })
-        return "$SESSIONS/${URLEncoder.encode(id, "UTF-8").replace("+", "%20")}"
+        return encoded(id)
     }
 
     @Serializable
@@ -515,6 +543,8 @@ class CodeClient(
         val permissions: SessionPermissions? = null,
         val attachmentIds: List<String>? = null,
         val delegation: String? = null,
+        val agentEdits: Boolean = false,
+        val agentWorkspace: String? = null,
     )
 
     private companion object {

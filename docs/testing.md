@@ -5,7 +5,9 @@
 The SDK tests include `CodeAttachmentsTest` for bounded chunk transfer,
 references and legacy text requests. `AgentDelegationTest` verifies optional
 task and voice delegation, capability filtering and independent worker
-context. Run them alongside the Assistant integration tests below.
+context. `AgentTranscriptTest` checks the assignment-scoped transcript routes,
+cursor handling, workspace metadata and opt-in parallel editing. Run them
+alongside the Assistant integration tests below.
 
 Build the Kotlin SDK and verify the Assistant integration. Use a disposable
 emulator for the device checks. The instrumentation test uses a sanitized
