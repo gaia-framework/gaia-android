@@ -2,6 +2,11 @@
 
 ## Code pilot
 
+The SDK tests include `CodeAttachmentsTest` for bounded chunk transfer,
+references and legacy text requests. `AgentDelegationTest` verifies optional
+task and voice delegation, capability filtering and independent worker
+context. Run them alongside the Assistant integration tests below.
+
 Build the Kotlin SDK and verify the Assistant integration. Use a disposable
 emulator for the device checks. The instrumentation test uses a sanitized
 Calendar run snapshot as an Android test asset. It drives synthetic requests

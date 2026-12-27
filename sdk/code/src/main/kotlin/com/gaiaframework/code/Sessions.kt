@@ -1,5 +1,7 @@
 package com.gaiaframework.code
 
+import com.gaiaframework.code.media.CodeAttachment
+import com.gaiaframework.code.media.CodeAttachments
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
@@ -37,7 +39,11 @@ data class CodeCapabilities(
     val sessionPermissions: Boolean = false,
     val groupedQuestions: Boolean = false,
     val steering: Boolean = false,
+    val mediaInputs: Map<String, List<String>> = emptyMap(),
+    val delegationModes: List<String> = emptyList(),
 ) {
+    fun supportsDelegation(mode: String?): Boolean = mode == null || (mode == "standard" || mode == "team") && mode in delegationModes
+
     val canChooseTurnModel get() = turnModels && models.distinct().size > 1
 
     fun turnModel(choice: String?): String? = choice?.takeIf { canChooseTurnModel && it in models }
@@ -120,6 +126,8 @@ data class CodeSession(
     val historyTotal: Int? = null,
     val steerable: Boolean = false,
     val steering: List<SteeringMessage> = emptyList(),
+    val queuedAttachments: List<CodeAttachment> = emptyList(),
+    val delegation: String? = null,
 ) {
     val turnCount get() = historyTotal ?: (historyStart + history.size)
     val active get() = state == "queued" || state == "running" || state == "stopping"
@@ -169,6 +177,7 @@ data class CodeTurn(
     val activity: RunActivity? = null,
     val reasoningEffort: String? = null,
     val steering: List<SteeringMessage> = emptyList(),
+    val attachments: List<CodeAttachment> = emptyList(),
 )
 
 @Serializable
@@ -228,6 +237,8 @@ sealed class CodeCommand(
         val allowDebug: Boolean = false,
         val reasoningEffort: String? = null,
         val permissions: SessionPermissions? = null,
+        val attachmentIds: List<String> = emptyList(),
+        val delegation: String? = null,
     ) : CodeCommand()
 
     class Turn(
@@ -237,6 +248,7 @@ sealed class CodeCommand(
         val allowDebug: Boolean = false,
         val reasoningEffort: String? = session.reasoningEffort.takeIf { model == null || model == session.model },
         val permissions: SessionPermissions? = null,
+        val attachmentIds: List<String> = emptyList(),
     ) : CodeCommand()
 
     class Review(
@@ -253,6 +265,7 @@ sealed class CodeCommand(
         val prompt: String,
         val model: String? = null,
         val reasoningEffort: String? = session.reasoningEffort.takeIf { model == null || model == session.model },
+        val attachmentIds: List<String> = emptyList(),
     ) : CodeCommand()
 
     class Steer(
@@ -283,6 +296,8 @@ enum class Checkout {
 }
 
 interface CodeSessions {
+    val attachments: CodeAttachments? get() = null
+
     suspend fun rebase(
         task: CodeSession,
         access: CodeCapabilities,

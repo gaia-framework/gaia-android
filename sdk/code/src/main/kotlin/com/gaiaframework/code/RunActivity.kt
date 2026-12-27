@@ -14,6 +14,21 @@ data class RunActivity(
     val inputTokens: Long? = null,
     val outputTokens: Long? = null,
     val context: RunContext? = null,
+    val agents: List<RunAgent> = emptyList(),
+)
+
+/** One delegated job. Its latest model request has an independent input budget. */
+@Serializable
+data class RunAgent(
+    val id: String,
+    val name: String,
+    val task: String,
+    val model: String,
+    val status: String,
+    val updatedAt: String,
+    val summary: String? = null,
+    val team: String? = null,
+    val context: RunContext? = null,
 )
 
 /** Snapshot of the most recent model request, independent of the run's cumulative token counts. */

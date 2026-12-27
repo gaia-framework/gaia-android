@@ -1,5 +1,7 @@
 package com.gaiaframework.code
 
+import com.gaiaframework.code.media.CodeAttachments
+import com.gaiaframework.code.media.checkedIds
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -41,6 +43,7 @@ class CodeClient(
     constructor(transport: CodeTransport) : this(null, transport)
 
     override val handoffBinding = apiBaseUrl?.let(CodeHandoff::binding)
+    override val attachments = CodeAttachments(transport, ::path)
 
     private val format =
         Json {
@@ -379,6 +382,7 @@ class CodeClient(
             }
             is CodeCommand.Start -> {
                 require(command.prompt.isNotBlank() && command.targetId.isNotBlank())
+                require(command.delegation == null || command.delegation == "standard" || command.delegation == "team")
                 require(!command.allowDebug || command.permissions?.debug != true)
                 val body =
                     Mutation(
@@ -389,6 +393,8 @@ class CodeClient(
                         reasoningEffort = command.reasoningEffort?.let(::JsonPrimitive),
                         allowDebug = command.allowDebug.takeIf { it },
                         permissions = command.permissions?.takeIf { it.enabled },
+                        attachmentIds = command.attachmentIds.checkedIds(),
+                        delegation = command.delegation,
                     )
                 request<CodeSession>(SESSIONS, format.encodeToString(body)).checked()
             }
@@ -406,6 +412,7 @@ class CodeClient(
                         reasoningEffort = command.session.encodeEffort(command.reasoningEffort),
                         allowDebug = command.allowDebug.takeIf { it },
                         permissions = command.permissions?.takeIf { it.enabled || command.session.permissions?.enabled == true },
+                        attachmentIds = command.attachmentIds.checkedIds(),
                     )
                 mutate(command.session, "turns", body)
             }
@@ -434,6 +441,7 @@ class CodeClient(
                         model = command.model,
                         attempt = command.session.attempt,
                         reasoningEffort = command.session.encodeEffort(command.reasoningEffort),
+                        attachmentIds = command.attachmentIds.checkedIds(),
                     )
                 mutate(command.session, "queue", body)
             }
@@ -505,6 +513,8 @@ class CodeClient(
         val attempt: String? = null,
         val reasoningEffort: JsonElement? = null,
         val permissions: SessionPermissions? = null,
+        val attachmentIds: List<String>? = null,
+        val delegation: String? = null,
     )
 
     private companion object {
