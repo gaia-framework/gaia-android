@@ -14,6 +14,7 @@ data class AgentQuestion(
             items != null &&
                 items.size in 2..5 &&
                 items.all { it.id.isNotBlank() && it.text.isNotBlank() } &&
+                items.all { it.draft == null || (!it.skipped && validReply(it.draft)) } &&
                 items.distinctBy { it.id }.size == items.size
 }
 

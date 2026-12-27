@@ -123,6 +123,18 @@ class AgentQuestionTest {
         }
 
     @Test
+    fun rejectsContradictoryOrUnusableVoiceDraftsBeforeSubmission() {
+        val color = QuestionItem("color", "Which color?")
+        val size = QuestionItem("size", "What size?")
+
+        for (invalid in listOf(color.copy(draft = "Blue", skipped = true), color.copy(draft = " "), color.copy(draft = "x".repeat(4001)))) {
+            assertFalse(AgentQuestion("group", "Clothing", items = listOf(invalid, size)).validGroup)
+        }
+
+        assertTrue(AgentQuestion("group", "Clothing", items = listOf(color.copy(skipped = true), size.copy(draft = "Large"))).validGroup)
+    }
+
+    @Test
     fun rejectsWithdrawnCapabilitiesAndChangedQuestionsWithoutWriting() =
         runTest {
             val api = CodeClient { _, _ -> error("Unexpected request") }
