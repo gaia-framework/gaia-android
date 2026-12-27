@@ -36,6 +36,7 @@ data class CodeCapabilities(
     val toolApprovals: Boolean = false,
     val sessionPermissions: Boolean = false,
     val groupedQuestions: Boolean = false,
+    val steering: Boolean = false,
 ) {
     val canChooseTurnModel get() = turnModels && models.distinct().size > 1
 
@@ -117,12 +118,24 @@ data class CodeSession(
     val permissions: SessionPermissions? = null,
     val historyStart: Int = 0,
     val historyTotal: Int? = null,
+    val steerable: Boolean = false,
+    val steering: List<SteeringMessage> = emptyList(),
 ) {
     val turnCount get() = historyTotal ?: (historyStart + history.size)
     val active get() = state in setOf("queued", "running", "stopping")
     val canQueue get() = state == "running" && !attempt.isNullOrBlank() && queuedPrompt == null
     val stoppable get() = state == "queued" || state == "running"
     val resumable get() = state in setOf("review", "failed", "stopped")
+
+    /** A queued follow-up belongs to the next turn. Steering only targets this live attempt. */
+    fun canSteer(access: CodeCapabilities?) =
+        access?.supported == true &&
+            access.steering &&
+            steerable &&
+            state == "running" &&
+            !attempt.isNullOrBlank() &&
+            routine == null &&
+            approval == null
 }
 
 @Serializable
@@ -155,6 +168,15 @@ data class CodeTurn(
     val clarifications: List<Clarification> = emptyList(),
     val activity: RunActivity? = null,
     val reasoningEffort: String? = null,
+    val steering: List<SteeringMessage> = emptyList(),
+)
+
+@Serializable
+data class SteeringMessage(
+    val id: String,
+    val prompt: String,
+    val status: String,
+    val at: String,
 )
 
 @Serializable
@@ -232,6 +254,18 @@ sealed class CodeCommand(
         val model: String? = null,
         val reasoningEffort: String? = session.reasoningEffort.takeIf { model == null || model == session.model },
     ) : CodeCommand()
+
+    class Steer(
+        val session: CodeSession,
+        prompt: String,
+        access: CodeCapabilities,
+    ) : CodeCommand() {
+        val prompt = prompt.trim()
+
+        init {
+            require(session.canSteer(access) && this.prompt.length in 1..4000)
+        }
+    }
 
     class Stop(
         val session: CodeSession,

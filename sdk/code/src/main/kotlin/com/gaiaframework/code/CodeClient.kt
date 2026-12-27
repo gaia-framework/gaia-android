@@ -437,6 +437,10 @@ class CodeClient(
                     )
                 mutate(command.session, "queue", body)
             }
+            is CodeCommand.Steer -> {
+                val body = Mutation(command.requestId, prompt = command.prompt, attempt = command.session.attempt)
+                mutate(command.session, "steer", body)
+            }
             is CodeCommand.Stop -> {
                 require(command.session.stoppable)
                 val body = Mutation(command.requestId, version = command.session.version, attempt = command.session.attempt)
