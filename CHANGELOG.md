@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Add shared browser discovery, tab selection, interaction and control handoff to the Kotlin Code SDK.
+
 - Add paged public agent transcripts and support for shared workspaces,
   separate worktrees and advice-only agents in the Kotlin Code SDK.
 

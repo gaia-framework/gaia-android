@@ -1,6 +1,8 @@
 package com.gaiaframework.code
 
 import com.gaiaframework.code.agents.AgentTranscript
+import com.gaiaframework.code.browser.BrowserActivity
+import com.gaiaframework.code.browser.CodeBrowser
 import com.gaiaframework.code.media.CodeAttachment
 import com.gaiaframework.code.media.CodeAttachments
 import kotlinx.serialization.Serializable
@@ -45,6 +47,7 @@ data class CodeCapabilities(
     val agentEdits: Boolean = false,
     val localAgentEdits: Boolean = false,
     val sharedAgentEdits: Boolean = false,
+    val browserSessions: Boolean = false,
 ) {
     fun supportsDelegation(mode: String?): Boolean = mode == null || (mode == "standard" || mode == "team") && mode in delegationModes
 
@@ -152,6 +155,7 @@ data class CodeSession(
     val delegation: String? = null,
     val agentEdits: Boolean = false,
     val agentWorkspace: String? = null,
+    val browserActivity: BrowserActivity? = null,
 ) {
     val turnCount get() = historyTotal ?: (historyStart + history.size)
     val active get() = state == "queued" || state == "running" || state == "stopping"
@@ -322,6 +326,7 @@ enum class Checkout {
 }
 
 interface CodeSessions {
+    val browser: CodeBrowser? get() = null
     val attachments: CodeAttachments? get() = null
 
     suspend fun rebase(

@@ -1,6 +1,7 @@
 package com.gaiaframework.code
 
 import com.gaiaframework.code.agents.AgentTranscript
+import com.gaiaframework.code.browser.CodeBrowser
 import com.gaiaframework.code.media.CodeAttachments
 import com.gaiaframework.code.media.checkedIds
 import kotlinx.serialization.Serializable
@@ -45,6 +46,7 @@ class CodeClient(
 
     override val handoffBinding = apiBaseUrl?.let(CodeHandoff::binding)
     override val attachments = CodeAttachments(transport, ::path)
+    override val browser = CodeBrowser(transport, ::path)
 
     private val format =
         Json {
