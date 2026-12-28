@@ -252,8 +252,8 @@ class MediaStudioAcceptanceTest {
         compose.onNodeWithText("Edit song").performScrollTo().performClick()
         musicScreen("edit")
         compose.onNodeWithText("What should change?").performScrollTo().performTextInput("Softer")
-        compose.onNodeWithText("Generate music").assertIsEnabled().performClick()
-        compose.onNodeWithText("Done").performClick()
+        generateMusicAfterTyping()
+        compose.onNodeWithText("Done").assertIsDisplayed().performClick()
         assertEquals(GenerationRequest("fixture/music", "Softer", format = "mp3", editMediaId = "track"), fixture.last)
     }
 
@@ -286,8 +286,7 @@ class MediaStudioAcceptanceTest {
             compose.onNodeWithText("Intro.wav").performScrollTo().assertIsDisplayed()
             musicScreen("uploaded")
             compose.onNodeWithText("Describe the music").performScrollTo().performTextInput("Guitar variation")
-            compose.onNodeWithText("Generate music").performClick()
-            compose.onNodeWithText("Music saved").assertExists()
+            generateMusicAfterTyping()
             assertEquals("saved", fixture.last?.referenceMediaId)
             compose.onNodeWithText("Done").performClick()
         } finally {
@@ -553,6 +552,19 @@ class MediaStudioAcceptanceTest {
         if (!roomFixture) compose.waitUntil(5000) { dirty }
         compose.onNodeWithContentDescription("Undo").assertIsEnabled().performClick()
         if (!roomFixture) compose.waitUntil(5_000) { !dirty }
+    }
+
+    private fun generateMusicAfterTyping() {
+        // On API 26 the IME can still be moving the dialog when Compose becomes idle.
+        closeSoftKeyboard()
+        InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(500, 5_000)
+        compose
+            .onNodeWithText("Generate music")
+            .assertIsDisplayed()
+            .assertIsEnabled()
+            .performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Music saved")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Music saved").assertExists()
     }
 
     private fun chooseAudioReference() {
