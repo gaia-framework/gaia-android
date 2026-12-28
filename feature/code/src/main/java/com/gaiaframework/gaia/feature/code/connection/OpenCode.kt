@@ -1,7 +1,6 @@
-package com.gaiaframework.gaia.feature.code
+package com.gaiaframework.gaia.feature.code.connection
 
 import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -18,11 +17,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.gaiaframework.code.CodeHandoff
 
-internal fun Context.codeIntent(route: CodeHandoff): Intent? {
-    val pm = packageManager
-    if (pm.checkSignatures(packageName, CodeHandoff.PACKAGE) != PackageManager.SIGNATURE_MATCH) return null
+internal fun PackageManager.codeIntent(
+    caller: String,
+    route: CodeHandoff,
+): Intent? {
+    if (checkSignatures(caller, CodeHandoff.PACKAGE) != PackageManager.SIGNATURE_MATCH) return null
     val intent = Intent(CodeHandoff.ACTION).setClassName(CodeHandoff.PACKAGE, CodeHandoff.ACTIVITY)
-    if (intent.resolveActivityInfo(pm, 0)?.exported != true) return null
+    if (intent.resolveActivityInfo(this, 0)?.exported != true) return null
     return intent.putExtra(CodeHandoff.SESSION, route.sessionId).putExtra(CodeHandoff.BINDING, route.serverBinding)
 }
 
@@ -35,12 +36,14 @@ internal fun OpenCode(
     val route = CodeHandoff.parse(id, binding) ?: return
     val context = LocalContext.current
     var available by remember(id, binding) { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { available = context.codeIntent(route) != null }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        available = context.packageManager.codeIntent(context.packageName, route) != null
+    }
     if (!available) return
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     OutlinedButton(enabled = enabled, onClick = {
         try {
-            val request = context.codeIntent(route)
+            val request = context.packageManager.codeIntent(context.packageName, route)
             if (request == null) available = false else launcher.launch(request)
         } catch (_: ActivityNotFoundException) {
             available = false

@@ -1,4 +1,4 @@
-package com.gaiaframework.gaia.feature.code
+package com.gaiaframework.gaia.feature.code.projects
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,6 +29,8 @@ import com.gaiaframework.code.CodeSchedule
 import com.gaiaframework.code.HostedCi
 import com.gaiaframework.code.ScheduleChange
 import com.gaiaframework.code.ciLabel
+import com.gaiaframework.gaia.feature.code.CodeState
+import com.gaiaframework.gaia.feature.code.CodeViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

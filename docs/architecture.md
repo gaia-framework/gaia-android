@@ -14,6 +14,15 @@ GAIA content is online-first. There is no Room content cache. Proto DataStore is
 
 ## Code pilot
 
+In `feature/code`, `CodeScreen` and `CodeViewModel` own navigation and state.
+The `connection`, `projects`, `session` and `review` packages render pairing,
+project actions, task details and diffs. Only the active detail retains review
+data. Session summaries use a fixed list of navigation fields.
+
+The `sdk/code` sources group related Kotlin files and tests under the same
+feature directories. Public declarations retain their original package names
+so existing SDK imports, extension functions and serialized types stay stable.
+
 The Code composer reads `reasoningEfforts` from capabilities, keyed by exact
 model ID. No advertised levels means no selector. The SDK sends the selected
 wire value on create, follow-up or queue. An untouched follow-up inherits the

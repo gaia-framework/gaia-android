@@ -1,4 +1,4 @@
-package com.gaiaframework.gaia.feature.code
+package com.gaiaframework.gaia.feature.code.session
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,6 +32,7 @@ import com.gaiaframework.code.CodeSession
 import com.gaiaframework.code.CodeTurn
 import com.gaiaframework.code.RunEntry
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.feature.code.Metadata
 
 internal fun LazyListScope.sessionHistory(
     session: CodeSession,

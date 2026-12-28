@@ -1,0 +1,47 @@
+package com.gaiaframework.gaia.feature.code
+
+import com.gaiaframework.code.Checkout
+import com.gaiaframework.code.CodeCapabilities
+import com.gaiaframework.code.CodeCommand
+import com.gaiaframework.code.CodeProjects
+import com.gaiaframework.code.CodeReview
+import com.gaiaframework.code.CodeRoutine
+import com.gaiaframework.code.CodeSession
+import com.gaiaframework.code.HostedCi
+import com.gaiaframework.code.ReasoningChoice
+import com.gaiaframework.code.ReviewScope
+import com.gaiaframework.code.SessionBrowser
+
+internal data class CodeState(
+    val catalog: List<CodeRoutine>? = null,
+    val hosted: HostedCi? = null,
+    val permissions: CodeCapabilities? = null,
+    val sessions: List<CodeSession> = emptyList(),
+    val detail: CodeSession? = null,
+    val projects: CodeProjects? = null,
+    val scope: ReviewScope = ReviewScope.BRANCH,
+    val diff: CodeReview? = null,
+    val viewingNew: Boolean = false,
+    val busy: Boolean = false,
+    val error: String? = null,
+    val uncertain: CodeCommand? = null,
+    val draft: String = "",
+    val targetId: String? = null,
+    val chosenModel: String? = null,
+    val reasoningChoice: ReasoningChoice? = null,
+    val browser: SessionBrowser = SessionBrowser(),
+    val checkout: Checkout = Checkout.CURRENT,
+    val reconnecting: Boolean = false,
+) {
+    val showComposer get() = viewingNew || detail?.resumable == true
+    val composerModel get() = chosenModel ?: detail?.model ?: permissions?.model ?: permissions?.models?.singleOrNull()
+    val reasoningEffort get() = permissions?.reasoningFor(composerModel, reasoningChoice, detail)
+    val emptyLabel get() = if (sessions.isEmpty()) "No coding sessions yet." else "No matching sessions."
+    val enabled get() = permissions?.supported == true
+    val creating get() = permissions?.canCreate == true && permissions.targets.isNotEmpty()
+    val locked get() = busy || uncertain != null
+    val pollable get() = !locked && (detail?.active == true || detail?.state in setOf("review", "blocked")) && error == null
+    val canScope get() = !locked && permissions?.reviewScopes == true && detail?.state == "review" && detail.review != null
+    val mayDecide get() = scope == ReviewScope.BRANCH && !locked && error == null
+    val canPair get() = enabled && permissions?.canPair == true
+}

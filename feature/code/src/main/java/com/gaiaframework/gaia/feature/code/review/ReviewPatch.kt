@@ -1,4 +1,4 @@
-package com.gaiaframework.gaia.feature.code
+package com.gaiaframework.gaia.feature.code.review
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +37,8 @@ import com.gaiaframework.code.CodeReview
 import com.gaiaframework.code.FilePatch
 import com.gaiaframework.code.ReviewScope
 import com.gaiaframework.code.patches
+import com.gaiaframework.gaia.feature.code.CodeState
+import com.gaiaframework.gaia.feature.code.CodeViewModel
 
 @Composable private fun PatchView(patch: FilePatch) {
     var expanded by remember(patch.header) { mutableStateOf(true) }

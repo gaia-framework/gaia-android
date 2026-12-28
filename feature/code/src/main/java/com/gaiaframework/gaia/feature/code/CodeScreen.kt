@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,6 +54,11 @@ import com.gaiaframework.code.CodeSession
 import com.gaiaframework.code.SessionGroup
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.designsystem.GaiaHeading
+import com.gaiaframework.gaia.feature.code.connection.PairDevice
+import com.gaiaframework.gaia.feature.code.projects.AutomationDialogs
+import com.gaiaframework.gaia.feature.code.projects.Organize
+import com.gaiaframework.gaia.feature.code.projects.ProjectBar
+import com.gaiaframework.gaia.feature.code.session.SessionDetail
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
@@ -139,7 +145,10 @@ private fun SessionList(
     val catalog = state.projects
     val canArchive = state.permissions?.archive == true && catalog != null
     val active = catalog?.projects?.find { it.id == browser.projectId }
-    val filtered = browser.groups(state.sessions, catalog, canArchive)
+    val filtered =
+        remember(browser, state.sessions, catalog, canArchive) {
+            browser.groups(state.sessions, catalog, canArchive)
+        }
     LazyColumn(
         state = listState,
         verticalArrangement = Arrangement.spacedBy(8.dp),

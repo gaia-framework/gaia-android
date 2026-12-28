@@ -1,4 +1,4 @@
-package com.gaiaframework.gaia.feature.code
+package com.gaiaframework.gaia.feature.code.connection
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +25,7 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.gaiaframework.code.CodePairing
+import com.gaiaframework.gaia.feature.code.CodeViewModel
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant

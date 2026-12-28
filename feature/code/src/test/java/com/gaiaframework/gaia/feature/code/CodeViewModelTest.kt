@@ -214,7 +214,11 @@ class CodeViewModelTest {
                  "model":"test","state":"review","version":2,"updatedAt":"today","checkpoints":["checkpoint"],
                  "debugEvidence":[{"revision":"tree","label":"After","jpeg":"test"}],
                  "pullRequest":"https://example.test/pull/1","commitRevision":"tree","queuedPrompt":"Private",
-                 "history":[{"prompt":"Run checks","summary":"Checks passed"}]}"""
+                 "queuedAttachments":[{"id":"a","name":"recording.wav","mimeType":"audio/wav","size":4}],
+                 "question":{"id":"q","text":"Which file?"},"approval":{"id":"d","summary":"Review","createdAt":"today","tools":[]},
+                 "steering":[{"id":"b","prompt":"Do more","status":"applied","at":"now"}],
+                 "browserActivity":{"target":"Chrome","controller":"user","title":"Private tab","count":3},
+                 "historyStart":12,"historyTotal":13,"history":[{"prompt":"Run checks","summary":"Checks passed"}]}"""
             val api =
                 CodeClient { path, _ ->
                     when (path) {
@@ -236,6 +240,10 @@ class CodeViewModelTest {
             val current = requireNotNull(snapshot.detail)
             val summary = snapshot.sessions.single()
             assertTrue(summary.debugEvidence.isEmpty())
+            assertTrue(summary.queuedAttachments.isEmpty() && summary.steering.isEmpty())
+            assertNull(summary.browserActivity)
+            assertEquals("Private tab", current.browserActivity?.title)
+            assertEquals("recording.wav", current.queuedAttachments.single().name)
             assertEquals("Checks passed", current.history.single().summary)
             assertEquals("After", current.debugEvidence.single().label)
             review = false
@@ -246,6 +254,11 @@ class CodeViewModelTest {
             assertNull(hidden.pullRequest)
             assertNull(hidden.commitRevision)
             assertNull(hidden.queuedPrompt)
+            assertTrue(hidden.queuedAttachments.isEmpty() && hidden.steering.isEmpty())
+            assertNull(hidden.browserActivity)
+            assertNull(hidden.approval)
+            assertNull(hidden.question)
+            assertEquals(0, hidden.turnCount)
         }
 
     @Test

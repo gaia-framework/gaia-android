@@ -5,6 +5,9 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Clear queued media, browser activity and pending prompts from the Code
+  preview when review access ends. Reuse filtered sessions while editing.
+
 - Add shared browser discovery, tab selection, interaction and control handoff to the Kotlin Code SDK.
 
 - Add paged public agent transcripts and support for shared workspaces,

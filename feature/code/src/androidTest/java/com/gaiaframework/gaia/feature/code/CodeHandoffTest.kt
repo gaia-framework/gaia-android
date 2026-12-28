@@ -7,6 +7,8 @@ import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gaiaframework.code.CodeClient
 import com.gaiaframework.code.CodeHandoff
+import com.gaiaframework.gaia.feature.code.connection.OpenCode
+import com.gaiaframework.gaia.feature.code.connection.codeIntent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assume.assumeTrue
@@ -23,7 +25,7 @@ class CodeHandoffTest {
         assumeTrue(port != null)
         val client = CodeClient("http://127.0.0.1:$port/api/v1/") { _, _ -> error("No requests") }
         val route = requireNotNull(CodeHandoff.parse("handoff", client.handoffBinding))
-        val intent = requireNotNull(compose.activity.codeIntent(route))
+        val intent = requireNotNull(compose.activity.packageManager.codeIntent(compose.activity.packageName, route))
         assertEquals(setOf(CodeHandoff.SESSION, CodeHandoff.BINDING), intent.extras?.keySet())
         assertNull(intent.data)
         compose.setContent { OpenCode("handoff", client.handoffBinding, true) }

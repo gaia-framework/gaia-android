@@ -1,4 +1,4 @@
-package com.gaiaframework.gaia.feature.code
+package com.gaiaframework.gaia.feature.code.projects
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +34,7 @@ import com.gaiaframework.code.CodeProject
 import com.gaiaframework.code.CodeProjects
 import com.gaiaframework.code.CodeSession
 import com.gaiaframework.code.ProjectChange
+import com.gaiaframework.gaia.feature.code.CodeViewModel
 
 @Composable private fun ProjectTool(
     icon: ImageVector,
