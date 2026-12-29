@@ -911,6 +911,10 @@ Restore any permission or accessibility setting a test asked you to change.
 
 ## Hosted CI
 
+Android CI builds pushes to `feature/**` as well as `develop` and `main`.
+Pull requests to `develop` or `main` run separately against the merge
+revision. A feature push cannot start a release.
+
 The required **Android CI** jobs are **Quality and tests** (source encoding, changed
 Kotlin sources, module boundaries, Ktlint, Detekt, Android Lint, unit tests and test
 compilation), **APK assembly** and **Emulator API 26**, which also runs the
