@@ -453,10 +453,14 @@ class MediaStudioAcceptanceTest {
     @Test fun layerHostOpensTheSceneAndSendsDirtyStateThroughItsRestrictedBridge() {
         var dirty = false
         val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60">
-                <rect id="object" width="20" height="30" fill="#aaaaaa"/>
+                <rect id="object" width="20" height="30" fill="#aaaaaa" textLength="42"/>
                 <circle id="glow" cx="5" cy="5" r="2" fill="#ffffff"/>
                 <text textLength="42" lengthAdjust="spacingAndGlyphs">Dawn</text>
-                <text textLength="-1" lengthAdjust="invalid">Sample</text></svg>"""
+                <text textLength="-1" lengthAdjust="invalid">Sample</text>
+                <text><tspan textLength="12.5px">Sun</tspan><tspan textLength="25%">Moon</tspan></text>
+                <text textLength="0">Zero</text>
+                <text textLength="1e999">Overflow</text>
+                <text textLength="12em">Unsupported unit</text></svg>"""
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val roomFixture = InstrumentationRegistry.getArguments().getString("roomFixture") == "true"
         val afterlight = InstrumentationRegistry.getArguments().getString("afterlightFixture") == "true"
@@ -497,9 +501,15 @@ class MediaStudioAcceptanceTest {
                 """
                 (() => {
                     const svg = window.gaiaLayers.snapshot().svg;
-                    const text = new DOMParser().parseFromString(svg, 'image/svg+xml').querySelectorAll('text');
-                    return text[0].getAttribute('textLength') === '42' && text[0].getAttribute('lengthAdjust') === 'spacingAndGlyphs'
-                        && !text[1].hasAttribute('textLength') && !text[1].hasAttribute('lengthAdjust');
+                    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+                    const text = doc.querySelectorAll('text');
+                    const spans = doc.querySelectorAll('tspan');
+                    return doc.querySelectorAll('[textLength]').length === 3
+                        && text[0].getAttribute('textLength') === '42'
+                        && spans[0].getAttribute('textLength') === '12.5px'
+                        && spans[1].getAttribute('textLength') === '25%'
+                        && text[0].getAttribute('lengthAdjust') === 'spacingAndGlyphs'
+                        && !text[1].hasAttribute('lengthAdjust');
                 })()
                 """.trimIndent()
             assertEquals("true", javascript(attributes))

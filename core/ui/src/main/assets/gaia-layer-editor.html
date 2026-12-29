@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Zji9lYT4Xi/b1hOOphbwDhrnBF2LAgJWw7XUvT+zgBU='; style-src 'sha256-ZOnXioZuyj6++du6ZX06gQVej8GIOtqkrxD9i6idRdg='; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ReD2rhjvzPXYRFTKmIsxI3ZCPxZBTyEH+D2Z/q3Zgn0='; style-src 'sha256-ZOnXioZuyj6++du6ZX06gQVej8GIOtqkrxD9i6idRdg='; img-src blob: data:; base-uri 'none'; form-action 'none'">
 <title>Edit layers</title>
 <style>
 :root {
@@ -188,16 +188,18 @@ function acceptLink(tag, value) {
         return /^data:image\/(?:png;base64,iVBORw0KGgo|jpeg;base64,\/9j\/)[a-zA-Z\d+/=\s]+$/.test(value);
     return ['use', 'linearGradient', 'radialGradient'].includes(tag) && value.startsWith('#') && idPattern.test(value.slice(1));
 }
+function acceptTextLength(tag, value) {
+    const length = Number.parseFloat(value);
+    return (tag === 'text' || tag === 'tspan') && scalar.test(value) && Number.isFinite(length) && length > 0;
+}
 function accept(tag, key, value) {
     if (key === 'href') return acceptLink(tag, value);
     if (value.length > (key === 'd' || key === 'points' ? 500000 : 1000))
         return false;
     if (key === 'id')
         return idPattern.test(value);
-    if (key === 'textLength') {
-        const length = Number.parseFloat(value);
-        return (tag === 'text' || tag === 'tspan') && scalar.test(value) && Number.isFinite(length) && length > 0;
-    }
+    if (key === 'textLength')
+        return acceptTextLength(tag, value);
     if (key === 'lengthAdjust')
         return (tag === 'text' || tag === 'tspan') && (value === 'spacing' || value === 'spacingAndGlyphs');
     if (paints.has(key))
