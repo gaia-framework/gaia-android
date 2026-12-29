@@ -62,6 +62,8 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
+private const val JSON_MIME = "application/json"
+
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class OAuthHttpClient
@@ -213,7 +215,7 @@ object NetworkProviders {
             .Builder()
             .baseUrl(configuration.apiBaseUrl)
             .client(client)
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .addConverterFactory(json.asConverterFactory(JSON_MIME.toMediaType()))
             .build()
             .create(OAuthApi::class.java)
 
@@ -228,7 +230,7 @@ object NetworkProviders {
             .Builder()
             .baseUrl(configuration.apiBaseUrl)
             .client(client)
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .addConverterFactory(json.asConverterFactory(JSON_MIME.toMediaType()))
             .build()
             .create(GaiaApi::class.java)
 
@@ -243,7 +245,7 @@ object NetworkProviders {
             .Builder()
             .baseUrl(configuration.apiBaseUrl)
             .client(client)
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .addConverterFactory(json.asConverterFactory(JSON_MIME.toMediaType()))
             .build()
 }
 
@@ -382,7 +384,7 @@ object AuthenticatedApiProviders {
             .newBuilder()
             .apply {
                 converterFactories().clear()
-                addConverterFactory(Json(json) { explicitNulls = true }.asConverterFactory("application/json".toMediaType()))
+                addConverterFactory(Json(json) { explicitNulls = true }.asConverterFactory(JSON_MIME.toMediaType()))
                 client(client.newBuilder().retryOnConnectionFailure(false).build())
             }.build()
             .create(ConnectedDeviceApi::class.java)
@@ -413,7 +415,7 @@ object WorkspaceIntegrationApiProviders {
             .Builder()
             .baseUrl(configuration.apiBaseUrl)
             .client(client)
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .addConverterFactory(json.asConverterFactory(JSON_MIME.toMediaType()))
             .build()
             .create(GoogleIntegrationApi::class.java)
 
@@ -427,7 +429,7 @@ object WorkspaceIntegrationApiProviders {
             .Builder()
             .baseUrl(configuration.apiBaseUrl)
             .client(client)
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .addConverterFactory(json.asConverterFactory(JSON_MIME.toMediaType()))
             .build()
             .create(MicrosoftIntegrationApi::class.java)
 }
@@ -459,10 +461,10 @@ object SubagentApiProviders {
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class NetworkBindings {
+fun interface NetworkBindings {
     @Binds
     @Singleton
-    abstract fun oauthGateway(implementation: NetworkOAuthGateway): OAuthGateway
+    fun oauthGateway(implementation: NetworkOAuthGateway): OAuthGateway
 }
 
 @Module

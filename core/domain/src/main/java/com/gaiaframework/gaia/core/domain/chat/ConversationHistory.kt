@@ -31,7 +31,7 @@ class StalePage : IllegalStateException()
 
 class HistoryUnavailable : IllegalStateException()
 
-interface ConversationHistory {
+fun interface ConversationHistory {
     suspend fun page(
         id: String,
         request: PageRequest,

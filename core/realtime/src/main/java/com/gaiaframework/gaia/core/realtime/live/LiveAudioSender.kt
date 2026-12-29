@@ -48,9 +48,9 @@ internal class LiveAudioSender(
             val waitMs =
                 synchronized(writeGate) {
                     context.ensureActive()
-                    val current = socket()
-                    if (stale(waitingOn, current)) return true
-                    if (current == null) return false
+                    val candidate = socket()
+                    if (stale(waitingOn, candidate)) return true
+                    val current = candidate ?: return false
                     if (current.queueSize() <= MAXIMUM_SEND_QUEUE) {
                         return sendReady(current, bytes, waitingOn != null, deadline, generation)
                     }

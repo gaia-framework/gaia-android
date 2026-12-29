@@ -8,6 +8,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
+private const val TIME_ZONE_LABEL = "Time zone"
+
 internal fun DeskTrackingApproval.review(schedules: VerifiedDeskSchedules?): ReviewedCall =
     when (this) {
         DeskTrackingApproval.Incomplete -> ReviewedCall(false)
@@ -19,7 +21,7 @@ internal fun DeskTrackingApproval.review(schedules: VerifiedDeskSchedules?): Rev
                     "Mailbox" to mailbox(request.provider, request.providerAccountId),
                     "Waiting for" to request.expectedEmail,
                     "Check by" to localDeadline(request.dueAt, request.timeZone),
-                    "Time zone" to request.timeZone,
+                    TIME_ZONE_LABEL to request.timeZone,
                     "Original message" to request.messageId,
                     "Version" to request.version,
                 ),
@@ -34,7 +36,7 @@ private fun DeskBriefingSchedule.fields() =
         "Mailbox" to mailbox(provider, providerAccountId),
         "When" to if (weekdaysOnly) "Weekdays" else "Every day",
         "Local time" to localTime,
-        "Time zone" to timeZone,
+        TIME_ZONE_LABEL to timeZone,
         "Messages from" to "The previous $lookbackHours hours",
     )
 
@@ -48,7 +50,7 @@ private fun DeskTrackingApproval.Cancel.stopReview(schedules: VerifiedDeskSchedu
                 "Mailbox" to mailbox(thread.provider, thread.providerAccountId),
                 "Waiting for" to thread.expectedEmail,
                 "Check by" to localDeadline(thread.dueAt, thread.timeZone),
-                "Time zone" to thread.timeZone,
+                TIME_ZONE_LABEL to thread.timeZone,
                 "Original message" to thread.messageId,
             )
         }

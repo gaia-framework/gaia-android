@@ -9,8 +9,8 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class UserEventModule {
+fun interface UserEventModule {
     @Binds
     @Singleton
-    abstract fun bindUserEventRepository(implementation: UserEventSocket): UserEventRepository
+    fun bindUserEventRepository(implementation: UserEventSocket): UserEventRepository
 }

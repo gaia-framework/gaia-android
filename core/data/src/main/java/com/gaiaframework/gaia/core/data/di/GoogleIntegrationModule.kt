@@ -10,7 +10,7 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class GoogleIntegrationModule {
+fun interface GoogleIntegrationModule {
     @Binds @Singleton
-    abstract fun repository(implementation: NetworkGoogleIntegrationRepository): GoogleIntegrationRepository
+    fun repository(implementation: NetworkGoogleIntegrationRepository): GoogleIntegrationRepository
 }

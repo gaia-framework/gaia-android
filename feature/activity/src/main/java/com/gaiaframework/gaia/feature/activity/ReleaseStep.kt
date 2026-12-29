@@ -3,6 +3,8 @@ package com.gaiaframework.gaia.feature.activity
 import com.gaiaframework.gaia.core.model.activity.DelegatedPermission
 import com.gaiaframework.gaia.core.model.activity.DelegationCapabilities
 
+private const val DRAFT_RELEASE = "draft-release"
+
 internal enum class ReleaseField(
     val label: String,
     val hint: String,
@@ -41,11 +43,11 @@ internal class ReleaseStep(
     ): String? {
         val head = values[ReleaseField.Commit]?.trim().orEmpty()
         val linked = head.startsWith("@")
-        if (kind in setOf("tag", "draft-release") && !linked) return "Choose a merge step from this repository."
+        if (kind in setOf("tag", DRAFT_RELEASE) && !linked) return "Choose a merge step from this repository."
         if (kind == "publish" && linked != values[ReleaseField.Release]?.trim()?.startsWith("@")) {
             return "Use a draft step with a merge step, or a draft ID with a commit SHA."
         }
-        if (linked && kind in setOf("draft-release", "dispatch", "publish")) {
+        if (linked && kind in setOf(DRAFT_RELEASE, "dispatch", "publish")) {
             val tag = "tag ${values[ReleaseField.Repository]?.trim()} ${values[ReleaseField.Tag]?.trim()} $head"
             if (steps.none { it.removeBeforeAction() == tag }) return "Add a matching release tag step first."
         }
@@ -84,7 +86,7 @@ private val releaseSteps =
             ReleaseField.Base,
         ),
         ReleaseStep("tag", "Create release tag", ReleaseField.Tag, ReleaseField.Commit),
-        ReleaseStep("draft-release", "Create draft release", ReleaseField.Tag, ReleaseField.Commit),
+        ReleaseStep(DRAFT_RELEASE, "Create draft release", ReleaseField.Tag, ReleaseField.Commit),
         ReleaseStep("dispatch", "Run GitHub workflow", ReleaseField.Workflow, ReleaseField.Tag, ReleaseField.Commit),
         ReleaseStep("publish", "Publish release", ReleaseField.Release, ReleaseField.Tag, ReleaseField.Commit),
         ReleaseStep("provenance", "Verify npm provenance", ReleaseField.Package, ReleaseField.Distribution, ReleaseField.Commit),

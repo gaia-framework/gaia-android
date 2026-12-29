@@ -933,6 +933,11 @@ class ChatsViewModel
             }
         }
 
+        private fun stillSelected(
+            runId: String,
+            generation: Long,
+        ): Boolean = generation == selectionGeneration && mutableState.value.activeRunId == runId
+
         private fun cancelRun() {
             if (submission.cancelUpload()) return
             val runId = mutableState.value.activeRunId ?: return
@@ -941,10 +946,9 @@ class ChatsViewModel
             val generation = selectionGeneration
             viewModelScope.launch {
                 runCatching {
-                    if (paused) dependencies.runs.requestCancellation(runId) else dependencies.runs.cancel(runId)
-                    if (generation == selectionGeneration && mutableState.value.activeRunId == runId) {
-                        if (paused) recoverStream(runId, generation, cancellationRequested = true) else finishRun()
-                    }
+                    dependencies.cancelActiveRun(runId, paused)
+                    if (!stillSelected(runId, generation)) return@runCatching
+                    if (paused) recoverStream(runId, generation, cancellationRequested = true) else finishRun()
                 }.onFailure {
                     if (it is CancellationException) throw it
                     if (generation == selectionGeneration) mutableState.showError(it, "The run could not be cancelled.")
@@ -963,7 +967,7 @@ class ChatsViewModel
             viewModelScope.launch {
                 runCatching {
                     if (approved) dependencies.runs.approve(runId, approvalId) else dependencies.runs.reject(runId, approvalId)
-                    if (generation != selectionGeneration || mutableState.value.activeRunId != runId) return@runCatching
+                    if (!stillSelected(runId, generation)) return@runCatching
                     mutableState.update { it.copy(pendingApproval = null, isSending = approved) }
                     if (approved) consumeEvents(runId, snapshot.lastSequence, generation) else finishRun()
                 }.onFailure { error ->
@@ -976,11 +980,11 @@ class ChatsViewModel
         }
 
         private val recoverRunStatus: suspend (String, Long, Boolean) -> Unit = { runId, generation, resumeEvents ->
-            if (generation == selectionGeneration && mutableState.value.activeRunId == runId) {
+            if (stillSelected(runId, generation)) {
                 // Read authoritative state after an uncertain acknowledgment; never resubmit the decision.
                 runCatching { recoverStream(runId, generation, resumeEvents = resumeEvents) }.onFailure { error ->
                     if (error is CancellationException) throw error
-                    if (generation == selectionGeneration && mutableState.value.activeRunId == runId) {
+                    if (stillSelected(runId, generation)) {
                         mutableState.update {
                             it.copy(
                                 pendingApproval = null,
@@ -1372,4 +1376,11 @@ private fun MutableStateFlow<ChatsUiState>.executeSpeech(
             viewModelScope.launch { dependencies.speech.stop() }
         }
     }
+}
+
+private suspend fun ChatDependencies.cancelActiveRun(
+    runId: String,
+    paused: Boolean,
+) {
+    if (paused) runs.requestCancellation(runId) else runs.cancel(runId)
 }

@@ -29,6 +29,8 @@ import com.gaiaframework.gaia.core.ui.TeamRequirementFields
 import com.gaiaframework.gaia.core.ui.TeamRequirements
 import com.gaiaframework.gaia.core.ui.TeamStrategyPicker
 
+private const val START_PLAN_LABEL = "Start a plan"
+
 @Composable
 internal fun TeamPlanStart(
     catalog: AgentTeamCatalog,
@@ -40,7 +42,7 @@ internal fun TeamPlanStart(
     }
     var open by remember { mutableStateOf(false) }
     Text("No plan yet. Let the lead decide how to proceed, or add the first task yourself.")
-    Button(onClick = { open = true }, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) { Text("Start a plan") }
+    Button(onClick = { open = true }, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) { Text(START_PLAN_LABEL) }
     if (open) {
         FirstTask(catalog, { open = false }) {
             open = false
@@ -59,9 +61,9 @@ private fun FirstTask(
     var draft by remember { mutableStateOf(PlanDraft()) }
     var strategy by remember { mutableStateOf<String?>(null) }
     var requirements by remember { mutableStateOf(TeamRequirements()) }
-    ExpandedEditorDialog("Start a plan", dismiss) {
+    ExpandedEditorDialog(START_PLAN_LABEL, dismiss) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Start a plan", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Text(START_PLAN_LABEL, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = dismiss) { Text("Cancel") }
         }
         HorizontalDivider()

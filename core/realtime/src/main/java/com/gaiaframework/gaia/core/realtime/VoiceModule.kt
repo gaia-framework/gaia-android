@@ -10,10 +10,10 @@ import dagger.hilt.components.SingletonComponent
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class VoiceModule {
+interface VoiceModule {
     @Binds
-    abstract fun audioFactory(factory: AndroidLiveVoiceAudioFactory): LiveVoiceAudioFactory
+    fun audioFactory(factory: AndroidLiveVoiceAudioFactory): LiveVoiceAudioFactory
 
     @Binds
-    abstract fun voiceSessions(controller: VoiceSessionController): VoiceSessions
+    fun voiceSessions(controller: VoiceSessionController): VoiceSessions
 }

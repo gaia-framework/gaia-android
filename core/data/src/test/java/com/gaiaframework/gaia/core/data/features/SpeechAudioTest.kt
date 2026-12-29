@@ -16,6 +16,22 @@ import java.nio.file.Files
 
 class SpeechAudioTest {
     @Test
+    fun `speech deletion can be retried and does not silently succeed while the file exists`() {
+        val folder = Files.createTempDirectory("clip-delete").toFile()
+        try {
+            val child = File(folder, "clip").apply { writeText("fixture") }
+            val failed = runCatching { removeSpeechClip(folder) }.exceptionOrNull()
+            assertTrue(failed is IOException)
+            assertTrue(child.exists())
+            removeSpeechClip(child)
+            removeSpeechClip(child)
+            assertFalse(child.exists())
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `persistence failure removes the unreferenced audio file`() =
         runBlocking {
             withTemporaryClip { file ->

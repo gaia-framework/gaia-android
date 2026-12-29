@@ -85,12 +85,16 @@ fun InsightsContent(
         Column(Modifier.widthIn(max = state.maxContentWidth).fillMaxSize()) {
             InsightHeader(state, dispatch)
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (state.settingsOpen) {
-                state.settings?.let { InsightSettingsPanel(it, state, settingsList, dispatch, navigate) }
-            } else if (state.reviewPage == InsightReviewPage.Quiet && state.settings != null) {
-                QuietPage(state, state.settings.preferences, dispatch)
-            } else if (state.settings != null) {
-                InsightBody(state, dispatch, discussion, navigate)
+            when {
+                state.settingsOpen -> {
+                    state.settings?.let { InsightSettingsPanel(it, state, settingsList, dispatch, navigate) }
+                }
+                state.reviewPage == InsightReviewPage.Quiet && state.settings != null -> {
+                    QuietPage(state, state.settings.preferences, dispatch)
+                }
+                state.settings != null -> {
+                    InsightBody(state, dispatch, discussion, navigate)
+                }
             }
         }
     }

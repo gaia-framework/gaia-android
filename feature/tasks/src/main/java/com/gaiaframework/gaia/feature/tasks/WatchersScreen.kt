@@ -321,8 +321,10 @@ internal fun WatcherReceipt(check: WatcherCheck) {
             }
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (check.gapStartedAt != null && check.gapEndedAt != null) {
-        Text("Observation gap · " + localTime(check.gapStartedAt!!) + " – " + localTime(check.gapEndedAt!!))
+    val start = check.gapStartedAt
+    val end = check.gapEndedAt
+    if (start != null && end != null) {
+        Text("Observation gap · " + localTime(start) + " – " + localTime(end))
     }
 }
 

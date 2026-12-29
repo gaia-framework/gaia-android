@@ -10,7 +10,7 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class MicrosoftIntegrationModule {
+fun interface MicrosoftIntegrationModule {
     @Binds @Singleton
-    abstract fun repository(implementation: NetworkMicrosoftIntegrationRepository): MicrosoftIntegrationRepository
+    fun repository(implementation: NetworkMicrosoftIntegrationRepository): MicrosoftIntegrationRepository
 }

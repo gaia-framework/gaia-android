@@ -26,6 +26,22 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 class RunEventStreamClientTest {
+    @Test fun `event boundaries reset optional fields and ignore incomplete messages`() =
+        runBlocking {
+            MockWebServer().use { server ->
+                val stream =
+                    "id: 1\ndata: ignored\n\n" +
+                        ": ping\nevent: delta\nid: 2\ndata: {\ndata: \"part\": 1}\n\n" +
+                        "event: done\nid: invalid\n\nevent: unfinished\n"
+                server.enqueue(MockResponse().setChunkedBody(stream, 3))
+                val events = withTimeout(5_000) { client(server).events("existing-run", null).toList() }
+                assertEquals(listOf("delta", "done"), events.map { it.name })
+                assertEquals(listOf(2L, null), events.map { it.sequence })
+                assertEquals(Json.parseToJsonElement("{\"part\":1}"), events.first().payload)
+                assertEquals(null, events.last().payload)
+            }
+        }
+
     @Test fun `event stream survives quiet work beyond the ordinary API timeout`() =
         runBlocking {
             MockWebServer().use { server ->

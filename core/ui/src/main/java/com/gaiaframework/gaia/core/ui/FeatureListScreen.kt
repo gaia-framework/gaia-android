@@ -47,6 +47,8 @@ import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.designsystem.GaiaHeading
 import com.gaiaframework.gaia.core.designsystem.GaiaIconTile
 
+private const val SIGN_OUT_ROUTE = "sign-out"
+
 @Composable
 fun FeatureListScreen(
     title: String,
@@ -79,11 +81,18 @@ fun FeatureListScreen(
                     leadingContent = {
                         GaiaIconTile(
                             image = featureIcon(action.route),
-                            tint = if (action.route == "sign-out") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            tint =
+                                if (action.route ==
+                                    SIGN_OUT_ROUTE
+                                ) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
                         )
                     },
                     trailingContent = {
-                        if (action.route != "sign-out") {
+                        if (action.route != SIGN_OUT_ROUTE) {
                             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
                         }
                     },
@@ -114,7 +123,7 @@ private val featureIcons =
         "workflows" to Icons.Outlined.AccountTree,
         "transcription" to Icons.Outlined.GraphicEq,
         "api-keys" to Icons.Outlined.Key,
-        "sign-out" to Icons.AutoMirrored.Outlined.Logout,
+        SIGN_OUT_ROUTE to Icons.AutoMirrored.Outlined.Logout,
     )
 
 private fun featureIcon(route: String): ImageVector = featureIcons[route] ?: Icons.Outlined.Settings

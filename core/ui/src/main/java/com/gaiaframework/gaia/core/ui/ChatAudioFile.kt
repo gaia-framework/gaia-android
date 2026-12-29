@@ -13,22 +13,26 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 
+private const val MP4_AUDIO_MIME = "audio/mp4"
+
+private const val WAV_MIME = "audio/wav"
+
 internal const val CHAT_AUDIO_MAX_BYTES = 18 * 1024 * 1024
 internal val chatAudioMimeTypes =
     mapOf(
-        "wav" to "audio/wav",
+        "wav" to WAV_MIME,
         "mp3" to "audio/mpeg",
-        "m4a" to "audio/mp4",
+        "m4a" to MP4_AUDIO_MIME,
         "ogg" to "audio/ogg",
         "webm" to "audio/webm",
     )
 private val aliases =
     mapOf(
-        "audio/wave" to "audio/wav",
-        "audio/x-wav" to "audio/wav",
+        "audio/wave" to WAV_MIME,
+        "audio/x-wav" to WAV_MIME,
         "audio/mp3" to "audio/mpeg",
-        "audio/x-m4a" to "audio/mp4",
-        "audio/m4a" to "audio/mp4",
+        "audio/x-m4a" to MP4_AUDIO_MIME,
+        "audio/m4a" to MP4_AUDIO_MIME,
         "application/ogg" to "audio/ogg",
     )
 
@@ -47,7 +51,7 @@ internal fun chatAudioMime(
     return when (mime) {
         "", "application/octet-stream" -> chatAudioMimeTypes[ext]
         "video/webm" -> "audio/webm".takeIf { ext == "webm" }
-        "video/mp4" -> "audio/mp4".takeIf { ext == "m4a" }
+        "video/mp4" -> MP4_AUDIO_MIME.takeIf { ext == "m4a" }
         else -> aliases[mime]
     }
 }

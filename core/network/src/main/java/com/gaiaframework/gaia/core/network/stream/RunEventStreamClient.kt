@@ -74,32 +74,7 @@ class RunEventStreamClient
                                             close(IOException("Run event stream returned HTTP ${response.code}."))
                                             return@launch
                                         }
-                                        val source = response.body.source()
-                                        var eventName: String? = null
-                                        var sequence: Long? = null
-                                        val data = mutableListOf<String>()
-                                        while (!source.exhausted()) {
-                                            val line = source.readUtf8Line() ?: break
-                                            if (line.isEmpty()) {
-                                                eventName?.let { name ->
-                                                    val payload =
-                                                        data
-                                                            .joinToString("\n")
-                                                            .takeIf(String::isNotBlank)
-                                                            ?.let(json::parseToJsonElement)
-                                                    trySend(RunEvent(name, sequence, payload))
-                                                }
-                                                eventName = null
-                                                sequence = null
-                                                data.clear()
-                                            } else if (line.startsWith("event:")) {
-                                                eventName = line.substringAfter(':').trim()
-                                            } else if (line.startsWith("id:")) {
-                                                sequence = line.substringAfter(':').trim().toLongOrNull()
-                                            } else if (line.startsWith("data:")) {
-                                                data += line.substringAfter(':').trimStart()
-                                            }
-                                        }
+                                        readEvents(response) { event -> trySend(event) }
                                         close()
                                     }
                                 } catch (error: CancellationException) {
@@ -113,4 +88,31 @@ class RunEventStreamClient
                 )
                 awaitClose { call.cancel() }
             }
+
+        private fun readEvents(
+            response: Response,
+            emit: (RunEvent) -> Unit,
+        ) {
+            val source = response.body.source()
+            var eventName: String? = null
+            var sequence: Long? = null
+            val data = mutableListOf<String>()
+            while (!source.exhausted()) {
+                val line = source.readUtf8Line() ?: break
+                when {
+                    line.isEmpty() -> {
+                        eventName?.let { name ->
+                            val payload = data.joinToString("\n").takeIf(String::isNotBlank)?.let(json::parseToJsonElement)
+                            emit(RunEvent(name, sequence, payload))
+                        }
+                        eventName = null
+                        sequence = null
+                        data.clear()
+                    }
+                    line.startsWith("event:") -> eventName = line.substringAfter(':').trim()
+                    line.startsWith("id:") -> sequence = line.substringAfter(':').trim().toLongOrNull()
+                    line.startsWith("data:") -> data += line.substringAfter(':').trimStart()
+                }
+            }
+        }
     }

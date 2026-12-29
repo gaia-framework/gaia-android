@@ -201,7 +201,7 @@ class NetworkSpeechRepository
 
         override suspend fun delete(id: String) {
             val state = dataStore.speechState(id) ?: return
-            clipFile(state.fileName).delete()
+            removeSpeechClip(clipFile(state.fileName))
             dataStore.updateData { current ->
                 current
                     .toBuilder()
@@ -216,7 +216,7 @@ class NetworkSpeechRepository
             dataStore.data
                 .first()
                 .speechClipsList
-                .forEach { state -> clipFile(state.fileName).delete() }
+                .forEach { state -> clipFile(state.fileName).removeTemporaryCopy() }
             dataStore.updateData { current -> current.toBuilder().clearSpeechClips().build() }
         }
 
@@ -232,7 +232,7 @@ class NetworkSpeechRepository
                     .setSchemaVersion(SCHEMA_VERSION)
                     .build()
             }
-            obsolete.forEach { runCatching { clipFile(it).delete() } }
+            obsolete.forEach { runCatching { clipFile(it).removeTemporaryCopy() } }
         }
 
         private suspend fun speechBytes(

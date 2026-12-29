@@ -129,6 +129,23 @@ internal sealed interface Turn {
 internal class BriefingConsent {
     val visible = MutableStateFlow<BriefingPrompt?>(null)
 
+    private suspend fun resolve(
+        turn: Turn,
+        prompt: BriefingPrompt,
+        decision: CompletableDeferred<BriefingAnswer?>,
+        latestTurn: () -> Turn,
+    ) {
+        if (turn != Turn.Pending) visible.compareAndSet(prompt, null)
+        when (turn) {
+            Turn.Reject -> decision.complete(null)
+            is Turn.Quiet -> {
+                delay(2_000)
+                if (latestTurn() == turn) decision.complete(turn.answer())
+            }
+            else -> Unit
+        }
+    }
+
     suspend fun await(
         count: Int,
         idle: IdleCall,
@@ -153,15 +170,7 @@ internal class BriefingConsent {
                         .map { spoken.observeCall(it, call) }
                         .distinctUntilChanged()
                         .collectLatest { turn ->
-                            if (turn != Turn.Pending) visible.compareAndSet(prompt, null)
-                            when (turn) {
-                                Turn.Reject -> decision.complete(null)
-                                is Turn.Quiet -> {
-                                    delay(2_000)
-                                    if (spoken.observeCall(states.value, call) == turn) decision.complete(turn.answer())
-                                }
-                                else -> Unit
-                            }
+                            resolve(turn, prompt, decision) { spoken.observeCall(states.value, call) }
                         }
                 }
             try {

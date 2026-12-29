@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.core.realtime.live
 
+import com.gaiaframework.gaia.core.domain.voice.SavedVoiceCall
 import com.gaiaframework.gaia.core.domain.voice.VoiceCallContext
 import com.gaiaframework.gaia.core.model.AuthSessionState
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
@@ -10,6 +11,7 @@ import com.gaiaframework.gaia.core.model.VoiceModel
 import com.gaiaframework.gaia.core.model.VoiceRecoveryCause
 import com.gaiaframework.gaia.core.model.VoiceRecoveryDiagnostic
 import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
+import com.gaiaframework.gaia.core.model.VoiceSessionSnapshot
 import com.gaiaframework.gaia.core.model.VoiceSessionState
 import com.gaiaframework.gaia.core.network.di.AuthenticatedHttpClient
 import com.gaiaframework.gaia.core.network.voice.LiveVoiceConfigureOptions
@@ -259,7 +261,7 @@ class GaiaLiveVoiceEngine
                         .url(endpoint)
                         .header("Authorization", "Bearer $accessToken")
                         .build()
-                socket = http.newWebSocket(request, listener(expectedCall, expectedConnection, recoverSessionId, accessToken))
+                socket = http.newWebSocket(request, LiveListener(expectedCall, expectedConnection, recoverSessionId, accessToken))
                 startup.start(
                     stillConnecting = { expectedConnection == connection && state.value.connection == VoiceConnectionState.CONNECTING },
                     expired = { recover(expectedCall, expectedConnection, VoiceRecoveryDiagnostic(VoiceRecoveryCause.STARTUP_TIMEOUT)) },
@@ -267,12 +269,12 @@ class GaiaLiveVoiceEngine
             }
         }
 
-        private fun listener(
-            expectedCall: Long,
-            expectedConnection: Long,
-            recoverSessionId: String?,
-            accessToken: String,
-        ) = object : WebSocketListener() {
+        private inner class LiveListener(
+            private val expectedCall: Long,
+            private val expectedConnection: Long,
+            private val recoverSessionId: String?,
+            private val accessToken: String,
+        ) : WebSocketListener() {
             override fun onOpen(
                 webSocket: WebSocket,
                 response: Response,
@@ -394,6 +396,24 @@ class GaiaLiveVoiceEngine
                 }
             }
 
+            private fun renewAuthorization() {
+                scope.launch {
+                    val renewed = runCatching { auth.refreshAfterUnauthorized(accessToken) }.getOrNull()
+                    synchronized(writeGate) {
+                        if (!current(expectedCall, expectedConnection)) return@launch
+                        if (renewed == null) {
+                            fail("Voice authorization expired. Sign in again.")
+                        } else {
+                            recover(
+                                expectedCall,
+                                expectedConnection,
+                                VoiceRecoveryDiagnostic(VoiceRecoveryCause.AUTHORIZATION_REFRESH),
+                            )
+                        }
+                    }
+                }
+            }
+
             override fun onFailure(
                 webSocket: WebSocket,
                 t: Throwable,
@@ -403,23 +423,7 @@ class GaiaLiveVoiceEngine
                     if (!current(expectedCall, expectedConnection)) return
                     if (response?.code == 401 && authRefreshes++ == 0) {
                         startup.cancel()
-                        scope.launch {
-                            val renewed = runCatching { auth.refreshAfterUnauthorized(accessToken) }.getOrNull()
-                            synchronized(writeGate) {
-                                if (!current(expectedCall, expectedConnection)) return@launch
-                                if (renewed ==
-                                    null
-                                ) {
-                                    fail("Voice authorization expired. Sign in again.")
-                                } else {
-                                    recover(
-                                        expectedCall,
-                                        expectedConnection,
-                                        VoiceRecoveryDiagnostic(VoiceRecoveryCause.AUTHORIZATION_REFRESH),
-                                    )
-                                }
-                            }
-                        }
+                        renewAuthorization()
 
                         return
                     }
@@ -732,6 +736,20 @@ class GaiaLiveVoiceEngine
             }
         }
 
+        private suspend fun reportRoomPlayback(
+            expectedCall: Long,
+            expectedConnection: Long,
+        ) {
+            val before = state.value
+            val report = room.report()
+            synchronized(writeGate) {
+                if (current(expectedCall, expectedConnection) && room.connected) {
+                    mutableState.update { it.withRoomPlayback(before, report) }
+                    if (report != null) send("voice.media.report", report.payload)
+                }
+            }
+        }
+
         private fun startReporting(
             expectedCall: Long,
             expectedConnection: Long,
@@ -742,14 +760,7 @@ class GaiaLiveVoiceEngine
                     while (isActive && current(expectedCall, expectedConnection)) {
                         delay(250)
                         if (room.connected) {
-                            val before = state.value
-                            val report = room.report()
-                            synchronized(writeGate) {
-                                if (current(expectedCall, expectedConnection) && room.connected) {
-                                    mutableState.update { it.withRoomPlayback(before, report) }
-                                    if (report != null) send("voice.media.report", report.payload)
-                                }
-                            }
+                            reportRoomPlayback(expectedCall, expectedConnection)
                         } else {
                             reportPlayback()
                         }
@@ -765,33 +776,13 @@ class GaiaLiveVoiceEngine
                     SavedVoiceRefresh().poll(current = { call == expectedCall }, active = { wanted }) {
                         val id = state.value.sessionId ?: return@poll Result.success(null)
                         val expectedProtocol = protocol
-                        runCatching {
-                            val saved = contextLoader.saved(id)
-                            require(saved.snapshot.conversationId == state.value.conversationId) {
-                                "Saved voice state belongs to a different conversation."
-                            }
-                            mutableState.update {
-                                if (matchesReadModel(call, expectedCall, protocol, expectedProtocol, saved.snapshot) &&
-                                    it.sessionId == id
-                                ) {
-                                    projection.restore(saved, it)
-                                } else {
-                                    it
-                                }
-                            }
-                            saved.takeIf {
-                                matchesReadModel(call, expectedCall, protocol, expectedProtocol, it.snapshot) && state.value.sessionId == id
-                            }
-                        }.onFailure { error ->
-                            if (error is CancellationException) throw error
-                            mutableState.update {
-                                if (matchesReadModelSource(call, expectedCall, protocol, expectedProtocol) && it.sessionId == id) {
-                                    projection.refreshFailed(it)
-                                } else {
-                                    it
-                                }
-                            }
-                        }
+                        contextLoader.refreshSavedVoice(
+                            id,
+                            mutableState,
+                            projection,
+                            current = { matchesReadModel(call, expectedCall, protocol, expectedProtocol, it) },
+                            sameSource = { matchesReadModelSource(call, expectedCall, protocol, expectedProtocol) },
+                        )
                     }
                 }
         }
@@ -904,7 +895,7 @@ private fun matchesReadModel(
     expectedCall: Long,
     currentProtocol: LiveVoiceProtocol,
     expectedProtocol: LiveVoiceProtocol,
-    snapshot: com.gaiaframework.gaia.core.model.VoiceSessionSnapshot,
+    snapshot: VoiceSessionSnapshot,
 ): Boolean {
     if (!matchesReadModelSource(currentCall, expectedCall, currentProtocol, expectedProtocol)) return false
     return snapshot.epoch == expectedProtocol.epoch && snapshot.generation == expectedProtocol.generation
@@ -922,13 +913,38 @@ private fun validateInput(
 private fun allowsWebsocketRecovery(
     model: VoiceModel?,
     diagnostic: VoiceRecoveryDiagnostic,
-): Boolean =
-    diagnostic.cause == VoiceRecoveryCause.MEDIA_DISCONNECTED &&
-        model?.appTransports?.websocketFallbackEnabled == true &&
-        "websocket" in model.appTransports?.supported.orEmpty()
+): Boolean {
+    val transports = model?.appTransports ?: return false
+    return diagnostic.cause == VoiceRecoveryCause.MEDIA_DISCONNECTED &&
+        transports.websocketFallbackEnabled &&
+        "websocket" in transports.supported
+}
 
 /** Empty peer closes use the protocol's internal 1005 sentinel, which cannot be sent on the wire. */
 internal fun acknowledgeVoiceSocketClose(
     socket: WebSocket,
     code: Int,
 ): Boolean = socket.close(if (code == 1005) 1000 else code, null)
+
+private suspend fun VoiceCallContext.refreshSavedVoice(
+    id: String,
+    state: MutableStateFlow<VoiceSessionState>,
+    projection: LiveVoiceProjection,
+    current: (VoiceSessionSnapshot) -> Boolean,
+    sameSource: () -> Boolean,
+): Result<SavedVoiceCall?> =
+    runCatching {
+        val saved = saved(id)
+        require(saved.snapshot.conversationId == state.value.conversationId) {
+            "Saved voice state belongs to a different conversation."
+        }
+        state.update {
+            if (current(saved.snapshot) && it.sessionId == id) projection.restore(saved, it) else it
+        }
+        saved.takeIf { current(it.snapshot) && state.value.sessionId == id }
+    }.onFailure { error ->
+        if (error is CancellationException) throw error
+        state.update {
+            if (sameSource() && it.sessionId == id) projection.refreshFailed(it) else it
+        }
+    }

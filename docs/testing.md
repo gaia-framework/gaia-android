@@ -82,6 +82,13 @@ development server.
 
 ## Local checks
 
+Run `IntegrationExportFilesTest`, `PrivateMediaExportsTest` and `SpeechAudioTest`
+to check expired grants, failed cleanup, cancellation and retrying a deletion.
+A failed delete of an existing saved clip must preserve its history entry.
+Deleting a missing clip should still remove its stale entry. Verify the layer
+editor with `MediaStudioAcceptanceTest` after changing its embedded styles or
+script. The content security policy hashes must match the inline blocks.
+
 Set `JAVA_HOME` to a JDK 21+ installation and `ANDROID_HOME` to the Android SDK,
 then run the same gates as the required CI job:
 
@@ -110,6 +117,16 @@ the APK is unsigned. CI and the release workflow supply non-routable placeholder
 see [release](release.md#building-a-release-apk-yourself).
 
 ## Instrumented tests
+
+### Signed-in client contracts
+
+Run `NativeClientContractsTest` with `nativeContractsBridge` set to an explicitly
+reversed disposable `NativeAcceptanceConnection` loopback bridge and
+`nativeContractsModel` set to a configured chat model ID. It reads account,
+device, activity, notification, integration and media catalogs. It also
+creates one empty chat, verifies policy changes and deletes it in a finally
+block. Use a synthetic account with the corresponding capabilities enabled.
+It never sends a prompt, places a call or starts a device operation.
 
 ### Conversation continuity
 

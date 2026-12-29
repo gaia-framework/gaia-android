@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.feature.chats.answers
 import com.gaiaframework.gaia.core.model.AnswerKey
 import com.gaiaframework.gaia.core.model.ConversationMessage
 import com.gaiaframework.gaia.core.model.PresentationTool
+import com.gaiaframework.gaia.core.model.RunContent
 
 internal data class Part(
     val invocation: String,
@@ -55,45 +56,69 @@ private class Budget {
 
 private fun String?.validId() = !isNullOrBlank() && this != "." && this != ".."
 
-@Suppress("CyclomaticComplexMethod") // Admission and grouping share one pass over the original message order.
-internal fun ConversationMessage.answerSlots(conversation: String?, previous: List<Part> = emptyList()): Map<Int, AnswerSlot> {
-    val wrongConversation = conversationId != null && conversationId != conversation
-    if (role != "assistant" || voice != null || wrongConversation) return emptyMap()
+private class AnswerGroups(
+    private val messageId: String,
+    private val saved: String?,
+    private val previous: List<Part>,
+) {
     val slots = mutableMapOf<Int, AnswerSlot>()
-    val seen = mutableSetOf<String>()
-    val budget = Budget()
-    var completed = 0
-    var anchor = -1
-    var last = -2
-    var linked = false
-    content.forEachIndexed { index, item ->
-        if (!PresentationTool.completed(item)) return@forEachIndexed
-        if (++completed > 4) {
-            slots[index] = AnswerSlot.Overflow
-            return slots
-        }
+    private var anchor = -1
+    private var last = -2
+    private var linked = false
+
+    private val seen = mutableSetOf<String>()
+    private val budget = Budget()
+
+    fun admit(
+        index: Int,
+        item: RunContent,
+    ): Boolean {
         val doc = item.parseDocument()
         val invocation = item.toolInvocationId?.takeIf { it.validId() }
         if (doc == null || invocation == null || !seen.add(invocation)) {
             slots[index] = AnswerSlot.Unavailable
-        } else if (!budget.admit(doc)) {
-            slots[index] = AnswerSlot.Overflow
-            return slots
+            return true
+        }
+        if (!budget.admit(doc)) return false
+        add(index, Part(invocation, doc, saved?.let { AnswerKey(it, messageId, invocation) }))
+        return true
+    }
+
+    private fun add(
+        index: Int,
+        part: Part,
+    ) {
+        val group = (slots[anchor] as? AnswerSlot.Ready)?.surface
+        if (last == index - 1 && group?.accepts(part) == true) {
+            slots[anchor] = AnswerSlot.Ready(group.copy(parts = group.parts + part))
+            slots[index] = AnswerSlot.Joined
         } else {
-            val saved = conversation != null && conversation.validId() && id.validId() && !id.startsWith("run:")
-            val part = Part(invocation, doc, if (saved) AnswerKey(requireNotNull(conversation), id, invocation) else null)
-            val group = (slots[anchor] as? AnswerSlot.Ready)?.surface
-            if (last == index - 1 && group?.accepts(part) == true) {
-                slots[anchor] = AnswerSlot.Ready(group.copy(parts = group.parts + part))
-                slots[index] = AnswerSlot.Joined
-            } else {
-                val before = if (doc.revises && !linked) previous else emptyList()
-                if (before.isNotEmpty()) linked = true
-                anchor = index
-                slots[index] = AnswerSlot.Ready(Surface(listOf(part), before))
-            }
-            last = index
+            val before = if (part.document.revises && !linked) previous else emptyList()
+            if (before.isNotEmpty()) linked = true
+            anchor = index
+            slots[index] = AnswerSlot.Ready(Surface(listOf(part), before))
+        }
+        last = index
+    }
+}
+
+private fun ConversationMessage.savedConversation(conversation: String?): String? =
+    conversation?.takeIf { it.validId() && id.validId() && !id.startsWith("run:") }
+
+internal fun ConversationMessage.answerSlots(
+    conversation: String?,
+    previous: List<Part> = emptyList(),
+): Map<Int, AnswerSlot> {
+    val wrongConversation = conversationId != null && conversationId != conversation
+    if (role != "assistant" || voice != null || wrongConversation) return emptyMap()
+    val groups = AnswerGroups(id, savedConversation(conversation), previous)
+    var completed = 0
+    content.forEachIndexed { index, item ->
+        if (!PresentationTool.completed(item)) return@forEachIndexed
+        if (++completed > 4 || !groups.admit(index, item)) {
+            groups.slots[index] = AnswerSlot.Overflow
+            return groups.slots
         }
     }
-    return slots
+    return groups.slots
 }

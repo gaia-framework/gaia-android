@@ -8,20 +8,16 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /** Retrofit @Streaming avoids pre-buffering. Cancellation closes a blocked network read. */
-internal suspend fun ResponseBody.readBoundedBytes(limit: Int, sizeError: String): ByteArray =
+internal suspend fun ResponseBody.readBoundedBytes(
+    limit: Int,
+    sizeError: String,
+): ByteArray =
     suspendCancellableCoroutine { continuation ->
         continuation.invokeOnCancellation { close() }
         Dispatchers.IO.dispatch(continuation.context) {
             runCatching {
                 use {
-                    check(contentLength() <= limit) { sizeError }
-                    val output = Buffer()
-                    val input = source()
-                    while (continuation.isActive) {
-                        val remaining = limit - output.size
-                        if (input.read(output, minOf(8192L, remaining + 1)) == -1L) break
-                        check(output.size <= limit) { sizeError }
-                    }
+                    val output = readBuffer(limit, sizeError) { continuation.isActive }
                     if (continuation.isActive) continuation.resume(output.readByteArray())
                 }
             }.onFailure { error ->
@@ -29,3 +25,19 @@ internal suspend fun ResponseBody.readBoundedBytes(limit: Int, sizeError: String
             }
         }
     }
+
+private fun ResponseBody.readBuffer(
+    limit: Int,
+    sizeError: String,
+    active: () -> Boolean,
+): Buffer {
+    check(contentLength() <= limit) { sizeError }
+    val output = Buffer()
+    val input = source()
+    while (active()) {
+        val remaining = limit - output.size
+        if (input.read(output, minOf(8192L, remaining + 1)) == -1L) break
+        check(output.size <= limit) { sizeError }
+    }
+    return output
+}

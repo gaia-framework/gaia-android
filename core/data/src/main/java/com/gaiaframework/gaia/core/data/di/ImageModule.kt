@@ -14,13 +14,13 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class ImageModule {
+interface ImageModule {
     @Binds
-    abstract fun creation(implementation: NetworkMediaCreationRepository): MediaCreationRepository
+    fun creation(implementation: NetworkMediaCreationRepository): MediaCreationRepository
 
     @Binds @Singleton
-    abstract fun catalog(implementation: NetworkImageCatalogRepository): ImageCatalogRepository
+    fun catalog(implementation: NetworkImageCatalogRepository): ImageCatalogRepository
 
     @Binds @Singleton
-    abstract fun media(implementation: NetworkImageMediaRepository): ImageMediaRepository
+    fun media(implementation: NetworkImageMediaRepository): ImageMediaRepository
 }
