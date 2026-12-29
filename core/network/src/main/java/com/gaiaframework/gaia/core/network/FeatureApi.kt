@@ -358,7 +358,7 @@ interface ConnectedDeviceApi {
     )
 }
 
-interface ChatDefaultsApi {
+fun interface ChatDefaultsApi {
     @GET("memories/chat-default")
     suspend fun chatDefault(): com.gaiaframework.gaia.core.network.dto.FreshChatDto
 }
@@ -454,7 +454,7 @@ interface AccountApi {
     ): RevokedSessionsDto
 }
 
-interface HostedPasskeyApi {
+fun interface HostedPasskeyApi {
     @POST("auth/passkeys/account-access/actions")
     suspend fun startHostedPasskey(
         @Body body: com.gaiaframework.gaia.core.network.dto.HostedPasskeyStartDto,
@@ -554,14 +554,14 @@ interface AccountAccessApi : HostedPasskeyApi {
     ): IdentityLinkResultDto
 }
 
-interface GoogleIdentityApi {
+fun interface GoogleIdentityApi {
     @POST("auth/google/native-link/complete")
     suspend fun completeGoogleIdentityLink(
         @Body body: GoogleNativeIdentityLinkDto,
     ): IdentityLinkCompletionDto
 }
 
-interface RealtimeApi {
+fun interface RealtimeApi {
     @GET("realtime/providers")
     suspend fun realtimeProviders(): RealtimeProviderListDto
 }

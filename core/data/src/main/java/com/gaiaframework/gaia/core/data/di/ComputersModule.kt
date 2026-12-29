@@ -9,7 +9,7 @@ import dagger.hilt.components.SingletonComponent
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class ComputersModule {
+fun interface ComputersModule {
     @Binds
-    abstract fun bindComputerRepository(implementation: NetworkComputerRepository): ComputerRepository
+    fun bindComputerRepository(implementation: NetworkComputerRepository): ComputerRepository
 }

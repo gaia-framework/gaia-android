@@ -131,8 +131,12 @@ private fun DeviceRuleEffectEditor.sameTarget(editor: DeviceRuleEditor): Boolean
         (targetKind != "event_device" || editor.deviceId == editor.originalDeviceId)
 }
 
-private fun DeviceRuleEffectEditor.unchangedDeviceAction(editor: DeviceRuleEditor): Boolean =
-    sameTarget(editor) && action == original?.action && parameterEdits.isEmpty() && payload == (original?.payload?.toString() ?: "{}")
+private fun DeviceRuleEffectEditor.unchangedDeviceAction(editor: DeviceRuleEditor): Boolean {
+    val previous = original ?: return false
+    return sameTarget(editor) && action == previous.action && parameterEdits.isEmpty() && payload == (previous.payload?.toString() ?: "{}")
+}
 
-private fun DeviceRuleEffectEditor.unchangedCamera(editor: DeviceRuleEditor): Boolean =
-    sameTarget(editor) && sourceId == original?.sourceId && profileId == original?.profileId && operation == original?.operation
+private fun DeviceRuleEffectEditor.unchangedCamera(editor: DeviceRuleEditor): Boolean {
+    val previous = original ?: return false
+    return sameTarget(editor) && sourceId == previous.sourceId && profileId == previous.profileId && operation == previous.operation
+}

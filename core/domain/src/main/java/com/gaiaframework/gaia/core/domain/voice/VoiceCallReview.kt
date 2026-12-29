@@ -167,9 +167,7 @@ class VoiceCallReview(
                     while (isActive && identity == sessionId) {
                         selection.runIds.forEach { id ->
                             if (needsRefresh(id)) refresh(id, sessionId)
-                            state.value.tasks
-                                .firstOrNull { it.run.id == id && it.run.conversationId == selection.conversationId }
-                                ?.let { children?.refresh(it, sessionId) }
+                            state.value.taskInConversation(id, selection.conversationId)?.let { children?.refresh(it, sessionId) }
                         }
                         delay(2_000)
                     }
@@ -578,3 +576,8 @@ private fun MutableStateFlow<VoiceReviewState>.previewSource(
         update { if (session == identity() && it.preview === pending) it.copy(preview = result) else it }
     }
 }
+
+private fun VoiceReviewState.taskInConversation(
+    id: String,
+    conversationId: String,
+): RunRecovery? = tasks.firstOrNull { it.run.id == id && it.run.conversationId == conversationId }

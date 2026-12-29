@@ -41,15 +41,7 @@ internal class ChatApprovalObserver {
                     if (target == null) return@collectLatest
                     while (true) {
                         delay(REFRESH_INTERVAL_MILLIS)
-                        val snapshot =
-                            runCatching {
-                                runs.recovery(target.runId).also {
-                                    require(it.run.id == target.runId && it.run.conversationId == target.conversationId)
-                                }
-                            }.getOrElse { error ->
-                                if (error is CancellationException) throw error
-                                null
-                            }
+                        val snapshot = runs.readApproval(target)
                         currentCoroutineContext().ensureActive()
                         if (target != observationTarget(state.value, ownership.value)) return@collectLatest
                         onRecovery(snapshot)
@@ -57,6 +49,16 @@ internal class ChatApprovalObserver {
                 }
         }
     }
+
+    private suspend fun RunRepository.readApproval(target: ApprovalObservationTarget): RunRecovery? =
+        runCatching {
+            recovery(target.runId).also {
+                require(it.run.id == target.runId && it.run.conversationId == target.conversationId)
+            }
+        }.getOrElse { error ->
+            if (error is CancellationException) throw error
+            null
+        }
 
     private companion object {
         const val REFRESH_INTERVAL_MILLIS = 5_000L

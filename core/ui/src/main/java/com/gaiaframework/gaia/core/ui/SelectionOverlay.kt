@@ -32,7 +32,7 @@ internal fun SelectionOverlay(
     var mask by remember(id, draft, repository) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(id, draft, repository) {
         try {
-            val bytes = draft?.png ?: repository?.original(id ?: return@LaunchedEffect)?.bytes ?: return@LaunchedEffect
+            val bytes = if (draft != null) draft.png else repository?.original(requireNotNull(id))?.bytes ?: return@LaunchedEffect
             mask =
                 withContext(Dispatchers.Default) {
                     decodeSelectionPreview(bytes)

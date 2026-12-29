@@ -2,6 +2,8 @@ package com.gaiaframework.gaia.core.notifications
 
 import android.net.Uri
 
+private const val WORKFLOW_EXECUTIONS = "workflow-executions"
+
 private fun Uri.effectivePort() = if (port < 0) 443 else port
 
 // Match the native route normalizer before validating the raw authority and encoded path.
@@ -21,7 +23,7 @@ private fun Uri.matchesOrigin(trusted: Uri): Boolean =
 
 fun isActivityLink(uri: Uri): Boolean = uri.isHierarchical && (uri.host == "activity" || uri.pathSegments.firstOrNull() == "activity")
 
-private fun String?.workflowRoutePrefix(): Boolean = this?.trim()?.trimStart('/')?.substringBefore('/') == "workflow-executions"
+private fun String?.workflowRoutePrefix(): Boolean = this?.trim()?.trimStart('/')?.substringBefore('/') == WORKFLOW_EXECUTIONS
 
 object NotificationDeepLink {
     fun resolve(
@@ -78,7 +80,7 @@ object NotificationDeepLink {
             Uri
                 .Builder()
                 .scheme(APP_SCHEME)
-                .authority("workflow-executions")
+                .authority(WORKFLOW_EXECUTIONS)
                 .appendPath(it)
                 .appendQueryParameter(NOTIFICATION_ID, notificationId)
                 .build()
@@ -207,8 +209,8 @@ object NotificationDeepLink {
         val segments = uri.pathSegments
         val candidate =
             when {
-                uri.scheme == APP_SCHEME && uri.encodedAuthority == "workflow-executions" -> segments.singleOrNull()
-                segments.size == 2 && segments.first() == "workflow-executions" && uri.trustedWorkflowOrigin(webOrigin) -> segments.last()
+                uri.scheme == APP_SCHEME && uri.encodedAuthority == WORKFLOW_EXECUTIONS -> segments.singleOrNull()
+                segments.size == 2 && segments.first() == WORKFLOW_EXECUTIONS && uri.trustedWorkflowOrigin(webOrigin) -> segments.last()
                 else -> null
             }
         return candidate?.safeIdentifier()?.takeUnless { it == "." || it == ".." }

@@ -28,7 +28,7 @@ interface LiveVoiceAudio {
     fun stop()
 }
 
-interface LiveVoiceAudioFactory {
+fun interface LiveVoiceAudioFactory {
     fun create(
         scope: CoroutineScope,
         onCapture: suspend (ByteArray) -> Boolean,

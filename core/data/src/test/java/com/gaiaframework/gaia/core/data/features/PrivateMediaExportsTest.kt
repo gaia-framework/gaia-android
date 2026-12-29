@@ -11,6 +11,18 @@ import java.io.File
 class PrivateMediaExportsTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun `nonempty parent survives request cleanup and later sweep can retry`() {
+        val exports = PrivateMediaExports(temporary.newFolder("exports"))
+        val first = exports.prepare(exports.session(), "first").apply { writeText("one") }
+        val second = File(first.parentFile, "second").apply { writeText("two") }
+        exports.remove(first)
+        assertFalse(first.exists())
+        assertTrue(second.isFile)
+        exports.clean(true)
+        assertFalse(second.exists())
+        assertFalse(first.parentFile!!.exists())
+    }
+
     @Test fun `repeated exports have separate ownership and expire without touching saved files`() {
         val root = temporary.newFolder("exports")
         var now = System.currentTimeMillis()

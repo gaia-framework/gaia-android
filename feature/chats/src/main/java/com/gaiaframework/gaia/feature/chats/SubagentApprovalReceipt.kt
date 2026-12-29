@@ -60,10 +60,12 @@ internal fun List<RunContent>.projectApprovalReceipts(
         if (receipt == null) item else item.copy(status = if (receipt.approved) "approved" else "rejected", pendingApproval = null)
     }
 
-private fun RunContent.isPendingRequest(requestId: String): Boolean =
-    type == "tool_invocation" &&
+private fun RunContent.isPendingRequest(requestId: String): Boolean {
+    val approval = pendingApproval
+    return type == "tool_invocation" &&
         status == "requires_approval" &&
-        (pendingApproval == null || pendingApproval?.approvalRequestId == requestId)
+        (approval == null || approval.approvalRequestId == requestId)
+}
 
 /** Only the exact selected current/latest Run can supersede an older worker overview. */
 internal fun Subagent.withRecoveredActivity(recovery: RunRecovery?): Subagent {

@@ -21,6 +21,8 @@ import com.gaiaframework.gaia.core.model.AccountAuthenticator
 import com.gaiaframework.gaia.core.model.AccountIdentity
 import com.gaiaframework.gaia.core.ui.GaiaDialogContent
 
+private const val CHANGE_PASSWORD_TITLE = "Change password"
+
 @Composable
 internal fun AccountDialogs(
     dialog: AccountDialog?,
@@ -61,7 +63,7 @@ private fun AccountCredentialDialog(
                 onAction(AccountAction.AddEmailSignIn(first, second))
             }
         AccountDialog.ChangePassword ->
-            CredentialDialog("Change password", onDismiss) { first, second ->
+            CredentialDialog(CHANGE_PASSWORD_TITLE, onDismiss) { first, second ->
                 onAction(AccountAction.ChangePassword(first, second))
             }
         AccountDialog.ChangeEmail ->
@@ -175,13 +177,13 @@ private fun CredentialDialog(
 ) {
     var first by remember(title) { mutableStateOf("") }
     var second by remember(title) { mutableStateOf("") }
-    val changingPassword = title == "Change password"
+    val changingPassword = title == CHANGE_PASSWORD_TITLE
     val firstLabel = if (changingPassword) "Current password" else "Email"
     val firstKeyboard = if (changingPassword) KeyboardType.Password else KeyboardType.Email
     val secondLabel =
         when (title) {
             "Change account email" -> "Current password (optional)"
-            "Change password" -> "New password"
+            CHANGE_PASSWORD_TITLE -> "New password"
             else -> "Password"
         }
     AlertDialog(

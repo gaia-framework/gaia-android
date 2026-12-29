@@ -346,22 +346,27 @@ private fun SavedTrackPicker(
             tracks.map(::savedTrackChoice),
         ) { id -> tracks.find { it.id == id }?.let { vm.change(draft.withTrack(it)) } }
     }
-    if (state.loadingLibrary) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
-    } else if (state.libraryFailed) {
-        Text(
-            stringResource(R.string.music_load_failed),
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            color = MaterialTheme.colorScheme.error,
-        )
-        TextButton(onClick = { vm.loadLibrary(state.more != null) }) { Text(stringResource(R.string.gaia_media_try_again)) }
-    } else if (state.more != null) {
-        TextButton(onClick = { vm.loadLibrary(true) }) { Text(stringResource(R.string.music_more)) }
-    } else if (tracks.isEmpty()) {
-        Text(
-            stringResource(if (edit) R.string.music_no_edits else R.string.music_no_references),
-            style = MaterialTheme.typography.bodySmall,
-        )
+    when {
+        state.loadingLibrary -> {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        state.libraryFailed -> {
+            Text(
+                stringResource(R.string.music_load_failed),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = MaterialTheme.colorScheme.error,
+            )
+            TextButton(onClick = { vm.loadLibrary(state.more != null) }) { Text(stringResource(R.string.gaia_media_try_again)) }
+        }
+        state.more != null -> {
+            TextButton(onClick = { vm.loadLibrary(true) }) { Text(stringResource(R.string.music_more)) }
+        }
+        tracks.isEmpty() -> {
+            Text(
+                stringResource(if (edit) R.string.music_no_edits else R.string.music_no_references),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 

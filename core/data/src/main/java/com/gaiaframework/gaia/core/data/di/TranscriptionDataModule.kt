@@ -10,7 +10,7 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class TranscriptionDataModule {
+fun interface TranscriptionDataModule {
     @Binds @Singleton
-    abstract fun bindTranscriptionRepository(implementation: NetworkTranscriptionRepository): TranscriptionRepository
+    fun bindTranscriptionRepository(implementation: NetworkTranscriptionRepository): TranscriptionRepository
 }

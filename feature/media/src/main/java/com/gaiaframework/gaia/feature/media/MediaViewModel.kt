@@ -334,6 +334,16 @@ class MediaViewModel
             }
         }
 
+        private fun removalFailure(
+            permanent: Boolean,
+            error: Throwable,
+        ): MediaItemFailure =
+            when {
+                !permanent -> MediaItemFailure.REMOVE
+                error.isMediaInUse() -> MediaItemFailure.IN_USE
+                else -> MediaItemFailure.DELETE
+            }
+
         private fun remove(
             item: MediaItem,
             permanent: Boolean,
@@ -355,12 +365,7 @@ class MediaViewModel
                     if (pageJob?.isActive == true) refresh()
                 }.onFailure { error ->
                     if (error is CancellationException) throw error
-                    val failure =
-                        when {
-                            !permanent -> MediaItemFailure.REMOVE
-                            error.isMediaInUse() -> MediaItemFailure.IN_USE
-                            else -> MediaItemFailure.DELETE
-                        }
+                    val failure = removalFailure(permanent, error)
                     mutableState.update {
                         it.copy(
                             itemFailure = if (it.selected?.id == item.id) failure else it.itemFailure,

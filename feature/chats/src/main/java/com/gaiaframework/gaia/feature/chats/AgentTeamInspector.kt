@@ -59,24 +59,29 @@ internal fun ColumnScope.AgentTeamInspector(
     TeamTabs(tabs, tab) { tab = it }
     val available = observeTeamPlan(selected, state.activeParent?.id, teams)
     val current = view.takeIf { it.root == root }
-    if (tab == "Agents") {
-        history()
-    } else if (!available && current?.board == null) {
-        Text("No plan for this run. The lead can answer directly.")
-    } else if (current == null) {
-        Text("Loading team plan…")
-    } else {
-        TeamBoardContent(
-            current,
-            tab,
-            teams,
-            TeamLinks(state.workers, model.teamEvidence, model.teamLibrary) {
-                model.selectWorker(it.subagentId)
-                model.selectRun(it.childRunId)
-                tab = "Agents"
-            },
-            navigateTab = { tab = if (it in tabs) it else "Activity" },
-        )
+    when {
+        tab == "Agents" -> {
+            history()
+        }
+        !available && current?.board == null -> {
+            Text("No plan for this run. The lead can answer directly.")
+        }
+        current == null -> {
+            Text("Loading team plan…")
+        }
+        else -> {
+            TeamBoardContent(
+                current,
+                tab,
+                teams,
+                TeamLinks(state.workers, model.teamEvidence, model.teamLibrary) {
+                    model.selectWorker(it.subagentId)
+                    model.selectRun(it.childRunId)
+                    tab = "Agents"
+                },
+                navigateTab = { tab = if (it in tabs) it else "Activity" },
+            )
+        }
     }
 }
 

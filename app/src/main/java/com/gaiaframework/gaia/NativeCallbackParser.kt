@@ -37,9 +37,8 @@ internal class NativeCallbackParser(
 
     private fun NativeExternalReturn.correlateHosted(parameters: Map<String, String>): NativeExternalReturn? {
         val outcome = parameters["linkOutcome"]
-        if (outcome != null) {
-            if (provider != "msentra" || status != NativeExternalStatus.SUCCESS || outcome !in LINK_OUTCOMES) return null
-        }
+        val successfulLink = provider == "msentra" && status == NativeExternalStatus.SUCCESS
+        if (outcome != null && (!successfulLink || outcome !in LINK_OUTCOMES)) return null
         val attempt = consumeHosted(provider, parameters["client_state"]) ?: return null
         return copy(hostedAttemptId = attempt, alreadyLinked = outcome == "already_linked")
     }
@@ -83,10 +82,10 @@ internal class NativeCallbackParser(
             } else {
                 STATUSES
             }
-        val normalizedStatus = statuses[fields.status]
+        val status = fields.status ?: return null
+        val normalizedStatus = statuses.getOrElse(status) { return null }
         val valid =
             normalizedProvider != null &&
-                normalizedStatus != null &&
                 fields.error.isValidOptionalError() &&
                 fields.errorCode.isValidOptionalErrorCode() &&
                 (fields.transactionId == null || TRANSACTION_ID.matches(fields.transactionId))
@@ -95,7 +94,7 @@ internal class NativeCallbackParser(
             generation = generation,
             flow = flow,
             provider = requireNotNull(normalizedProvider),
-            status = requireNotNull(normalizedStatus),
+            status = normalizedStatus,
             errorMessage = fields.error,
             errorCode = fields.errorCode,
             integrationTxnId = fields.transactionId,

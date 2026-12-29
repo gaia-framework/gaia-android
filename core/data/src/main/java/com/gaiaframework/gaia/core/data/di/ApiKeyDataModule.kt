@@ -10,7 +10,7 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class ApiKeyDataModule {
+fun interface ApiKeyDataModule {
     @Binds @Singleton
-    abstract fun bindApiKeyRepository(implementation: NetworkApiKeyRepository): ApiKeyRepository
+    fun bindApiKeyRepository(implementation: NetworkApiKeyRepository): ApiKeyRepository
 }
