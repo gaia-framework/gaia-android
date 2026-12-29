@@ -58,7 +58,7 @@ private fun webpChunkResult(
     when (type) {
         "ANIM", "ANMF" -> false
         "VP8 ", "VP8L" -> true
-        "VP8X" -> if (length < 10 || bytes[payload].toInt() and 2 != 0) false else null
+        "VP8X" -> false.takeIf { length < 10 || bytes[payload].toInt() and 2 != 0 }
         else -> null
     }
 

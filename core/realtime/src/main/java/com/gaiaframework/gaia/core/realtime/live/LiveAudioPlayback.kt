@@ -45,6 +45,11 @@ internal class LiveAudioPlayback(
             createPlayer()
         }
 
+    private fun hasQueueSpace(
+        queued: Long,
+        samples: Int,
+    ): Boolean = if (realtime) queued + samples <= 30L * RATE else fitsPlaybackQueue(queued, samples)
+
     fun tryPlay(bytes: ByteArray): Boolean =
         synchronized(gate) {
             require(bytes.isNotEmpty() && bytes.size % 2 == 0)
@@ -52,7 +57,7 @@ internal class LiveAudioPlayback(
             val before = position()
             // Realtime may deliver an entire response faster than speech. Keep a finite,
             // interruptible buffer without delaying socket control messages behind device writes.
-            val fits = if (realtime) before.queuedSamples + samples <= 30L * RATE else fitsPlaybackQueue(before.queuedSamples, samples)
+            val fits = hasQueueSpace(before.queuedSamples, samples)
             val next = recovery.copy()
             if (!realtime && next.canSkipDither(before, bytes, System.nanoTime() / 1_000_000)) {
                 bytes.fill(0)

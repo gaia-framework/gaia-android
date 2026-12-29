@@ -9,6 +9,7 @@ import com.gaiaframework.gaia.core.model.MediaExport
 import com.gaiaframework.gaia.core.network.MediaApi
 import com.gaiaframework.gaia.core.network.di.ExternalMediaHttpClient
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -163,9 +164,9 @@ class NetworkImageMediaRepository
         private suspend fun load(id: String): OriginalImage {
             repeat(2) { attempt ->
                 val item = api.media(id)
-                check(item.id == id && item.type == "image" && (item.fileSize ?: 0) in 0..MAX_BYTES) { UNAVAILABLE }
+                check(item.id == id && item.type == "image" && item.fileSize in 0..MAX_BYTES) { UNAVAILABLE }
                 val url =
-                    item.signedUrl?.toHttpUrlOrNull()?.takeIf(::isSafeDeliveryUrl)
+                    item.signedUrl.toHttpUrlOrNull()?.takeIf(::isSafeDeliveryUrl)
                         ?: error(UNAVAILABLE)
                 try {
                     return download(url.toString(), item.mimeType, item.fileName)
@@ -188,49 +189,61 @@ class NetworkImageMediaRepository
                 // Cancel the socket to unblock the reader. The callback owns and closes
                 // the response; closing its source here races Okio's in-flight read.
                 continuation.invokeOnCancellation { call.cancel() }
-                call.enqueue(
-                    object : Callback {
-                        override fun onFailure(
-                            call: Call,
-                            e: IOException,
-                        ) {
-                            if (continuation.isActive) continuation.resumeWithException(IOException(UNAVAILABLE))
-                        }
-
-                        override fun onResponse(
-                            call: Call,
-                            response: Response,
-                        ) {
-                            try {
-                                val image =
-                                    response.use {
-                                        if (it.code == 401 || it.code == 403) throw ExpiredDelivery()
-                                        check(it.isSuccessful && it.body.contentLength() <= MAX_BYTES) { UNAVAILABLE }
-                                        val output = ByteArrayOutputStream()
-                                        it.body.byteStream().use { input ->
-                                            val buffer = ByteArray(32 * 1024)
-                                            while (true) {
-                                                if (!continuation.isActive) throw IOException(UNAVAILABLE)
-                                                val count = input.read(buffer)
-                                                if (count < 0) break
-                                                check(output.size().toLong() + count <= MAX_BYTES) { UNAVAILABLE }
-                                                output.write(buffer, 0, count)
-                                            }
-                                        }
-                                        validateImage(output.toByteArray(), mime, name)
-                                    }
-                                if (continuation.isActive) continuation.resume(image)
-                            } catch (error: ExpiredDelivery) {
-                                if (continuation.isActive) continuation.resumeWithException(error)
-                            } catch (_: IOException) {
-                                if (continuation.isActive) continuation.resumeWithException(IOException(UNAVAILABLE))
-                            } catch (_: RuntimeException) {
-                                if (continuation.isActive) continuation.resumeWithException(IOException(UNAVAILABLE))
-                            }
-                        }
-                    },
-                )
+                call.enqueue(ImageCallback(continuation, mime, name))
             }
+
+        private inner class ImageCallback(
+            private val continuation: CancellableContinuation<OriginalImage>,
+            private val mime: String,
+            private val name: String,
+        ) : Callback {
+            override fun onFailure(
+                call: Call,
+                e: IOException,
+            ) {
+                if (continuation.isActive) continuation.resumeWithException(IOException(UNAVAILABLE))
+            }
+
+            override fun onResponse(
+                call: Call,
+                response: Response,
+            ) {
+                try {
+                    val image =
+                        response.use {
+                            it.readOriginal(mime, name) { continuation.isActive }
+                        }
+                    if (continuation.isActive) continuation.resume(image)
+                } catch (error: ExpiredDelivery) {
+                    if (continuation.isActive) continuation.resumeWithException(error)
+                } catch (_: IOException) {
+                    if (continuation.isActive) continuation.resumeWithException(IOException(UNAVAILABLE))
+                } catch (_: RuntimeException) {
+                    if (continuation.isActive) continuation.resumeWithException(IOException(UNAVAILABLE))
+                }
+            }
+        }
+
+        private fun Response.readOriginal(
+            mime: String,
+            name: String,
+            active: () -> Boolean,
+        ): OriginalImage {
+            if (code == 401 || code == 403) throw ExpiredDelivery()
+            check(isSuccessful && body.contentLength() <= MAX_BYTES) { UNAVAILABLE }
+            val output = ByteArrayOutputStream()
+            body.byteStream().use { input ->
+                val buffer = ByteArray(32 * 1024)
+                while (true) {
+                    if (!active()) throw IOException(UNAVAILABLE)
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    check(output.size().toLong() + count <= MAX_BYTES) { UNAVAILABLE }
+                    output.write(buffer, 0, count)
+                }
+            }
+            return validateImage(output.toByteArray(), mime, name)
+        }
 
         private fun cleanExports(all: Boolean) {
             cleanCameraCaptures(context.cacheDir, all)

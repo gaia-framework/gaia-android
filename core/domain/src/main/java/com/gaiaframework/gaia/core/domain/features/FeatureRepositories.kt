@@ -334,7 +334,7 @@ interface AccountSecurityRepository {
     suspend fun cancelAccountEmailChange()
 }
 
-interface RealtimeRepository {
+fun interface RealtimeRepository {
     suspend fun providers(): List<RealtimeProvider>
 }
 
@@ -393,7 +393,7 @@ interface SettingsRepository {
     suspend fun update(settings: AppSettings)
 }
 
-interface SystemStatusRepository {
+fun interface SystemStatusRepository {
     suspend fun check(): SystemStatus
 }
 

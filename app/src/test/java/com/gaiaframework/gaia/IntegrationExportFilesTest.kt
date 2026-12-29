@@ -16,6 +16,19 @@ class IntegrationExportFilesTest {
     private val now = 2_000_000L
 
     @Test
+    fun `failed directory cleanup never authorizes an expired grant or removes its sibling`() {
+        val expired = export("google_exports", now - IntegrationExportPolicy.LIFETIME_MS)
+        val sibling = File(expired.parentFile, "fresh").apply { writeText("keep") }
+        val segments = expired.relativeTo(temporary.root).invariantSeparatorsPath.split('/')
+        val exports = IntegrationExportFiles(temporary.root) { now }
+        repeat(2) {
+            assertThrows(FileNotFoundException::class.java) { exports.requireReadable(segments) }
+        }
+        assertFalse(expired.exists())
+        assertTrue(sibling.isFile)
+    }
+
+    @Test
     fun `a recreated provider refuses an existing grant at the exact lifetime boundary`() {
         for (provider in listOf("google_exports", "microsoft_exports")) {
             val file = export(provider, now - IntegrationExportPolicy.LIFETIME_MS + 1)

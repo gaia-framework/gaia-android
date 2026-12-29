@@ -153,7 +153,7 @@ private suspend fun updateChatWork(
         state.update { current ->
             val selected = current.selectedConversationId == id
             current.copy(
-                conversations = current.conversations.map { if (it.id == id && saved != null) saved else it },
+                conversations = current.conversations.map { existing -> saved?.takeIf { it.id == existing.id } ?: existing },
                 workUpdates = if (selected) saved?.workUpdates else current.workUpdates,
                 fresh = if (selected) saved?.fresh else current.fresh,
                 errorMessage =

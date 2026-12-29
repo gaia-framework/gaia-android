@@ -72,6 +72,9 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 - Added optional Code projects, pinned and recent sessions, Git review scopes,
   file folding and paired line numbers for patch review.
 
+- Keep a saved speech clip available for retry when Android cannot delete
+  the file. The layer editor now uses a native output for status updates.
+
 ## v1.18.0 - 2026-12-23
 
 ### Agent Teams

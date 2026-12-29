@@ -158,73 +158,74 @@ class RealtimeVoiceEngine
                     .url(urlBuilder.build())
                     .header("Authorization", "Bearer $token")
                     .build()
-            socket = client.newWebSocket(request, listener(expectedGeneration))
+            socket = client.newWebSocket(request, RealtimeListener(expectedGeneration))
         }
 
-        private fun listener(expectedGeneration: Long): WebSocketListener =
-            object : WebSocketListener() {
-                override fun onOpen(
-                    webSocket: WebSocket,
-                    response: Response,
-                ) {
-                    if (expectedGeneration != generation || webSocket !== socket) {
-                        webSocket.cancel()
-                        return
+        private inner class RealtimeListener(
+            private val expectedGeneration: Long,
+        ) : WebSocketListener() {
+            override fun onOpen(
+                webSocket: WebSocket,
+                response: Response,
+            ) {
+                if (expectedGeneration != generation || webSocket !== socket) {
+                    webSocket.cancel()
+                    return
+                }
+                authorization?.dispose()
+                authorization =
+                    authorizationFactory.create(scope, webSocket) {
+                        scope.launch { if (expectedGeneration == generation) stop() }
                     }
-                    authorization?.dispose()
-                    authorization =
-                        authorizationFactory.create(scope, webSocket) {
-                            scope.launch { if (expectedGeneration == generation) stop() }
-                        }
-                    reconnectAttempt = 0
-                    tracking.open(webSocket, requested)
-                    webSocket.send(requested.configureEnvelope())
-                }
-
-                override fun onMessage(
-                    webSocket: WebSocket,
-                    bytes: ByteString,
-                ) {
-                    if (expectedGeneration != generation || webSocket !== socket || !audio.playout.acceptsAnonymousAudio()) return
-                    handleOutputAudio(bytes.toByteArray())
-                }
-
-                override fun onMessage(
-                    webSocket: WebSocket,
-                    text: String,
-                ) {
-                    if (expectedGeneration != generation || webSocket !== socket) return
-                    if (authorization?.consume(text) == true) return
-
-                    val payload = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return
-                    if (requested.mode != VoiceSessionMode.Translation && !audio.playout.admit(payload)) return
-                    tracking.receive(webSocket, payload)
-                    eventHandlers[realtimeVoiceEventKind(payload.string("type"))]?.invoke(payload)
-                }
-
-                override fun onClosed(
-                    webSocket: WebSocket,
-                    code: Int,
-                    reason: String,
-                ) {
-                    if (expectedGeneration != generation || webSocket !== socket) return
-                    tracking.close()
-                    audio.stop()
-                    if (code != NORMAL_CLOSE_CODE) scheduleReconnect(expectedGeneration)
-                }
-
-                override fun onFailure(
-                    webSocket: WebSocket,
-                    error: Throwable,
-                    response: Response?,
-                ) {
-                    if (expectedGeneration != generation || webSocket !== socket) return
-                    tracking.close()
-                    mutableState.update { it.copy(connection = VoiceConnectionState.INTERRUPTED) }
-                    audio.stop()
-                    scheduleReconnect(expectedGeneration)
-                }
+                reconnectAttempt = 0
+                tracking.open(webSocket, requested)
+                webSocket.send(requested.configureEnvelope())
             }
+
+            override fun onMessage(
+                webSocket: WebSocket,
+                bytes: ByteString,
+            ) {
+                if (expectedGeneration != generation || webSocket !== socket || !audio.playout.acceptsAnonymousAudio()) return
+                handleOutputAudio(bytes.toByteArray())
+            }
+
+            override fun onMessage(
+                webSocket: WebSocket,
+                text: String,
+            ) {
+                if (expectedGeneration != generation || webSocket !== socket) return
+                if (authorization?.consume(text) == true) return
+
+                val payload = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return
+                if (requested.mode != VoiceSessionMode.Translation && !audio.playout.admit(payload)) return
+                tracking.receive(webSocket, payload)
+                eventHandlers[realtimeVoiceEventKind(payload.string("type"))]?.invoke(payload)
+            }
+
+            override fun onClosed(
+                webSocket: WebSocket,
+                code: Int,
+                reason: String,
+            ) {
+                if (expectedGeneration != generation || webSocket !== socket) return
+                tracking.close()
+                audio.stop()
+                if (code != NORMAL_CLOSE_CODE) scheduleReconnect(expectedGeneration)
+            }
+
+            override fun onFailure(
+                webSocket: WebSocket,
+                error: Throwable,
+                response: Response?,
+            ) {
+                if (expectedGeneration != generation || webSocket !== socket) return
+                tracking.close()
+                mutableState.update { it.copy(connection = VoiceConnectionState.INTERRUPTED) }
+                audio.stop()
+                scheduleReconnect(expectedGeneration)
+            }
+        }
 
         private fun handleOutputAudio(bytes: ByteArray) {
             if (requested.mode == VoiceSessionMode.Translation) {

@@ -12,6 +12,8 @@ import com.gaiaframework.gaia.core.model.desk.includesRecipient
 import com.gaiaframework.gaia.feature.integrations.GoogleIntegrationsState
 import com.gaiaframework.gaia.feature.integrations.MicrosoftIntegrationsState
 
+private const val ONEDRIVE_WRITE = "onedrive.write"
+
 internal data class DeskState(
     val open: Boolean = false,
     val home: DeskHome = DeskHome(emptyList(), emptyList()),
@@ -256,7 +258,7 @@ internal data class DeskAccount(
     fun canSelectFolder(input: DeskInput) =
         input.kind in setOf("document", "folder", "move", "copy") &&
             "$drive.read" in permissions &&
-            (provider == "google" || "onedrive.write" in permissions)
+            (provider == "google" || ONEDRIVE_WRITE in permissions)
 
     val canReadContacts get() = provider == "local" || "contacts.read" in permissions
     val canReply get() = provider != "local" && "$mail.read" in permissions
@@ -300,14 +302,14 @@ internal data class DeskAccount(
     }
 
     private fun createsFiles() =
-        "$drive.create" in permissions || (provider == "microsoft" && permissions.containsAll(listOf("onedrive.read", "onedrive.write")))
+        "$drive.create" in permissions || (provider == "microsoft" && permissions.containsAll(listOf("onedrive.read", ONEDRIVE_WRITE)))
 
     private fun canManageFile(kind: String): Boolean {
         if ("$drive.read" !in permissions) return false
         return when (kind) {
             "compare" -> provider == "google"
             "edit" -> provider == "google" && "drive.write" in permissions
-            "rename", "move" -> provider == "microsoft" && "onedrive.write" in permissions
+            "rename", "move" -> provider == "microsoft" && ONEDRIVE_WRITE in permissions
             "copy" -> "$drive.write" in permissions
             else -> false
         }

@@ -9,6 +9,6 @@ import dagger.hilt.components.SingletonComponent
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class CameraDataModule {
-    @Binds abstract fun camera(repository: NetworkCameraRepository): CameraRepository
+fun interface CameraDataModule {
+    @Binds fun camera(repository: NetworkCameraRepository): CameraRepository
 }

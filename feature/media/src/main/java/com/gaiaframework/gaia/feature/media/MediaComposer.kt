@@ -100,11 +100,11 @@ private fun CreationActions(
                     if (stacked) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Icon(creationIcon(kind), null, Modifier.size(20.dp))
-                            Text("Create " + kind, textAlign = TextAlign.Center)
+                            Text(stringResource(R.string.media_create_kind, kind), textAlign = TextAlign.Center)
                         }
                     } else {
                         Icon(creationIcon(kind), null, Modifier.size(18.dp))
-                        Text("Create " + kind, Modifier.padding(start = 6.dp))
+                        Text(stringResource(R.string.media_create_kind, kind), Modifier.padding(start = 6.dp))
                     }
                 }
             }
@@ -153,7 +153,7 @@ private fun CreationDialog(
         onDismissRequest = vm::closeComposer,
         modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(0.94f),
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        title = { Text("Create " + kind) },
+        title = { Text(stringResource(R.string.media_create_kind, kind)) },
         text = {
             GaiaDialogContent {
                 if (state.result != null) {

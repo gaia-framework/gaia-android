@@ -9,7 +9,7 @@ import dagger.hilt.components.SingletonComponent
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class AccountRemovalModule {
+fun interface AccountRemovalModule {
     @Binds
-    abstract fun removal(implementation: NetworkAccountRemovalRepository): AccountRemovalRepository
+    fun removal(implementation: NetworkAccountRemovalRepository): AccountRemovalRepository
 }

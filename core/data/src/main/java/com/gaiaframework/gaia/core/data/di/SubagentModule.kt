@@ -12,12 +12,12 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class SubagentModule {
+interface SubagentModule {
     @Binds
     @Singleton
-    abstract fun bindTeams(implementation: NetworkAgentTeamRepository): AgentTeamRepository
+    fun bindTeams(implementation: NetworkAgentTeamRepository): AgentTeamRepository
 
     @Binds
     @Singleton
-    abstract fun bindSubagentRepository(implementation: NetworkSubagentRepository): SubagentRepository
+    fun bindSubagentRepository(implementation: NetworkSubagentRepository): SubagentRepository
 }

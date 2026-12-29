@@ -18,6 +18,8 @@ import com.gaiaframework.gaia.core.model.insights.InsightReliability
 import com.gaiaframework.gaia.core.model.insights.InsightSettings
 import com.gaiaframework.gaia.core.model.insights.InsightSource
 
+private const val PROJECT_PREFIX = "project:"
+
 @Composable
 internal fun PriorityList(
     draft: InsightReliability,
@@ -66,12 +68,12 @@ internal fun CriticalAlerts(
             )
         }
     }
-    val sources = selected.filterNot { it.id.startsWith("project:") || it.id.startsWith("assistant:") }
+    val sources = selected.filterNot { it.id.startsWith(PROJECT_PREFIX) || it.id.startsWith("assistant:") }
     SourceSelection("Critical sources", sources, draft.criticalSources, settings.status.available) {
         edit(draft.copy(criticalSources = it))
     }
     Text("Project alerts show a private preview. They don’t make every project update critical. Assistant inboxes stay separate.")
-    val projects = selected.filter { it.kind == "project" && it.id.startsWith("project:") }.map(::projectSource)
+    val projects = selected.filter { it.kind == "project" && it.id.startsWith(PROJECT_PREFIX) }.map(::projectSource)
     SourceSelection("Project alerts", projects, draft.alertProjects, settings.status.available) { edit(draft.copy(alertProjects = it)) }
 }
 
@@ -94,7 +96,7 @@ private fun SourceSelection(
     }
 }
 
-private fun projectSource(source: InsightSource) = source.copy(id = source.id.removePrefix("project:"))
+private fun projectSource(source: InsightSource) = source.copy(id = source.id.removePrefix(PROJECT_PREFIX))
 
 private fun List<String>.select(
     key: String,

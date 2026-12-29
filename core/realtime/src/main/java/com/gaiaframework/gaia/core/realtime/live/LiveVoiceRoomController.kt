@@ -48,18 +48,28 @@ internal class LiveVoiceRoomController(
         adapter = next
         connecting =
             scope.launch {
-                runCatching {
-                    next.connect(payload)
-                    synchronized(gate) {
-                        if (ownsRoom()) acknowledge() else next.stop()
-                    }
-                }.onFailure { error ->
-                    next.stop()
-
-                    if (error is CancellationException) throw error
-                    synchronized(gate) { if (ownsRoom()) failed() }
-                }
+                connect(next, payload, ownsRoom, acknowledge, failed)
             }
+    }
+
+    private suspend fun connect(
+        next: LiveKitVoiceAudio,
+        payload: JsonObject,
+        ownsRoom: () -> Boolean,
+        acknowledge: () -> Unit,
+        failed: () -> Unit,
+    ) {
+        runCatching {
+            next.connect(payload)
+            synchronized(gate) {
+                if (ownsRoom()) acknowledge() else next.stop()
+            }
+        }.onFailure { error ->
+            next.stop()
+
+            if (error is CancellationException) throw error
+            synchronized(gate) { if (ownsRoom()) failed() }
+        }
     }
 
     fun refresh() {
