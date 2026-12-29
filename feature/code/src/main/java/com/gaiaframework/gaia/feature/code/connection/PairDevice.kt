@@ -39,6 +39,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeParseException
 
+private const val PAIR_LABEL = "Pair GAIA Code"
+
 @Composable
 internal fun PairDevice(
     model: CodeViewModel,
@@ -48,12 +50,12 @@ internal fun PairDevice(
     var open by remember { mutableStateOf(false) }
     if (showLabel) {
         TextButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) {
-            Icon(Icons.Outlined.Devices, "Pair GAIA Code", Modifier.size(20.dp))
+            Icon(Icons.Outlined.Devices, PAIR_LABEL, Modifier.size(20.dp))
             Text("Pair", Modifier.padding(start = 6.dp).clearAndSetSemantics {})
         }
     } else {
         IconButton(modifier = Modifier.size(48.dp), onClick = { open = true }, enabled = enabled) {
-            Icon(Icons.Outlined.Devices, "Pair GAIA Code")
+            Icon(Icons.Outlined.Devices, PAIR_LABEL)
         }
     }
     if (open) {
@@ -72,7 +74,7 @@ private fun PairingDialog(
     AlertDialog(
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         onDismissRequest = onClose,
-        title = { Text("Pair GAIA Code") },
+        title = { Text(PAIR_LABEL) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Only enter this code in GAIA Code on a device you trust. Pairing gives it access to your coding sessions.")
