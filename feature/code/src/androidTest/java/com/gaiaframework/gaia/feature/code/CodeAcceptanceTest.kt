@@ -143,6 +143,32 @@ class CodeAcceptanceTest {
     }
 
     @Test
+    fun activeTaskDistinguishesReplyAndApprovalFromOrdinaryProgress() {
+        val task = JSONObject(snapshot()).put("state", "running")
+        task.remove("review")
+        task.remove("message")
+        task.put("question", JSONObject("""{"id":"q1","text":"Which tests?"}"""))
+        task.put(
+            "approval",
+            JSONObject("""{"id":"a1","summary":"Run checks","createdAt":"now","tools":[{"name":"run","summary":"Run tests"}]}"""),
+        )
+        val client =
+            CodeClient { path, _ ->
+                when (path) {
+                    "code/capabilities" -> CodeReply(200, capabilities)
+                    "code/sessions" -> CodeReply(200, """{"sessions":[$task]}""")
+                    else -> CodeReply(200, task.toString())
+                }
+            }
+        show(CodeViewModel(client), dark = false)
+        compose.onNodeWithText("Approval and reply needed").assertDoesNotExist()
+        compose.onNodeWithText("Fix the timezone test").performClick()
+        compose.onNodeWithText("Approval and reply needed").assertIsDisplayed()
+        compose.onNodeWithText("Open GAIA Code to review the actions and reply.").assertIsDisplayed()
+        capture("pending")
+    }
+
+    @Test
     fun largeCatalogKeepsTheComposerVisible() {
         val targets =
             (1..10).map { id ->
@@ -222,7 +248,7 @@ class CodeAcceptanceTest {
         capture("composer")
         compose.onNode(hasText("What should GAIA work on?")).performTextInput("Check calendar")
         compose.onNodeWithText("Start task").performScrollTo().performClick()
-        compose.waitForIdle()
+        compose.waitUntil { writes.isNotEmpty() }
         assertEquals("disk", JSONObject(writes.single()).getString("targetId"))
         assertEquals("second", JSONObject(writes.single()).getString("model"))
     }

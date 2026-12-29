@@ -132,7 +132,11 @@ private fun LazyListScope.summaryActions(
 ) {
     item {
         Summary(session)
-        if (session.approval != null) Metadata("Open GAIA Code to review the pending actions.")
+        when {
+            session.approval != null && session.question != null -> Metadata("Open GAIA Code to review the actions and reply.")
+            session.approval != null -> Metadata("Open GAIA Code to review the pending actions.")
+            session.question != null -> Metadata("Open GAIA Code to reply.")
+        }
         OpenCode(session.id, model.handoffBinding, !state.locked)
     }
     if (session.canInspectCi(state.permissions)) {
@@ -247,7 +251,7 @@ private fun Targets(
     model: CodeViewModel,
 ) {
     val permissions = state.permissions ?: return
-    val selected = state.composerModel ?: "Default"
+    val selected = state.composerModel.orEmpty().ifBlank { "Default" }
     val levels = permissions.effortsFor(selected)
     val models = permissions.models.distinct()
     val canChange = models.size > 1 && (state.viewingNew || permissions.turnModels)

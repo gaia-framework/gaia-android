@@ -74,7 +74,10 @@ internal fun SessionList(
                     leadingIcon = { Icon(Icons.Outlined.Search, null) },
                     trailingIcon = {
                         if (browser.query.isNotEmpty()) {
-                            IconButton(onClick = { model.browser = browser.copy(query = "") }) {
+                            IconButton(
+                                onClick = { model.browser = browser.copy(query = "") },
+                                modifier = Modifier.size(48.dp),
+                            ) {
                                 Icon(Icons.Outlined.Close, "Clear search")
                             }
                         }
@@ -194,7 +197,7 @@ private fun SessionRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     StateLabel(session)
                     Text(
                         session.branch,
@@ -223,8 +226,12 @@ internal fun StateLabel(session: CodeSession) {
 
 private fun CodeSession.statusLabel(): String =
     when {
-        approval != null -> "Approval requested"
+        approval != null && question != null -> "Approval and reply needed"
+        approval != null -> "Approval needed"
+        question != null -> "Reply needed"
         state == "review" -> "Ready for review"
-        active || resumable || state == "blocked" -> state.replaceFirstChar(Char::titlecase)
+        knownStatus() -> state.replaceFirstChar(Char::titlecase)
         else -> "Read only"
     }
+
+private fun CodeSession.knownStatus() = active || resumable || state == "blocked"

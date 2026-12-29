@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -82,7 +83,26 @@ fun CodeScreen(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.widthIn(max = 1240.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        CodeHeader(state, model, inspecting)
+        Status(state, model)
+        AutomationDialogs(state, model)
+        if (state.enabled) {
+            SessionWorkspace(state, model, inspecting)
+        } else if (state.permissions != null) {
+            Text("Code isn’t available for this account or server.")
+        }
+    }
+}
+
+@Composable
+private fun CodeHeader(
+    state: CodeState,
+    model: CodeViewModel,
+    inspecting: Boolean,
+) {
+    BoxWithConstraints(Modifier.widthIn(max = 1240.dp).fillMaxWidth()) {
+        val showPairLabel = maxWidth >= 296.dp * LocalDensity.current.fontScale
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (inspecting) {
                 IconButton(modifier = Modifier.size(48.dp), onClick = { model.back() }, enabled = !state.locked) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, "All sessions")
@@ -91,17 +111,10 @@ fun CodeScreen(
                 GaiaIconTile(Icons.Outlined.Code, Modifier.padding(end = 12.dp))
             }
             GaiaHeading("Code", Modifier.weight(1f))
-            if (state.canPair && !inspecting) PairDevice(model, enabled = !state.locked)
+            if (state.canPair && !inspecting) PairDevice(model, enabled = !state.locked, showLabel = showPairLabel)
             IconButton(modifier = Modifier.size(48.dp), onClick = { model.refresh() }, enabled = !state.locked) {
                 Icon(Icons.Outlined.Refresh, "Refresh sessions")
             }
-        }
-        Status(state, model)
-        AutomationDialogs(state, model)
-        if (state.enabled) {
-            SessionWorkspace(state, model, inspecting)
-        } else if (state.permissions != null) {
-            Text("Code isn’t available for this account or server.")
         }
     }
 }

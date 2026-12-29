@@ -2,6 +2,8 @@ package com.gaiaframework.gaia.feature.code.connection
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -40,10 +43,18 @@ import java.time.format.DateTimeParseException
 internal fun PairDevice(
     model: CodeViewModel,
     enabled: Boolean,
+    showLabel: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
-    IconButton(modifier = Modifier.size(48.dp), onClick = { open = true }, enabled = enabled) {
-        Icon(Icons.Outlined.Devices, "Pair GAIA Code")
+    if (showLabel) {
+        TextButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.Devices, "Pair GAIA Code", Modifier.size(20.dp))
+            Text("Pair", Modifier.padding(start = 6.dp).clearAndSetSemantics {})
+        }
+    } else {
+        IconButton(modifier = Modifier.size(48.dp), onClick = { open = true }, enabled = enabled) {
+            Icon(Icons.Outlined.Devices, "Pair GAIA Code")
+        }
     }
     if (open) {
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { open = false }

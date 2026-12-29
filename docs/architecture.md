@@ -42,7 +42,9 @@ replays the original write.
 The model picker searches the authorized catalog locally by provider
 and model. The effort section belongs to the current selection and hides
 when search excludes it. A pending Code tool approval is distinct from an agent question.
-The embedded view directs users to GAIA Code to inspect the actions.
+The active task flags pending actions, unanswered questions or both. The
+embedded view directs users to GAIA Code to review and respond. Session
+rows never retain the underlying prompts or approval data.
 The SDK validates the exact proposal on an active task before sending the
 approval ID and explicit decision. A failed write requires a fresh read.
 
