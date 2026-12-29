@@ -19,6 +19,13 @@ The `connection`, `projects`, `session` and `review` packages render pairing,
 project actions, task details and diffs. Only the active detail retains review
 data. Session summaries use a fixed list of navigation fields.
 
+The Assistant’s **Code** screen keeps the task list and detail side by side
+at 800 dp of usable width. Smaller windows switch between them while keeping
+the list position and search. Repository selection stays inline for up to
+three authorized targets. Larger catalogs open in a lazy, scrollable picker
+so the prompt stays within reach. The composer and the picker share the same
+session-scoped ViewModel and send the selected target ID.
+
 The `sdk/code` sources group related Kotlin files and tests under the same
 feature directories. Public declarations retain their original package names
 so existing SDK imports, extension functions and serialized types stay stable.

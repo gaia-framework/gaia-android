@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.feature.code.session
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,13 +40,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.code.CodeCheck
 import com.gaiaframework.code.CodeReview
 import com.gaiaframework.code.CodeSession
+import com.gaiaframework.code.CodeTarget
 import com.gaiaframework.code.ReviewScope
 import com.gaiaframework.code.canInspectCi
 import com.gaiaframework.code.matchingModels
@@ -53,7 +58,6 @@ import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.feature.code.CodeState
 import com.gaiaframework.gaia.feature.code.CodeViewModel
 import com.gaiaframework.gaia.feature.code.Metadata
-import com.gaiaframework.gaia.feature.code.StateLabel
 import com.gaiaframework.gaia.feature.code.chooseReasoning
 import com.gaiaframework.gaia.feature.code.connection.OpenCode
 import com.gaiaframework.gaia.feature.code.connection.PairDevice
@@ -71,7 +75,7 @@ internal fun SessionDetail(
     var showHistory by rememberSaveable(session?.id) { mutableStateOf(false) }
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(bottom = 96.dp),
+        contentPadding = PaddingValues(bottom = 32.dp),
     ) {
         if (state.viewingNew) {
             item { Targets(state, model) }
@@ -165,28 +169,75 @@ private fun Targets(
     state: CodeState,
     model: CodeViewModel,
 ) {
-    Text("Choose a repository", style = MaterialTheme.typography.titleMedium)
-    ModelPicker(state, model)
-    Column(Modifier.selectableGroup()) {
-        state.permissions?.targets?.forEach { target ->
-            val selected = state.targetId == target.id
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .selectable(
-                        selected = selected,
-                        enabled = !state.locked,
-                        role = Role.RadioButton,
-                        onClick = { model.draft(targetId = target.id) },
-                    ).padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected, onClick = null)
-                Column(Modifier.padding(start = 12.dp)) {
-                    Text(target.name)
-                    Metadata("${target.branch} · ${target.host}")
+    val targets = state.permissions?.targets.orEmpty()
+    var showingAll by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            "Choose a repository",
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+        )
+        GaiaCard(Modifier.fillMaxWidth()) {
+            if (targets.size <= 3) {
+                Column(Modifier.selectableGroup()) {
+                    targets.forEach { target ->
+                        TargetRow(state, model, target)
+                    }
+                }
+            } else {
+                val selected = targets.find { it.id == state.targetId }
+                TextButton(onClick = { showingAll = true }, enabled = !state.locked) {
+                    Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                        Text(selected?.name ?: "Select repository", style = MaterialTheme.typography.titleMedium)
+                        if (selected != null) Metadata("${selected.branch} · ${selected.host}")
+                    }
+                    Icon(Icons.Outlined.ArrowDropDown, null)
                 }
             }
+        }
+    }
+    if (showingAll) {
+        AlertDialog(
+            title = { Text("Repositories") },
+            onDismissRequest = { showingAll = false },
+            confirmButton = { TextButton({ showingAll = false }) { Text("Cancel") } },
+            text = {
+                LazyColumn(Modifier.selectableGroup()) {
+                    items(targets, key = { it.id }) { target ->
+                        TargetRow(state, model, target) { showingAll = false }
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable private fun TargetRow(
+    state: CodeState,
+    model: CodeViewModel,
+    target: CodeTarget,
+    onSelected: () -> Unit = {},
+) {
+    val selected = state.targetId == target.id
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .selectable(
+                selected = selected,
+                enabled = !state.locked,
+                role = Role.RadioButton,
+                onClick = {
+                    model.draft(targetId = target.id)
+                    onSelected()
+                },
+            ).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected, onClick = null, enabled = !state.locked)
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(target.name, style = MaterialTheme.typography.titleSmall)
+            Metadata("${target.branch} · ${target.host}")
         }
     }
 }
@@ -315,7 +366,7 @@ private fun Composer(
     model: CodeViewModel,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.showTurnModel) {
+        if (state.viewingNew || state.showTurnModel) {
             ModelPicker(state, model)
         }
         OutlinedTextField(
@@ -339,12 +390,15 @@ private fun Composer(
 
 @Composable
 private fun Summary(session: CodeSession) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         StateLabel(session)
-        Text(session.title, style = MaterialTheme.typography.titleLarge)
+        Text(session.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         Metadata("${session.repository} · ${session.branch} · ${session.host}")
         Metadata(session.model + session.reasoningEffort?.let { " · ${effortLabel(it)} reasoning" }.orEmpty())
-        session.message?.takeIf { it.isNotBlank() }?.let { SelectionContainer { Text(it) } }
+        session.message?.takeIf { it.isNotBlank() }?.let { message ->
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SelectionContainer { Text(message, style = MaterialTheme.typography.bodyLarge) }
+        }
     }
 }
 

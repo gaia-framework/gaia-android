@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,10 +43,10 @@ internal fun LazyListScope.sessionHistory(
     if (session.history.isEmpty() && session.checkpoints.isEmpty()) return
     item { HistoryToggle("Task history", expanded, toggle) }
     if (!expanded) return
-    itemsIndexed(session.history, key = { index, _ -> "history-${session.id}-$index" }) { index, turn ->
+    itemsIndexed(session.history, key = { index, _ -> "history-${session.id}-$index" }) { _, turn ->
         GaiaCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                HistoryEntry(index, turn)
+                HistoryEntry(turn)
             }
         }
     }
@@ -102,13 +103,15 @@ private fun RunEntry.isHistoryEntry() = (kind == "reasoning" || kind == "progres
     }
 }
 
-@Composable private fun HistoryEntry(
-    index: Int,
-    turn: CodeTurn,
-) {
-    Metadata("Turn ${index + 1}")
-    turn.model?.let { Metadata(it) }
-    Text(turn.prompt, style = MaterialTheme.typography.labelLarge)
+@Composable private fun HistoryEntry(turn: CodeTurn) {
+    Metadata("You")
+    SelectionContainer { Text(turn.prompt, style = MaterialTheme.typography.bodyLarge) }
     HistoryReasoning(turn)
-    if (turn.summary.isNotBlank()) Text(turn.summary)
+    if (turn.summary.isNotBlank()) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Metadata(turn.model?.let { "GAIA · $it" } ?: "GAIA")
+        SelectionContainer { Text(turn.summary) }
+    } else {
+        turn.model?.let { Metadata(it) }
+    }
 }

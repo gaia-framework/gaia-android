@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.code.CodeProject
 import com.gaiaframework.code.CodeProjects
@@ -70,7 +71,7 @@ import com.gaiaframework.gaia.feature.code.CodeViewModel
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             TextButton({ menu = true }) {
-                Text(current?.name ?: "All projects", maxLines = 1)
+                Text(current?.name ?: "All projects", Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(Icons.Outlined.ArrowDropDown, null)
             }
             DropdownMenu(menu, { menu = false }) {

@@ -5,6 +5,10 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Find coding tasks under **Code**. Search sessions, see the current selection
+  beside the task on tablets and choose from larger repository lists without
+  scrolling past every target to reach the prompt.
+
 - Reject Code task acknowledgements that change the selected workspace.
 
 - Keep linked check requests and check batches off the Code smoke-test

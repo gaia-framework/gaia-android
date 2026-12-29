@@ -112,6 +112,55 @@ class CodeAcceptanceTest {
     }
 
     @Test
+    fun searchAndReturnToSessions() {
+        val access = JSONObject(capabilities).put("canPair", true).put("routines", true)
+        val other = JSONObject(snapshot()).put("id", "docs").put("state", "running").put("title", "Document the calendar rules")
+        other.remove("review")
+        val client =
+            CodeClient { path, _ ->
+                when (path) {
+                    "code/capabilities" -> CodeReply(200, access.toString())
+                    "code/sessions" -> CodeReply(200, """{"sessions":[${snapshot()},$other]}""")
+                    else -> CodeReply(200, snapshot())
+                }
+            }
+        show(CodeViewModel(client), dark = true)
+        compose.onNodeWithText("Code").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Pair GAIA Code").assertHeightIsAtLeast(48.dp)
+        capture("sessions")
+        compose.onNodeWithText("Search sessions").performTextInput("timezone")
+        compose.onNodeWithText("Document the calendar rules").assertDoesNotExist()
+        compose.onNodeWithText("Fix the timezone test").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("All sessions").assertHeightIsAtLeast(48.dp)
+        capture("selected")
+        compose.onNodeWithContentDescription("All sessions").performClick()
+        compose.onNodeWithContentDescription("Clear search").performClick()
+        compose.onNodeWithText("Document the calendar rules").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun largeCatalogKeepsTheComposerVisible() {
+        val targets =
+            (1..10).map { id ->
+                JSONObject("""{"id":"site$id","name":"Repository $id","branch":"main","host":"Agent"}""")
+            }
+        val choices = JSONObject(capabilities).put("targets", org.json.JSONArray(targets))
+        val client =
+            CodeClient { path, _ ->
+                if (path == "code/capabilities") CodeReply(200, choices.toString()) else CodeReply(200, """{"sessions":[]}""")
+            }
+        val model = CodeViewModel(client)
+        show(model, dark = false)
+        compose.onNodeWithText("New task").performClick()
+        compose.onNodeWithText("What should GAIA work on?").assertIsDisplayed()
+        compose.onNodeWithText("Repository 1").performClick()
+        reviewItem("Repository 10").performClick()
+        compose.onNodeWithText("Repository 10").assertIsDisplayed()
+        compose.waitForIdle()
+        assertEquals("site10", model.state.value.targetId)
+    }
+
+    @Test
     fun createAndReview() {
         val writes = mutableListOf<String>()
         val client =
@@ -166,6 +215,7 @@ class CodeAcceptanceTest {
         compose.onNodeWithText("Model · first").performClick()
         compose.onNodeWithText("second").performClick()
         compose.onNodeWithText("Model · second").assertExists()
+        capture("composer")
         compose.onNode(hasText("What should GAIA work on?")).performTextInput("Check calendar")
         compose.onNodeWithText("Start task").performScrollTo().performClick()
         compose.waitForIdle()

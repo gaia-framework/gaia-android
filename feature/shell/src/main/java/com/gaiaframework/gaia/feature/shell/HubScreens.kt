@@ -85,7 +85,7 @@ fun MoreHubScreen(
 private fun moreActions(codeEnabled: Boolean): List<FeatureAction> =
     listOfNotNull(
         FeatureAction("Projects", "Project chats, knowledge and memories", "projects"),
-        if (codeEnabled) FeatureAction("Code preview", "Start a coding task, follow progress and review changes", "code") else null,
+        if (codeEnabled) FeatureAction("Code", "Start coding tasks, follow progress and review changes", "code") else null,
         FeatureAction("Watchers", "Conditions, alerts and check history", "watchers"),
         FeatureAction("Workflows", "Design automations and review executions", "workflows"),
         FeatureAction("Tasks", "Scheduled reminders, AI work and execution history", "tasks"),

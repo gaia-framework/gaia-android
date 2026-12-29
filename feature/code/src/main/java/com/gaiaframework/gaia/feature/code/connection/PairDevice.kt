@@ -2,6 +2,9 @@ package com.gaiaframework.gaia.feature.code.connection
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material3.AlertDialog
@@ -19,6 +22,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
@@ -37,7 +42,7 @@ internal fun PairDevice(
     enabled: Boolean,
 ) {
     var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }, enabled = enabled) {
+    IconButton(modifier = Modifier.size(48.dp), onClick = { open = true }, enabled = enabled) {
         Icon(Icons.Outlined.Devices, "Pair GAIA Code")
     }
     if (open) {
@@ -58,8 +63,8 @@ private fun PairingDialog(
         onDismissRequest = onClose,
         title = { Text("Pair GAIA Code") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Only enter this code in GAIA Code on a device you trust. Pairing gives access to your coding sessions.")
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Only enter this code in GAIA Code on a device you trust. Pairing gives it access to your coding sessions.")
                 if (requested) androidx.compose.runtime.key(generation) { PairingCode(model) { generation++ } }
             }
         },
@@ -100,7 +105,13 @@ private fun PairingCode(
     when {
         pending -> CircularProgressIndicator()
         expired -> Text("This code expired. Request a new one to connect.")
-        pairing != null -> Text(pairing?.code.orEmpty(), style = MaterialTheme.typography.headlineSmall)
+        pairing != null ->
+            Text(
+                pairing?.code.orEmpty(),
+                style = MaterialTheme.typography.headlineSmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.primary,
+            )
         else -> Text("Couldn’t create a pairing code.")
     }
     if (!pending && pairing == null) TextButton(onClick = retry) { Text("Get new code") }
