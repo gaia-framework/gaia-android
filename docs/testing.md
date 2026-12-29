@@ -249,7 +249,10 @@ reversed disposable `NativeAcceptanceConnection` loopback bridge and
 `nativeContractsModel` set to a configured chat model ID. It reads account,
 device, activity, notification, integration and media catalogs. It also
 creates one empty chat, verifies policy changes and deletes it in a finally
-block. Use a synthetic account with the corresponding capabilities enabled.
+block. The test saves instructions and clears them with an empty string
+through the conversation repository. It reads back the chat after each
+update to check the title, model, generation settings, Fresh and work
+updates. Use a synthetic account with the corresponding capabilities enabled.
 It never sends a prompt, places a call or starts a device operation.
 
 ### Conversation continuity

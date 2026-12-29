@@ -10,6 +10,7 @@ import com.gaiaframework.gaia.core.network.GaiaApi
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import okhttp3.MediaType.Companion.toMediaType
@@ -38,6 +39,19 @@ class ConversationContinuityContractTest {
     private val message = """{"id":"m","conversationId":"chat","role":"assistant","sequence":100000,"content":"Ready"}"""
 
     @After fun shutdown() = server.shutdown()
+
+    @Test fun settingAndClearingInstructionsSendOnlyTheInstructionsField() =
+        runBlocking {
+            for (instructions in listOf("Use short answers.\nKeep examples.", "")) {
+                server.enqueue(MockResponse().setResponseCode(200))
+                repository.updateInstructions("chat", instructions)
+                val request = server.takeRequest()
+                assertEquals("PUT", request.method)
+                assertEquals("/api/v1/conversations/chat", request.path)
+                val expected = JsonObject(mapOf("instructions" to JsonPrimitive(instructions)))
+                assertEquals(expected, json.parseToJsonElement(request.body.readUtf8()))
+            }
+        }
 
     @Test fun pinnedConversationRetainsTeamAndPaging() =
         runBlocking {

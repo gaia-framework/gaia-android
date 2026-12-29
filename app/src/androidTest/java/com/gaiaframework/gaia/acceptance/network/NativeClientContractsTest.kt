@@ -1,10 +1,12 @@
 package com.gaiaframework.gaia
 
 import androidx.test.platform.app.InstrumentationRegistry
+import com.gaiaframework.gaia.core.data.chat.NetworkConversationRepository
 import com.gaiaframework.gaia.core.model.WorkUpdates
 import com.gaiaframework.gaia.core.network.AccountAccessApi
 import com.gaiaframework.gaia.core.network.AccountApi
 import com.gaiaframework.gaia.core.network.ActivityApi
+import com.gaiaframework.gaia.core.network.AssistantApi
 import com.gaiaframework.gaia.core.network.CameraApi
 import com.gaiaframework.gaia.core.network.ConnectedDeviceApi
 import com.gaiaframework.gaia.core.network.GaiaApi
@@ -70,6 +72,18 @@ class NativeClientContractsTest {
                 }
                 chats.updateFresh(chat.id, FreshChatDto(true))
                 assertEquals(true, chats.conversation(chat.id).fresh)
+                val repository = NetworkConversationRepository(chats, retrofit.create(AssistantApi::class.java))
+                val before = repository.conversation(chat.id)
+                for (instructions in listOf("Use short answers.", "")) {
+                    repository.updateInstructions(chat.id, instructions)
+                    val saved = repository.conversation(chat.id)
+                    assertEquals(instructions.ifEmpty { null }, saved.instructions)
+                    assertEquals(before.title, saved.title)
+                    assertEquals(before.model, saved.model)
+                    assertEquals(before.llmSettings, saved.llmSettings)
+                    assertEquals(before.fresh, saved.fresh)
+                    assertEquals(before.workUpdates, saved.workUpdates)
+                }
                 assertTrue(chats.conversations().conversations.any { it.id == chat.id })
             } finally {
                 chats.deleteConversation(chat.id)
