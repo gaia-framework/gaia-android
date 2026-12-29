@@ -424,7 +424,10 @@ class CodeClient(
                         agentEdits = command.agentEdits,
                         agentWorkspace = command.agentWorkspace,
                     )
-                request<CodeSession>(SESSIONS, format.encodeToString(body)).checked()
+                val result = request<CodeSession>(SESSIONS, format.encodeToString(body)).checked()
+                // Older hosts omit the target. An explicit target must match the selected workspace.
+                if (result.targetId != null && result.targetId != command.targetId) throw CodeFailure(409)
+                result
             }
             is CodeCommand.Turn -> {
                 require(command.session.resumable && command.prompt.isNotBlank())
@@ -494,7 +497,7 @@ class CodeClient(
         body: Mutation,
     ): CodeSession {
         val result = request<CodeSession>("${path(session.checked().id)}/$action", format.encodeToString(body)).checked(session.id)
-        if (result.version < session.version) throw CodeFailure(409)
+        if (result.version < session.version || result.targetId != session.targetId) throw CodeFailure(409)
         return result
     }
 

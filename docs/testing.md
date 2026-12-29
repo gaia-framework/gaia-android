@@ -2,6 +2,12 @@
 
 ## Code pilot
 
+Android CI runs the Kotlin SDK and development app tests explicitly because
+`testDebugUnitTest` only covers the unflavored Android modules. CI also
+compiles the Code feature's instrumentation tests and runs
+`node --test scripts/code/session-bridge.test.ts` with Node.js 24.
+The bridge tests use synthetic responses and require no device.
+
 The SDK tests include `CodeAttachmentsTest` for bounded chunk transfer,
 references and legacy text requests. `AgentDelegationTest` verifies optional
 task and voice delegation, capability filtering and independent worker
@@ -40,7 +46,9 @@ Verify independent dependency resolution with a fresh consumer outside the
 checkout. The Gradle wrapper launches the build, and the sample resolves
 `com.gaiaframework:gaia-code-sdk:0.1.0-local` only from the file repository.
 
-`CodeClientTest` covers optional routine references and queued instructions
+`CodeClientTest` rejects task replies that change the selected target or
+lose a known target. Legacy sessions can still omit it. The suite also
+covers optional routine references and queued instructions
 on session snapshots. Linked task clients use these fields to prevent a
 second turn on an occupied task and to keep routine runs out of handoff
 destinations. Older responses without either field remain readable.
@@ -92,8 +100,9 @@ AVD name starts with `GaiaCode`. Build the instrumentation APK first. Supply
 a local, untracked QA JSON file outside this checkout with `endpoint` set to
 `http://127.0.0.1:24562/api/v1`, a disposable Code-scoped `token`, and a
 `sessionId` that is ready for review. Keep the token off the command line.
-The Node.js 24 helper opens a temporary ADB reverse socket, filters the session list,
-and forwards requests to that one session with the credential kept on the host.
+The Node.js 24 helper opens a temporary ADB reverse socket, filters the session
+and project lists, drops linked check requests and check batches, and forwards
+requests to that one session with the credential kept on the host.
 It accepts no publication requests. The first command after assembly is
 read-only. The last adds a review comment and reruns checks once.
 
@@ -911,9 +920,16 @@ Restore any permission or accessibility setting a test asked you to change.
 
 ## Hosted CI
 
-Android CI builds pushes to `feature/**` as well as `develop` and `main`.
-Pull requests to `develop` or `main` run separately against the merge
-revision. A feature push cannot start a release.
+Android CI builds pushes to `feature/**`, `release/*`, `hotfix/*`, `develop`
+and `main`. Pull requests targeting `develop`, `main`, `release/*` or
+`hotfix/*` run against the merge revision, including contributions from
+forks. CI uses placeholder Firebase values and the release workflow skips
+fork branches and fork PRs.
+
+If your fork only has `main`, fetch `develop` from the upstream repository
+before branching. For local changed-source lint, pass
+`-PchangedSourcesLintBase=upstream/develop` when that is the remote tracking
+branch. CI reads the base commit directly from the pull request.
 
 The required **Android CI** jobs are **Quality and tests** (source encoding, changed
 Kotlin sources, module boundaries, Ktlint, Detekt, Android Lint, unit tests and test

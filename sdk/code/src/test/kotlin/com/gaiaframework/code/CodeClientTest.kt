@@ -88,6 +88,26 @@ class CodeClientTest {
         }
 
     @Test
+    fun taskAcknowledgementsCannotSwitchOrDropAKnownTarget() =
+        runTest {
+            val legacy = snapshot(2, "review")
+            var response = legacy.dropLast(1) + ""","targetId":"other"}"""
+            val client = CodeClient { _, _ -> CodeReply(200, response) }
+            val session = client.detail("a b").copy(targetId = "lab")
+            val create = CodeCommand.Start("lab", "Start")
+            val followUp = CodeCommand.Turn(session, "Continue")
+
+            for (command in listOf(create, followUp)) {
+                val error = runCatching { client.submit(command) }.exceptionOrNull() as CodeFailure
+                assertTrue(error.conflict)
+            }
+            response = legacy
+            assertEquals(null, client.submit(create).targetId)
+            val dropped = runCatching { client.submit(followUp) }.exceptionOrNull() as CodeFailure
+            assertTrue(dropped.conflict)
+        }
+
+    @Test
     fun stopRetryReusesBodyAndChecksVersion() =
         runTest {
             val bodies = mutableListOf<String>()

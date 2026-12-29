@@ -33,12 +33,13 @@ function scopedList(path: string, result: unknown, sessionId: string): unknown {
     const projects = rows(result.projects).filter(project =>
       typeof project.id === 'string' && items.some(item => item.projectId === project.id),
     );
-    return { ...result, items, projects };
+    // Linked checks and check batches contain request IDs and revisions for other sessions.
+    return { version: result.version, items, projects };
   }
 
   if (path === 'code/sessions' || sessionPage.test(path)) {
     if (!isObject(result)) throw new Error('Invalid session list');
-    return { ...result, sessions: rows(result.sessions).filter(item => item.id === sessionId) };
+    return { sessions: rows(result.sessions).filter(item => item.id === sessionId), next: result.next };
   }
 
   return result;

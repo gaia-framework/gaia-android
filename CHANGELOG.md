@@ -5,6 +5,11 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Reject Code task acknowledgements that change the selected workspace.
+
+- Keep linked check requests and check batches off the Code smoke-test
+  device. Run the bridge, Kotlin SDK and development app tests in CI.
+
 - Clear queued media, browser activity and pending prompts from the Code
   preview when review access ends. Reuse filtered sessions while editing.
 

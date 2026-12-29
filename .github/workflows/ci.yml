@@ -2,9 +2,9 @@ name: Android CI
 
 on:
   push:
-    branches: [main, develop, 'feature/**']
+    branches: [main, develop, 'feature/**', 'release/*', 'hotfix/*']
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, 'release/*', 'hotfix/*']
   workflow_dispatch:
 
 permissions:
@@ -16,12 +16,11 @@ concurrency:
 
 env:
   JAVA_VERSION: '21'
-  # Forks and contributors have no repository variables, so builds fall back to the same
-  # non-routable placeholders as CodeQL and the release workflow. Nothing built here is published.
-  GAIA_FIREBASE_APPLICATION_ID_PRODUCTION: ${{ vars.GAIA_FIREBASE_APPLICATION_ID_PRODUCTION || '1:999999999999:android:0123456789abcdef' }}
-  GAIA_FIREBASE_API_KEY_PRODUCTION: ${{ vars.GAIA_FIREBASE_API_KEY_PRODUCTION || 'AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }}
-  GAIA_FIREBASE_PROJECT_ID_PRODUCTION: ${{ vars.GAIA_FIREBASE_PROJECT_ID_PRODUCTION || 'gaia-framework-production' }}
-  GAIA_FIREBASE_SENDER_ID_PRODUCTION: ${{ vars.GAIA_FIREBASE_SENDER_ID_PRODUCTION || '999999999999' }}
+  # PR code and unsigned test APKs only receive the placeholders used for release verification.
+  GAIA_FIREBASE_APPLICATION_ID_PRODUCTION: '1:999999999999:android:0123456789abcdef'
+  GAIA_FIREBASE_API_KEY_PRODUCTION: 'AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+  GAIA_FIREBASE_PROJECT_ID_PRODUCTION: 'gaia-framework-production'
+  GAIA_FIREBASE_SENDER_ID_PRODUCTION: '999999999999'
 
 jobs:
   quality:
@@ -32,6 +31,7 @@ jobs:
         with:
           # Source lint compares the entire PR or push with its base commit.
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -49,6 +49,12 @@ jobs:
       - name: Validate CI shell scripts
         shell: bash
         run: for script in scripts/ci/*.sh .github/scripts/*.sh; do bash -n "$script"; done
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.23.0'
+          package-manager-cache: false
+      - name: Test the Code smoke bridge without a device
+        run: node --test scripts/code/session-bridge.test.ts
       - name: Check changed Kotlin sources
         shell: bash
         env:
@@ -73,6 +79,8 @@ jobs:
           ./gradlew --no-daemon --stacktrace
           verifyModuleBoundaries ktlintCheck detekt
           :app:lintDevelopmentDebug testDebugUnitTest
+          :sdk:code:test :app:testDevelopmentDebugUnitTest
+          :feature:code:compileDebugAndroidTestKotlin
           :app:compileDevelopmentDebugAndroidTestKotlin
           :benchmark:compileBenchmarkReleaseKotlin
       - uses: actions/upload-artifact@v6
@@ -88,6 +96,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -112,6 +122,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Reclaim runner storage for emulator testing
         shell: bash
         run: |
@@ -181,4 +193,6 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/dependency-review-action@v5

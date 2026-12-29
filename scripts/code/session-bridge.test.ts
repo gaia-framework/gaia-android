@@ -53,18 +53,22 @@ test('filters project and session pages and disables redirects', async () => {
     assert.equal(new Headers(options.headers).get('Authorization'), 'Bearer fixture');
     if (url === fixture.endpoint + '/code/projects') {
       return Response.json({
+        version: 5,
         items: [{ sessionId: 'qa-1', projectId: 'one' }, { sessionId: 'other', projectId: 'two' }],
         projects: [{ id: 'one' }, { id: 'two' }],
+        linkedChecks: [{ sessionId: 'other', requestId: 'private' }],
+        checkBatch: [{ sessionId: 'qa-1' }, { sessionId: 'other' }],
       });
     }
-    return Response.json({ sessions: [{ id: 'qa-1' }, { id: 'other' }], cursor: 'next' });
+    return Response.json({ sessions: [{ id: 'qa-1' }, { id: 'other' }], next: 'page2', other: 'private' });
   });
 
   for (const path of ['code/sessions', 'code/sessions?cursor=x%2F2']) {
-    assert.equal(await exchange({ nonce, path }), '200\n{"sessions":[{"id":"qa-1"}],"cursor":"next"}');
+    assert.equal(await exchange({ nonce, path }), '200\n{"sessions":[{"id":"qa-1"}],"next":"page2"}');
   }
   const projects = await exchange({ nonce, path: 'code/projects' });
   assert.deepEqual(JSON.parse(projects.slice(4)), {
+    version: 5,
     items: [{ sessionId: 'qa-1', projectId: 'one' }],
     projects: [{ id: 'one' }],
   });
