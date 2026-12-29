@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Fix the Android conversation repository so callers can save and clear
+  chat instructions without changing other chat settings.
 - Keep a saved speech clip available for retry when Android cannot delete
   the file. The layer editor now uses a native output for status updates.
 

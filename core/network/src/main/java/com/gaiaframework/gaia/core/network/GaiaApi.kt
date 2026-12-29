@@ -90,7 +90,7 @@ interface GaiaApi :
         @Body request: ReadConversationDto,
     )
 
-    @PUT("conversations/{id}/instructions")
+    @PUT("conversations/{id}")
     suspend fun updateConversationInstructions(
         @Path("id") id: String,
         @Body request: UpdateInstructionsDto,
