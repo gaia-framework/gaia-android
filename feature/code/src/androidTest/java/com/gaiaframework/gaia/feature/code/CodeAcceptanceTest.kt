@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -132,6 +133,9 @@ class CodeAcceptanceTest {
         compose.onNodeWithText("Document the calendar rules").assertDoesNotExist()
         compose.onNodeWithText("Fix the timezone test").performScrollTo().performClick()
         compose.onNodeWithContentDescription("All sessions").assertHeightIsAtLeast(48.dp)
+        if (compose.onAllNodes(hasText("Search sessions")).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithText("Search sessions").assertIsNotFocused()
+        }
         capture("selected")
         compose.onNodeWithContentDescription("All sessions").performClick()
         compose.onNodeWithContentDescription("Clear search").performClick()

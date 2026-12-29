@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -109,9 +110,16 @@ private fun LazyListScope.newTaskActions(
 ) {
     if (!state.creating && state.permissions?.routines != true) return
     item {
+        val focus = LocalFocusManager.current
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.creating) {
-                Button(onClick = model::compose, enabled = !state.locked && !state.viewingNew) {
+                Button(
+                    onClick = {
+                        focus.clearFocus()
+                        model.compose()
+                    },
+                    enabled = !state.locked && !state.viewingNew,
+                ) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
                     Text("New task", Modifier.padding(start = 6.dp))
                 }
@@ -142,7 +150,16 @@ private fun LazyListScope.groupedSessions(
             )
         }
         items(group, key = { it.id }) { session ->
-            SessionRow(session, session.id == state.detail?.id, !state.locked, { model.open(session.id) }) {
+            val focus = LocalFocusManager.current
+            SessionRow(
+                session,
+                session.id == state.detail?.id,
+                !state.locked,
+                onClick = {
+                    focus.clearFocus()
+                    model.open(session.id)
+                },
+            ) {
                 if (catalog != null) Organize(catalog, session, state.permissions?.archive == true, model, !state.locked)
             }
         }
