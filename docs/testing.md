@@ -92,16 +92,20 @@ AVD name starts with `GaiaCode`. Build the instrumentation APK first. Supply
 a local, untracked QA JSON file outside this checkout with `endpoint` set to
 `http://127.0.0.1:24562/api/v1`, a disposable Code-scoped `token`, and a
 `sessionId` that is ready for review. Keep the token off the command line.
-The Node helper opens a temporary ADB reverse socket, filters the session list,
+The Node.js 24 helper opens a temporary ADB reverse socket, filters the session list,
 and forwards requests to that one session with the credential kept on the host.
 It accepts no publication requests. The first command after assembly is
 read-only. The last adds a review comment and reruns checks once.
 
 ```powershell
 .\gradlew.bat :feature:code:assembleDebugAndroidTest
-node scripts/code-device-smoke.cjs emulator-5582 ../android-qa.json
-node scripts/code-device-smoke.cjs emulator-5582 ../android-qa.json --mutate
+node scripts/code/device-smoke.mts emulator-5582 ../android-qa.json
+node scripts/code/device-smoke.mts emulator-5582 ../android-qa.json --mutate
 ```
+
+To test the host helper’s access rules without ADB, a server or credentials,
+run `node --test scripts/code/session-bridge.test.mts`. Node runs these
+TypeScript modules directly. They use only built-in modules.
 
 For a server test, sign in to an approved pilot server and open **More → Code
 preview**. Check the target branch and host, then create a task. Close and
