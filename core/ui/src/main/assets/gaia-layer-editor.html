@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-R0VBku0CTFu/dYp9uO71o++X0MwNWdkHC/mrTya3ydI='; style-src 'sha256-ZOnXioZuyj6++du6ZX06gQVej8GIOtqkrxD9i6idRdg='; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Zji9lYT4Xi/b1hOOphbwDhrnBF2LAgJWw7XUvT+zgBU='; style-src 'sha256-ZOnXioZuyj6++du6ZX06gQVej8GIOtqkrxD9i6idRdg='; img-src blob: data:; base-uri 'none'; form-action 'none'">
 <title>Edit layers</title>
 <style>
 :root {
@@ -742,17 +742,20 @@ function cancelGesture() {
   gesture = undefined;
 }
 
+function sanitizeEdit(edit) {
+  const clean = {};
+  if (typeof edit.text === 'string') clean.text = edit.text.slice(0,4000);
+  if (typeof edit.color === 'string' && /^#[0-9a-f]{6}$/i.test(edit.color)) clean.color = edit.color;
+  for (const axis of ['x','y']) if (Number.isFinite(edit[axis])) clean[axis] = edit[axis];
+  if (Number.isInteger(edit.link) && edit.link >= 0) clean.link = edit.link;
+  return clean;
+}
+
 function restoreEdits(draft) {
   const restored = {};
   for (const {index} of scene.layers) {
     const edit = draft?.[index];
-    if (!edit || typeof edit !== 'object') continue;
-    const clean = {};
-    if (typeof edit.text === 'string') clean.text = edit.text.slice(0,4000);
-    if (typeof edit.color === 'string' && /^#[0-9a-f]{6}$/i.test(edit.color)) clean.color = edit.color;
-    for (const axis of ['x','y']) if (Number.isFinite(edit[axis])) clean[axis] = edit[axis];
-    if (Number.isInteger(edit.link) && edit.link >= 0) clean.link = edit.link;
-    restored[index] = clean;
+    if (edit && typeof edit === 'object') restored[index] = sanitizeEdit(edit);
   }
   return restored;
 }

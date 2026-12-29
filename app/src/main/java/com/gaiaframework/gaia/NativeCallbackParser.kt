@@ -82,7 +82,8 @@ internal class NativeCallbackParser(
             } else {
                 STATUSES
             }
-        val normalizedStatus = statuses[fields.status] ?: return null
+        val status = fields.status ?: return null
+        val normalizedStatus = statuses.getOrElse(status) { return null }
         val valid =
             normalizedProvider != null &&
                 fields.error.isValidOptionalError() &&
