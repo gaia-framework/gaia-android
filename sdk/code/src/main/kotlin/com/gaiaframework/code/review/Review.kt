@@ -44,16 +44,24 @@ enum class CodeAction(
         if (this == RERUN || this == COMMENT) return true
         if (review.truncated || review.checks.isEmpty() || review.checks.any { it.status != "passed" }) return false
         if (this == COMMIT) return session.commitRevision != review.revision && review.diff.isNotBlank()
+        return canPublish(session, capabilities, review.revision)
+    }
 
+    private fun canPublish(
+        session: CodeSession,
+        capabilities: CodeCapabilities,
+        revision: String,
+    ): Boolean {
         val sha = session.commitSha?.takeIf { it.isNotBlank() } ?: return false
         if (session.destination.isNullOrBlank()) return false
-        if (session.commitRevision != null && session.commitRevision != review.revision) return false
+        if (session.commitRevision != null && session.commitRevision != revision) return false
         val target = capabilities.targets.singleOrNull { it.id == session.targetId }
         if (target?.local == true || (session.targetId != null && target == null)) return false
         if (session.github && (capabilities.interactive || target == null || target.branch.isBlank())) return false
         return when (this) {
             PUSH -> session.pushed != sha
             DRAFT -> session.github && session.pushed == sha && session.pullRequest == null
+            RERUN, COMMENT, COMMIT -> false
         }
     }
 }

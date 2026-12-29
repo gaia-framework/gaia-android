@@ -26,7 +26,15 @@ data class SessionBrowser(
                 assignments.getOrPut(membership?.projectId) { mutableListOf() }.add(session)
             }
         }
-        return buildList {
+        return groupedByProject(pinned, assignments, catalog)
+    }
+
+    private fun groupedByProject(
+        pinned: List<CodeSession>,
+        assignments: MutableMap<String?, MutableList<CodeSession>>,
+        catalog: CodeProjects?,
+    ): List<SessionGroup> =
+        buildList {
             if (pinned.isNotEmpty()) add(SessionGroup("Pinned", pinned))
             catalog?.projects?.sortedByDescending { it.pinned }?.forEach { entry ->
                 val tasks = assignments.remove(entry.id)
@@ -35,7 +43,6 @@ data class SessionBrowser(
             val leftovers = assignments.values.singleOrNull() ?: assignments.values.flatten()
             if (leftovers.isNotEmpty()) add(SessionGroup(if (catalog?.projects.isNullOrEmpty()) "Recent" else "Unassigned", leftovers))
         }
-    }
 
     private fun CodeSession.matches(term: String): Boolean =
         term.isEmpty() ||

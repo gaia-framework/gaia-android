@@ -44,10 +44,13 @@ private fun List<PatchLine>.inferredPath(): String? {
     return path.takeIf { "--- a/$path" in headers && "+++ b/$path" in headers }
 }
 
+private const val FILE_BOUNDARY = "diff --git "
+private val headerPrefixes = listOf(FILE_BOUNDARY, "index ", "--- ", "+++ ")
+
 private fun redundantHeader(line: PatchLine): Boolean =
     line.old == null &&
         line.new == null &&
-        listOf("diff --git ", "index ", "--- ", "+++ ").any(line.text::startsWith)
+        headerPrefixes.any(line.text::startsWith)
 
 private val hunk = Regex("^@@ -([0-9]+)(?:,[0-9]+)? \\+([0-9]+)(?:,[0-9]+)? @@.*")
 
@@ -65,7 +68,8 @@ fun CodeReview.patches(): List<FilePatch> {
                 header == "diff --git a/${candidate.previous ?: candidate.path} b/${candidate.path}"
             }
         remaining.remove(file)
-        val title = file?.path ?: buffer.inferredPath() ?: header.takeIf { it.startsWith("diff --git ") } ?: "Patch"
+        val fallback = if (header.startsWith(FILE_BOUNDARY)) header else "Patch"
+        val title = file?.path ?: buffer.inferredPath() ?: fallback
         groups += FilePatch(file, title, buffer.toList())
         buffer.clear()
     }
@@ -73,7 +77,7 @@ fun CodeReview.patches(): List<FilePatch> {
     var after = 0
     var inHunk = false
     diff.lineSequence().forEach { text ->
-        if (text.startsWith("diff --git ")) {
+        if (text.startsWith(FILE_BOUNDARY)) {
             flush()
             inHunk = false
         }

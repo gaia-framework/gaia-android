@@ -151,16 +151,15 @@ class CodeViewModel
             if (current.locked) return
             execute {
                 if (discoverAccess) current = current.withAccess(api.capabilities())
-                if (current.enabled) {
-                    reload(null)
-                    if (current.permissions?.projects == true) current = current.copy(projects = api.projects())
-                    if (requested == null) {
-                        current.detail?.id?.let { reload(it) }
-                    } else {
-                        current = current.forRequest(requested)
-                        if (current.error == null) reload(requested)
-                    }
+                if (!current.enabled) return@execute
+                reload(null)
+                if (current.permissions?.projects == true) current = current.copy(projects = api.projects())
+                if (requested == null) {
+                    current.detail?.id?.let { reload(it) }
+                    return@execute
                 }
+                current = current.forRequest(requested)
+                if (current.error == null) reload(requested)
             }
         }
 

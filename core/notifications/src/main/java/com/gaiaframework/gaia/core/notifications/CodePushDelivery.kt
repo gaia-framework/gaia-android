@@ -65,10 +65,9 @@ class CodePushDelivery
             val link = alertLink(payload.id)
             val binding = configuration.insightTapBinding(owner, link.toString()) ?: return
             val target = authorized(payload.id, payload.url, payload.type) ?: return
-            if (current() && receipt(binding)) {
-                if (!context.postGaiaNotification(target.id, payload.title, payload.preview, link, binding)) {
-                    synchronized(this) { seen.remove(binding) }
-                }
+            if (!current() || !receipt(binding)) return
+            if (!context.postGaiaNotification(target.id, payload.title, payload.preview, link, binding)) {
+                synchronized(this) { seen.remove(binding) }
             }
         }
 

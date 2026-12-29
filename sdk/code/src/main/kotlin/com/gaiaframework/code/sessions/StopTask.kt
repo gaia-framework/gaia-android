@@ -22,18 +22,7 @@ suspend fun CodeSessions.stopAndRefresh(command: CodeCommand.Stop): CodeSession 
     require(task.stoppable)
     var retry = false
     while (true) {
-        val acknowledgement =
-            try {
-                submit(command)
-            } catch (error: CodeFailure) {
-                if (error.status !in setOf(408, 409) && error.status < 500) throw error
-                null
-            } catch (_: IOException) {
-                null
-            } catch (_: IllegalArgumentException) {
-                // A truncated or mismatched response doesn't tell us whether the server accepted Stop.
-                null
-            }
+        val acknowledgement = submitStop(command)
         if (acknowledgement != null && (!acknowledgement.stoppable || !acknowledgement.sameWorkAs(task))) {
             return acknowledgement
         }
@@ -43,3 +32,16 @@ suspend fun CodeSessions.stopAndRefresh(command: CodeCommand.Stop): CodeSession 
         retry = true
     }
 }
+
+private suspend fun CodeSessions.submitStop(command: CodeCommand.Stop): CodeSession? =
+    try {
+        submit(command)
+    } catch (error: CodeFailure) {
+        if (error.status !in setOf(408, 409) && error.status < 500) throw error
+        null
+    } catch (_: IOException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        // A truncated or mismatched response doesn't tell us whether the server accepted Stop.
+        null
+    }

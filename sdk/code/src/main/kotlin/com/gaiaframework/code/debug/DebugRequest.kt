@@ -107,18 +107,30 @@ class DebugRequest(
         if (action == DebugAction.STOP) return true
         val selected = catalog.find { it.id == debug?.runtime } ?: return false
         if (action.feature != null && action.feature !in selected.features) return false
-        if (action == DebugAction.CLICK && debug?.viewport != (viewport ?: BrowserViewport.legacy)) return false
-        if (input is BrowserInput.Scroll && debug?.viewport != input.viewport) return false
-        if (input is BrowserInput.Resize && ("browserViewport" !in selected.features || debug?.resizable != true)) return false
+        if (!acceptsViewport(debug, selected)) return false
         if (conditions.isNotEmpty() && "conditional" !in selected.features) return false
         if (adapters == null && (path != null || action == DebugAction.RESTART)) return false
-        return when (action) {
+        return hasTarget(debug)
+    }
+
+    private fun acceptsViewport(
+        debug: DebugSnapshot?,
+        selected: DebugRuntime,
+    ): Boolean =
+        when {
+            action == DebugAction.CLICK -> debug?.viewport == (viewport ?: BrowserViewport.legacy)
+            input is BrowserInput.Scroll -> debug?.viewport == input.viewport
+            input is BrowserInput.Resize -> "browserViewport" in selected.features && debug?.resizable == true
+            else -> true
+        }
+
+    private fun hasTarget(debug: DebugSnapshot?): Boolean =
+        when (action) {
             DebugAction.FRAME -> debug?.frames?.any { it.id == frameId } == true
             DebugAction.THREAD -> debug?.threads?.any { it.id == threadId } == true
             DebugAction.EXPAND -> debug != null && (debug.variables + debug.expanded + debug.watches).any { it.reference == reference }
             else -> true
         }
-    }
 
     fun payload(
         id: String,
