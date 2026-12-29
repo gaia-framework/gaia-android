@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { createBridge, parseConfiguration } from './session-bridge.mts';
+import { createBridge, parseConfiguration } from './session-bridge.ts';
 
 const apk = fileURLToPath(new URL(
   '../../feature/code/build/outputs/apk/androidTest/debug/code-debug-androidTest.apk',

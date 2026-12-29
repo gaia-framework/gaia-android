@@ -37,7 +37,7 @@ class CodeServerSmokeTest {
     fun reviewDisposableCheckout() {
         val arguments = InstrumentationRegistry.getArguments()
         val bridge = arguments.getString("codeBridge").orEmpty()
-        assumeTrue("Use scripts/code/device-smoke.mts with a disposable QA checkout", bridge.startsWith("gaia-code-qa-"))
+        assumeTrue("Use scripts/code/device-smoke.ts with a disposable QA checkout", bridge.startsWith("gaia-code-qa-"))
         val model = CodeViewModel(CodeClient { path, body -> exchange(bridge, path, body) })
         compose.setContent { GaiaTheme { Surface { GaiaPageTheme { CodeScreen(model) } } } }
         waitFor(model) { it.sessions.size == 1 && !it.busy }

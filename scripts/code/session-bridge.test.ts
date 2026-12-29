@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createBridge, parseConfiguration } from './session-bridge.mts';
+import { createBridge, parseConfiguration } from './session-bridge.ts';
 
 const fixture = { endpoint: 'http://127.0.0.1:24562/api/v1', token: 'fixture', sessionId: 'qa-1' };
 const session = 'code/sessions/qa-1';
@@ -15,7 +15,7 @@ test('accepts only a local pilot, disposable session identifier and nonempty cre
 });
 
 test('rejects physical serials, unknown flags and extra arguments before starting adb', () => {
-  const cli = fileURLToPath(new URL('./device-smoke.mts', import.meta.url));
+  const cli = fileURLToPath(new URL('./device-smoke.ts', import.meta.url));
   const invalid = [
     ['device', 'qa.json'],
     ['emulator-42', 'qa.json', '--other'],

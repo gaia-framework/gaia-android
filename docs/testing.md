@@ -99,13 +99,14 @@ read-only. The last adds a review comment and reruns checks once.
 
 ```powershell
 .\gradlew.bat :feature:code:assembleDebugAndroidTest
-node scripts/code/device-smoke.mts emulator-5582 ../android-qa.json
-node scripts/code/device-smoke.mts emulator-5582 ../android-qa.json --mutate
+node scripts/code/device-smoke.ts emulator-5582 ../android-qa.json
+node scripts/code/device-smoke.ts emulator-5582 ../android-qa.json --mutate
 ```
 
 To test the host helper’s access rules without ADB, a server or credentials,
-run `node --test scripts/code/session-bridge.test.mts`. Node runs these
-TypeScript modules directly. They use only built-in modules.
+run `node --test scripts/code/session-bridge.test.ts`. Node runs these
+TypeScript modules directly. `scripts/code/package.json` selects ESM for
+these scripts. They use only built-in modules and need no install step.
 
 For a server test, sign in to an approved pilot server and open **More → Code
 preview**. Check the target branch and host, then create a task. Close and
