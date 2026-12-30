@@ -406,6 +406,38 @@ class CodeClient(
         }
     }
 
+    private suspend fun startTask(command: CodeCommand.Start): CodeSession {
+        require(command.prompt.isNotBlank() && command.targetId.isNotBlank())
+        requireWorkspace(command.targetId, command.accessMode, command.baseBranch, command.additionalTargetIds)
+        require(command.branchName == null || validTaskBranch(command.branchName, command.baseBranch))
+        requireDelegation(command.delegation, command.agentEdits, command.agentWorkspace)
+        require(!command.allowDebug || command.permissions?.debug != true)
+        val body =
+            Mutation(
+                command.requestId,
+                command.targetId,
+                command.prompt,
+                model = command.model,
+                reasoningEffort = command.reasoningEffort?.let(::JsonPrimitive),
+                allowDebug = command.allowDebug.takeIf { it },
+                permissions = command.permissions?.takeIf { it.enabled },
+                attachmentIds = command.attachmentIds.checkedIds(),
+                delegation = command.delegation,
+                agentEdits = command.agentEdits,
+                agentWorkspace = command.agentWorkspace,
+                branchName = command.branchName,
+                accessMode = command.accessMode,
+                baseBranch = command.baseBranch,
+                additionalTargetIds = command.additionalTargetIds,
+            )
+        val result = request<CodeSession>(SESSIONS, format.encodeToString(body)).checked()
+        // Older hosts omit the target. An explicit target must match the selected workspace.
+        if (result.targetId != null && result.targetId != command.targetId) throw CodeFailure(409)
+        if (command.branchName != null && result.branch != command.branchName) throw CodeFailure(409)
+        if (command.accessMode != null && result.accessMode != command.accessMode) throw CodeFailure(409)
+        return result
+    }
+
     override suspend fun submit(command: CodeCommand): CodeSession =
         when (command) {
             is CodeCommand.RunRoutine -> {
@@ -414,37 +446,7 @@ class CodeClient(
                 require(result.targetId == command.routine.targetId)
                 result
             }
-            is CodeCommand.Start -> {
-                require(command.prompt.isNotBlank() && command.targetId.isNotBlank())
-                requireWorkspace(command.targetId, command.accessMode, command.baseBranch, command.additionalTargetIds)
-                require(command.branchName == null || validTaskBranch(command.branchName, command.baseBranch))
-                requireDelegation(command.delegation, command.agentEdits, command.agentWorkspace)
-                require(!command.allowDebug || command.permissions?.debug != true)
-                val body =
-                    Mutation(
-                        command.requestId,
-                        command.targetId,
-                        command.prompt,
-                        model = command.model,
-                        reasoningEffort = command.reasoningEffort?.let(::JsonPrimitive),
-                        allowDebug = command.allowDebug.takeIf { it },
-                        permissions = command.permissions?.takeIf { it.enabled },
-                        attachmentIds = command.attachmentIds.checkedIds(),
-                        delegation = command.delegation,
-                        agentEdits = command.agentEdits,
-                        agentWorkspace = command.agentWorkspace,
-                        branchName = command.branchName,
-                        accessMode = command.accessMode,
-                        baseBranch = command.baseBranch,
-                        additionalTargetIds = command.additionalTargetIds,
-                    )
-                val result = request<CodeSession>(SESSIONS, format.encodeToString(body)).checked()
-                // Older hosts omit the target. An explicit target must match the selected workspace.
-                if (result.targetId != null && result.targetId != command.targetId) throw CodeFailure(409)
-                if (command.branchName != null && result.branch != command.branchName) throw CodeFailure(409)
-                if (command.accessMode != null && result.accessMode != command.accessMode) throw CodeFailure(409)
-                result
-            }
+            is CodeCommand.Start -> startTask(command)
             is CodeCommand.Turn -> {
                 require(command.session.resumable && command.prompt.isNotBlank())
                 require(!command.allowDebug || command.permissions?.debug != true)
