@@ -11,6 +11,7 @@ import com.gaiaframework.code.HostedCi
 import com.gaiaframework.code.ReasoningChoice
 import com.gaiaframework.code.ReviewScope
 import com.gaiaframework.code.SessionBrowser
+import com.gaiaframework.code.validTaskBranch
 
 internal data class CodeState(
     val catalog: List<CodeRoutine>? = null,
@@ -26,6 +27,7 @@ internal data class CodeState(
     val error: String? = null,
     val uncertain: CodeCommand? = null,
     val draft: String = "",
+    val branchName: String = "",
     val targetId: String? = null,
     val chosenModel: String? = null,
     val reasoningChoice: ReasoningChoice? = null,
@@ -39,7 +41,22 @@ internal data class CodeState(
     val emptyLabel get() = if (sessions.isEmpty()) "No coding sessions yet." else "No matching sessions."
     val enabled get() = permissions?.supported == true
     val creating get() = permissions?.canCreate == true && permissions.targets.isNotEmpty()
+    val requestedBranch get() = branchName.trim().ifEmpty { null }
+    val validBranch: Boolean
+        get() {
+            val name = requestedBranch ?: return true
+            val target = permissions?.targets?.singleOrNull { it.id == targetId } ?: return false
+            return permissions.customBranches && validTaskBranch(name, target.branch)
+        }
     val locked get() = busy || uncertain != null
+    val canSend get() = !locked && draft.isNotBlank() && (!viewingNew || creating && validBranch)
+
+    fun canRetry(start: CodeCommand.Start): Boolean {
+        val access = permissions ?: return false
+        if (!access.canCreate || access.targets.none { it.id == start.targetId }) return false
+        return start.targetId == targetId && validBranch && start.branchName == requestedBranch
+    }
+
     val pollable get() = !locked && (detail?.active == true || detail?.state in setOf("review", "blocked")) && error == null
     val canScope get() = !locked && permissions?.reviewScopes == true && detail?.state == "review" && detail.review != null
     val mayDecide get() = scope == ReviewScope.BRANCH && !locked && error == null

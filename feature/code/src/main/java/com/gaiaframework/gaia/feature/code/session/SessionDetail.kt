@@ -137,7 +137,7 @@ private fun LazyListScope.summaryActions(
             session.approval != null -> Metadata("Open GAIA Code to review the pending actions.")
             session.question != null -> Metadata("Open GAIA Code to reply.")
         }
-        OpenCode(session.id, model.handoffBinding, !state.locked)
+        OpenCode(session.id, model.handoffBinding, !state.locked, state.canPair)
     }
     if (session.canInspectCi(state.permissions)) {
         item {
@@ -199,6 +199,9 @@ private fun Targets(
                 }
             }
         }
+        if (state.permissions?.customBranches == true || state.branchName.isNotEmpty()) {
+            TaskBranchField(state, model)
+        }
     }
     if (showingAll) {
         AlertDialog(
@@ -214,6 +217,30 @@ private fun Targets(
             },
         )
     }
+}
+
+@Composable
+private fun TaskBranchField(
+    state: CodeState,
+    model: CodeViewModel,
+) {
+    OutlinedTextField(
+        value = state.branchName,
+        onValueChange = { model.draft(branchName = it) },
+        label = { Text("Task branch (optional)") },
+        placeholder = { Text("feature/calendar") },
+        supportingText = {
+            if (state.validBranch) {
+                Text("Leave blank to use gaia/<task ID>.")
+            } else {
+                Text("Choose a valid new branch or clear this field.")
+            }
+        },
+        isError = !state.validBranch,
+        enabled = !state.locked,
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable private fun TargetRow(
@@ -384,7 +411,7 @@ private fun Composer(
         )
         Button(
             onClick = model::send,
-            enabled = !state.locked && state.draft.isNotBlank() && (!state.viewingNew || state.creating),
+            enabled = state.canSend,
             modifier = Modifier.align(Alignment.End),
         ) {
             Text(if (state.viewingNew) "Start task" else "Send follow-up")

@@ -149,8 +149,9 @@ session ID and a digest of the configured API base URL. The digest verifies
 the selected server without suggesting or changing it. A launch never
 transfers a login token, prompt, transcript or approval. The independent
 Code app checks its own grant, permissions, membership and current snapshot.
-If either app uses a different signing certificate the handoff is disabled.
-The Assistant continues to work on its own.
+If either app uses a different signing certificate, or the Code app is not
+installed, **How to open in GAIA Code** gives manual pairing and search
+instructions. The Assistant never guesses a web address from the API address.
 
 With `canPair`, a user can explicitly request a short-lived code for a trusted
 GAIA Code client. The secure dialog drops the code on expiry, dismissal or
@@ -174,9 +175,20 @@ when `turnModels` is enabled and multiple models are advertised. Both clients
 omit unchanged overrides and display the model returned in each history entry.
 With `worktreeStatus`, local reviews check the checkout against the saved
 version on open, refresh and polling. Stale or offline reviews block publication.
-A hosted draft pull request requires an additional Assistant confirmation
-with a title, destination, source and base branch and the exact pushed SHA.
-The paired Code application directs these approvals to the Assistant.
+New typed and voice tasks may include `branchName` when `customBranches`
+is advertised. Omit it for the generated `gaia/<task ID>` branch. The SDK
+rejects a create acknowledgement that changes a requested branch.
+
+Both Managed Docker and Local Agent can expose optional GitHub publication.
+The SDK intersects `capabilities.actions` with the session's `githubActions`
+and requires passed checks for the reviewed revision. An empty list denies
+all hosted actions. With the field absent, only the older Assistant flow for
+managed targets remains available. Push, opening a draft with a title,
+marking it ready and merging each require separate confirmation. A draft
+requires the current commit to have been pushed. Merge also requires a
+ready pull request and the exact task branch as typed confirmation. Each
+decision includes the session version, revision and request ID. The server
+owns all repository credentials and checks GitHub policy.
 Rerunning checks on changed files produces a fresh review.
 
 Code review and attention notifications open the Assistant's Code section.
@@ -199,9 +211,9 @@ separate old and new line numbers for mixed patches. A full-file addition
 or deletion shows just its populated gutter. Omission markers remain visible.
 The target picker displays the authorized host, branch and reasoning model.
 A local agent target follows the same server policy and uses its target ID.
-A `local: true` target can offer configured checks, review and commits, but
-neither Android client offers push. GAIA Code also excludes terminal access
-and checkpoint restores for that target.
+A `local: true` target can offer configured checks, review and commits.
+Publishing also requires explicit GitHub actions on that session.
+GAIA Code excludes terminal access and checkpoint restores for that target.
 See [the SDK and client checks](testing.md#code-pilot).
 
 ## Module groups

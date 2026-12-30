@@ -5,6 +5,11 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Choose a task branch in Code and review optional GitHub push, draft,
+  ready-for-review and merge decisions on supported hosts.
+- Find guidance for opening a Code session on a paired device when the
+  Assistant cannot open the Code app directly.
+
 - Find coding tasks under **Code**. Search sessions, see the current selection
   beside the task on tablets and choose from larger repository lists without
   scrolling past every target to reach the prompt. Task details distinguish

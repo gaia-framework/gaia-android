@@ -5,10 +5,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,23 +35,57 @@ internal fun OpenCode(
     id: String,
     binding: String?,
     enabled: Boolean,
+    canPair: Boolean = false,
 ) {
-    val route = CodeHandoff.parse(id, binding) ?: return
+    val route = CodeHandoff.parse(id, binding)
     val context = LocalContext.current
-    var available by remember(id, binding) { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        available = context.packageManager.codeIntent(context.packageName, route) != null
+    var available by remember(id, binding) { mutableStateOf<Boolean?>(null) }
+    var help by remember(id, binding) { mutableStateOf(false) }
+    key(id, binding) {
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            available = route != null && context.packageManager.codeIntent(context.packageName, route) != null
+        }
     }
-    if (!available) return
+    if (help) ManualOpen(canPair) { help = false }
+    if (available != true || route == null) {
+        if (available == false) {
+            TextButton(enabled = enabled, onClick = { help = true }) { Text("How to open in GAIA Code") }
+        }
+        return
+    }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     OutlinedButton(enabled = enabled, onClick = {
         try {
             val request = context.packageManager.codeIntent(context.packageName, route)
-            if (request == null) available = false else launcher.launch(request)
+            if (request != null) {
+                launcher.launch(request)
+                return@OutlinedButton
+            }
         } catch (_: ActivityNotFoundException) {
-            available = false
+            // The app may have been removed after the availability check.
         } catch (_: SecurityException) {
-            available = false
+            // The installed app may have changed its signature or permissions.
         }
+        available = false
+        help = true
     }) { Text("Open in GAIA Code") }
+}
+
+@Composable
+private fun ManualOpen(
+    canPair: Boolean,
+    dismiss: () -> Unit,
+) {
+    val setup =
+        if (canPair) {
+            "To connect a new device, choose Pair on the Code session list and enter the pairing code in GAIA Code."
+        } else {
+            "If you need to pair a device, ask your administrator for pairing access."
+        }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text("Open this session manually") },
+        text = { Text("Open GAIA Code on a device paired to the same account and server. Search for this session by title.\n\n$setup") },
+        confirmButton = { TextButton(onClick = dismiss) { Text("Done") } },
+    )
 }

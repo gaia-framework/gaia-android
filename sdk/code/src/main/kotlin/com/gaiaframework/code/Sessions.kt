@@ -48,6 +48,7 @@ data class CodeCapabilities(
     val localAgentEdits: Boolean = false,
     val sharedAgentEdits: Boolean = false,
     val browserSessions: Boolean = false,
+    val customBranches: Boolean = false,
 ) {
     fun supportsDelegation(mode: String?): Boolean = mode == null || (mode == "standard" || mode == "team") && mode in delegationModes
 
@@ -110,6 +111,9 @@ data class CodeTarget(
     val local: Boolean = false,
     val agentDebug: Boolean = false,
     val autoApproveTools: List<String> = emptyList(),
+    val accessModes: List<String>? = null,
+    val baseBranches: List<String> = emptyList(),
+    val relatedTargetIds: List<String> = emptyList(),
 )
 
 @Serializable
@@ -156,12 +160,27 @@ data class CodeSession(
     val agentEdits: Boolean = false,
     val agentWorkspace: String? = null,
     val browserActivity: BrowserActivity? = null,
+    val githubActions: Set<String>? = null,
+    val pullRequestReady: Boolean = false,
+    val mergedSha: String? = null,
+    val relatedTasks: List<RelatedTask> = emptyList(),
+    val accessMode: String? = null,
+    val parentTaskId: String? = null,
+    val baseBranch: String? = null,
 ) {
     val turnCount get() = historyTotal ?: (historyStart + history.size)
     val active get() = state == "queued" || state == "running" || state == "stopping"
     val canQueue get() = state == "running" && !attempt.isNullOrBlank() && queuedPrompt == null
     val stoppable get() = state == "queued" || state == "running"
     val resumable get() = state == "review" || state == "failed" || state == "stopped"
+
+    /** Binds a direct follow-up to this reviewed push. It grants no GitHub permissions. */
+    val reviewedGithubHead: String?
+        get() {
+            if (state != "review" || !github || mergedSha != null || queuedPrompt != null) return null
+            if (review == null || commitRevision != null && commitRevision != review.revision) return null
+            return commitSha?.takeIf { it.isNotBlank() && it == pushed }
+        }
 
     /** A queued follow-up belongs to the next turn. Steering only targets this live attempt. */
     fun canSteer(access: CodeCapabilities?) =
@@ -269,6 +288,10 @@ sealed class CodeCommand(
         val delegation: String? = null,
         val agentEdits: Boolean = false,
         val agentWorkspace: String? = null,
+        val branchName: String? = null,
+        val accessMode: String? = null,
+        val baseBranch: String? = null,
+        val additionalTargetIds: List<String>? = null,
     ) : CodeCommand()
 
     class Turn(
@@ -279,7 +302,12 @@ sealed class CodeCommand(
         val reasoningEffort: String? = session.reasoningEffort.takeIf { model == null || model == session.model },
         val permissions: SessionPermissions? = null,
         val attachmentIds: List<String> = emptyList(),
-    ) : CodeCommand()
+        val githubHead: String? = null,
+    ) : CodeCommand() {
+        init {
+            require(githubHead == null || githubHead == session.reviewedGithubHead)
+        }
+    }
 
     class Review(
         val decision: CodeDecision,
@@ -399,6 +427,9 @@ interface CodeSessions {
     ): CodeProjects
 
     suspend fun capabilities(): CodeCapabilities
+
+    /** Null means the server predates branch discovery. Use the target's advertised choices. */
+    suspend fun branches(targetId: String): CodeBranches? = null
 
     suspend fun pairing(): CodePairing
 

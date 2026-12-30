@@ -92,7 +92,7 @@ class CodeReviewTest {
 
     @Test
     fun everyActionRequiresAllowedReviewOnKnownVersion() {
-        for (action in CodeAction.entries.filter { it != CodeAction.DRAFT }) {
+        for (action in CodeAction.entries.filter { it.wireName in permissions.actions }) {
             assertTrue(action.available(session, permissions))
             assertFalse(action.available(session.copy(state = "running"), permissions))
             assertFalse(action.available(session.copy(review = null), permissions))
@@ -121,7 +121,7 @@ class CodeReviewTest {
     fun actionsBindSnapshotAndHaveSeparateReceiptIds() =
         runTest {
             val ids = mutableSetOf<String>()
-            for (action in CodeAction.entries.filter { it != CodeAction.DRAFT }) {
+            for (action in CodeAction.entries.filter { it.wireName in permissions.actions }) {
                 val api =
                     CodeClient { path, body ->
                         assertEquals("code/sessions/demo/actions", path)

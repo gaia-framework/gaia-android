@@ -10,6 +10,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
@@ -222,9 +223,9 @@ class CodeAcceptanceTest {
 
     @Test
     fun localTargetAndModelSelectionUsesAuthorizedIds() {
-        val choices = """{"enabled":true,"version":1,"canCreate":true,"model":"first","models":["first","second"],
+        val choices = """{"enabled":true,"version":1,"canCreate":true,"customBranches":true,"model":"first","models":["first","second"],
             "targets":[{"id":"cloud","name":"Calendar","branch":"main","host":"Managed"},
-            {"id":"disk","name":"Calendar","branch":"develop","host":"Local Agent · Laptop"}]}"""
+            {"id":"disk","name":"Calendar","branch":"develop","host":"Local Agent · Laptop","local":true}]}"""
         val writes = mutableListOf<String>()
         val model =
             CodeViewModel(
@@ -234,7 +235,8 @@ class CodeAcceptanceTest {
                         body == null -> CodeReply(200, """{"sessions":[]}""")
                         else -> {
                             writes += body
-                            CodeReply(202, snapshot())
+                            val task = JSONObject(snapshot()).put("branch", "feature/dates").put("targetId", "disk")
+                            CodeReply(202, task.toString())
                         }
                     }
                 },
@@ -247,9 +249,13 @@ class CodeAcceptanceTest {
         compose.onNodeWithText("Model · second").assertExists()
         capture("composer")
         compose.onNode(hasText("What should GAIA work on?")).performTextInput("Check calendar")
+        compose.onNodeWithText("Task branch (optional)").performScrollTo().performTextInput("develop")
+        compose.onNodeWithText("Start task").assertIsNotEnabled()
+        compose.onNodeWithText("Task branch (optional)").performTextReplacement("feature/dates")
         compose.onNodeWithText("Start task").performScrollTo().performClick()
         compose.waitUntil { writes.isNotEmpty() }
         assertEquals("disk", JSONObject(writes.single()).getString("targetId"))
+        assertEquals("feature/dates", JSONObject(writes.single()).getString("branchName"))
         assertEquals("second", JSONObject(writes.single()).getString("model"))
     }
 
@@ -378,10 +384,11 @@ class CodeAcceptanceTest {
                 .put("branch", "topic")
                 .put("destination", "example/calendar")
                 .put("github", true)
+                .put("githubActions", org.json.JSONArray("""["draft","ready","merge"]"""))
                 .put("pushed", "reviewed-sha")
                 .put("commitSha", "reviewed-sha")
         state.put("commitRevision", state.getJSONObject("review").getString("revision"))
-        val access = """{"enabled":true,"version":1,"canReview":true,"actions":["push","draft"],
+        val access = """{"enabled":true,"version":1,"canReview":true,"actions":["push","draft","ready","merge"],
             "targets":[{"id":"calendar","name":"Calendar","host":"Runner","branch":"main"}]}"""
         val client =
             CodeClient { path, body ->
@@ -393,6 +400,7 @@ class CodeAcceptanceTest {
                         writes.add(JSONObject(body))
                         state.put("version", state.getLong("version") + 1)
                         state.put("pullRequest", "https://example.test/pull/1")
+                        if (writes.last().getString("action") == "ready") state.put("pullRequestReady", true)
                         CodeReply(200, state.toString())
                     }
                 }
@@ -411,6 +419,15 @@ class CodeAcceptanceTest {
         assertEquals("draft", writes.single().getString("action"))
         assertEquals("Correct timezone", writes.single().getString("body"))
         compose.onNodeWithText("Open draft pull request").assertDoesNotExist()
+        reviewAction("Mark ready for review")
+        compose.onNodeWithText("Mark ready").performClick()
+        reviewAction("Merge pull request")
+        compose.onNodeWithText("Task branch").performTextInput("main")
+        compose.onNodeWithText("Confirm merge").assertIsNotEnabled()
+        compose.onNodeWithText("Task branch").performTextReplacement("topic")
+        compose.onNodeWithText("Confirm merge").assertIsEnabled()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(listOf("draft", "ready"), writes.map { it.getString("action") })
     }
 
     @Test

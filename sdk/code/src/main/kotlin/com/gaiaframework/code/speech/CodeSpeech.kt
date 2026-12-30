@@ -101,6 +101,10 @@ data class VoiceTask(
     val delegation: String? = null,
     val agentEdits: Boolean = false,
     val agentWorkspace: String? = null,
+    val branchName: String? = null,
+    val accessMode: String? = null,
+    val baseBranch: String? = null,
+    val additionalTargetIds: List<String>? = null,
 )
 
 @Serializable
@@ -151,9 +155,15 @@ class CodeSpeech(
         return request<SpeechClip>("speech/read", body).also { require(it.parts > part) }
     }
 
-    suspend fun inspect(targetId: String): VoiceCheckout {
+    suspend fun inspect(
+        targetId: String,
+        baseBranch: String? = null,
+    ): VoiceCheckout {
         require(targetId.isNotBlank())
-        val query = URLEncoder.encode(targetId, "UTF-8").replace("+", "%20")
+        require(baseBranch == null || baseBranch.isNotBlank() && baseBranch.none(Char::isISOControl))
+
+        fun encoded(value: String) = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+        val query = encoded(targetId) + baseBranch?.let { "&baseBranch=${encoded(it)}" }.orEmpty()
         val result = request<VoiceCheckout>("repositories/status?target=$query")
         require(result.base.matches(Regex("[0-9a-f]{40}([0-9a-f]{24})?")) && result.changed >= 0)
         return result
@@ -171,6 +181,9 @@ class CodeSpeech(
                 put("delegate", true)
                 if (newTask != null) {
                     require(newTask.targetId.isNotBlank() && newTask.model.isNotBlank())
+                    require(newTask.accessMode != "full")
+                    requireWorkspace(newTask.targetId, newTask.accessMode, newTask.baseBranch, newTask.additionalTargetIds)
+                    require(newTask.branchName == null || validTaskBranch(newTask.branchName, newTask.baseBranch))
                     requireDelegation(newTask.delegation, newTask.agentEdits, newTask.agentWorkspace)
                     put("newTask", json.encodeToJsonElement(newTask))
                 }

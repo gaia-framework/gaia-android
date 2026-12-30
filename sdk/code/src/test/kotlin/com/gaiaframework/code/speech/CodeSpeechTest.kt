@@ -78,6 +78,7 @@ class CodeSpeechTest {
                                 val payload = Json.parseToJsonElement(requireNotNull(body)).jsonObject
                                 assertEquals("true", payload["delegate"]?.jsonPrimitive?.content)
                                 assertEquals("one & two", payload["sessionId"]?.jsonPrimitive?.content)
+                                assertNull(payload["githubHead"])
                                 assertNull(payload["newTask"])
                                 """{"id":"call"}"""
                             }

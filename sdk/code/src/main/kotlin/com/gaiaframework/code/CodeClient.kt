@@ -62,6 +62,14 @@ class CodeClient(
             CodeCapabilities()
         }
 
+    override suspend fun branches(targetId: String): CodeBranches? =
+        try {
+            request<CodeBranches>("code/targets/${segment(targetId)}/branches")
+        } catch (failure: CodeFailure) {
+            if (failure.status != 404 && failure.status != 405) throw failure
+            null
+        }
+
     override suspend fun review(
         id: String,
         scope: ReviewScope,
@@ -408,6 +416,8 @@ class CodeClient(
             }
             is CodeCommand.Start -> {
                 require(command.prompt.isNotBlank() && command.targetId.isNotBlank())
+                requireWorkspace(command.targetId, command.accessMode, command.baseBranch, command.additionalTargetIds)
+                require(command.branchName == null || validTaskBranch(command.branchName, command.baseBranch))
                 requireDelegation(command.delegation, command.agentEdits, command.agentWorkspace)
                 require(!command.allowDebug || command.permissions?.debug != true)
                 val body =
@@ -423,10 +433,16 @@ class CodeClient(
                         delegation = command.delegation,
                         agentEdits = command.agentEdits,
                         agentWorkspace = command.agentWorkspace,
+                        branchName = command.branchName,
+                        accessMode = command.accessMode,
+                        baseBranch = command.baseBranch,
+                        additionalTargetIds = command.additionalTargetIds,
                     )
                 val result = request<CodeSession>(SESSIONS, format.encodeToString(body)).checked()
                 // Older hosts omit the target. An explicit target must match the selected workspace.
                 if (result.targetId != null && result.targetId != command.targetId) throw CodeFailure(409)
+                if (command.branchName != null && result.branch != command.branchName) throw CodeFailure(409)
+                if (command.accessMode != null && result.accessMode != command.accessMode) throw CodeFailure(409)
                 result
             }
             is CodeCommand.Turn -> {
@@ -444,6 +460,7 @@ class CodeClient(
                         allowDebug = command.allowDebug.takeIf { it },
                         permissions = command.permissions?.takeIf { it.enabled || command.session.permissions?.enabled == true },
                         attachmentIds = command.attachmentIds.checkedIds(),
+                        githubHead = command.githubHead,
                     )
                 mutate(command.session, "turns", body)
             }
@@ -498,6 +515,7 @@ class CodeClient(
     ): CodeSession {
         val result = request<CodeSession>("${path(session.checked().id)}/$action", format.encodeToString(body)).checked(session.id)
         if (result.version < session.version || result.targetId != session.targetId) throw CodeFailure(409)
+        if (action == "actions" && result.branch != session.branch) throw CodeFailure(409)
         return result
     }
 
@@ -514,6 +532,11 @@ class CodeClient(
         require(id == expectedId && version > 0)
         require(historyStart >= 0 && historyStart.toLong() + history.size <= turnCount.toLong())
         path(id)
+        require(relatedTasks.size <= 16 && relatedTasks.distinctBy { it.id }.size == relatedTasks.size)
+        relatedTasks.forEach { child ->
+            require(child.id != id && child.targetId.isNotBlank() && child.version > 0)
+            path(child.id)
+        }
         return this
     }
 
@@ -550,6 +573,11 @@ class CodeClient(
         val delegation: String? = null,
         val agentEdits: Boolean = false,
         val agentWorkspace: String? = null,
+        val branchName: String? = null,
+        val githubHead: String? = null,
+        val accessMode: String? = null,
+        val baseBranch: String? = null,
+        val additionalTargetIds: List<String>? = null,
     )
 
     private companion object {

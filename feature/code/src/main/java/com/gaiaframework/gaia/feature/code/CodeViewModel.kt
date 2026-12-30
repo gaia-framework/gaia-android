@@ -183,6 +183,7 @@ class CodeViewModel
                                 ?.id,
                         error = null,
                         draft = "",
+                        branchName = "",
                     )
             }
         }
@@ -192,11 +193,13 @@ class CodeViewModel
             targetId: String? = current.targetId,
             chosenModel: String? = current.chosenModel,
             effort: ReasoningChoice? = current.reasoningChoice,
+            branchName: String = current.branchName,
         ) {
             if (current.locked) return
             current =
                 current.copy(
                     draft = value,
+                    branchName = if (targetId == current.targetId) branchName else "",
                     targetId = targetId,
                     chosenModel = chosenModel,
                     reasoningChoice = effort.takeIf { chosenModel == current.chosenModel },
@@ -210,15 +213,23 @@ class CodeViewModel
         }
 
         internal fun send() {
-            if (current.locked || current.draft.isBlank()) return
+            if (!current.canSend) return
             val detail = current.detail
             val prompt = current.draft.trim()
             val target = current.permissions?.targets?.firstOrNull { it.id == current.targetId }
             when {
-                current.viewingNew && current.creating && target != null -> {
+                current.viewingNew && target != null -> {
                     val model = current.chosenModel
                     if (model != null && model !in current.permissions?.models.orEmpty()) return
-                    submit(CodeCommand.Start(target.id, prompt, model, reasoningEffort = current.reasoningEffort))
+                    submit(
+                        CodeCommand.Start(
+                            target.id,
+                            prompt,
+                            model,
+                            reasoningEffort = current.reasoningEffort,
+                            branchName = current.requestedBranch,
+                        ),
+                    )
                 }
                 detail?.resumable == true -> {
                     val model = current.permissions?.turnModel(current.chosenModel)
@@ -240,7 +251,7 @@ class CodeViewModel
                 when (command) {
                     is CodeCommand.RunRoutine -> command.routine.target(access) != null
                     is CodeCommand.Review -> command.decision.action.available(command.decision.session, access)
-                    is CodeCommand.Start -> access.canCreate
+                    is CodeCommand.Start -> current.canRetry(command)
                     else -> access.supported
                 }
             if (permitted) submit(command)
@@ -277,7 +288,9 @@ class CodeViewModel
             execute(command) {
                 val next = api.submit(command)
                 current = current.copy(uncertain = null)
-                if (command !is CodeCommand.Review) current = current.copy(draft = "", chosenModel = null, reasoningChoice = null)
+                if (command !is CodeCommand.Review) {
+                    current = current.copy(draft = "", branchName = "", chosenModel = null, reasoningChoice = null)
+                }
                 val checkout = api.checkout(next, current.permissions)
                 current = current.withDetail(next, checkout)
             }
@@ -361,6 +374,7 @@ private fun CodeState.clearSelection() =
         scope = ReviewScope.BRANCH,
         diff = null,
         draft = "",
+        branchName = "",
         targetId = null,
         chosenModel = null,
         reasoningChoice = null,
@@ -451,6 +465,7 @@ private fun CodeState.withDetail(
         chosenModel = chosenModel.takeIf { value.id == detail?.id },
         reasoningChoice = reasoningChoice.takeIf { value.id == detail?.id && it?.model == (chosenModel ?: value.model) },
         draft = if (value.id == detail?.id) draft else "",
+        branchName = "",
         viewingNew = false,
     )
 }

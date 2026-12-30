@@ -8,8 +8,9 @@ import java.util.UUID
 
 fun CodeSession.canRebase(access: CodeCapabilities) =
     access.rebase &&
+        accessMode != "read" &&
         managed(access) &&
-        branch == "gaia/$id" &&
+        taskBranchMatches(access) &&
         !commitSha.isNullOrBlank() &&
         pushed == null &&
         pullRequest == null &&
@@ -17,6 +18,11 @@ fun CodeSession.canRebase(access: CodeCapabilities) =
         review?.revision == commitRevision &&
         queuedPrompt == null &&
         interruptedBase == null
+
+private fun CodeSession.taskBranchMatches(access: CodeCapabilities): Boolean {
+    val base = access.targets.singleOrNull { it.id == targetId }?.branch ?: return false
+    return branch == "gaia/$id" || access.customBranches && validTaskBranch(branch, baseBranch ?: base)
+}
 
 @Serializable
 data class RebaseConflict(

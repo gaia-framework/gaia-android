@@ -45,7 +45,7 @@ internal fun LazyListScope.reviewActions(
     session.commitSha?.let { sha ->
         item { Metadata("Commit $sha") }
     }
-    session.pullRequest?.let { url -> item { Metadata("Draft pull request · $url") } }
+    session.pullRequest?.let { url -> item { Metadata("${session.pullRequestLabel} · $url") } }
     val actions = CodeAction.entries.filter { it.available(session, permissions) }
     if (actions.isNotEmpty()) {
         item {
@@ -77,6 +77,14 @@ private fun Comment(
     }
 }
 
+private val CodeSession.pullRequestLabel
+    get() =
+        when {
+            mergedSha != null -> "Merged"
+            pullRequestReady -> "Ready for review"
+            else -> "Draft pull request"
+        }
+
 private val CodeAction.label: String
     get() =
         when (this) {
@@ -85,6 +93,8 @@ private val CodeAction.label: String
             CodeAction.COMMIT -> "Commit changes"
             CodeAction.PUSH -> "Push commit"
             CodeAction.DRAFT -> "Open draft pull request"
+            CodeAction.READY -> "Mark ready for review"
+            CodeAction.MERGE -> "Merge pull request"
         }
 
 @Composable
@@ -95,7 +105,7 @@ private fun DecisionButton(
 ) {
     val session = state.detail ?: return
     val permissions = state.permissions ?: return
-    var pending by remember(action, permissions) { mutableStateOf<CodeSession?>(null) }
+    var pending by remember(action, permissions, session.id) { mutableStateOf<CodeSession?>(null) }
     OutlinedButton(
         onClick = {
             if (action == CodeAction.RERUN) {
@@ -140,7 +150,7 @@ private fun DecisionDialog(
         },
         confirmButton = {
             Button(
-                enabled = !stale && !state.locked && input.valid(action),
+                enabled = !stale && state.mayDecide && input.valid(action, reviewed),
                 onClick = {
                     onSubmit(input.decision(action, reviewed, permissions))
                     onClose()
@@ -157,6 +167,7 @@ private val CodeAction.confirmationLabel get() =
     when (this) {
         CodeAction.COMMENT -> "Post comment"
         CodeAction.DRAFT -> "Open draft"
+        CodeAction.READY -> "Mark ready"
         else -> "Confirm $wireName"
     }
 
@@ -165,10 +176,14 @@ private data class DecisionInput(
     val file: String? = null,
     val line: String = "",
 ) {
-    fun valid(action: CodeAction): Boolean =
+    fun valid(
+        action: CodeAction,
+        session: CodeSession,
+    ): Boolean =
         when (action) {
             CodeAction.DRAFT -> CodeDecision.draftTitleValid(body)
-            CodeAction.PUSH -> true
+            CodeAction.PUSH, CodeAction.READY -> true
+            CodeAction.MERGE -> body == session.branch
             else -> body.isNotBlank() && (line.isEmpty() || line.toIntOrNull()?.let { it > 0 } == true)
         }
 
@@ -197,17 +212,44 @@ private fun DecisionContent(
         Metadata("Revision ${review.revision}")
         Metadata(review.changeSummary)
         session.destination?.let { Text("Destination · $it") }
-        when (action) {
-            CodeAction.PUSH -> Text("Push commit ${session.commitSha} to this destination?")
-            CodeAction.DRAFT -> {
-                Text("Open a draft pull request from ${session.branch} into $base?")
-                Metadata("Pushed commit ${session.pushed}")
-            }
-            else -> Text("This creates a commit in the checkout. Pushing requires a separate decision.")
-        }
+        PublicationPrompt(session, action, base)
     }
-    if (action != CodeAction.PUSH) DecisionField(action, input, update)
+    if (action != CodeAction.PUSH && action != CodeAction.READY) DecisionField(action, input, update)
 }
+
+@Composable
+private fun PublicationPrompt(
+    session: CodeSession,
+    action: CodeAction,
+    base: String?,
+) {
+    when (action) {
+        CodeAction.PUSH -> Text("Push commit ${session.commitSha} to this destination?")
+        CodeAction.DRAFT -> {
+            Text("Open a draft pull request from ${session.branch} into $base?")
+            Metadata("Pushed commit ${session.pushed}")
+        }
+        CodeAction.READY, CodeAction.MERGE -> {
+            Metadata("Pushed commit ${session.pushed}")
+            Text(requireNotNull(session.pullRequest))
+            if (action == CodeAction.MERGE) {
+                Text("This will update $base. Type ${session.branch} to confirm.", color = MaterialTheme.colorScheme.error)
+            } else {
+                Text("Mark this draft into $base ready for review? This can notify reviewers and trigger checks.")
+            }
+        }
+        else -> Text("This creates a commit in the checkout. Pushing requires a separate decision.")
+    }
+}
+
+private val CodeAction.fieldLabel
+    get() =
+        when (this) {
+            CodeAction.COMMENT -> "Comment"
+            CodeAction.DRAFT -> "Pull request title"
+            CodeAction.MERGE -> "Task branch"
+            else -> "Commit message"
+        }
 
 @Composable private fun DecisionField(
     action: CodeAction,
@@ -215,22 +257,17 @@ private fun DecisionContent(
     update: (DecisionInput) -> Unit,
 ) {
     val draft = action == CodeAction.DRAFT
-    val label =
-        when (action) {
-            CodeAction.COMMENT -> "Comment"
-            CodeAction.DRAFT -> "Pull request title"
-            else -> "Commit message"
-        }
+    val single = draft || action == CodeAction.MERGE
     OutlinedTextField(
         value = input.body,
         onValueChange = { update(input.copy(body = it)) },
-        label = { Text(label) },
-        singleLine = draft,
+        label = { Text(action.fieldLabel) },
+        singleLine = single,
         isError = draft && input.body.isNotEmpty() && !CodeDecision.draftTitleValid(input.body),
         supportingText = if (draft) ({ Text("${input.body.length} / 200") }) else null,
         modifier = Modifier.fillMaxWidth(),
-        minLines = if (draft) 1 else 2,
-        maxLines = if (draft) 1 else 5,
+        minLines = if (single) 1 else 2,
+        maxLines = if (single) 1 else 5,
     )
 }
 

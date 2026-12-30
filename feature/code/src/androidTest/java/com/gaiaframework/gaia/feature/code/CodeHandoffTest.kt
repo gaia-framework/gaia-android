@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.feature.code
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,6 +19,16 @@ import org.junit.Test
 /** Optional local two-APK test. The target account and HTTP peer are both synthetic. */
 class CodeHandoffTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun missingBindingOffersManualInstructionsInsteadOfAnExternalRoute() {
+        compose.setContent { OpenCode("handoff", null, enabled = true, canPair = true) }
+        compose.onNodeWithText("Open in GAIA Code").assertDoesNotExist()
+        compose.onNodeWithText("How to open in GAIA Code").performClick()
+        compose.onNodeWithText("choose Pair", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Open this session manually").assertDoesNotExist()
+    }
 
     @Test
     fun sameSignatureSessionOnly() {

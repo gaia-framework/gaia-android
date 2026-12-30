@@ -6,6 +6,7 @@ import kotlinx.serialization.json.Json
 fun CodeSession.managed(access: CodeCapabilities): Boolean {
     val target = access.targets.singleOrNull { it.id == targetId } ?: return false
     return access.supported &&
+        accessMode != "read" &&
         access.canReview &&
         access.interactive &&
         target.interactive &&

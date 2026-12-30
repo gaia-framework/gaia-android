@@ -32,6 +32,43 @@ class CodeViewModelTest {
     }
 
     @Test
+    fun branchFollowsTheSelectedRepositoryAndNeverUsesItsBase() =
+        runTest {
+            var sent: String? = null
+            val client =
+                CodeClient { path, body ->
+                    when (path) {
+                        "code/capabilities" ->
+                            CodeReply(
+                                200,
+                                """{"enabled":true,"version":1,"canCreate":true,"customBranches":true,
+                                "targets":[{"id":"managed","name":"Calendar","branch":"develop","host":"Runner"},
+                                {"id":"disk","name":"Calendar","branch":"main","host":"Local Agent","local":true}]}""",
+                            )
+                        "code/sessions" ->
+                            if (body == null) {
+                                CodeReply(200, """{"sessions":[]}""")
+                            } else {
+                                sent = body
+                                CodeReply(409, "")
+                            }
+                        else -> error(path)
+                    }
+                }
+            val model = CodeViewModel(client)
+            model.enter()
+            model.compose()
+            model.draft("Task", branchName = "develop")
+            model.send()
+            assertNull(sent)
+            model.draft(targetId = "disk")
+            assertNull(model.state.value.requestedBranch)
+            model.draft(branchName = "feature/calendar")
+            model.send()
+            assertTrue(requireNotNull(sent).contains(""""branchName":"feature/calendar""""))
+        }
+
+    @Test
     fun routineConflictsRequireFreshApprovalAndGrantLossClearsChoices() =
         runTest {
             var enabled = true

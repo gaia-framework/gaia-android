@@ -12,6 +12,7 @@ private val webEntry = Regex("""\.(html?|[cm]?[jt]sx?)$""", RegexOption.IGNORE_C
 /** Browser control stays available during agent work as well as review. */
 fun CodeCapabilities.supportsBrowser(task: CodeSession): Boolean =
     supported &&
+        task.accessMode != "read" &&
         browserSessions &&
         interactive &&
         canReview &&

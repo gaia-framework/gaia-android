@@ -152,6 +152,8 @@ class RebaseTest {
             assertFalse(task.copy(pushed = "sha").canRebase(access))
             assertFalse(task.copy(pullRequest = "draft").canRebase(access))
             assertFalse(task.copy(branch = "manually-selected").canRebase(access))
+            assertTrue(task.copy(branch = "feature/calendar").canRebase(access.copy(customBranches = true)))
+            assertFalse(task.copy(branch = "topic").canRebase(access.copy(customBranches = true)))
             assertFalse(task.copy(commitRevision = "old").canRebase(access))
             assertFalse(task.canRebase(access.copy(rebase = false)))
             assertFalse(task.canRebase(access.copy(targets = listOf(access.targets.single().copy(local = true)))))
