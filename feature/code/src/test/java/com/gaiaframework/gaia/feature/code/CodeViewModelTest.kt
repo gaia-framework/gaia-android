@@ -398,6 +398,53 @@ class CodeViewModelTest {
             assertEquals(3L, requireNotNull(model.state.value.detail).version)
         }
 
+    @Test
+    fun chatKeepsItsSessionAndRequiresChoosingARepository() =
+        runTest {
+            var prompts = 0
+            val client =
+                CodeClient { path, body ->
+                    when {
+                        path == "code/capabilities" ->
+                            CodeReply(
+                                200,
+                                """{"enabled":true,"version":1,"canCreate":true,"repositoryOptional":true,
+                                  "targets":[{"id":"demo","name":"Calendar","branch":"main","host":"lab"}]}""",
+                            )
+                        body == null -> CodeReply(200, """{"sessions":[]}""")
+                        ++prompts < 3 -> {
+                            assertFalse(body.contains("targetId"))
+                            CodeReply(
+                                202,
+                                """{"id":"demo","title":"Chat","repository":"Chat","branch":"","host":"GAIA","model":"m",
+                                    "targetId":"@chat","chatOnly":true,"state":"review","version":$prompts,"updatedAt":"now"}""",
+                            )
+                        }
+                        else -> {
+                            assertTrue(body.contains(""""targetId":"demo""""))
+                            CodeReply(
+                                202,
+                                """{"id":"demo","title":"Calendar","repository":"Calendar","branch":"main","host":"lab","model":"m",
+                                    "targetId":"demo","state":"running","version":3,"updatedAt":"now"}""",
+                            )
+                        }
+                    }
+                }
+            val model = CodeViewModel(client)
+            model.enter()
+            model.compose()
+            model.draft("Start")
+            model.send()
+            assertTrue(model.state.value.chatting)
+            model.draft("More")
+            model.send()
+            assertTrue(model.state.value.chatting)
+            model.draft("Attach", targetId = "demo")
+            model.send()
+            assertFalse(model.state.value.chatting)
+            assertEquals("demo", requireNotNull(model.state.value.detail).targetId)
+        }
+
     private fun model(serve: suspend (String, String?) -> CodeReply): CodeViewModel {
         val api =
             CodeClient { path, body ->

@@ -142,16 +142,31 @@ read-only snapshot for a pushed session. The client rejects mismatched
 SHAs, labels incomplete check lists and identifies checks for an older push.
 Refreshing the snapshot does not rerun the workflow.
 
-**Open in GAIA Code** appears on session details when a compatible Android
-client is installed with a matching package signature. The Assistant opens
-an explicit, signature-protected activity. Its two extras are an opaque
-session ID and a digest of the configured API base URL. The digest verifies
-the selected server without suggesting or changing it. A launch never
-transfers a login token, prompt, transcript or approval. The independent
-Code app checks its own grant, permissions, membership and current snapshot.
-If either app uses a different signing certificate, or the Code app is not
-installed, **How to open in GAIA Code** gives manual pairing and search
-instructions. The Assistant never guesses a web address from the API address.
+When `repositoryOptional` is enabled, a new session starts as text chat
+unless you choose a repository. An unbound chat has no checkout, branch,
+or checks. Choosing a repository and selecting **Attach and send** binds
+the next turn to that target and keeps the existing conversation.
+Suggestions never select a repository on your behalf.
+
+When the server advertises `managedRepositories`, the shared Code SDK
+uses `code/github/repositories` to list and manage imports through the
+account’s existing GitHub connection. GAIA Code sends the GitHub owner,
+name and repository ID for imports. Refresh and removal bind the managed
+target ID to its current revision. GitHub credentials stay on the server.
+
+**Open in GAIA Code** uses an explicit Android component. When the apps
+share a signer, a signature-protected activity receives the session ID and
+a digest of the Assistant API address. For the official separately signed
+Code release, the Assistant verifies the Code APK certificate before
+sending `gaia-code://session/<id>` to the Code package. The installed
+version must support the link. Code uses its own pairing and checks fresh
+account membership before opening the session. Neither route sends an
+access token, prompt, or approval.
+
+If the native route is unavailable, **Open GAIA Code on the web** uses
+the server's advertised HTTPS `webOrigin` with `/?session=<id>`. If the
+server has no valid Code web origin, **How to open in GAIA Code** gives
+pairing and search instructions.
 
 With `canPair`, a user can explicitly request a short-lived code for a trusted
 GAIA Code client. The secure dialog drops the code on expiry, dismissal or

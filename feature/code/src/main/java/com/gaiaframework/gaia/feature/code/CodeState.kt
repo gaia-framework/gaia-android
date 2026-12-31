@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.feature.code
 
+import com.gaiaframework.code.CHAT_TARGET
 import com.gaiaframework.code.Checkout
 import com.gaiaframework.code.CodeCapabilities
 import com.gaiaframework.code.CodeCommand
@@ -40,7 +41,18 @@ internal data class CodeState(
     val reasoningEffort get() = permissions?.reasoningFor(composerModel, reasoningChoice, detail)
     val emptyLabel get() = if (sessions.isEmpty()) "No coding sessions yet." else "No matching sessions."
     val enabled get() = permissions?.supported == true
-    val creating get() = permissions?.canCreate == true && permissions.targets.isNotEmpty()
+    val creating get() = permissions?.canStartSession == true
+    val choosingWorkspace get() = creating && permissions?.repositoryOptional == true && (viewingNew || detail?.chatOnly == true)
+    val attaching get() = detail?.chatOnly == true && targetId != null && targetId != CHAT_TARGET
+    val chatting get() = targetId == CHAT_TARGET || detail?.chatOnly == true && !attaching
+    val canAttach get() = detail?.resumable == true && choosingWorkspace
+    private val validChoice get() =
+        when {
+            chatting -> !viewingNew || choosingWorkspace
+            viewingNew || attaching ->
+                creating && permissions?.targets?.any { it.id == targetId } == true && (viewingNew || choosingWorkspace)
+            else -> true
+        }
     val requestedBranch get() = branchName.trim().ifEmpty { null }
     val validBranch: Boolean
         get() {
@@ -49,11 +61,16 @@ internal data class CodeState(
             return permissions.customBranches && validTaskBranch(name, target.branch)
         }
     val locked get() = busy || uncertain != null
-    val canSend get() = !locked && draft.isNotBlank() && (!viewingNew || creating && validBranch)
+    val canSend get() = !locked && draft.isNotBlank() && validChoice && validBranch
+
+    fun canRetry(turn: CodeCommand.Turn): Boolean {
+        val workspace = turn.attach ?: return true
+        return canAttach && validChoice && validBranch && workspace.targetId == targetId && workspace.branchName == requestedBranch
+    }
 
     fun canRetry(start: CodeCommand.Start): Boolean {
         val access = permissions ?: return false
-        if (!access.canCreate || access.targets.none { it.id == start.targetId }) return false
+        if (!access.canCreate || !validChoice) return false
         return start.targetId == targetId && validBranch && start.branchName == requestedBranch
     }
 

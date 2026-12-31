@@ -1,6 +1,9 @@
 package com.gaiaframework.gaia.feature.code
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -28,6 +31,24 @@ class CodeHandoffTest {
         compose.onNodeWithText("choose Pair", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Open this session manually").assertDoesNotExist()
+    }
+
+    @Test
+    fun webFallbackUsesOnlyTheAdvertisedOriginAndId() {
+        var url: String? = null
+        val capture =
+            object : UriHandler {
+                override fun openUri(uri: String) {
+                    url = uri
+                }
+            }
+        compose.setContent {
+            CompositionLocalProvider(LocalUriHandler provides capture) {
+                OpenCode("session_1", null, enabled = true, webOrigin = "https://code.example.org")
+            }
+        }
+        compose.onNodeWithText("Open GAIA Code on the web").performClick()
+        compose.runOnIdle { assertEquals("https://code.example.org/?session=session_1", url) }
     }
 
     @Test

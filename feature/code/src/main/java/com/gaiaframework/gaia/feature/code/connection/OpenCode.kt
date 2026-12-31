@@ -16,15 +16,37 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.core.content.pm.PackageInfoCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.gaiaframework.code.CodeHandoff
+import java.security.MessageDigest
+
+// SHA-256 of the GAIA Code Android release certificate. A package name alone cannot authenticate a sideloaded APK.
+private val releaseSigner = "bb8787c7671e8d1b79bab93ba0060f1023f66b818fbc080794fd061bb67fb615".hexToByteArray()
+
+private fun PackageManager.releasedCodeIntent(route: CodeHandoff): Intent? {
+    val uri = CodeHandoff.link(route.sessionId) ?: return null
+    val trusted =
+        try {
+            PackageInfoCompat.getSignatures(this, CodeHandoff.PACKAGE).any {
+                MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).contentEquals(releaseSigner)
+            }
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    if (!trusted) return null
+    val intent = Intent(Intent.ACTION_VIEW, uri.toUri()).setClassName(CodeHandoff.PACKAGE, CodeHandoff.LINK_ACTIVITY)
+    return intent.takeIf { it.resolveActivityInfo(this, 0)?.exported == true }
+}
 
 internal fun PackageManager.codeIntent(
     caller: String,
     route: CodeHandoff,
 ): Intent? {
-    if (checkSignatures(caller, CodeHandoff.PACKAGE) != PackageManager.SIGNATURE_MATCH) return null
+    if (checkSignatures(caller, CodeHandoff.PACKAGE) != PackageManager.SIGNATURE_MATCH) return releasedCodeIntent(route)
     val intent = Intent(CodeHandoff.ACTION).setClassName(CodeHandoff.PACKAGE, CodeHandoff.ACTIVITY)
     if (intent.resolveActivityInfo(this, 0)?.exported != true) return null
     return intent.putExtra(CodeHandoff.SESSION, route.sessionId).putExtra(CodeHandoff.BINDING, route.serverBinding)
@@ -36,9 +58,11 @@ internal fun OpenCode(
     binding: String?,
     enabled: Boolean,
     canPair: Boolean = false,
+    webOrigin: String? = null,
 ) {
     val route = CodeHandoff.parse(id, binding)
     val context = LocalContext.current
+    val web = CodeHandoff.webLink(id, webOrigin)
     var available by remember(id, binding) { mutableStateOf<Boolean?>(null) }
     var help by remember(id, binding) { mutableStateOf(false) }
     key(id, binding) {
@@ -49,7 +73,7 @@ internal fun OpenCode(
     if (help) ManualOpen(canPair) { help = false }
     if (available != true || route == null) {
         if (available == false) {
-            TextButton(enabled = enabled, onClick = { help = true }) { Text("How to open in GAIA Code") }
+            BrowserFallback(web, enabled) { help = true }
         }
         return
     }
@@ -67,8 +91,30 @@ internal fun OpenCode(
             // The installed app may have changed its signature or permissions.
         }
         available = false
-        help = true
+        help = web == null
     }) { Text("Open in GAIA Code") }
+}
+
+@Composable
+private fun BrowserFallback(
+    url: String?,
+    enabled: Boolean,
+    manual: () -> Unit,
+) {
+    if (url == null) {
+        TextButton(enabled = enabled, onClick = manual) { Text("How to open in GAIA Code") }
+        return
+    }
+    val browser = LocalUriHandler.current
+    OutlinedButton(enabled = enabled, onClick = {
+        try {
+            browser.openUri(url)
+        } catch (_: IllegalArgumentException) {
+            manual()
+        } catch (_: SecurityException) {
+            manual()
+        }
+    }) { Text("Open GAIA Code on the web") }
 }
 
 @Composable

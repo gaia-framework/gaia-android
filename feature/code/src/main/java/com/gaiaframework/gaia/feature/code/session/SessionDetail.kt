@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.gaiaframework.code.CHAT_TARGET
 import com.gaiaframework.code.CodeCheck
 import com.gaiaframework.code.CodeReview
 import com.gaiaframework.code.CodeSession
@@ -78,7 +79,7 @@ internal fun SessionDetail(
         contentPadding = PaddingValues(bottom = 32.dp),
     ) {
         if (state.viewingNew) {
-            item { Targets(state, model) }
+            item { WorkspaceChoice(state, model) }
         } else if (session != null) {
             summaryActions(state, model, session)
         }
@@ -137,8 +138,9 @@ private fun LazyListScope.summaryActions(
             session.approval != null -> Metadata("Open GAIA Code to review the pending actions.")
             session.question != null -> Metadata("Open GAIA Code to reply.")
         }
-        OpenCode(session.id, model.handoffBinding, !state.locked, state.canPair)
+        OpenCode(session.id, model.handoffBinding, !state.locked, state.canPair, state.permissions?.webOrigin)
     }
+    if (state.canAttach) item { WorkspaceChoice(state, model) }
     if (session.canInspectCi(state.permissions)) {
         item {
             OutlinedButton({ model.inspectCi(true) }, enabled = !state.locked) { Text("GitHub checks") }
@@ -166,6 +168,54 @@ private fun LazyListScope.reviewContent(review: CodeReview) {
     }
     if (review.diff.isBlank() && review.files.isEmpty()) item { Metadata("No changes in this scope.") }
     item { ReviewPatch(review) }
+}
+
+@Composable
+private fun WorkspaceChoice(
+    state: CodeState,
+    model: CodeViewModel,
+) {
+    if (!state.choosingWorkspace) {
+        Targets(state, model)
+        return
+    }
+    val targets = state.permissions?.targets.orEmpty()
+    val choice = targets.singleOrNull { it.id == state.targetId }
+    var open by remember(state.detail?.id) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (targets.isNotEmpty()) {
+            OutlinedButton({ open = true }, enabled = !state.locked) {
+                Text(choice?.name ?: "Choose repository")
+                Icon(Icons.Outlined.ArrowDropDown, null)
+            }
+        }
+        if (choice == null) {
+            Metadata(if (state.chatting) "Chat without a repository. You can add one later." else "Choose an available repository.")
+        } else {
+            Metadata("${choice.branch} · ${choice.host}")
+            if (state.permissions?.customBranches == true || state.branchName.isNotBlank()) TaskBranchField(state, model)
+        }
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text("Repository and host") },
+            text = {
+                LazyColumn(Modifier.selectableGroup()) {
+                    item {
+                        TextButton(onClick = {
+                            model.draft(targetId = CHAT_TARGET)
+                            open = false
+                        }) { Text("Chat without a repository") }
+                    }
+                    items(targets, key = { it.id }) { target ->
+                        TargetRow(state, model, target) { open = false }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ open = false }) { Text("Cancel") } },
+        )
+    }
 }
 
 @Composable
@@ -391,6 +441,14 @@ private fun effortLabel(effort: String?) =
 private val CodeState.showTurnModel get() =
     !viewingNew && (permissions?.canChooseTurnModel == true || permissions?.effortsFor(composerModel)?.isNotEmpty() == true)
 
+private val CodeState.submitLabel get() =
+    when {
+        attaching -> "Attach and send"
+        viewingNew && chatting -> "Start chat"
+        viewingNew -> "Start task"
+        else -> "Send follow-up"
+    }
+
 @Composable
 private fun Composer(
     state: CodeState,
@@ -414,7 +472,7 @@ private fun Composer(
             enabled = state.canSend,
             modifier = Modifier.align(Alignment.End),
         ) {
-            Text(if (state.viewingNew) "Start task" else "Send follow-up")
+            Text(state.submitLabel)
         }
     }
 }
@@ -424,7 +482,7 @@ private fun Summary(session: CodeSession) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         StateLabel(session)
         Text(session.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        Metadata("${session.repository} · ${session.branch} · ${session.host}")
+        Metadata(if (session.chatOnly) "Chat · No repository" else "${session.repository} · ${session.branch} · ${session.host}")
         Metadata(session.model + session.reasoningEffort?.let { " · ${effortLabel(it)} reasoning" }.orEmpty())
         session.message?.takeIf { it.isNotBlank() }?.let { message ->
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

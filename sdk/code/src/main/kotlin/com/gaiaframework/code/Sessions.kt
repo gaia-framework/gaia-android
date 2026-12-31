@@ -49,6 +49,9 @@ data class CodeCapabilities(
     val sharedAgentEdits: Boolean = false,
     val browserSessions: Boolean = false,
     val customBranches: Boolean = false,
+    val repositoryOptional: Boolean = false,
+    val webOrigin: String? = null,
+    val managedRepositories: Boolean = false,
 ) {
     fun supportsDelegation(mode: String?): Boolean = mode == null || (mode == "standard" || mode == "team") && mode in delegationModes
 
@@ -91,6 +94,10 @@ data class CodeCapabilities(
             }
         return candidate?.takeIf { it in effortsFor(modelId) }
     }
+
+    val canStartSession get() = canCreate && (repositoryOptional || targets.isNotEmpty())
+
+    val initialTargetId get() = if (repositoryOptional) CHAT_TARGET else targets.firstOrNull()?.id
 
     val supported get() = enabled && version == 1
 }
@@ -167,10 +174,12 @@ data class CodeSession(
     val accessMode: String? = null,
     val parentTaskId: String? = null,
     val baseBranch: String? = null,
+    val chatOnly: Boolean = false,
+    val suggestedTargetId: String? = null,
 ) {
     val turnCount get() = historyTotal ?: (historyStart + history.size)
     val active get() = state == "queued" || state == "running" || state == "stopping"
-    val canQueue get() = state == "running" && !attempt.isNullOrBlank() && queuedPrompt == null
+    val canQueue get() = !chatOnly && state == "running" && !attempt.isNullOrBlank() && queuedPrompt == null
     val stoppable get() = state == "queued" || state == "running"
     val resumable get() = state == "review" || state == "failed" || state == "stopped"
 
@@ -303,9 +312,12 @@ sealed class CodeCommand(
         val permissions: SessionPermissions? = null,
         val attachmentIds: List<String> = emptyList(),
         val githubHead: String? = null,
+        val attach: RepositorySelection? = null,
     ) : CodeCommand() {
         init {
             require(githubHead == null || githubHead == session.reviewedGithubHead)
+            require(attach == null || session.chatOnly && session.targetId == CHAT_TARGET)
+            if (session.chatOnly) require(!allowDebug && permissions == null && attachmentIds.isEmpty() && githubHead == null)
         }
     }
 
@@ -430,6 +442,13 @@ interface CodeSessions {
 
     /** Null means the server predates branch discovery. Use the target's advertised choices. */
     suspend fun branches(targetId: String): CodeBranches? = null
+
+    suspend fun repositories(
+        query: String,
+        page: Int,
+    ): ManagedRepositories = throw CodeFailure(404)
+
+    suspend fun changeRepository(change: RepositoryChange): Unit = throw CodeFailure(404)
 
     suspend fun pairing(): CodePairing
 

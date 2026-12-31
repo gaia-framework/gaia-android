@@ -5,6 +5,13 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Add Code SDK support for GitHub repository search and Managed Docker
+  imports, refreshes and removal.
+
+- Start a Code chat without a repository on supported servers, then attach a
+  repository on a later turn. Open a session in the official Android Code
+  app or the Code web client configured by your server.
+
 - Choose a task branch in Code and review optional GitHub push, draft,
   ready-for-review and merge decisions on supported hosts.
 - Find guidance for opening a Code session on a paired device when the

@@ -2,6 +2,7 @@ package com.gaiaframework.gaia.feature.code
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gaiaframework.code.CHAT_TARGET
 import com.gaiaframework.code.Checkout
 import com.gaiaframework.code.CodeCapabilities
 import com.gaiaframework.code.CodeCommand
@@ -14,6 +15,7 @@ import com.gaiaframework.code.CodeSession
 import com.gaiaframework.code.CodeSessions
 import com.gaiaframework.code.ProjectChange
 import com.gaiaframework.code.ReasoningChoice
+import com.gaiaframework.code.RepositorySelection
 import com.gaiaframework.code.ReviewScope
 import com.gaiaframework.code.ScheduleChange
 import com.gaiaframework.code.SessionBrowser
@@ -176,11 +178,7 @@ class CodeViewModel
                         chosenModel = null,
                         reasoningChoice = null,
                         detail = null,
-                        targetId =
-                            current.permissions
-                                ?.targets
-                                ?.firstOrNull()
-                                ?.id,
+                        targetId = current.permissions?.initialTargetId,
                         error = null,
                         draft = "",
                         branchName = "",
@@ -216,14 +214,14 @@ class CodeViewModel
             if (!current.canSend) return
             val detail = current.detail
             val prompt = current.draft.trim()
-            val target = current.permissions?.targets?.firstOrNull { it.id == current.targetId }
+            val target = current.targetId
             when {
                 current.viewingNew && target != null -> {
                     val model = current.chosenModel
                     if (model != null && model !in current.permissions?.models.orEmpty()) return
                     submit(
                         CodeCommand.Start(
-                            target.id,
+                            target,
                             prompt,
                             model,
                             reasoningEffort = current.reasoningEffort,
@@ -233,7 +231,8 @@ class CodeViewModel
                 }
                 detail?.resumable == true -> {
                     val model = current.permissions?.turnModel(current.chosenModel)
-                    submit(CodeCommand.Turn(detail, prompt, model, reasoningEffort = current.reasoningEffort))
+                    val attach = target?.takeIf { current.attaching }?.let { RepositorySelection(it, current.requestedBranch) }
+                    submit(CodeCommand.Turn(detail, prompt, model, reasoningEffort = current.reasoningEffort, attach = attach))
                 }
             }
         }
@@ -246,15 +245,7 @@ class CodeViewModel
         internal fun retry() {
             if (current.busy) return
             val command = current.uncertain ?: return
-            val access = current.permissions ?: return
-            val permitted =
-                when (command) {
-                    is CodeCommand.RunRoutine -> command.routine.target(access) != null
-                    is CodeCommand.Review -> command.decision.action.available(command.decision.session, access)
-                    is CodeCommand.Start -> current.canRetry(command)
-                    else -> access.supported
-                }
-            if (permitted) submit(command)
+            if (current.permitsRetry(command)) submit(command)
         }
 
         internal suspend fun poll() {
@@ -418,6 +409,7 @@ private fun CodeSession.withoutReview() =
         version = version,
         updatedAt = updatedAt,
         targetId = targetId,
+        chatOnly = chatOnly,
         message = message,
         routine = routine,
         attempt = attempt,
@@ -449,11 +441,27 @@ private fun CodeState.afterFailure(
     }
 }
 
+private fun CodeState.permitsRetry(command: CodeCommand): Boolean {
+    val access = permissions ?: return false
+    return when (command) {
+        is CodeCommand.RunRoutine -> command.routine.target(access) != null
+        is CodeCommand.Review -> command.decision.action.available(command.decision.session, access)
+        is CodeCommand.Start -> canRetry(command)
+        is CodeCommand.Turn -> canRetry(command)
+        else -> access.supported
+    }
+}
+
+private fun CodeState.sameChat(value: CodeSession) = value.chatOnly && detail?.id == value.id && detail.chatOnly
+
+private fun CodeState.sameRevision(value: CodeSession) = detail?.let { it.id == value.id && it.version == value.version } == true
+
 private fun CodeState.withDetail(
     value: CodeSession,
     checkout: Checkout,
 ): CodeState {
-    val same = detail?.let { it.id == value.id && it.version == value.version } == true
+    val same = sameRevision(value)
+    val sameChat = sameChat(value)
     return copy(
         detail = value.visibleFor(permissions),
         reconnecting = false,
@@ -465,7 +473,8 @@ private fun CodeState.withDetail(
         chosenModel = chosenModel.takeIf { value.id == detail?.id },
         reasoningChoice = reasoningChoice.takeIf { value.id == detail?.id && it?.model == (chosenModel ?: value.model) },
         draft = if (value.id == detail?.id) draft else "",
-        branchName = "",
+        branchName = branchName.takeIf { sameChat }.orEmpty(),
+        targetId = if (sameChat) targetId else CHAT_TARGET.takeIf { value.chatOnly },
         viewingNew = false,
     )
 }

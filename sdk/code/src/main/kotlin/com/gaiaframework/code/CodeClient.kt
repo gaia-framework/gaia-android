@@ -62,6 +62,27 @@ class CodeClient(
             CodeCapabilities()
         }
 
+    override suspend fun repositories(
+        query: String,
+        page: Int,
+    ): ManagedRepositories {
+        val search = query.trim()
+        require(page > 0 && search.length <= REPOSITORY_QUERY_LIMIT && search.none(Char::isISOControl))
+        val filter = if (search.isEmpty()) "" else "q=" + encoded(search) + "&"
+        val result = request<ManagedRepositories>("$REPOSITORIES?" + filter + "page=$page")
+        if (result.page != page) throw CodeFailure(409)
+        return result
+    }
+
+    override suspend fun changeRepository(change: RepositoryChange) {
+        if (!request<RepositoryResult>(REPOSITORIES, change.payload()).ok) throw CodeFailure(409)
+    }
+
+    @Serializable
+    private class RepositoryResult(
+        val ok: Boolean,
+    )
+
     override suspend fun branches(targetId: String): CodeBranches? =
         try {
             request<CodeBranches>("code/targets/${segment(targetId)}/branches")
@@ -406,8 +427,27 @@ class CodeClient(
         }
     }
 
+    private suspend fun startChat(command: CodeCommand.Start): CodeSession {
+        require(!command.allowDebug && command.permissions == null && command.attachmentIds.isEmpty())
+        require(command.delegation == null && !command.agentEdits && command.agentWorkspace == null)
+        require(command.branchName == null && command.accessMode == null)
+        require(command.baseBranch == null && command.additionalTargetIds == null)
+        val body =
+            Mutation(
+                command.requestId,
+                prompt = command.prompt,
+                model = command.model,
+                reasoningEffort = command.reasoningEffort?.let(::JsonPrimitive),
+                chatOnly = true,
+            )
+        val result = request<CodeSession>(SESSIONS, format.encodeToString(body)).checked()
+        if (!result.chatOnly || result.targetId != CHAT_TARGET) throw CodeFailure(409)
+        return result
+    }
+
     private suspend fun startTask(command: CodeCommand.Start): CodeSession {
         require(command.prompt.isNotBlank() && command.targetId.isNotBlank())
+        if (command.targetId == CHAT_TARGET) return startChat(command)
         requireWorkspace(command.targetId, command.accessMode, command.baseBranch, command.additionalTargetIds)
         require(command.branchName == null || validTaskBranch(command.branchName, command.baseBranch))
         requireDelegation(command.delegation, command.agentEdits, command.agentWorkspace)
@@ -463,8 +503,13 @@ class CodeClient(
                         permissions = command.permissions?.takeIf { it.enabled || command.session.permissions?.enabled == true },
                         attachmentIds = command.attachmentIds.checkedIds(),
                         githubHead = command.githubHead,
+                        targetId = command.attach?.targetId,
+                        branchName = command.attach?.branchName,
+                        accessMode = command.attach?.accessMode,
+                        baseBranch = command.attach?.baseBranch,
+                        additionalTargetIds = command.attach?.additionalTargetIds,
                     )
-                mutate(command.session, "turns", body)
+                mutate(command.session, "turns", body, command.attach)
             }
             is CodeCommand.Review -> {
                 val decision = command.decision
@@ -514,9 +559,14 @@ class CodeClient(
         session: CodeSession,
         action: String,
         body: Mutation,
+        attach: RepositorySelection? = null,
     ): CodeSession {
         val result = request<CodeSession>("${path(session.checked().id)}/$action", format.encodeToString(body)).checked(session.id)
-        if (result.version < session.version || result.targetId != session.targetId) throw CodeFailure(409)
+        if (attach != null) {
+            if (result.version <= session.version || !attach.matches(result)) throw CodeFailure(409)
+        } else if (result.version < session.version || result.targetId != session.targetId || result.chatOnly != session.chatOnly) {
+            throw CodeFailure(409)
+        }
         if (action == "actions" && result.branch != session.branch) throw CodeFailure(409)
         return result
     }
@@ -577,6 +627,7 @@ class CodeClient(
         val agentWorkspace: String? = null,
         val branchName: String? = null,
         val githubHead: String? = null,
+        val chatOnly: Boolean = false,
         val accessMode: String? = null,
         val baseBranch: String? = null,
         val additionalTargetIds: List<String>? = null,
@@ -584,5 +635,6 @@ class CodeClient(
 
     private companion object {
         const val SESSIONS = "code/sessions"
+        const val REPOSITORIES = "code/github/repositories"
     }
 }
