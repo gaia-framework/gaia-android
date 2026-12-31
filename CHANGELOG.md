@@ -5,6 +5,13 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Delegate work from a personal Assistant chat. Review a suggested task,
+  choose a repository and model, and track the task through completion.
+  Open changes in Code or manage the linked GitHub integration.
+- Find linked tasks above the chat controls. The Code page groups the
+  task status, repository and model in one place, with clearer prompts
+  when a task needs approval or a reply.
+
 - Add Code SDK support for GitHub repository search and Managed Docker
   imports, refreshes and removal.
 

@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.feature.chats
 
 import androidx.lifecycle.SavedStateHandle
+import com.gaiaframework.code.CodeSessions
 import com.gaiaframework.gaia.core.domain.chat.AgentTeamRepository
 import com.gaiaframework.gaia.core.domain.chat.ChatDraftStore
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
@@ -32,6 +33,7 @@ class ChatDependencies
         val inspection: RunInspectionRepository? = null,
         val teams: AgentTeamRepository? = null,
         val savedState: SavedStateHandle = SavedStateHandle(),
+        val code: CodeSessions? = null,
     )
 
 internal data class ChatRunStart(
@@ -83,11 +85,7 @@ class ChatRunStarter
                         instructions = configured.instructions.takeIf(String::isNotBlank),
                         settings = configured.reasoningSettings(conversation),
                         providerStreamingEnabled = configured.composerDefaults.providerStreamingEnabled,
-                        tools =
-                            configured
-                                .runTools(conversation.assistantId != null)
-                                .takeIf { it.isNotEmpty() }
-                                ?.allowedChatTools(conversation.fresh),
+                        tools = configured.toolsFor(conversation),
                     ),
                 )
             val display =
@@ -102,6 +100,12 @@ class ChatRunStarter
                 }
             return ChatRunStart(conversation, display, run.id, run.triggerMessageId, run)
         }
+
+        private fun ChatsUiState.toolsFor(conversation: ConversationSummary) =
+            runTools(conversation.assistantId != null)
+                .filterNot { conversation.projectId != null && it in codeTools }
+                .takeIf { it.isNotEmpty() }
+                ?.allowedChatTools(conversation.fresh)
 
         private suspend fun existingConversation(
             snapshot: ChatsUiState,

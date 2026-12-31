@@ -7,6 +7,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SettingsMappingTest {
+    @Test fun taskActionsCannotBeSelectedThroughSavedTools() {
+        val names = listOf("start_code_task", "continue_code_task", "stop_code_task")
+        val ordinary = listOf("get_code_task_status", "calculate")
+        val all = names + names.map { "${it}_automatic" } + "gaiaCodeChat" + "prepare_code_task" + ordinary
+        val saved = GaiaState.getDefaultInstance().withSettings(AppSettings(selectedToolFunctions = all))
+        assertEquals(ordinary, saved.selectedToolFunctionsList)
+        assertEquals(
+            ordinary,
+            saved
+                .toBuilder()
+                .addAllSelectedToolFunctions(names)
+                .build()
+                .toAppSettings()
+                .selectedToolFunctions,
+        )
+    }
+
     @Test fun interactiveModeIsScopedAndDoesNotLeakIntoOrdinaryTools() {
         val settings =
             AppSettings(

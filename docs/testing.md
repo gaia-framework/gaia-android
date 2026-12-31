@@ -2,6 +2,29 @@
 
 ## Code pilot
 
+`ChatDispatchTest` covers scoped cursors, draft request IDs and response
+binding. `ChatCodeControllerTest` checks tool selection, draft provenance,
+duplicate suppression, late replies, access restrictions and manual retry.
+`ChatCodeAcceptanceTest` drives the chat UI against a synthetic Code
+transport, including repository and model selection, automatic completion
+and the navigation callback. It does not sign in or contact a real host.
+
+```powershell
+.\gradlew.bat :sdk:code:test :feature:chats:testDebugUnitTest :feature:chats:assembleDebugAndroidTest
+adb -s $serial install -r feature/chats/build/outputs/apk/androidTest/debug/chats-debug-androidTest.apk
+adb -s $serial shell am instrument -w -e class com.gaiaframework.gaia.feature.chats.ChatCodeAcceptanceTest com.gaiaframework.gaia.feature.chats.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Use a disposable emulator. Add `-e codeScreenshots true` to save six
+synthetic screenshots under the instrumentation app’s cache directory.
+The sheet test checks the full-row switches, policy notice and task links.
+Run `CodeAcceptanceTest` in `:feature:code` to check repository setup,
+search and filter resets, task details, checks, and the review controls
+on the same isolated device. Both suites use simulated responses.
+Separately verify a real host by creating a task from a personal chat,
+returning after completion and opening its exact diff. Check linked
+GitHub access through Integrations using a disposable installation.
+
 Android CI runs the Kotlin SDK and development app tests explicitly because
 `testDebugUnitTest` only covers the unflavored Android modules. CI also
 compiles the Code feature's instrumentation tests and runs

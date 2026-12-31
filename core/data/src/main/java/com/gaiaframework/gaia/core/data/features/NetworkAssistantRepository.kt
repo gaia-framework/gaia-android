@@ -3,8 +3,8 @@ package com.gaiaframework.gaia.core.data.features
 import com.gaiaframework.gaia.core.domain.features.AssistantRepository
 import com.gaiaframework.gaia.core.model.Assistant
 import com.gaiaframework.gaia.core.model.NewAssistant
-import com.gaiaframework.gaia.core.model.PresentationTool
 import com.gaiaframework.gaia.core.model.TeamChoice
+import com.gaiaframework.gaia.core.model.reservedChatTool
 import com.gaiaframework.gaia.core.network.AssistantApi
 import com.gaiaframework.gaia.core.network.dto.AssistantDto
 import com.gaiaframework.gaia.core.network.dto.AssistantToolDto
@@ -34,7 +34,7 @@ class NetworkAssistantRepository
                         model = request.model,
                         instructions = request.instructions,
                         voiceDelegationMode = request.voiceDelegationMode,
-                        tools = request.tools.filterNot(PresentationTool::reserved).map(::AssistantToolDto),
+                        tools = request.tools.filterNot(::reservedChatTool).map(::AssistantToolDto),
                         delegation = delegationDto(request.delegationEnabled, request.agentTeam),
                     ),
                 ),
@@ -60,7 +60,7 @@ class NetworkAssistantRepository
                 model = value.model,
                 instructions = value.instructions,
                 voiceDelegationMode = value.voiceDelegationMode,
-                tools = value.tools?.map(AssistantToolDto::name)?.filterNot(PresentationTool::reserved),
+                tools = value.tools?.map(AssistantToolDto::name)?.filterNot(::reservedChatTool),
                 delegationEnabled = value.delegation?.enabled == true,
                 agentTeam = value.delegation?.teamChoice(),
             )

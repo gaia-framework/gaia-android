@@ -52,6 +52,10 @@ data class CodeCapabilities(
     val repositoryOptional: Boolean = false,
     val webOrigin: String? = null,
     val managedRepositories: Boolean = false,
+    val chatDelegation: Boolean = false,
+    val chatTasks: Boolean = false,
+    val chatTaskPolicy: String? = null,
+    val statusTools: Boolean = false,
 ) {
     fun supportsDelegation(mode: String?): Boolean = mode == null || (mode == "standard" || mode == "team") && mode in delegationModes
 
@@ -176,6 +180,8 @@ data class CodeSession(
     val baseBranch: String? = null,
     val chatOnly: Boolean = false,
     val suggestedTargetId: String? = null,
+    val origin: String? = null,
+    val draftId: String? = null,
 ) {
     val turnCount get() = historyTotal ?: (historyStart + history.size)
     val active get() = state == "queued" || state == "running" || state == "stopping"
@@ -301,7 +307,16 @@ sealed class CodeCommand(
         val accessMode: String? = null,
         val baseBranch: String? = null,
         val additionalTargetIds: List<String>? = null,
-    ) : CodeCommand()
+        val origin: String? = null,
+        val draftId: String? = null,
+    ) : CodeCommand(draftId?.let { "draft-$it" } ?: UUID.randomUUID().toString()) {
+        init {
+            require(draftId == null || origin != null && Regex("[a-f0-9]{64}").matches(draftId))
+            if (origin != null) {
+                require(validConversation(origin) && targetId != CHAT_TARGET && additionalTargetIds == emptyList<String>())
+            }
+        }
+    }
 
     class Turn(
         val session: CodeSession,
@@ -453,6 +468,8 @@ interface CodeSessions {
     suspend fun pairing(): CodePairing
 
     suspend fun sessions(): List<CodeSession>
+
+    suspend fun sessions(origin: String): List<CodeSession>
 
     suspend fun detail(id: String): CodeSession
 

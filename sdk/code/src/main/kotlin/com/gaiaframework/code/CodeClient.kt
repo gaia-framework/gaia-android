@@ -17,6 +17,15 @@ import java.io.IOException
 import java.net.URLEncoder
 import java.util.UUID
 
+internal fun validConversation(id: String) = id.length in 1..100 && id.isNotBlank() && id == id.trim() && id.none(Char::isISOControl)
+
+private fun CodeCommand.Start.matchesChat(result: CodeSession): Boolean {
+    if (origin == null) return true
+    // Mutations can omit the private binding. Always confirm it with the scoped Assistant list.
+    if (result.targetId != targetId || result.origin != null && result.origin != origin) return false
+    return result.draftId == null || result.draftId == draftId
+}
+
 /** Bound to a single login. Encode only the root URL in the host app. Null body means GET. */
 fun interface CodeTransport {
     suspend fun exchange(
@@ -226,20 +235,34 @@ class CodeClient(
 
     override suspend fun pairing(): CodePairing = request<CodePairing>("code/pairings", "{}").also { require(it.code.isNotBlank()) }
 
-    override suspend fun sessions(): List<CodeSession> {
+    override suspend fun sessions(): List<CodeSession> = listSessions(null)
+
+    override suspend fun sessions(origin: String): List<CodeSession> = listSessions(origin)
+
+    private suspend fun listSessions(origin: String?): List<CodeSession> {
+        require(origin == null || validConversation(origin))
         val sessions = linkedMapOf<String, CodeSession>()
         val cursors = mutableSetOf<String>()
-        var url = SESSIONS
+        var url = sessionListPath(origin)
         while (true) {
             val page = request<SessionList>(url)
             page.sessions.forEach { session ->
+                if (origin != null && session.origin != origin) return@forEach
                 session.checked()
                 if (session.version > (sessions[session.id]?.version ?: 0L)) sessions[session.id] = session
             }
             val cursor = page.next?.takeIf { it.isNotBlank() } ?: return sessions.values.toList()
             if (!cursors.add(cursor)) throw CodeFailure(502)
-            url = "$SESSIONS?cursor=${URLEncoder.encode(cursor, "UTF-8").replace("+", "%20")}"
+            url = sessionListPath(origin, cursor)
         }
+    }
+
+    private fun sessionListPath(
+        origin: String?,
+        cursor: String? = null,
+    ): String {
+        val params = listOfNotNull(origin?.let { "origin=${encoded(it)}" }, cursor?.let { "cursor=${encoded(it)}" })
+        return if (params.isEmpty()) SESSIONS else "$SESSIONS?${params.joinToString("&")}"
     }
 
     override suspend fun detail(id: String): CodeSession = request<CodeSession>(path(id)).checked(id)
@@ -469,8 +492,10 @@ class CodeClient(
                 accessMode = command.accessMode,
                 baseBranch = command.baseBranch,
                 additionalTargetIds = command.additionalTargetIds,
+                origin = command.origin,
             )
         val result = request<CodeSession>(SESSIONS, format.encodeToString(body)).checked()
+        if (!command.matchesChat(result)) throw CodeFailure(409)
         // Older hosts omit the target. An explicit target must match the selected workspace.
         if (result.targetId != null && result.targetId != command.targetId) throw CodeFailure(409)
         if (command.branchName != null && result.branch != command.branchName) throw CodeFailure(409)
@@ -631,6 +656,7 @@ class CodeClient(
         val accessMode: String? = null,
         val baseBranch: String? = null,
         val additionalTargetIds: List<String>? = null,
+        val origin: String? = null,
     )
 
     private companion object {

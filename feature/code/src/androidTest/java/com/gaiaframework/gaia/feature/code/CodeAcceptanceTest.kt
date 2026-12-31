@@ -44,40 +44,50 @@ import org.junit.runner.RunWith
 class CodeAcceptanceTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test
-    fun approvedRoutineAndGithubChecks() {
+    private fun scheduleReply(
+        routine: JSONObject,
+        body: String,
+    ): CodeReply {
+        if (JSONObject(body).has("cancel")) {
+            routine.remove("schedule")
+        } else {
+            val batch = """{"id":"batch","nextAt":"2027-01-02T03:00:00Z","remaining":2,"intervalMinutes":60}"""
+            routine.put("schedule", JSONObject(batch))
+        }
+        return CodeReply(200, """{"routines":[$routine]}""")
+    }
+
+    private fun showRoutine(writes: MutableList<String>) {
         val caps = """{"version":1,"enabled":true,"canReview":true,"routines":true,"ci":true,
             "targets":[{"id":"pc","name":"Calendar","host":"Lab","branch":"main"}]}"""
         val routine =
             org.json.JSONObject(
-                """{"id":"test","name":"Daily calendar","targetId":"pc","model":"one","kind":"review","prompt":"Audit only","revision":"r1"}""",
+                """{"id":"test","name":"Daily calendar","targetId":"pc","model":"one",
+                    "kind":"review","prompt":"Audit only","revision":"r1"}""",
             )
         val task = """{"id":"demo","title":"Check results","repository":"Calendar","branch":"topic","host":"Lab","model":"one",
             "state":"review","version":4,"updatedAt":"now","targetId":"pc","github":true,"pushed":"abc","commitSha":"next"}"""
         val checks = """{"sha":"abc","state":"pending","checks":[{"name":"Build","status":"passed"}],"truncated":true}"""
-        val writes = mutableListOf<String>()
         val client =
             CodeClient { path, body ->
-                if (body != null) writes += body
+                writes += listOfNotNull(body)
                 when (path) {
                     "code/capabilities" -> CodeReply(200, caps)
                     "code/sessions" -> CodeReply(200, """{"sessions":[]}""")
                     "code/routines" -> if (body == null) CodeReply(200, """{"routines":[$routine]}""") else CodeReply(202, task)
-                    "code/schedules" -> {
-                        if (org.json.JSONObject(requireNotNull(body)).has("cancel")) {
-                            routine.remove("schedule")
-                        } else {
-                            val batch = """{"id":"batch","nextAt":"2027-01-02T03:00:00Z","remaining":2,"intervalMinutes":60}"""
-                            routine.put("schedule", org.json.JSONObject(batch))
-                        }
-                        CodeReply(200, """{"routines":[$routine]}""")
-                    }
+                    "code/schedules" -> scheduleReply(routine, requireNotNull(body))
                     "code/sessions/demo/ci" -> CodeReply(200, checks)
                     "code/sessions/demo" -> CodeReply(200, task)
                     else -> error(path)
                 }
             }
         show(CodeViewModel(client), dark = true)
+    }
+
+    @Test
+    fun approvedRoutineAndGithubChecks() {
+        val writes = mutableListOf<String>()
+        showRoutine(writes)
         compose.onNodeWithText("Routines").performClick()
         compose.onNodeWithText("Daily calendar").performClick()
         compose.onNodeWithText("Audit only").assertExists()
@@ -114,6 +124,25 @@ class CodeAcceptanceTest {
     }
 
     @Test
+    fun missingRepositoryOffersLinkedGitHubSetup() {
+        val client =
+            CodeClient { path, _ ->
+                if (path == "code/capabilities") {
+                    CodeReply(200, """{"version":1,"enabled":true,"canCreate":true}""")
+                } else {
+                    CodeReply(200, """{"sessions":[]}""")
+                }
+            }
+        var opened = false
+        show(CodeViewModel(client), dark = false, manageGithub = { opened = true })
+        compose.onNodeWithText("No repositories available").assertIsDisplayed()
+        compose.onNodeWithText("No coding sessions yet.").assertDoesNotExist()
+        capture("setup")
+        compose.onNodeWithText("Manage GitHub").assertHeightIsAtLeast(48.dp).performClick()
+        compose.runOnIdle { assertTrue(opened) }
+    }
+
+    @Test
     fun searchAndReturnToSessions() {
         val access = JSONObject(capabilities).put("canPair", true).put("routines", true)
         val other = JSONObject(snapshot()).put("id", "docs").put("state", "running").put("title", "Document the calendar rules")
@@ -126,10 +155,12 @@ class CodeAcceptanceTest {
                     else -> CodeReply(200, snapshot())
                 }
             }
-        show(CodeViewModel(client), dark = true)
+        show(CodeViewModel(client), dark = true, manageGithub = {})
         compose.onNodeWithText("Code").assertIsDisplayed()
         compose.onNodeWithContentDescription("Pair GAIA Code").assertHeightIsAtLeast(48.dp)
         capture("sessions")
+        compose.onNodeWithText("Search sessions").performTextInput("missing")
+        compose.onNodeWithText("Clear filters").performScrollTo().performClick()
         compose.onNodeWithText("Search sessions").performTextInput("timezone")
         compose.onNodeWithText("Document the calendar rules").assertDoesNotExist()
         compose.onNodeWithText("Fix the timezone test").performScrollTo().performClick()
@@ -137,6 +168,7 @@ class CodeAcceptanceTest {
         if (compose.onAllNodes(hasText("Search sessions")).fetchSemanticsNodes().isNotEmpty()) {
             compose.onNodeWithText("Search sessions").assertIsNotFocused()
         }
+        compose.onNodeWithText("Task details").assertIsDisplayed()
         capture("selected")
         compose.onNodeWithContentDescription("All sessions").performClick()
         compose.onNodeWithContentDescription("Clear search").performClick()
@@ -187,6 +219,7 @@ class CodeAcceptanceTest {
         compose.onNodeWithText("Repository 1").performClick()
         reviewItem("Repository 10").performClick()
         compose.onNodeWithText("Repository 10").assertIsDisplayed()
+        capture("create")
         compose.waitForIdle()
         assertEquals("site10", model.state.value.targetId)
     }
@@ -570,10 +603,11 @@ class CodeAcceptanceTest {
         model: CodeViewModel,
         dark: Boolean,
         requested: String? = null,
+        manageGithub: (() -> Unit)? = null,
     ) {
         compose.setContent {
             GaiaTheme(darkTheme = dark) {
-                Surface(Modifier.safeDrawingPadding()) { GaiaPageTheme { CodeScreen(model, requested) } }
+                Surface(Modifier.safeDrawingPadding()) { GaiaPageTheme { CodeScreen(model, requested, manageGithub = manageGithub) } }
             }
         }
     }

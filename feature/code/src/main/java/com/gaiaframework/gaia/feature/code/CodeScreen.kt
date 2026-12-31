@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,6 +17,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -73,6 +75,7 @@ fun CodeScreen(
     model: CodeViewModel,
     requestedSession: String? = null,
     requestGeneration: Long = 0,
+    manageGithub: (() -> Unit)? = null,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     ObserveCode(model, state, requestedSession, requestGeneration)
@@ -83,13 +86,13 @@ fun CodeScreen(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CodeHeader(state, model, inspecting)
+        CodeHeader(state, model, inspecting, manageGithub)
         Status(state, model)
         AutomationDialogs(state, model)
         if (state.enabled) {
-            SessionWorkspace(state, model, inspecting)
+            SessionWorkspace(state, model, inspecting, manageGithub)
         } else if (state.permissions != null) {
-            Text("Code isn’t available for this account or server.")
+            Text("Code isn’t available for this account or server. Ask the administrator to enable GAIA Code.")
         }
     }
 }
@@ -99,19 +102,29 @@ private fun CodeHeader(
     state: CodeState,
     model: CodeViewModel,
     inspecting: Boolean,
+    manageGithub: (() -> Unit)?,
 ) {
     BoxWithConstraints(Modifier.widthIn(max = 1240.dp).fillMaxWidth()) {
-        val showPairLabel = maxWidth >= 296.dp * LocalDensity.current.fontScale
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        val room = maxWidth / LocalDensity.current.fontScale
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             if (inspecting) {
                 IconButton(modifier = Modifier.size(48.dp), onClick = { model.back() }, enabled = !state.locked) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, "All sessions")
                 }
-            } else {
+            } else if (room >= 300.dp) {
                 GaiaIconTile(Icons.Outlined.Code, Modifier.padding(end = 12.dp))
             }
-            GaiaHeading("Code", Modifier.weight(1f))
-            if (state.canPair && !inspecting) PairDevice(model, enabled = !state.locked, showLabel = showPairLabel)
+            val title =
+                when {
+                    state.viewingNew -> "New task"
+                    state.detail != null -> "Task details"
+                    else -> "Code"
+                }
+            GaiaHeading(title, Modifier.weight(1f))
+            if (!inspecting) {
+                GitHubAccess(state, manageGithub, room >= 368.dp)
+                if (state.canPair) PairDevice(model, enabled = !state.locked, showLabel = room >= 348.dp)
+            }
             IconButton(modifier = Modifier.size(48.dp), onClick = { model.refresh() }, enabled = !state.locked) {
                 Icon(Icons.Outlined.Refresh, "Refresh sessions")
             }
@@ -120,14 +133,33 @@ private fun CodeHeader(
 }
 
 @Composable
+private fun GitHubAccess(
+    state: CodeState,
+    manageGithub: (() -> Unit)?,
+    showLabel: Boolean,
+) {
+    if (manageGithub == null || !state.enabled || state.permissions?.targets.isNullOrEmpty()) return
+    if (showLabel) {
+        TextButton(onClick = manageGithub, modifier = Modifier.heightIn(min = 48.dp), enabled = !state.locked) { Text("GitHub") }
+    } else {
+        IconButton(
+            onClick = manageGithub,
+            modifier = Modifier.size(48.dp),
+            enabled = !state.locked,
+        ) { Icon(Icons.Outlined.Link, "Manage GitHub") }
+    }
+}
+
+@Composable
 private fun SessionWorkspace(
     state: CodeState,
     model: CodeViewModel,
     inspecting: Boolean,
+    manageGithub: (() -> Unit)?,
 ) {
     val navigationState = rememberLazyListState()
     BoxWithConstraints(Modifier.widthIn(max = 1240.dp).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val split = maxWidth >= 800.dp && (inspecting || state.sessions.isNotEmpty())
+        val split = maxWidth >= 800.dp * LocalDensity.current.fontScale.coerceAtLeast(1f) && (inspecting || state.sessions.isNotEmpty())
         val listWidth = (maxWidth * 0.36f).coerceIn(320.dp, 420.dp)
         Row(
             modifier = Modifier.widthIn(max = if (split) maxWidth else 680.dp).fillMaxSize(),
@@ -135,7 +167,7 @@ private fun SessionWorkspace(
         ) {
             if (!inspecting || split) {
                 Column(if (split) Modifier.width(listWidth) else Modifier.fillMaxWidth()) {
-                    SessionList(state, model, navigationState)
+                    SessionList(state, model, navigationState, manageGithub)
                 }
             }
             if (inspecting) {
@@ -167,7 +199,7 @@ private fun Status(
     state: CodeState,
     model: CodeViewModel,
 ) {
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(4.dp)) {
+    androidx.compose.foundation.layout.Box(Modifier.widthIn(max = 1240.dp).fillMaxWidth().height(4.dp)) {
         if (state.busy || state.permissions == null && state.error == null) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
     if (state.detail != null) CheckoutNotice(state.checkout)

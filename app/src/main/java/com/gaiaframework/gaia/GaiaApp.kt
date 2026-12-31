@@ -58,12 +58,14 @@ import com.gaiaframework.gaia.feature.assistants.AgentTeamsScreen
 import com.gaiaframework.gaia.feature.assistants.AssistantsScreen
 import com.gaiaframework.gaia.feature.auth.SignInScreen
 import com.gaiaframework.gaia.feature.auth.SignInServer
+import com.gaiaframework.gaia.feature.chats.ChatCodeNavigation
 import com.gaiaframework.gaia.feature.chats.ChatScreenNavigation
 import com.gaiaframework.gaia.feature.chats.ChatsScreen
 import com.gaiaframework.gaia.feature.chats.GoogleDownloadSessionScope
 import com.gaiaframework.gaia.feature.chats.LocalGoogleDownload
 import com.gaiaframework.gaia.feature.code.CodeEntry
 import com.gaiaframework.gaia.feature.code.CodeScreen
+import com.gaiaframework.gaia.feature.code.connection.OpenCode
 import com.gaiaframework.gaia.feature.devices.DevicesScreen
 import com.gaiaframework.gaia.feature.home.HomeScreen
 import com.gaiaframework.gaia.feature.integrations.GoogleIntegrationSessionScope
@@ -232,7 +234,8 @@ internal fun SignedInShell(
         LaunchedEffect(deepLink?.generation) {
             deepLink?.takeUnless { isOAuthCallback(it.uri) }?.let { request ->
                 if (shouldApplyDeepLink(initialDeepLinkGeneration, request.generation)) {
-                    navigation.navigate(GaiaNavigationRequest.Destination(request.toRoute(), replaceRoot = true))
+                    val route = request.toRoute().withCodeReturn(backStack.lastOrNull())
+                    navigation.navigate(GaiaNavigationRequest.Destination(route, replaceRoot = true))
                 }
                 onDeepLinkConsumed(request.generation)
             }
@@ -395,6 +398,11 @@ private fun TopLevelRouteContent(
             onOpenDesktop = { openRoute("computer-desktop/$it") },
             onOpenIdentity = { id, project -> openRoute(identityPath(id, project)) },
             deskPrompt = (route as? GaiaRoute.Chat)?.deskPrompt,
+            code =
+                ChatCodeNavigation(
+                    openCode = { id -> openRoute(if (id == null) "code" else "code?session=$id") },
+                    manageGithub = { openRoute("code/github") },
+                ) { id, binding, caps -> OpenCode(id, binding, true, caps.canPair, caps.webOrigin) },
         )
     when (route) {
         GaiaRoute.Home -> NativeHomeScreen(openRoute)
@@ -450,7 +458,9 @@ private fun CodeHub(
 ) {
     SessionContent { owner ->
         if (route is GaiaRoute.Code) {
-            CodeScreen(hiltViewModel(viewModelStoreOwner = owner), route.sessionId, route.requestGeneration)
+            CodeScreen(hiltViewModel(viewModelStoreOwner = owner), route.sessionId, route.requestGeneration) {
+                openRoute("code/github")
+            }
         } else {
             CodeEntry(hiltViewModel(viewModelStoreOwner = owner)) { available ->
                 MoreHubScreen(openRoute, onSignOut, codeEnabled = available)
@@ -472,7 +482,8 @@ private fun MoreRouteContent(
         GaiaRoute.Computers, is GaiaRoute.ComputerDesktop, is GaiaRoute.Identity, is GaiaRoute.Insights, is GaiaRoute.Activity,
         -> PrivateMoreRouteContent(route, openRoute)
         GaiaRoute.Notifications -> NotificationsScreen(openRoute)
-        is GaiaRoute.Integrations -> IntegrationsScreen(route.externalReturn)
+        is GaiaRoute.Integrations ->
+            IntegrationsScreen(route.externalReturn, returnToCode = route.codeReturnAction(openRoute))
         GaiaRoute.Devices -> DevicesScreen(openRoute)
         GaiaRoute.Memory ->
             MemoryScreen(

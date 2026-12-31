@@ -101,6 +101,7 @@ internal sealed interface GaiaRoute : NavKey {
     @Serializable
     data class Integrations(
         val externalReturn: NativeExternalReturn? = null,
+        val fromCode: Boolean = false,
     ) : GaiaRoute
 
     @Serializable
@@ -202,7 +203,7 @@ internal fun nativeActionRoute(
         requested.activityInsightRoute()?.let { return it }
     }
     codeRoute(requested, generation)?.let { return it }
-    val destination = nativeGaiaRoute(requested)
+    val destination = if (requested == "code/github") GaiaRoute.Integrations(fromCode = true) else nativeGaiaRoute(requested)
     return if (destination is GaiaRoute.Chat && requested.substringBefore('?') == "chat/new") {
         destination.copy(requestGeneration = generation)
     } else {
@@ -221,6 +222,9 @@ private fun codeRoute(
             .session(requested)
             ?.let { GaiaRoute.Code(it, generation) }
     }
+
+internal fun GaiaRoute.Integrations.codeReturnAction(openRoute: (String) -> Unit): (() -> Unit)? =
+    if (fromCode) ({ openRoute("code") }) else null
 
 internal fun MutableList<NavKey>.navigateTo(route: GaiaRoute) {
     val existingIndex = indexOfLast { it == route }

@@ -4,9 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -22,6 +24,7 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,8 +45,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -133,35 +138,32 @@ private fun LazyListScope.summaryActions(
 ) {
     item {
         Summary(session)
-        when {
-            session.approval != null && session.question != null -> Metadata("Open GAIA Code to review the actions and reply.")
-            session.approval != null -> Metadata("Open GAIA Code to review the pending actions.")
-            session.question != null -> Metadata("Open GAIA Code to reply.")
+        FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OpenCode(session.id, model.handoffBinding, !state.locked, state.canPair, state.permissions?.webOrigin)
+            if (session.canInspectCi(state.permissions)) {
+                OutlinedButton({ model.inspectCi(true) }, enabled = !state.locked) { Text("GitHub checks") }
+            }
+            if (session.stoppable) {
+                OutlinedButton(
+                    onClick = model::stop,
+                    enabled = !state.locked,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Stop task") }
+            }
         }
-        OpenCode(session.id, model.handoffBinding, !state.locked, state.canPair, state.permissions?.webOrigin)
     }
     if (state.canAttach) item { WorkspaceChoice(state, model) }
-    if (session.canInspectCi(state.permissions)) {
-        item {
-            OutlinedButton({ model.inspectCi(true) }, enabled = !state.locked) { Text("GitHub checks") }
-        }
-    }
     if (session.state == "blocked") item { InterruptedNotice(state, model) }
-    if (session.stoppable) {
-        item {
-            OutlinedButton(onClick = model::stop, enabled = !state.locked) { Text("Stop task") }
-        }
-    }
 }
 
 private fun LazyListScope.reviewContent(review: CodeReview) {
     if (review.checks.isNotEmpty()) {
-        item { Text("Checks", style = MaterialTheme.typography.titleMedium) }
+        item { Text("Checks", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
         items(review.checks) { TestResult(it) }
     }
     item {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Changes", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text("Changes", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             Metadata("Revision ${review.revision.take(12)}")
         }
         if (review.truncated) Text("Showing part of the diff.", color = MaterialTheme.colorScheme.primary)
@@ -470,7 +472,7 @@ private fun Composer(
         Button(
             onClick = model::send,
             enabled = state.canSend,
-            modifier = Modifier.align(Alignment.End),
+            modifier = if (state.viewingNew) Modifier.fillMaxWidth() else Modifier.align(Alignment.End),
         ) {
             Text(state.submitLabel)
         }
@@ -479,14 +481,21 @@ private fun Composer(
 
 @Composable
 private fun Summary(session: CodeSession) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        StateLabel(session)
-        Text(session.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        Metadata(if (session.chatOnly) "Chat · No repository" else "${session.repository} · ${session.branch} · ${session.host}")
-        Metadata(session.model + session.reasoningEffort?.let { " · ${effortLabel(it)} reasoning" }.orEmpty())
-        session.message?.takeIf { it.isNotBlank() }?.let { message ->
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SelectionContainer { Text(message, style = MaterialTheme.typography.bodyLarge) }
+    GaiaCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { StateLabel(session) }
+            Text(session.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val source = if (session.chatOnly) "Chat · No repository" else "${session.repository} · ${session.branch}"
+                Text(source, style = MaterialTheme.typography.bodyMedium)
+                val model = session.model + session.reasoningEffort?.let { " · ${effortLabel(it)} reasoning" }.orEmpty()
+                Metadata(if (session.chatOnly) model else "${session.host} · $model")
+            }
+            PendingAction(session)
+            session.message?.takeIf { it.isNotBlank() }?.let { message ->
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SelectionContainer { Text(message, style = MaterialTheme.typography.bodyMedium) }
+            }
         }
     }
 }
@@ -503,7 +512,7 @@ private fun TestResult(check: CodeCheck) {
     val output = check.output.orEmpty()
     var expanded by remember(check) { mutableStateOf(check.status == "failed") }
     GaiaCard(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${check.name} · ${check.label()}",
                 Modifier.weight(1f).padding(vertical = 12.dp),

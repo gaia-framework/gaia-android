@@ -14,6 +14,41 @@ GAIA content is online-first. There is no Room content cache. Proto DataStore is
 
 ## Code pilot
 
+In a personal Assistant conversation, **Delegate to Code** opens a task
+editor and two separate tool controls. **Suggest coding tasks** offers
+drafts. **Manage tasks in chat** lets the Assistant find repositories,
+start, continue and stop tasks, and inspect results. The server advertises
+these controls independently through `chatDelegation` and `chatTasks`.
+The sheet explains whether server policy requires confirmation. Only a
+chat that opts into automatic actions sends the `_automatic` variants of
+start, continue and stop. A change of policy requires a new opt-in. The
+controls are held in memory and reset when changing chats. Settings and
+custom assistant tool lists exclude both variants. The personal controls
+are unavailable in projects and chats bound to a custom assistant.
+
+The chat card puts the current task within reach of the composer.
+Tap its arrow to go directly to task details or the card to see linked
+tasks, with active work first. Expand **Tools for this chat** to change
+permissions. An enabled automatic policy remains visible when collapsed.
+On the Code page, the session list keeps search, project and archive
+filters together. Task details show pending approvals and replies above
+the review, with a handoff to the paired app when needed.
+
+The chat uses the signed-in Assistant transport. It accepts a suggestion
+only from a completed `gaiaCodeDelegation.prepare_code_task` result on
+the latest Assistant turn. The user edits the instructions and selects
+one repository. A reviewed draft uses `draft-<id>` as the request ID.
+Manual submissions retain their request ID across retries until edited.
+Each start sends the conversation ID as `origin` and explicitly excludes
+other repositories. The editor never sends the transcript.
+
+The card refreshes while the chat is visible. It uses the paginated
+`code/sessions?origin=…` response, checks each row’s binding and suppresses
+drafts already started on any device. Open a row to review the diff or
+continue or stop a task. The sheet also offers the signed GAIA Code app
+handoff or its configured web fallback. **Manage GitHub** uses Assistant’s
+existing Integrations screen, with **Return to Code** after setup.
+
 In `feature/code`, `CodeScreen` and `CodeViewModel` own navigation and state.
 The `connection`, `projects`, `session` and `review` packages render pairing,
 project actions, task details and diffs. Only the active detail retains review

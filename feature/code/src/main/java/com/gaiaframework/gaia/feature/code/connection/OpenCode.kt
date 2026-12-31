@@ -53,7 +53,7 @@ internal fun PackageManager.codeIntent(
 }
 
 @Composable
-internal fun OpenCode(
+fun OpenCode(
     id: String,
     binding: String?,
     enabled: Boolean,

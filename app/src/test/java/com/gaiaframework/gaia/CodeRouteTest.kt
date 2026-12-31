@@ -6,6 +6,25 @@ import org.junit.Test
 
 class CodeRouteTest {
     @Test
+    fun githubSetupIsAnInternalRouteAndOnlyReturnsToCodeFromItsOwnFlow() {
+        val setup = GaiaRoute.Integrations(fromCode = true)
+        assertEquals(setup, nativeActionRoute("code/github"))
+        assertFalse(nativeDeepLinkRoute("code/github", 7L) == setup)
+        val result =
+            com.gaiaframework.gaia.core.model.NativeExternalReturn(
+                8L,
+                com.gaiaframework.gaia.core.model.NativeExternalFlow.INTEGRATION,
+                "github",
+                com.gaiaframework.gaia.core.model.NativeExternalStatus.SUCCESS,
+            )
+        val returned = GaiaRoute.Integrations(result)
+        assertEquals(returned.copy(fromCode = true), returned.withCodeReturn(setup))
+        assertEquals(returned, returned.withCodeReturn(GaiaRoute.Integrations()))
+        val other = GaiaRoute.Integrations(result.copy(provider = "google"))
+        assertEquals(other, other.withCodeReturn(setup))
+    }
+
+    @Test
     fun onlyInternalActionsCanAddressACodeSession() {
         assertEquals(GaiaRoute.Code("abc_X-2", 7L), nativeActionRoute("code?session=abc_X-2", 7L))
         assertEquals(GaiaRoute.Code(), nativeActionRoute("code"))

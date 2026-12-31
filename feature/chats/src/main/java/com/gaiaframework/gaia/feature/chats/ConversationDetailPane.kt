@@ -96,6 +96,7 @@ internal fun ConversationDetailPane(
     onAction: (ChatsAction) -> Unit,
     onOpenDesktop: ((String) -> Unit)? = null,
     onOpenIdentity: ((String?, String?) -> Unit)? = null,
+    code: @Composable () -> Unit = {},
 ) {
     val voiceSession = voice.session
     val callActive = voiceSession.activeForConversation(state.selectedConversationId)
@@ -118,6 +119,7 @@ internal fun ConversationDetailPane(
             modifier = Modifier.weight(1f),
         )
         val live = callActive && voiceSession.live
+        if (!callActive) code()
         if (!live || voiceSession.textContext) {
             ChatComposer(state, attachments, onOpenDesktop, live, onAction)
         }
