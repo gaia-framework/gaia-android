@@ -12,12 +12,22 @@ import org.junit.Test
 import retrofit2.Retrofit
 
 class AssistantCodeTest {
+    private fun clientBuilder() = OkHttpClient.Builder().retryOnConnectionFailure(false).addNetworkInterceptor(codeRetryPolicy)
+
+    private fun MockWebServer.codeApi(client: OkHttpClient) =
+        codeSessions(
+            Retrofit
+                .Builder()
+                .client(client)
+                .baseUrl(url("/"))
+                .build(),
+        )
+
     @Test
     fun immediateServiceRetryDoesNotIssueASecondPairingCode() =
         runBlocking {
             MockWebServer().use { server ->
-                val client = OkHttpClient.Builder().retryOnConnectionFailure(false).addNetworkInterceptor(codeRetryPolicy).build()
-                val api = codeSessions(Retrofit.Builder().client(client).baseUrl(server.url("/")).build())
+                val api = server.codeApi(clientBuilder().build())
                 server.enqueue(MockResponse().setResponseCode(503).setHeader("Retry-After", "0"))
                 server.enqueue(MockResponse().setResponseCode(409))
                 val error = runCatching { api.pairing() }.exceptionOrNull() as CodeFailure
@@ -32,14 +42,14 @@ class AssistantCodeTest {
         runBlocking {
             MockWebServer().use { server ->
                 val client =
-                    OkHttpClient
-                        .Builder()
-                        .retryOnConnectionFailure(false)
-                        .addNetworkInterceptor(codeRetryPolicy)
+                    clientBuilder()
                         .authenticator { _, response ->
-                            response.request.newBuilder().header("X-Renewed", "yes").build()
+                            response.request
+                                .newBuilder()
+                                .header("X-Renewed", "yes")
+                                .build()
                         }.build()
-                val api = codeSessions(Retrofit.Builder().client(client).baseUrl(server.url("/")).build())
+                val api = server.codeApi(client)
                 server.enqueue(MockResponse().setResponseCode(401))
                 server.enqueue(MockResponse().setBody("""{"code":"demo","expiresAt":"soon"}"""))
                 assertEquals("demo", api.pairing().code)
