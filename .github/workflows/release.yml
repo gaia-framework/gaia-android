@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # A closed fork PR can have the same branch name as a pending upstream release.
+  group: release-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -121,8 +122,6 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       REVISION: ${{ needs.version.outputs.revision }}
       BUILD_GUIDE: ${{ github.server_url }}/${{ github.repository }}#build
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -133,6 +132,9 @@ jobs:
         run: bash .github/scripts/release-notes.sh "$VERSION" "$BUILD_GUIDE" > "$RUNNER_TEMP/notes.md"
 
       - name: Create the tag and release at the merge commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           tagged=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha")
           if [[ -n "$tagged" && "$tagged" != "$REVISION" ]]; then

@@ -26,9 +26,11 @@ import com.gaiaframework.gaia.core.model.AuthSessionState
 import com.gaiaframework.gaia.core.model.EnvironmentConfiguration
 import com.gaiaframework.gaia.core.model.NativeExternalFlow
 import com.gaiaframework.gaia.core.model.NativeExternalReturn
+import com.gaiaframework.gaia.core.notifications.CodePushDelivery
 import com.gaiaframework.gaia.core.notifications.InsightPushDelivery
 import com.gaiaframework.gaia.core.notifications.NotificationDeepLink
 import com.gaiaframework.gaia.core.notifications.isActivityLink
+import com.gaiaframework.gaia.core.notifications.isCodeAlertLink
 import com.gaiaframework.gaia.core.realtime.camera.CameraViewerFactory
 import com.gaiaframework.gaia.feature.chats.LocalIntegrationFiles
 import com.gaiaframework.gaia.insights.BriefingBanner
@@ -53,6 +55,8 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var notifications: NotificationRepository
 
     @Inject lateinit var insightPush: InsightPushDelivery
+
+    @Inject lateinit var codePush: CodePushDelivery
 
     @Inject lateinit var configuration: EnvironmentConfiguration
 
@@ -147,12 +151,23 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (privateLink(callback)) {
-            if (isActivityLink(callback)) handleActivityLink(intent, callback) else handleInsightLink(intent, callback)
+            handlePrivateLink(intent, callback)
             return
         }
         val notificationId = callback.notificationReadId()
         if (notificationId != null && sessions.state.value is AuthSessionState.SignedIn) {
             runCatching { notifications.setRead(notificationId, true) }
+        }
+    }
+
+    private suspend fun handlePrivateLink(
+        source: Intent,
+        callback: Uri,
+    ) {
+        when {
+            isCodeAlertLink(callback) -> handleCodeLink(source, callback)
+            isActivityLink(callback) -> handleActivityLink(source, callback)
+            else -> handleInsightLink(source, callback)
         }
     }
 
@@ -172,6 +187,18 @@ class MainActivity : ComponentActivity() {
     private fun publishExternalLink(uri: Uri?) {
         // Defer private notification links until the initiating session has been restored.
         publishDeepLink(uri?.takeUnless(::privateLink))
+    }
+
+    private suspend fun handleCodeLink(
+        source: Intent,
+        callback: Uri,
+    ) {
+        val owner = sessions.state.value as? AuthSessionState.SignedIn ?: return
+        val target = runCatching { codePush.currentTarget(source, owner) }.getOrNull() ?: return
+        if (intent === source && sessions.state.value.sameOwner(owner)) {
+            publishDeepLink(callback, owner.sessionGeneration, target.sessionId)
+            runCatching { notifications.setRead(target.id, true) }
+        }
     }
 
     private suspend fun handleActivityLink(
@@ -214,6 +241,7 @@ class MainActivity : ComponentActivity() {
     private fun publishDeepLink(
         uri: Uri?,
         sessionGeneration: Long? = null,
+        codeSession: String? = null,
     ) {
         if (uri != null &&
             uri.matchesConfiguredCallback(configuration.integrationCallbackUrl) &&
@@ -229,6 +257,7 @@ class MainActivity : ComponentActivity() {
                 DeepLinkRequest(
                     generation = generation,
                     uri = it,
+                    codeSession = codeSession,
                     sessionGeneration = sessionGeneration,
                     webOrigin = configuration.webBaseUrl,
                     nativeReturn = NativeCallbackParser(configuration, hostedReturns::consume).parse(it.toString(), generation),
@@ -263,9 +292,10 @@ data class DeepLinkRequest(
     val nativeReturn: NativeExternalReturn? = null,
     val webOrigin: String? = null,
     val sessionGeneration: Long? = null,
+    val codeSession: String? = null,
 )
 
-private fun privateLink(uri: Uri): Boolean = NotificationDeepLink.isInsightLink(uri) || isActivityLink(uri)
+private fun privateLink(uri: Uri): Boolean = NotificationDeepLink.isInsightLink(uri) || isActivityLink(uri) || isCodeAlertLink(uri)
 
 private fun Intent?.isRestoredPrivateLink(saved: Bundle?): Boolean =
     this != null &&

@@ -5,6 +5,98 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Delegate work from a personal Assistant chat. Review a suggested task,
+  choose a repository and model, and track the task through completion.
+  Open changes in Code or manage the linked GitHub integration.
+- Find linked tasks above the chat controls. The Code page groups the
+  task status, repository and model in one place, with clearer prompts
+  when a task needs approval or a reply.
+- Review changes, inspect tests, send follow-ups and stop running tasks
+  without leaving chat. The shortcut shows when automatic task management
+  is on. Opening a task in Code now returns directly to the chat on Back.
+- Code tool permissions reset when starting another unsent chat or switching
+  assistants. Confirmation requests now show the exact target, task version
+  or running attempt before approval.
+
+- Add Code SDK support for GitHub repository search and Managed Docker
+  imports, refreshes and removal.
+
+- Start a Code chat without a repository on supported servers, then attach a
+  repository on a later turn. Open a session in the official Android Code
+  app or the Code web client configured by your server.
+
+- Choose a task branch in Code and review optional GitHub push, draft,
+  ready-for-review and merge decisions on supported hosts.
+- Find guidance for opening a Code session on a paired device when the
+  Assistant cannot open the Code app directly.
+
+- Find coding tasks under **Code**. Search sessions, see the current selection
+  beside the task on tablets and choose from larger repository lists without
+  scrolling past every target to reach the prompt. Task details distinguish
+  pending replies from approvals and direct you to GAIA Code for each.
+
+- Reject Code task acknowledgements that change the selected workspace.
+
+- Keep linked check requests and check batches off the Code smoke-test
+  device. Run the bridge, Kotlin SDK and development app tests in CI.
+
+- Clear queued media, browser activity and pending prompts from the Code
+  preview when review access ends. Reuse filtered sessions while editing.
+
+- Add shared browser discovery, tab selection, interaction and control handoff to the Kotlin Code SDK.
+
+- Add paged public agent transcripts and support for shared workspaces,
+  separate worktrees and advice-only agents in the Kotlin Code SDK.
+
+- Add media inputs, streamed upload and download, saved attachment references
+  and optional task delegation with per-agent context to the Kotlin Code SDK.
+
+- Reduce memory allocations during GAIA Code session searches and project filtering.
+
+- Support grouped GAIA Code clarifications and voice drafts in the Kotlin SDK,
+  with one validated submission for all answers and explicit skips.
+
+- Support windowed GAIA Code history, direct turn lookup and paging through saved voice messages in the Kotlin SDK.
+
+- Search Code models by provider or model name. Reasoning settings follow
+  the selected model. The Kotlin SDK supports explicit paired session
+  permissions, per-target automatic approval lists and immediate revocation.
+- Inspect public reasoning summaries from Code task history during active
+  and completed turns, with accessible expand and collapse controls.
+
+- The Kotlin Code SDK decodes optional tool metadata and last-request context
+  alongside per-turn activity and token totals. Consumers can fetch a saved
+  patch or command output on demand. Queued follow-ups and stop requests
+  target the active run.
+
+- The Kotlin Code SDK exposes optional agent questions, context compaction
+  progress and session renaming. Replies and skips target a single question.
+
+- The Kotlin Code SDK now supports bounded keyboard, scroll, history and
+  reload actions when a running Chromium adapter advertises `browserInput`.
+  Compatible `browserViewport` guests also support adaptive launch dimensions
+  and resizing with bounds checks against the active viewport.
+
+- The Kotlin Code SDK supports server-provided debugger catalogs, launch and test modes,
+  conditional breakpoints, stack and thread selection, expandable variables, watches
+  and browser controls on managed shells. The SDK accepts browser evidence
+  and explicit debugging consent for individual tasks and follow-ups.
+- Managed branches can preview a rebase, carry conflict choices forward and explicitly apply an approved plan.
+- Approved Code routines show their prerequisite checks and wait for a passing result before enabling **Run once**.
+- The Kotlin Code SDK supports managed revision comparisons, bound merge previews and approved workspace extensions with browser reports.
+
+- The Kotlin Code SDK now recognizes routine runs and queued instructions so linked task clients can block conflicting requests.
+- Paired clients can save or forget a check pair and resume matching reviews with the original server request IDs.
+
+- Added **More → Code preview** for supported accounts. Start a task on an approved repository,
+  monitor it, stop active work, inspect history, checkpoints, changes and test results,
+  and send follow-up instructions.
+  Supported servers can also enable line comments, reruns, separately confirmed commits and
+  pushes, and short-lived pairing codes for GAIA Code.
+- Added a local, versioned Kotlin Code SDK and an independent consumer test.
+- Added optional Code projects, pinned and recent sessions, Git review scopes,
+  file folding and paired line numbers for patch review.
+
 - Fix the Android conversation repository so callers can save and clear
   chat instructions without changing other chat settings.
 - Keep a saved speech clip available for retry when Android cannot delete

@@ -117,7 +117,7 @@ fun ChatsScreen(
                         viewModel::onAction,
                         navigation.onOpenDesktop,
                         navigation.onOpenIdentity,
-                    )
+                    ) { ChatCode(state, viewModel.code, navigation.code) }
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.gaiaframework.gaia.core.network.di
 
+import com.gaiaframework.code.CodeSessions
 import com.gaiaframework.gaia.core.auth.SessionManager
 import com.gaiaframework.gaia.core.domain.auth.OAuthGateway
 import com.gaiaframework.gaia.core.model.AuthSessionState
@@ -43,6 +44,7 @@ import com.gaiaframework.gaia.core.network.auth.OAuthApi
 import com.gaiaframework.gaia.core.network.auth.RequestSession
 import com.gaiaframework.gaia.core.network.auth.SessionAuthenticator
 import com.gaiaframework.gaia.core.network.auth.WebSocketRenewalApi
+import com.gaiaframework.gaia.core.network.code.codeSessions
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -340,6 +342,17 @@ private fun sessionRetrofit(
         .newBuilder()
         .callFactory { request -> transport.newCall(request.newBuilder().tag(RequestSession::class.java, origin).build()) }
         .build()
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object AssistantCodeApiProvider {
+    @Provides
+    fun assistantCode(
+        retrofit: Retrofit,
+        @AuthenticatedHttpClient client: OkHttpClient,
+        sessions: SessionManager,
+    ): CodeSessions = codeSessions(sessionRetrofit(retrofit, client, sessions))
 }
 
 @Module

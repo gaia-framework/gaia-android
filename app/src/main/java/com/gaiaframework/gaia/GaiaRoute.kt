@@ -90,11 +90,19 @@ internal sealed interface GaiaRoute : NavKey {
     data object Projects : GaiaRoute
 
     @Serializable
+    data class Code(
+        val sessionId: String? = null,
+        val requestGeneration: Long = 0,
+        val fromChat: Boolean = false,
+    ) : GaiaRoute
+
+    @Serializable
     data object Notifications : GaiaRoute
 
     @Serializable
     data class Integrations(
         val externalReturn: NativeExternalReturn? = null,
+        val fromCode: Boolean = false,
     ) : GaiaRoute
 
     @Serializable
@@ -162,6 +170,7 @@ internal fun GaiaRoute.topLevelDestination(): TopLevelDestination =
         is GaiaRoute.Watchers,
         is GaiaRoute.Workflows,
         GaiaRoute.Projects,
+        is GaiaRoute.Code,
         GaiaRoute.Notifications,
         is GaiaRoute.Integrations,
         GaiaRoute.Devices,
@@ -194,13 +203,34 @@ internal fun nativeActionRoute(
     if (requested.startsWith("activity-insights/")) {
         requested.activityInsightRoute()?.let { return it }
     }
-    val destination = nativeGaiaRoute(requested)
+    codeRoute(requested, generation)?.let { return it }
+    val destination = if (requested == "code/github") GaiaRoute.Integrations(fromCode = true) else nativeGaiaRoute(requested)
     return if (destination is GaiaRoute.Chat && requested.substringBefore('?') == "chat/new") {
         destination.copy(requestGeneration = generation)
     } else {
         destination
     }
 }
+
+internal fun GaiaRoute.markChatHandoff(source: NavKey): GaiaRoute {
+    val chat = source is GaiaRoute.Chat || source == GaiaRoute.Chats
+    return if (this is GaiaRoute.Code && sessionId != null && chat) copy(fromChat = true) else this
+}
+
+private fun codeRoute(
+    requested: String,
+    generation: Long,
+): GaiaRoute.Code? =
+    if (requested == "code") {
+        GaiaRoute.Code()
+    } else {
+        com.gaiaframework.gaia.core.domain.notifications.CodeAlert
+            .session(requested)
+            ?.let { GaiaRoute.Code(it, generation) }
+    }
+
+internal fun GaiaRoute.Integrations.codeReturnAction(openRoute: (String) -> Unit): (() -> Unit)? =
+    if (fromCode) ({ openRoute("code") }) else null
 
 internal fun MutableList<NavKey>.navigateTo(route: GaiaRoute) {
     val existingIndex = indexOfLast { it == route }

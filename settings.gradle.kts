@@ -32,6 +32,7 @@ dependencyResolutionManagement {
 rootProject.name = "GAIA"
 
 include(":app")
+include(":sdk:code")
 include(":core:common")
 include(":core:model")
 include(":core:domain")
@@ -67,3 +68,4 @@ include(":benchmark")
 include(":feature:transcription")
 include(":feature:tasks")
 include(":feature:projects")
+include(":feature:code")

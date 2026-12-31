@@ -3,12 +3,14 @@ package com.gaiaframework.gaia.core.data.features
 import com.gaiaframework.gaia.core.domain.features.ImageCatalogRepository
 import com.gaiaframework.gaia.core.model.CatalogModel
 import com.gaiaframework.gaia.core.model.ChatInputLimits
+import com.gaiaframework.gaia.core.model.CodeChatTools
 import com.gaiaframework.gaia.core.model.ImageCatalog
 import com.gaiaframework.gaia.core.model.ImageCustomSize
 import com.gaiaframework.gaia.core.model.ImageModelCapabilities
 import com.gaiaframework.gaia.core.model.PresentationTool
 import com.gaiaframework.gaia.core.model.ToolFunction
 import com.gaiaframework.gaia.core.model.VideoUnderstandingCapabilities
+import com.gaiaframework.gaia.core.model.reservedChatTool
 import com.gaiaframework.gaia.core.network.ImageCatalogApi
 import com.gaiaframework.gaia.core.network.dto.CatalogModelDto
 import com.gaiaframework.gaia.core.network.dto.ToolCatalogDto
@@ -27,14 +29,22 @@ class NetworkImageCatalogRepository
 
         private fun ToolCatalogDto.functions(): List<ToolFunction> =
             tools.flatMap { group ->
-                if (PresentationTool.reserved(group.id)) {
+                if (PresentationTool.reserved(group.id) || group.id == CodeChatTools.GROUP) {
                     emptyList()
                 } else {
                     group.functions
-                        .filterNot { PresentationTool.reserved(it.name) }
+                        .filterNot { reservedChatTool(it.name) }
                         .map { ToolFunction(it.name, it.description, group.id, it.parameters, group.provider) }
                 }
             }
+
+        private fun ToolCatalogDto.codeFunctions() =
+            tools
+                .filter { it.id == CodeChatTools.GROUP || it.id == "gaiaCodeDelegation" }
+                .flatMap { it.functions }
+                .map { it.name }
+                .filter { it in CodeChatTools.all && it != CodeChatTools.GROUP }
+                .toSet()
 
         override suspend fun discover(): ImageCatalog {
             val chats = safely { api.models("llm") }
@@ -52,6 +62,7 @@ class NetworkImageCatalogRepository
                 editingModels = editing?.models.orEmpty().map { it.model("image") },
                 tools =
                     tools?.functions().orEmpty().distinctBy { it.name },
+                codeChatFunctions = tools?.codeFunctions().orEmpty(),
                 offersInteractiveAnswers =
                     tools?.tools?.any { group ->
                         group.provider == "gaia-framework" &&

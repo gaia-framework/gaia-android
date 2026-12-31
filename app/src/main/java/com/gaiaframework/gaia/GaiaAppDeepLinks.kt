@@ -1,9 +1,22 @@
 package com.gaiaframework.gaia
 
 import android.net.Uri
+import androidx.navigation3.runtime.NavKey
 import com.gaiaframework.gaia.core.model.NativeExternalFlow
 import com.gaiaframework.gaia.core.notifications.NotificationDeepLink
 import com.gaiaframework.gaia.core.notifications.isActivityLink
+
+internal fun isOAuthCallback(uri: Uri): Boolean = uri.path == "/oauth/native/android/callback"
+
+internal fun GaiaRoute.withCodeReturn(previous: NavKey?): GaiaRoute =
+    if (this is GaiaRoute.Integrations &&
+        (previous as? GaiaRoute.Integrations)?.fromCode == true &&
+        externalReturn?.provider in setOf("github", "github-install", "github-discover")
+    ) {
+        copy(fromCode = true)
+    } else {
+        this
+    }
 
 internal fun deepLinkRoute(
     uri: Uri?,
@@ -11,6 +24,7 @@ internal fun deepLinkRoute(
 ): String = uri?.toGaiaRoute(webOrigin).orEmpty()
 
 internal fun DeepLinkRequest.toRoute(): GaiaRoute {
+    if (sessionGeneration != null && codeSession != null) return GaiaRoute.Code(codeSession, generation)
     nativeReturn?.let { result ->
         return when (result.flow) {
             NativeExternalFlow.ACCOUNT_ACCESS -> GaiaRoute.Account(result)

@@ -27,7 +27,6 @@ import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.ImageCatalog
 import com.gaiaframework.gaia.core.model.MessageWebSources
 import com.gaiaframework.gaia.core.model.PendingRunApproval
-import com.gaiaframework.gaia.core.model.PresentationTool
 import com.gaiaframework.gaia.core.model.Run
 import com.gaiaframework.gaia.core.model.RunContent
 import com.gaiaframework.gaia.core.model.RunExecutionPause
@@ -41,6 +40,7 @@ import com.gaiaframework.gaia.core.model.VoiceSessionConfiguration
 import com.gaiaframework.gaia.core.model.VoiceSessionMode
 import com.gaiaframework.gaia.core.model.WorkUpdates
 import com.gaiaframework.gaia.core.model.deletedConversationId
+import com.gaiaframework.gaia.core.model.reservedChatTool
 import com.gaiaframework.gaia.core.model.resolveVoiceModel
 import com.gaiaframework.gaia.core.model.voiceTools
 import com.gaiaframework.gaia.core.notifications.ActiveConversationTracker
@@ -413,6 +413,7 @@ class ChatsViewModel
     ) : ViewModel() {
         private val savedState get() = dependencies.savedState
         private val mutableState = MutableStateFlow(ChatsUiState())
+        internal val code = dependencies.code?.let { ChatCodeController(it, viewModelScope) }
         internal val inspector = dependencies.inspection?.let { RunInspectorController(it, viewModelScope, voice.sessions.state) }
         private var currentAnswers: AnswerSession? = null
 
@@ -456,12 +457,14 @@ class ChatsViewModel
         private var restoredDraft = ChatDraft(null, "")
         private var draftWriteJob: Job? = null
         private var chatDefaultsJob: Job? = null
-        private val submission = ChatSubmission(mutableState, dependencies, runStarter)
+        private val submission = ChatSubmission(mutableState, dependencies, runStarter, code)
 
         @Volatile
         private var selectionGeneration = 0L
             set(value) {
                 inspector?.experience?.reset()
+                approvalObserver.invalidate()
+                code?.clearToolChoices()
                 continuity.reset()
                 savedState.remove<String>(READING_CHAT)
                 savedState.remove<String>(READING_ANCHOR)
@@ -545,6 +548,7 @@ class ChatsViewModel
         }
 
         private fun execute(command: ChatCommand) {
+            if (command is ChatCommand.Remote.SelectAssistant) code?.clearToolChoices()
             when (command) {
                 ChatCommand.None -> Unit
                 is ChatCommand.Local -> executeLocal(command)
@@ -569,7 +573,6 @@ class ChatsViewModel
                     mutableState.update { it.copy(computerTarget = null) }
 
                     if (launch.newChat) {
-                        approvalObserver.invalidate()
                         selectionGeneration += 1
                         mutableState.value = ChatActionReducer.newChat(mutableState.value, restoredDraft, launch)
                         assistantPolicy.load(viewModelScope, mutableState, launch.assistantId)
@@ -625,7 +628,6 @@ class ChatsViewModel
                 ChatCommand.Local.ClearActiveConversation -> {
                     runMetadata.show(null)
 
-                    approvalObserver.invalidate()
                     selectionGeneration += 1
                     activeConversation.setActive(null)
                 }
@@ -750,7 +752,6 @@ class ChatsViewModel
             sourceMessageId: String? = null,
             restoreAnchor: String? = null,
         ) {
-            approvalObserver.invalidate()
             selectionGeneration += 1
             mutableState.update {
                 delegation.restore(selectedConversationState(it, id, restoredDraft, sourceMessageId)).copy(restoreAnchor = restoreAnchor)
@@ -1031,7 +1032,6 @@ class ChatsViewModel
             // A refresh started before deletion must not restore its stale row.
             conversationListGeneration += 1
             if (mutableState.value.selectedConversationId == id) {
-                approvalObserver.invalidate()
                 selectionGeneration += 1
                 activeConversation.setActive(null)
             }
@@ -1145,7 +1145,7 @@ internal fun VoiceSessions.startInlineVoice(
             catalogModelId = model?.id.takeIf { model?.isLive == true },
             runtime = model?.runtime ?: "realtime",
             delegationMode = snapshot.voiceDelegationMode,
-            toolNames = snapshot.selectedToolFunctions.filterNot(PresentationTool::reserved).voiceTools(snapshot.fresh),
+            toolNames = snapshot.selectedToolFunctions.filterNot(::reservedChatTool).voiceTools(snapshot.fresh),
             supportsSubagents = supportsSubagents,
             supportsAgentTeams = supportsSubagents && snapshot.agentTeam != null,
         ),

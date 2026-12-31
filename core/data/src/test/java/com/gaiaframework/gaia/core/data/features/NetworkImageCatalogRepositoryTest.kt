@@ -15,6 +15,25 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 class NetworkImageCatalogRepositoryTest {
+    @Test fun `Code actions are available to chat without appearing in ordinary tool choices`() =
+        runBlocking {
+            MockWebServer().use { server ->
+                repeat(2) { server.enqueue(json("{}")) }
+                server.enqueue(
+                    json(
+                        """{"tools":[{"id":"gaiaCodeChat","functions":[{"name":"start_code_task_automatic"},
+                            {"name":"get_code_task_status"}]},{"id":"gaiaCodeDelegation","functions":[{"name":"prepare_code_task"}]},
+                            {"id":"regular","functions":[{"name":"calculate"},{"name":"stop_code_task"},
+                            {"name":"continue_code_task_automatic"}]}]}""",
+                    ),
+                )
+                server.enqueue(json("{}"))
+                val catalog = repository(server).discover()
+                assertEquals(listOf("calculate"), catalog.tools.map { it.name })
+                assertEquals(setOf("prepare_code_task", "start_code_task_automatic", "get_code_task_status"), catalog.codeChatFunctions)
+            }
+        }
+
     @Test fun `catalog maps controls without registering image models as chat models`() =
         runBlocking {
             MockWebServer().use { server ->
