@@ -53,6 +53,12 @@ fun ToolInvocationDetails(item: RunContent) {
     }
 }
 
+private fun RunContent.toolLabel(): String {
+    val function = functionName
+    if (function.isNullOrBlank()) return toolId.orEmpty().ifBlank { "Tool" }
+    return CodeChatTools.label(function) ?: function
+}
+
 @Composable
 private fun ToolDetailsHeader(
     item: RunContent,
@@ -60,7 +66,7 @@ private fun ToolDetailsHeader(
     modifier: Modifier,
     toggle: () -> Unit,
 ) {
-    val name = CodeChatTools.label(item.functionName) ?: item.functionName ?: item.toolId ?: "Tool"
+    val name = item.toolLabel()
     Row(
         modifier
             .fillMaxWidth()

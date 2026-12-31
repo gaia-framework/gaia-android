@@ -59,6 +59,8 @@ import com.gaiaframework.gaia.core.ui.GaiaChoice
 import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
 import kotlinx.coroutines.delay
 
+private const val REVIEW_TASK_LABEL = "Review coding task"
+
 @Composable
 internal fun ChatCode(
     chat: ChatsUiState,
@@ -132,7 +134,7 @@ private fun CodeShortcut(
             CodeIndicator(task)
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val label = task?.progress ?: "Review coding task"
+                    val label = task?.progress ?: REVIEW_TASK_LABEL
                     Text("Code · $label", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     if (task != null) CodeCaption(task.repository, singleLine = true)
                 }
@@ -225,7 +227,7 @@ private fun SheetHeader(
         val title =
             when {
                 state.form == null -> "GAIA Code"
-                state.form.draftId != null -> "Review coding task"
+                state.form.draftId != null -> REVIEW_TASK_LABEL
                 else -> "New coding task"
             }
         Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
@@ -276,7 +278,7 @@ private fun CodeOptions(
     }
 }
 
-private val ChatCodeState.actionLabel get() = if (draft == null) "New coding task" else "Review coding task"
+private val ChatCodeState.actionLabel get() = if (draft == null) "New coding task" else REVIEW_TASK_LABEL
 
 @Composable
 private fun CodeEditor(
