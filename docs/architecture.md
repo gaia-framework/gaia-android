@@ -146,6 +146,10 @@ The `:sdk:code` Kotlin/JVM module supplies the CodeSessions interface and v1
 models through `:core:domain`. It handles decoding, safe path segments, opaque
 request IDs and expected versions. The `:core:network` adapter injects the
 existing authenticated transport and disables automatic connection retries.
+For Code POST requests it also removes the HTTP 503 retry hint before
+OkHttp can repeat the command. A 401 still uses the session authenticator.
+The SDK checks the starting branch as well as the task branch and access
+mode when accepting a new workspace with explicit choices.
 Credentials, sign-in UI and server selection stay in the host. The SDK keeps no
 account or content cache. The Android application retains drafts, snapshots and
 uncertain requests only in the active sign-in's memory.

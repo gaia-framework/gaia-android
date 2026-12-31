@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- Check that a new Code task uses the requested starting branch. Avoid
+  sending a second command when a busy server asks for an immediate retry.
 - Delegate work from a personal Assistant chat. Review a suggested task,
   choose a repository and model, and track the task through completion.
   Open changes in Code or manage the linked GitHub integration.

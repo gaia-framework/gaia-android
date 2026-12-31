@@ -108,6 +108,24 @@ class CodeClientTest {
         }
 
     @Test
+    fun taskStartMustConfirmTheRequestedBaseAndReturnAWorkspace() =
+        runTest {
+            val base = snapshot(1).dropLast(1) + ""","targetId":"lab""""
+            val accepted = """$base,"baseBranch":"develop"}"""
+            var response = accepted
+            val client = CodeClient { _, _ -> CodeReply(200, response) }
+            val start = CodeCommand.Start("lab", "Start", baseBranch = "develop")
+            assertEquals("develop", client.submit(start).baseBranch)
+            val wrongBase = """$base,"baseBranch":"main"}"""
+            val chat = """$base,"chatOnly":true,"baseBranch":"develop"}"""
+            for (invalid in listOf(wrongBase, chat, "$base}")) {
+                response = invalid
+                val error = runCatching { client.submit(start) }.exceptionOrNull()
+                assertTrue(error is CodeFailure && error.conflict)
+            }
+        }
+
+    @Test
     fun stopRetryReusesBodyAndChecksVersion() =
         runTest {
             val bodies = mutableListOf<String>()
