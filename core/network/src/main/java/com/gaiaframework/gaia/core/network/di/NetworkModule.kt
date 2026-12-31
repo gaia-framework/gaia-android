@@ -44,6 +44,7 @@ import com.gaiaframework.gaia.core.network.auth.OAuthApi
 import com.gaiaframework.gaia.core.network.auth.RequestSession
 import com.gaiaframework.gaia.core.network.auth.SessionAuthenticator
 import com.gaiaframework.gaia.core.network.auth.WebSocketRenewalApi
+import com.gaiaframework.gaia.core.network.code.codeRetryPolicy
 import com.gaiaframework.gaia.core.network.code.codeSessions
 import dagger.Binds
 import dagger.Module
@@ -352,7 +353,10 @@ object AssistantCodeApiProvider {
         retrofit: Retrofit,
         @AuthenticatedHttpClient client: OkHttpClient,
         sessions: SessionManager,
-    ): CodeSessions = codeSessions(sessionRetrofit(retrofit, client, sessions))
+    ): CodeSessions {
+        val transport = client.newBuilder().addNetworkInterceptor(codeRetryPolicy).build()
+        return codeSessions(sessionRetrofit(retrofit, transport, sessions))
+    }
 }
 
 @Module

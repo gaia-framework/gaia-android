@@ -26,6 +26,14 @@ private fun CodeCommand.Start.matchesChat(result: CodeSession): Boolean {
     return result.draftId == null || result.draftId == draftId
 }
 
+private fun CodeCommand.Start.matchesWorkspace(result: CodeSession): Boolean {
+    // Older hosts omit the target. A reported target and explicitly selected settings must match.
+    if (result.chatOnly || result.targetId != null && result.targetId != targetId) return false
+    if (branchName != null && result.branch != branchName) return false
+    if (baseBranch != null && result.baseBranch != baseBranch) return false
+    return accessMode == null || result.accessMode == accessMode
+}
+
 /** Bound to a single login. Encode only the root URL in the host app. Null body means GET. */
 fun interface CodeTransport {
     suspend fun exchange(
@@ -495,11 +503,7 @@ class CodeClient(
                 origin = command.origin,
             )
         val result = request<CodeSession>(SESSIONS, format.encodeToString(body)).checked()
-        if (!command.matchesChat(result)) throw CodeFailure(409)
-        // Older hosts omit the target. An explicit target must match the selected workspace.
-        if (result.targetId != null && result.targetId != command.targetId) throw CodeFailure(409)
-        if (command.branchName != null && result.branch != command.branchName) throw CodeFailure(409)
-        if (command.accessMode != null && result.accessMode != command.accessMode) throw CodeFailure(409)
+        if (!command.matchesWorkspace(result) || !command.matchesChat(result)) throw CodeFailure(409)
         return result
     }
 
