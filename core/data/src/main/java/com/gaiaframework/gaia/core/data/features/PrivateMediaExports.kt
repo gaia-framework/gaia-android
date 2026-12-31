@@ -3,6 +3,7 @@ package com.gaiaframework.gaia.core.data.features
 import com.gaiaframework.gaia.core.model.IntegrationExportPolicy
 import java.io.File
 import java.util.UUID
+import java.util.logging.Logger
 
 /** Owns only explicit, temporary exports; never user-saved files or image previews. */
 internal class PrivateMediaExports(
@@ -35,16 +36,16 @@ internal class PrivateMediaExports(
     @Synchronized fun remove(file: File) {
         val parent = file.parentFile ?: return
         if (parent.parentFile?.canonicalFile != File(root, "native-media").canonicalFile || !isOwned(parent)) return
-        file.delete()
-        parent.delete()
+        file.removeTemporaryCopy()
+        parent.removeTemporaryCopy()
     }
 
     @Synchronized fun clean(all: Boolean) {
         if (all) generation++
         File(root, "native-media").listFiles()?.filter(::isOwned)?.forEach { directory ->
             if (all || now() - directory.lastModified() >= LIFETIME_MS) {
-                directory.listFiles()?.filter(File::isFile)?.forEach(File::delete)
-                directory.delete()
+                directory.listFiles()?.filter(File::isFile)?.forEach { it.removeTemporaryCopy() }
+                directory.removeTemporaryCopy()
             }
         }
         // Migrate only files named by the older Library exporter, not other cache owners.
@@ -52,12 +53,19 @@ internal class PrivateMediaExports(
             .listFiles()
             ?.filter { it.isFile && it.name.matches(Regex("gaia-[A-Za-z0-9_-]+\\.[a-z0-9]+")) }
             ?.filter { all || now() - it.lastModified() >= LIFETIME_MS }
-            ?.forEach(File::delete)
+            ?.forEach { it.removeTemporaryCopy() }
     }
 
     private fun isOwned(file: File): Boolean = file.isDirectory && runCatching { UUID.fromString(file.name) }.isSuccess
 
     companion object {
         const val LIFETIME_MS = IntegrationExportPolicy.LIFETIME_MS
+    }
+}
+
+/** Failed cleanup must not mask a cancellation or an earlier persistence failure. */
+internal fun File.removeTemporaryCopy() {
+    if (!delete() && exists()) {
+        Logger.getLogger("PrivateMedia").warning("A temporary media file or directory could not be removed.")
     }
 }

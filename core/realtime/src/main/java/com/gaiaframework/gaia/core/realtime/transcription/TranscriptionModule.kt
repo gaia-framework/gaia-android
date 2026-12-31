@@ -9,8 +9,8 @@ import dagger.hilt.components.SingletonComponent
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class TranscriptionModule {
-    @Binds abstract fun audio(input: AndroidTranscriptionAudioInput): TranscriptionAudioInput
+interface TranscriptionModule {
+    @Binds fun audio(input: AndroidTranscriptionAudioInput): TranscriptionAudioInput
 
-    @Binds abstract fun live(factory: NetworkLiveTranscriptionFactory): LiveTranscriptionFactory
+    @Binds fun live(factory: NetworkLiveTranscriptionFactory): LiveTranscriptionFactory
 }

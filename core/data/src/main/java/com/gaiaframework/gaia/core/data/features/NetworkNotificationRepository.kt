@@ -1,6 +1,7 @@
 package com.gaiaframework.gaia.core.data.features
 
 import com.gaiaframework.gaia.core.domain.features.NotificationRepository
+import com.gaiaframework.gaia.core.domain.notifications.CodeAlert
 import com.gaiaframework.gaia.core.model.NotificationChannelPreference
 import com.gaiaframework.gaia.core.model.NotificationItem
 import com.gaiaframework.gaia.core.model.NotificationPreferences
@@ -60,7 +61,12 @@ class NetworkNotificationRepository
                 archived = value.archived,
                 priority = value.priority,
                 createdAt = value.createdAt,
-                href = value.action?.let(::notificationRoute),
+                href =
+                    if (CodeAlert.accepts(value.type)) {
+                        CodeAlert.action(value.action?.type, value.action?.href)
+                    } else {
+                        value.action?.let(::notificationRoute)?.takeUnless { CodeAlert.session(it) != null }
+                    },
             )
 
         private fun notificationRoute(action: NotificationActionDto): String? {

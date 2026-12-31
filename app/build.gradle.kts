@@ -271,6 +271,7 @@ dependencies {
     implementation(project(":feature:prompts"))
     implementation(project(":feature:tasks"))
     implementation(project(":feature:projects"))
+    implementation(project(":feature:code"))
     implementation(project(":feature:speech"))
     implementation(project(":feature:transcription"))
     implementation(project(":feature:media"))

@@ -55,7 +55,58 @@ class InsightNotificationEntryTest {
         instrumentation.runOnMainSync { fixture.main?.finish() }
         manager.cancel(ID.hashCode())
         assignmentPosts().forEach { manager.cancel(it.tag, it.id) }
+        codePosts().forEach { manager.cancel(it.tag, it.id) }
         server.close()
+    }
+
+    private fun codePosts() = manager.activeNotifications.filter { it.id == fixture.code.marker.hashCode() && it.tag != null }
+
+    private fun postCodeAlert(): PendingIntent {
+        fixture.code.active = true
+        val delivery = fixture.code.delivery(fixture.configuration)
+        val sender = AuthSessionState.SignedIn(Long.MAX_VALUE, 1, "original-session")
+        runBlocking {
+            repeat(2) { delivery.deliver(app, fixture.code.message(), sender) { true } }
+        }
+        await("single Code alert") { codePosts().size == 1 }
+        val notification = codePosts().single().notification
+        assertEquals(Notification.VISIBILITY_SECRET, notification.visibility)
+        assertEquals("Open Code to review an update.", notification.extras.getString(Notification.EXTRA_BIG_TEXT))
+        return requireNotNull(notification.contentIntent)
+    }
+
+    @Test fun codeReviewOpensOnceAndSurvivesRecreation() {
+        val pending = postCodeAlert()
+        assertTrue(device.openNotification())
+        val item = requireNotNull(device.wait(Until.findObject(By.text("Open Code to review an update.")), 10_000))
+        assertFalse(device.hasObject(By.textContains("Private text")))
+        item.click()
+        await("Code notification tap") { fixture.routes.get() == 1 && fixture.reads.get() == 1 }
+        val detail = By.text("Confirmed on this checkout")
+        assertTrue("open review", device.wait(Until.hasObject(detail), 12000))
+        val initial = requireNotNull(fixture.main)
+        instrumentation.runOnMainSync { initial.recreate() }
+        await("recreate") { fixture.main != initial && fixture.resumed.get() >= 2 }
+        assertTrue("keep review", device.wait(Until.hasObject(detail), 12000))
+        assertTrue(runCatching { pending.send() }.exceptionOrNull() is PendingIntent.CanceledException)
+        assertEquals(1, fixture.reads.get())
+        assertEquals(1, fixture.routes.get())
+    }
+
+    @Test fun codeReviewRechecksTheAccountAndTaskBeforeOpening() {
+        val pending = postCodeAlert()
+        fixture.session = "someone-else"
+        pending.send()
+        expectNoRoute("Fixture home")
+        assertFalse(device.hasObject(By.text("Confirmed on this checkout")))
+    }
+
+    @Test fun codeReviewCannotReopenAResolvedAlert() {
+        val pending = postCodeAlert()
+        fixture.code.state = "running"
+        pending.send()
+        expectNoRoute("Fixture home")
+        assertFalse(device.hasObject(By.text("Confirmed on this checkout")))
     }
 
     @Test fun coldRestorationBackgroundAndRunningTapsOpenExactlyOnce() {

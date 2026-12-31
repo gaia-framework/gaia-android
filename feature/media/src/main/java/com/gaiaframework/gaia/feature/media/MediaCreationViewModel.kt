@@ -295,13 +295,7 @@ class MediaCreationViewModel
                         }) { failed.add(file) }
                     }
                 }
-                val message =
-                    if (failed.isEmpty()) {
-                        "Images saved to your library."
-                    } else {
-                        "Some images could not be saved. Check reference limits and the 20 MB file limit."
-                    }
-                mutable.update { it.copy(uploads = failed, savingUploads = false, message = message) }
+                mutable.update { it.withUploadResult(failed) }
             }
         }
 
@@ -435,3 +429,13 @@ private fun generationFailure(
         error.statusCode == 401 -> "Your session expired. Sign in again."
         else -> "Generation failed. Check your library before trying again."
     }
+
+private fun CreationState.withUploadResult(failed: List<LibraryUpload>): CreationState {
+    val message =
+        if (failed.isEmpty()) {
+            "Images saved to your library."
+        } else {
+            "Some images could not be saved. Check reference limits and the 20 MB file limit."
+        }
+    return copy(uploads = failed, savingUploads = false, message = message)
+}

@@ -58,10 +58,15 @@ import com.gaiaframework.gaia.feature.assistants.AgentTeamsScreen
 import com.gaiaframework.gaia.feature.assistants.AssistantsScreen
 import com.gaiaframework.gaia.feature.auth.SignInScreen
 import com.gaiaframework.gaia.feature.auth.SignInServer
+import com.gaiaframework.gaia.feature.chats.ChatCodeNavigation
 import com.gaiaframework.gaia.feature.chats.ChatScreenNavigation
 import com.gaiaframework.gaia.feature.chats.ChatsScreen
 import com.gaiaframework.gaia.feature.chats.GoogleDownloadSessionScope
 import com.gaiaframework.gaia.feature.chats.LocalGoogleDownload
+import com.gaiaframework.gaia.feature.code.CodeEntry
+import com.gaiaframework.gaia.feature.code.CodeScreen
+import com.gaiaframework.gaia.feature.code.LinkedCodeTask
+import com.gaiaframework.gaia.feature.code.connection.OpenCode
 import com.gaiaframework.gaia.feature.devices.DevicesScreen
 import com.gaiaframework.gaia.feature.home.HomeScreen
 import com.gaiaframework.gaia.feature.integrations.GoogleIntegrationSessionScope
@@ -230,7 +235,8 @@ internal fun SignedInShell(
         LaunchedEffect(deepLink?.generation) {
             deepLink?.takeUnless { isOAuthCallback(it.uri) }?.let { request ->
                 if (shouldApplyDeepLink(initialDeepLinkGeneration, request.generation)) {
-                    navigation.navigate(GaiaNavigationRequest.Destination(request.toRoute(), replaceRoot = true))
+                    val route = request.toRoute().withCodeReturn(backStack.lastOrNull())
+                    navigation.navigate(GaiaNavigationRequest.Destination(route, replaceRoot = true))
                 }
                 onDeepLinkConsumed(request.generation)
             }
@@ -247,7 +253,7 @@ internal fun SignedInShell(
         ) {
             AdaptiveShell(
                 current = current.topLevelDestination(),
-                hideBottomNavigation = conversationDetail,
+                hideBottomNavigation = conversationDetail || current is GaiaRoute.Code && current.fromChat,
                 onDestination = { selected ->
                     navigation.navigate(GaiaNavigationRequest.Destination(selected.route(), replaceRoot = true))
                 },
@@ -321,7 +327,7 @@ private fun GaiaRoute.contentWidth() =
     when (this) {
         GaiaRoute.Chats, is GaiaRoute.Chat, GaiaRoute.Media, is GaiaRoute.MediaItem,
         GaiaRoute.Home, GaiaRoute.Create, GaiaRoute.More, GaiaRoute.Devices, GaiaRoute.Settings, GaiaRoute.DeskTools,
-        GaiaRoute.Assistants, GaiaRoute.AgentTeams, GaiaRoute.Prompts,
+        GaiaRoute.Assistants, GaiaRoute.AgentTeams, GaiaRoute.Prompts, is GaiaRoute.Code,
         -> 1600.dp
         GaiaRoute.Voice, is GaiaRoute.VoiceCall, is GaiaRoute.Cameras, is GaiaRoute.Insights -> 1120.dp
         GaiaRoute.Speech, GaiaRoute.Transcription,
@@ -352,7 +358,7 @@ private fun GaiaRouteContent(
     val downloadGoogle = LocalGoogleDownload.current
     val navigation = LocalNavigationGuard.current
     val openRoute: (String) -> Unit = { requested ->
-        val destination = nativeActionRoute(requested)
+        val destination = nativeActionRoute(requested).markChatHandoff(route)
         navigation?.navigate(GaiaNavigationRequest.Destination(destination)) ?: backStack.navigateTo(destination)
     }
     val openChatLink: (String) -> Unit = { value ->
@@ -393,6 +399,16 @@ private fun TopLevelRouteContent(
             onOpenDesktop = { openRoute("computer-desktop/$it") },
             onOpenIdentity = { id, project -> openRoute(identityPath(id, project)) },
             deskPrompt = (route as? GaiaRoute.Chat)?.deskPrompt,
+            code =
+                ChatCodeNavigation(
+                    openCode = { id -> openRoute(if (id == null) "code" else "code?session=$id") },
+                    manageGithub = { openRoute("code/github") },
+                    taskPanel = { origin, id, back ->
+                        SessionContent { owner ->
+                            LinkedCodeTask(hiltViewModel(viewModelStoreOwner = owner, key = "chat-code:$id"), origin, id, back)
+                        }
+                    },
+                ) { id, binding, caps -> OpenCode(id, binding, true, caps.canPair, caps.webOrigin) },
         )
     when (route) {
         GaiaRoute.Home -> NativeHomeScreen(openRoute)
@@ -441,6 +457,27 @@ private fun CreateRouteContent(
 }
 
 @Composable
+private fun CodeHub(
+    route: GaiaRoute,
+    openRoute: (String) -> Unit,
+    onSignOut: () -> Unit,
+) {
+    SessionContent { owner ->
+        if (route is GaiaRoute.Code) {
+            val navigation = LocalNavigationGuard.current
+            val back = navigation?.takeIf { route.fromChat }?.let { it::back }
+            CodeScreen(hiltViewModel(viewModelStoreOwner = owner), route.sessionId, route.requestGeneration, returnToChat = back) {
+                openRoute("code/github")
+            }
+        } else {
+            CodeEntry(hiltViewModel(viewModelStoreOwner = owner)) { available ->
+                MoreHubScreen(openRoute, onSignOut, codeEnabled = available)
+            }
+        }
+    }
+}
+
+@Composable
 private fun MoreRouteContent(
     route: GaiaRoute,
     openRoute: (String) -> Unit,
@@ -448,12 +485,13 @@ private fun MoreRouteContent(
     onSignOut: () -> Unit,
 ) {
     when (route) {
-        GaiaRoute.More -> MoreHubScreen(openRoute, onSignOut)
+        GaiaRoute.More, is GaiaRoute.Code -> CodeHub(route, openRoute, onSignOut)
         GaiaRoute.ApiKeys, is GaiaRoute.Cameras, GaiaRoute.Tasks, is GaiaRoute.Watchers, is GaiaRoute.Workflows, GaiaRoute.Projects,
         GaiaRoute.Computers, is GaiaRoute.ComputerDesktop, is GaiaRoute.Identity, is GaiaRoute.Insights, is GaiaRoute.Activity,
         -> PrivateMoreRouteContent(route, openRoute)
         GaiaRoute.Notifications -> NotificationsScreen(openRoute)
-        is GaiaRoute.Integrations -> IntegrationsScreen(route.externalReturn)
+        is GaiaRoute.Integrations ->
+            IntegrationsScreen(route.externalReturn, returnToCode = route.codeReturnAction(openRoute))
         GaiaRoute.Devices -> DevicesScreen(openRoute)
         GaiaRoute.Memory ->
             MemoryScreen(
@@ -481,5 +519,3 @@ private fun MoreRouteContent(
             }
     }
 }
-
-private fun isOAuthCallback(uri: Uri): Boolean = uri.path == "/oauth/native/android/callback"

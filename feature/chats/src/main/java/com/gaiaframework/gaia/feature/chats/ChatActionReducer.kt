@@ -149,7 +149,7 @@ internal object ChatActionReducer {
             selectedProjectId = null,
             assistantDelegationEnabled = null,
             assistantPolicyLoading = launch.assistantId != null,
-            fresh = if (launch.regularDeskChat) false else null,
+            fresh = false.takeIf { launch.regularDeskChat },
             workUpdates = null,
             delegationEnabled = null,
             agentTeam = null,

@@ -73,7 +73,7 @@ private val provenance =
         "Checks the public npm release against the repository and commit.",
     )
 
-private fun String.operation() = if (this == "provenance") provenance else actions[this]
+private fun String.operation(): ReleaseAction? = if (this == "provenance") provenance else actions[this]
 
 internal fun String.actionTitle(): String? = operation()?.title
 

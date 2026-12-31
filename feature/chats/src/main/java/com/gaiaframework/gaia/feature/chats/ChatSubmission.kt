@@ -12,6 +12,7 @@ internal class ChatSubmission(
     private val state: MutableStateFlow<ChatsUiState>,
     private val dependencies: ChatDependencies,
     private val starter: ChatRunStarter,
+    private val code: ChatCodeController? = null,
 ) {
     private var uploadJob: Job? = null
 
@@ -19,7 +20,17 @@ internal class ChatSubmission(
         snapshot: ChatsUiState,
         isCurrent: () -> Boolean,
     ): ChatRunStart {
-        if (snapshot.pendingUploadCount == 0) return starter.start(snapshot)
+        val configured = code?.configure(snapshot) ?: snapshot
+        val ready = if (configured.pendingUploadCount == 0) configured else upload(configured, isCurrent)
+        val started = starter.start(ready)
+        if (snapshot.selectedConversationId == null && isCurrent()) code?.admitted(started.conversation)
+        return started
+    }
+
+    private suspend fun upload(
+        snapshot: ChatsUiState,
+        isCurrent: () -> Boolean,
+    ): ChatsUiState {
         val job = currentCoroutineContext().job
         uploadJob = job
         val ready =
@@ -35,7 +46,7 @@ internal class ChatSubmission(
                 if (uploadJob === job) uploadJob = null
                 if (isCurrent()) state.update { it.copy(uploadProgress = null) }
             }
-        return starter.start(ready)
+        return ready
     }
 
     fun cancelUpload(): Boolean {

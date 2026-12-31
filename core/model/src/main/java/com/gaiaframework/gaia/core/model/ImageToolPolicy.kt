@@ -12,7 +12,7 @@ object ImageToolPolicy {
         if (assistantBound || catalog.discoveryFailed) return emptyList()
         val model = catalog.chatModels.firstOrNull { it.id == modelId }
         if (model?.supportsTools != true || model.supportsConversationalImageEditing == true) return emptyList()
-        val available = catalog.tools.map { it.name }.toSet()
+        val available = catalog.tools.map { it.name }.toSet() + catalog.codeChatFunctions
         return selected.distinct().filter { name ->
             !PresentationTool.reserved(name) && name in available && (name !in editingTools || catalog.editingEnabled)
         }

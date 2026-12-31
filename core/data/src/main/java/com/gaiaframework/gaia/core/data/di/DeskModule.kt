@@ -9,7 +9,7 @@ import dagger.hilt.components.SingletonComponent
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class DeskModule {
+fun interface DeskModule {
     @Binds
-    abstract fun repository(implementation: NetworkDeskRepository): DeskRepository
+    fun repository(implementation: NetworkDeskRepository): DeskRepository
 }

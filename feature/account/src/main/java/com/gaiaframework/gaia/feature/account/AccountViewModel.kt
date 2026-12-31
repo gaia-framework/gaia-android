@@ -427,16 +427,7 @@ class AccountViewModel
                                 } else {
                                     it.error
                                 },
-                            message =
-                                if (linked == true && alreadyLinked) {
-                                    "This $providerName account is already linked."
-                                } else if (linked == true) {
-                                    "$providerName linked successfully."
-                                } else if (linked == false) {
-                                    null
-                                } else {
-                                    it.message
-                                },
+                            message = linkMessage(linked, alreadyLinked, providerName, it.message),
                         )
                     }
                 }.onFailure { mutableState.showAccountError(it) }
@@ -619,3 +610,15 @@ internal fun MutableStateFlow<AccountUiState>.showAccountError(error: Throwable)
         )
     }
 }
+
+private fun linkMessage(
+    linked: Boolean?,
+    alreadyLinked: Boolean,
+    providerName: String?,
+    previous: String?,
+): String? =
+    when (linked) {
+        true -> if (alreadyLinked) "This $providerName account is already linked." else "$providerName linked successfully."
+        false -> null
+        null -> previous
+    }

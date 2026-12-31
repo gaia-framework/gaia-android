@@ -29,11 +29,14 @@ class NativeCallbackParserTest {
     fun `invalid hosted result leaves its state available for one valid return`() {
         val config = configuration().copy(confirmedIssuer = "https://issuer.example.test")
         var consumed = false
-        val hosted = NativeCallbackParser(config) { provider, state ->
-            if (provider == "google" && state == "expected" && !consumed) 7L.also { consumed = true } else null
-        }
+        val hosted =
+            NativeCallbackParser(config) { provider, state ->
+                if (provider == "google" && state == "expected" && !consumed) 7L.also { consumed = true } else null
+            }
         val base = "${config.accountAccessCallbackUrl}?native_mode=self_hosted&client_state=expected&linkProvider=google"
         assertNull(hosted.parse(base, 1))
+        assertNull(hosted.parse("$base&linkStatus=", 1))
+        assertNull(hosted.parse("$base&linkStatus=unexpected", 1))
         assertNull(hosted.parse("$base&linkStatus=error&error=${"x".repeat(181)}", 2))
         val result = hosted.parse("$base&linkStatus=success", 3)
         assertEquals(NativeExternalStatus.SUCCESS, result?.status)

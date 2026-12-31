@@ -96,6 +96,7 @@ internal fun ConversationDetailPane(
     onAction: (ChatsAction) -> Unit,
     onOpenDesktop: ((String) -> Unit)? = null,
     onOpenIdentity: ((String?, String?) -> Unit)? = null,
+    code: @Composable () -> Unit = {},
 ) {
     val voiceSession = voice.session
     val callActive = voiceSession.activeForConversation(state.selectedConversationId)
@@ -118,6 +119,7 @@ internal fun ConversationDetailPane(
             modifier = Modifier.weight(1f),
         )
         val live = callActive && voiceSession.live
+        if (!callActive) code()
         if (!live || voiceSession.textContext) {
             ChatComposer(state, attachments, onOpenDesktop, live, onAction)
         }
@@ -543,7 +545,7 @@ internal fun ChatConfigurationDialog(
                 }
                 ChatMemoryOptions(state, callActive, onAction)
                 ChatDelegationOption(state, onAction)
-                if (!state.teamPresets.available && state.effectiveTeam == null) {
+                if (!state.hasTeamOptions) {
                     Text("Each subagent keeps its own history and approvals.", style = MaterialTheme.typography.bodySmall)
                 }
 
@@ -576,33 +578,41 @@ private fun IdentityShortcut(
     if (state.fresh == true) Text("This Fresh chat does not use or contribute to the journal.")
 }
 
+private val ChatsUiState.hasTeamOptions: Boolean
+    get() = teamPresets.available || effectiveTeam != null
+
 @Composable
 private fun ChatDelegationOption(
     state: ChatsUiState,
     onAction: (ChatsAction) -> Unit,
 ) {
     LaunchedEffect(Unit) { onAction(ChatsAction.TeamPresets()) }
-    if (state.delegationRecoveryRequired) {
-        Text("Delegation permission is unconfirmed.")
-        TextButton(onClick = { onAction(ChatsAction.Refresh) }) { Text("Recover delegation settings") }
-    } else if (state.assistantPolicyUnresolved) {
-        Text(if (state.assistantPolicyLoading) "Loading assistant permission…" else "Assistant permission unavailable.")
-        if (!state.assistantPolicyLoading) {
-            TextButton(onClick = {
-                onAction(ChatsAction.SelectAssistant(state.selectedAssistantId))
-            }) { Text("Retry assistant settings") }
+    when {
+        state.delegationRecoveryRequired -> {
+            Text("Delegation permission is unconfirmed.")
+            TextButton(onClick = { onAction(ChatsAction.Refresh) }) { Text("Recover delegation settings") }
         }
-    } else if (state.teamPresets.available || state.effectiveTeam != null) {
-        TeamDelegationOptions(state, onAction)
-    } else {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Allow delegation", modifier = Modifier.weight(1f))
-            Switch(
-                modifier = Modifier.semantics { contentDescription = "Allow delegation" },
-                checked = state.delegationEnabled ?: (state.assistantDelegationEnabled == true),
-                onCheckedChange = { onAction(ChatsAction.DelegationChanged(it)) },
-                enabled = !state.isSending && !state.delegationSaving,
-            )
+        state.assistantPolicyUnresolved -> {
+            Text(if (state.assistantPolicyLoading) "Loading assistant permission…" else "Assistant permission unavailable.")
+            if (!state.assistantPolicyLoading) {
+                TextButton(onClick = {
+                    onAction(ChatsAction.SelectAssistant(state.selectedAssistantId))
+                }) { Text("Retry assistant settings") }
+            }
+        }
+        state.hasTeamOptions -> {
+            TeamDelegationOptions(state, onAction)
+        }
+        else -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Allow delegation", modifier = Modifier.weight(1f))
+                Switch(
+                    modifier = Modifier.semantics { contentDescription = "Allow delegation" },
+                    checked = state.delegationEnabled ?: (state.assistantDelegationEnabled == true),
+                    onCheckedChange = { onAction(ChatsAction.DelegationChanged(it)) },
+                    enabled = !state.isSending && !state.delegationSaving,
+                )
+            }
         }
     }
 }

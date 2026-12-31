@@ -70,133 +70,133 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class ScheduledTaskDataModule {
+interface ScheduledTaskDataModule {
     @Binds
-    abstract fun bindWorkflowRepository(implementation: NetworkWorkflowRepository): WorkflowRepository
+    fun bindWorkflowRepository(implementation: NetworkWorkflowRepository): WorkflowRepository
 
     @Binds
-    abstract fun bindWatcherRepository(implementation: NetworkWatcherRepository): WatcherRepository
+    fun bindWatcherRepository(implementation: NetworkWatcherRepository): WatcherRepository
 
     @Binds
-    abstract fun bindScheduledTaskRepository(implementation: NetworkScheduledTaskRepository): ScheduledTaskRepository
+    fun bindScheduledTaskRepository(implementation: NetworkScheduledTaskRepository): ScheduledTaskRepository
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class IdentityDataModule {
+interface IdentityDataModule {
     @Binds
-    abstract fun bindActivityRepository(implementation: NetworkActivityRepository): ActivityRepository
+    fun bindActivityRepository(implementation: NetworkActivityRepository): ActivityRepository
 
     @Binds
-    abstract fun bindInsightDiscussion(implementation: NetworkInsightDiscussion): InsightDiscussion
+    fun bindInsightDiscussion(implementation: NetworkInsightDiscussion): InsightDiscussion
 
     @Binds
-    abstract fun bindInsightRepository(implementation: NetworkInsightRepository): InsightRepository
+    fun bindInsightRepository(implementation: NetworkInsightRepository): InsightRepository
 
     @Binds
-    abstract fun bindIdentityRepository(implementation: NetworkIdentityRepository): IdentityRepository
+    fun bindIdentityRepository(implementation: NetworkIdentityRepository): IdentityRepository
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class ProjectsDataModule {
+fun interface ProjectsDataModule {
     @Binds
-    abstract fun projects(implementation: NetworkProjectsRepository): ProjectsRepository
+    fun projects(implementation: NetworkProjectsRepository): ProjectsRepository
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class AnswerDataModule {
+interface AnswerDataModule {
     @Binds @Singleton
-    abstract fun bindInspectionRepository(implementation: NetworkRunInspectionRepository): RunInspectionRepository
+    fun bindInspectionRepository(implementation: NetworkRunInspectionRepository): RunInspectionRepository
 
     @Binds
-    abstract fun bindAnswerRepository(implementation: NetworkAnswerRepository): AnswerRepository
+    fun bindAnswerRepository(implementation: NetworkAnswerRepository): AnswerRepository
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class DataModule {
+interface DataModule {
     @Binds
     @Singleton
-    abstract fun bindSecureSessionStore(implementation: ProtoSecureSessionStore): SecureSessionStore
+    fun bindSecureSessionStore(implementation: ProtoSecureSessionStore): SecureSessionStore
 
     @Binds
     @Singleton
-    abstract fun bindConversationRepository(implementation: NetworkConversationRepository): ConversationRepository
+    fun bindConversationRepository(implementation: NetworkConversationRepository): ConversationRepository
 
     @Binds
     @Singleton
-    abstract fun bindRunRecoveryStore(implementation: ProtoRunRecoveryStore): RunRecoveryStore
+    fun bindRunRecoveryStore(implementation: ProtoRunRecoveryStore): RunRecoveryStore
 
     @Binds
     @Singleton
-    abstract fun bindRunRepository(implementation: NetworkRunRepository): RunRepository
+    fun bindRunRepository(implementation: NetworkRunRepository): RunRepository
 
     @Binds @Singleton
-    abstract fun bindAssistantRepository(implementation: NetworkAssistantRepository): AssistantRepository
+    fun bindAssistantRepository(implementation: NetworkAssistantRepository): AssistantRepository
 
     @Binds @Singleton
-    abstract fun bindPromptRepository(implementation: NetworkPromptRepository): PromptRepository
+    fun bindPromptRepository(implementation: NetworkPromptRepository): PromptRepository
 
     @Binds @Singleton
-    abstract fun bindMediaRepository(implementation: NetworkMediaRepository): MediaRepository
+    fun bindMediaRepository(implementation: NetworkMediaRepository): MediaRepository
 
     @Binds @Singleton
-    abstract fun bindNotificationRepository(implementation: NetworkNotificationRepository): NotificationRepository
+    fun bindNotificationRepository(implementation: NetworkNotificationRepository): NotificationRepository
 
     @Binds @Singleton
-    abstract fun bindIntegrationRepository(implementation: NetworkIntegrationRepository): IntegrationRepository
+    fun bindIntegrationRepository(implementation: NetworkIntegrationRepository): IntegrationRepository
 
     @Binds
     @Singleton
-    abstract fun bindConnectedDeviceRepository(implementation: NetworkConnectedDeviceRepository): ConnectedDeviceRepository
+    fun bindConnectedDeviceRepository(implementation: NetworkConnectedDeviceRepository): ConnectedDeviceRepository
 
     @Binds @Singleton
-    abstract fun bindMemoryRepository(implementation: NetworkMemoryRepository): MemoryRepository
+    fun bindMemoryRepository(implementation: NetworkMemoryRepository): MemoryRepository
 
     @Binds @Singleton
-    abstract fun bindAccountRepository(implementation: NetworkAccountRepository): AccountRepository
+    fun bindAccountRepository(implementation: NetworkAccountRepository): AccountRepository
 
     @Binds
     @Singleton
-    abstract fun bindAccountSecurityRepository(implementation: NetworkAccountSecurityRepository): AccountSecurityRepository
+    fun bindAccountSecurityRepository(implementation: NetworkAccountSecurityRepository): AccountSecurityRepository
 
     @Binds
     @Singleton
-    abstract fun bindAuthorizationSessionRepository(implementation: NetworkAuthorizationSessionRepository): AuthorizationSessionRepository
+    fun bindAuthorizationSessionRepository(implementation: NetworkAuthorizationSessionRepository): AuthorizationSessionRepository
 
     @Binds @Singleton
-    abstract fun bindRealtimeRepository(implementation: NetworkRealtimeRepository): RealtimeRepository
+    fun bindRealtimeRepository(implementation: NetworkRealtimeRepository): RealtimeRepository
 
     @Binds
     @Singleton
-    abstract fun bindSpeechRepository(implementation: NetworkSpeechRepository): SpeechRepository
+    fun bindSpeechRepository(implementation: NetworkSpeechRepository): SpeechRepository
 
     @Binds
     @Singleton
-    abstract fun bindSystemStatusRepository(implementation: NetworkSystemStatusRepository): SystemStatusRepository
+    fun bindSystemStatusRepository(implementation: NetworkSystemStatusRepository): SystemStatusRepository
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class StateDataModule {
+interface StateDataModule {
     @Binds
     @Singleton
-    abstract fun bindChatDraftStore(implementation: ProtoChatDraftStore): ChatDraftStore
+    fun bindChatDraftStore(implementation: ProtoChatDraftStore): ChatDraftStore
 
     @Binds
     @Singleton
-    abstract fun bindSettingsRepository(implementation: ProtoSettingsRepository): SettingsRepository
+    fun bindSettingsRepository(implementation: ProtoSettingsRepository): SettingsRepository
 
     @Binds
     @Singleton
-    abstract fun bindUserEventCursorStore(implementation: ProtoUserEventCursorStore): UserEventCursorStore
+    fun bindUserEventCursorStore(implementation: ProtoUserEventCursorStore): UserEventCursorStore
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class McpDataModule {
+fun interface McpDataModule {
     @Binds
-    abstract fun bindMcpRepository(implementation: NetworkMcpRepository): McpRepository
+    fun bindMcpRepository(implementation: NetworkMcpRepository): McpRepository
 }

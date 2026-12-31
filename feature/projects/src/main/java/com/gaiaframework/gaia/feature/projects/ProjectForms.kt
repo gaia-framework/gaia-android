@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.Project
 import com.gaiaframework.gaia.core.model.ProjectDraft
 
+private const val PROJECT_ONLY_MODE = "project-only"
+
 @Composable
 internal fun ProjectUiState.ProjectAlertDialog(
     onDismissRequest: () -> Unit,
@@ -148,18 +150,18 @@ internal fun ProjectDialogDraft.ProjectEditor(
                     label = { Text("Project instructions") },
                     enabled = !state.busy,
                 )
-                if (project?.memoryMode != "project-only") {
+                if (project?.memoryMode != PROJECT_ONLY_MODE) {
                     Choice(
                         "Memory",
                         mode,
-                        listOf("default" to "Default", "project-only" to "Project-only"),
+                        listOf("default" to "Default", PROJECT_ONLY_MODE to "Project-only"),
                         enabled = !state.busy,
                     ) {
                         mode = it
                     }
                 }
                 Text(
-                    if (mode == "project-only") {
+                    if (mode == PROJECT_ONLY_MODE) {
                         "Only this project's memories, identity journal, history and Knowledge are eligible."
                     } else {
                         "Personal and Default-project context is eligible."

@@ -1,5 +1,7 @@
 package com.gaiaframework.gaia.feature.chats
 
+import com.gaiaframework.code.CodeClient
+import com.gaiaframework.code.CodeReply
 import com.gaiaframework.gaia.core.domain.chat.ChatDraftStore
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
 import com.gaiaframework.gaia.core.domain.chat.RunRepository
@@ -11,6 +13,7 @@ import com.gaiaframework.gaia.core.model.CatalogModel
 import com.gaiaframework.gaia.core.model.ChatDefaults
 import com.gaiaframework.gaia.core.model.ChatDraft
 import com.gaiaframework.gaia.core.model.ChatInputLimits
+import com.gaiaframework.gaia.core.model.CodeChatTools
 import com.gaiaframework.gaia.core.model.ConversationSummary
 import com.gaiaframework.gaia.core.model.ImageCatalog
 import com.gaiaframework.gaia.core.model.NewConversation
@@ -23,6 +26,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -30,6 +34,100 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatRunStarterTest {
+    @Test
+    fun existingChatSendsOnlyOptedInAndAdvertisedTaskTools() =
+        runTest {
+            val chat = conversation()
+            val request = slot<NewRun>()
+            coEvery { runs.create(capture(request)) } returns Run("run", chat.id, RunStatus.QUEUED)
+            var policy = "confirm"
+            val api =
+                CodeClient { path, _ ->
+                    val caps = """{"enabled":true,"version":1,"chatTasks":true,"chatTaskPolicy":"$policy","canCreate":false}"""
+                    CodeReply(200, if (path == "code/capabilities") caps else """{"sessions":[]}""")
+                }
+            val code = ChatCodeController(api, this)
+            val catalog =
+                ImageCatalog(
+                    chatModels = listOf(CatalogModel(chat.model, "GAIA", "llm", supportsTools = true)),
+                    codeChatFunctions = CodeChatTools.all,
+                )
+            val state =
+                ChatsUiState(
+                    selectedConversationId = chat.id,
+                    conversations = listOf(chat),
+                    draft = "Check this task",
+                    imageCatalog = catalog,
+                    selectedModel = chat.model,
+                    selectedToolFunctions = CodeChatTools.all.toList(),
+                )
+            val submission = ChatSubmission(MutableStateFlow(state), dependencies, starter, code)
+
+            suspend fun sent(snapshot: ChatsUiState = state): Set<String> {
+                submission.start(snapshot) { true }
+                return request.captured.tools
+                    .orEmpty()
+                    .toSet()
+            }
+
+            val reads = setOf("list_code_targets", "list_code_tasks", "get_code_task_status", "get_code_task_results")
+            code.refresh(chat.id, null)
+            assertTrue(sent().isEmpty())
+            code.actions(true)
+            assertEquals(reads + "stop_code_task" + "continue_code_task", sent())
+            policy = "automatic"
+            code.refresh(chat.id, null)
+            assertTrue(sent().isEmpty())
+            code.actions(true)
+            assertEquals(reads + "stop_code_task_automatic" + "continue_code_task_automatic", sent())
+            assertEquals(reads, sent(state.copy(imageCatalog = catalog.copy(codeChatFunctions = reads))))
+            assertTrue(sent(state.copy(conversations = listOf(chat.copy(projectId = "project")))).isEmpty())
+            assertTrue(sent(state.copy(conversations = listOf(chat.copy(assistantId = "assistant")))).isEmpty())
+            code.actions(false)
+            assertTrue(sent().isEmpty())
+        }
+
+    @Test
+    fun firstPersonalMessageCarriesOptedInToolsAndPreservesThemOnAdmission() = firstMessage("confirm", CodeChatTools.confirm)
+
+    @Test
+    fun firstPersonalMessageCanSelectAutomaticTools() = firstMessage("automatic", CodeChatTools.automatic)
+
+    private fun firstMessage(
+        policy: String,
+        expected: Set<String>,
+    ) = runTest {
+        val chat = conversation()
+        val request = slot<NewRun>()
+        coEvery { conversations.create(any()) } returns chat
+        coEvery { runs.create(capture(request)) } returns Run("run", chat.id, RunStatus.QUEUED)
+        val api =
+            CodeClient { path, _ ->
+                assertEquals("code/capabilities", path)
+                CodeReply(200, """{"enabled":true,"version":1,"chatTasks":true,"chatTaskPolicy":"$policy","canCreate":true}""")
+            }
+        val code = ChatCodeController(api, this)
+        code.refresh(null, null)
+        code.actions(true)
+        val catalog =
+            ImageCatalog(
+                chatModels = listOf(CatalogModel(chat.model, "GAIA", "llm", supportsTools = true)),
+                codeChatFunctions = expected,
+            )
+        val initial = ChatsUiState(draft = "Fix the calendar", imageCatalog = catalog, selectedModel = chat.model, fresh = true)
+        val submission = ChatSubmission(MutableStateFlow(initial), dependencies, starter, code)
+        submission.start(initial) { true }
+        assertEquals(
+            expected,
+            request.captured.tools
+                .orEmpty()
+                .toSet(),
+        )
+        assertEquals(chat.id, code.state.value.origin)
+        val existing = initial.copy(selectedConversationId = chat.id, conversations = listOf(chat))
+        assertEquals(expected, code.configure(existing).selectedToolFunctions.toSet())
+    }
+
     @Test
     fun `only the disclosed Desk starter requests a regular chat over a Fresh default`() =
         runTest {

@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import retrofit2.http.Body
 import retrofit2.http.POST
 
-interface WebSocketRenewalApi {
+fun interface WebSocketRenewalApi {
     @POST("auth/websocket/renewal")
     suspend fun exchange(
         @Body request: WebSocketRenewalRequest,

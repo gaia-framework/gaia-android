@@ -24,6 +24,8 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
+private const val MP4_VIDEO_MIME = "video/mp4"
+
 internal class ChatFilePicker(
     val photos: () -> Unit,
     val videos: () -> Unit,
@@ -82,8 +84,8 @@ internal fun rememberChatFilePicker(
                 photo.launch(request.build())
             }
         },
-        videos = { videos.launch(arrayOf("video/mp4")) },
-        audio = { audio.launch(arrayOf("audio/*", "application/ogg", "video/webm", "video/mp4", "application/octet-stream")) },
+        videos = { videos.launch(arrayOf(MP4_VIDEO_MIME)) },
+        audio = { audio.launch(arrayOf("audio/*", "application/ogg", "video/webm", MP4_VIDEO_MIME, "application/octet-stream")) },
         record = record,
         importing = importing,
     )
@@ -137,13 +139,13 @@ private suspend fun ContentResolver.attachmentFor(
     }
 
 private fun ContentResolver.readMp4Attachment(uri: Uri): ChatsAction {
-    if (getType(uri) != "video/mp4") return ChatsAction.AttachmentError("Choose an MP4 video.")
+    if (getType(uri) != MP4_VIDEO_MIME) return ChatsAction.AttachmentError("Choose an MP4 video.")
     val limit = MAX_CHAT_MEDIA_BYTES
     val bytes = openInputStream(uri)?.use { it.readUpTo(limit + 1) }
     return when {
         bytes == null || bytes.isEmpty() -> ChatsAction.AttachmentError("Could not read this video.")
         bytes.size > limit -> ChatsAction.AttachmentError("Video messages allow up to 18 MiB of attachments.")
-        else -> ChatsAction.AddImage(displayName(uri) ?: "Video.mp4", "video/mp4", bytes)
+        else -> ChatsAction.AddImage(displayName(uri) ?: "Video.mp4", MP4_VIDEO_MIME, bytes)
     }
 }
 
@@ -200,7 +202,7 @@ private fun ContentResolver.readUploadSelection(
     }
 
 private fun ContentResolver.videoSource(uri: Uri): ChatUploadSource {
-    require(uri.scheme == "content" && getType(uri) == "video/mp4")
+    require(uri.scheme == "content" && getType(uri) == MP4_VIDEO_MIME)
     val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
     val info =
         query(uri, columns, null, null, null)?.use { cursor ->

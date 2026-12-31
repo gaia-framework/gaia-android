@@ -31,7 +31,7 @@ internal suspend fun WorkflowsViewModel.refreshActivity() {
                     bindings = bindings,
                     executions = executions,
                     retryReads = false,
-                    message = if (state.retryReads) "" else state.message,
+                    message = state.message.takeUnless { state.retryReads }.orEmpty(),
                 )
             }
             if (run != null) {

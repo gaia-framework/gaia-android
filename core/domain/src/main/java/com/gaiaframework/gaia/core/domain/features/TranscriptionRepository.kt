@@ -31,7 +31,7 @@ interface TranscriptionAudioInput {
     fun stop()
 }
 
-interface LiveTranscriptionFactory {
+fun interface LiveTranscriptionFactory {
     suspend fun connect(scope: CoroutineScope): LiveTranscriptionConnection
 }
 

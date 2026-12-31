@@ -118,7 +118,7 @@ class AgentTeamAcceptanceTest {
             compose.onNodeWithText("Reason").performTextInput("Confirmed the input")
             compose.onNodeWithText("Finding 1 (optional)").performScrollTo().performTextInput("Reproduce with a header and no rows.")
             compose.onNodeWithText("Reproduce with a header and no rows.").assertExists()
-            compose.onNodeWithText("Choose evidence for finding 1").performScrollTo().performClick()
+            compose.onNodeWithText("Choose evidence for finding 1").activateEditorAction(scroll = true)
             compose.onNodeWithText("test-report.txt").performClick()
             compose.onNodeWithText("Media Library").performClick()
             compose.onNodeWithText("processing.csv").assertDoesNotExist()
@@ -212,9 +212,9 @@ class AgentTeamAcceptanceTest {
         compose.onNodeWithText("New team").performScrollTo().performClick()
         compose.onNodeWithText("Team name").performTextInput("Export team")
         compose.onNodeWithText("Role 1").performTextInput("Investigator")
-        compose.onNodeWithTag("choice-picker-Assistant for role 1").performScrollTo().activateEditorAction()
+        compose.onNodeWithTag("choice-picker-Assistant for role 1").activateEditorAction(scroll = true)
         compose.onNodeWithText("Export specialist").performClick()
-        compose.onNodeWithText("Add role").performScrollTo().activateEditorAction()
+        compose.onNodeWithText("Add role").activateEditorAction(scroll = true)
         compose.onNodeWithText("Role 2").performScrollTo().performTextInput("Reviewer")
         val save = compose.onNodeWithText("Save and use team")
         save.activateEditorAction()
@@ -240,9 +240,20 @@ class AgentTeamAcceptanceTest {
         )
     }
 
-    // The keyboard can move a dialog button between pointer down and up.
-    private fun SemanticsNodeInteraction.activateEditorAction() {
-        assertIsDisplayed().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+    // The IME can resize the dialog after scrolling or between pointer events.
+    // Repeat only the scroll if needed, then activate the visible control exactly once.
+    private fun SemanticsNodeInteraction.activateEditorAction(scroll: Boolean = false) {
+        compose.waitUntil(5_000) {
+            if (scroll) performScrollTo()
+            isDisplayed()
+        }
+        assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    private fun selectTeamOption(label: String) {
+        val option = compose.onNodeWithText(label)
+        option.assertIsOff().activateEditorAction(scroll = true)
+        option.assertIsOn()
     }
 
     @Test
@@ -287,11 +298,9 @@ class AgentTeamAcceptanceTest {
             compose.onNodeWithText("Role name").performScrollTo().performTextInput("Investigator")
             compose.onNodeWithText("Instructions").performScrollTo().performTextInput("Find the smallest failing input.")
             compose.onNodeWithText("Acceptance criteria").performScrollTo().performTextInput("Share a reproducible sample.")
-            val peerMessages = compose.onNodeWithText("Allow peer messages")
-            peerMessages.performScrollTo().assertIsOff().activateEditorAction()
-            peerMessages.assertIsOn()
+            selectTeamOption("Allow peer messages")
             capture("start")
-            compose.onNodeWithText("Create plan").performClick()
+            compose.onNodeWithText("Create plan").activateEditorAction()
             compose.waitUntil(10_000) {
                 model.board
                     ?.state
@@ -316,11 +325,11 @@ class AgentTeamAcceptanceTest {
         }
         compose.onNodeWithText("Instructions").performTextInput("Verify both tasks")
         compose.onNodeWithText("Acceptance criteria").performTextInput("Share the test output")
-        compose.onNodeWithText("A · Investigator · Review").performScrollTo().performClick()
-        compose.onNodeWithText("B · Engineer · Waiting").performScrollTo().performClick()
-        compose.onNodeWithText("Allow peer messages").performScrollTo().performClick()
+        selectTeamOption("A · Investigator · Review")
+        selectTeamOption("B · Engineer · Waiting")
+        selectTeamOption("Allow peer messages")
         capture("dependencies")
-        compose.onNodeWithText("Add to plan").performClick()
+        compose.onNodeWithText("Add to plan").activateEditorAction()
         val result = checkNotNull(change)
         assertEquals(listOf("A", "B"), result.task.dependsOn)
         assertEquals(result.task.role, result.freshRole?.key)

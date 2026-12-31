@@ -78,6 +78,7 @@ data class ImageCatalog(
     val editingDefaultModel: String? = null,
     val maxEditPixels: Int = 16_822_272,
     val offersInteractiveAnswers: Boolean = false,
+    val codeChatFunctions: Set<String> = emptySet(),
 )
 
 data class BrushPoint(

@@ -47,8 +47,8 @@ internal class WorkManagerRunRecoveryScheduler
 
 @Module
 @InstallIn(SingletonComponent::class)
-internal abstract class RunRecoveryWorkModule {
+internal fun interface RunRecoveryWorkModule {
     @Binds
     @Singleton
-    abstract fun bindRunRecoveryScheduler(implementation: WorkManagerRunRecoveryScheduler): RunRecoveryScheduler
+    fun bindRunRecoveryScheduler(implementation: WorkManagerRunRecoveryScheduler): RunRecoveryScheduler
 }

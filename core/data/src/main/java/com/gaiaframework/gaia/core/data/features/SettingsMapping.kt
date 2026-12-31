@@ -3,7 +3,7 @@ package com.gaiaframework.gaia.core.data.features
 import com.gaiaframework.gaia.core.data.proto.GaiaState
 import com.gaiaframework.gaia.core.model.AppSettings
 import com.gaiaframework.gaia.core.model.InteractiveMode
-import com.gaiaframework.gaia.core.model.PresentationTool
+import com.gaiaframework.gaia.core.model.reservedChatTool
 
 internal fun GaiaState.withSettings(
     settings: AppSettings,
@@ -27,7 +27,7 @@ internal fun GaiaState.withSettings(
         .addAllSelectedToolFunctions(
             settings.selectedToolFunctions
                 .filter(String::isNotBlank)
-                .filterNot(PresentationTool::reserved)
+                .filterNot(::reservedChatTool)
                 .distinct(),
         ).clearReasoningEffortsByModel()
         .putAllReasoningEffortsByModel(settings.reasoningEffortsByModel)
@@ -50,7 +50,7 @@ internal fun GaiaState.toAppSettings(scope: String = ""): AppSettings {
         showToolInvocations = showToolInvocations,
         showRunStatusAndDuration = !hideRunStatusAndDuration,
         providerStreamingEnabled = !disableProviderStreaming,
-        selectedToolFunctions = selectedToolFunctionsList.filterNot(PresentationTool::reserved),
+        selectedToolFunctions = selectedToolFunctionsList.filterNot(::reservedChatTool),
         interactiveMode =
             InteractiveMode.entries.firstOrNull {
                 scope.isNotBlank() && scope == interactiveScope && it.name == interactiveMode

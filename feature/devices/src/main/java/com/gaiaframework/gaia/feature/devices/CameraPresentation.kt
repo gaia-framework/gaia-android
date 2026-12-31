@@ -9,17 +9,20 @@ import com.gaiaframework.gaia.core.model.CameraProfile
 internal fun cameraNumberKeyboard() = KeyboardOptions(keyboardType = KeyboardType.Number)
 
 @Composable
-internal fun cameraProfileLabel(profile: CameraProfile): String =
-    if (profile.width != null && profile.height != null) {
+internal fun cameraProfileLabel(profile: CameraProfile): String {
+    val width = profile.width
+    val height = profile.height
+    return if (width != null && height != null) {
         stringResource(
             R.string.camera_profile_dimensions,
-            profile.width ?: 0,
-            profile.height ?: 0,
+            width,
+            height,
             profile.framesPerSecond ?: 0,
         )
     } else {
         profile.codec.uppercase()
     }
+}
 
 @Composable
 internal fun cameraStateLabel(state: String): String = stringResource(CAMERA_STATES[state] ?: R.string.camera_status_unknown)

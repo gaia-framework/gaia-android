@@ -53,6 +53,7 @@ import com.gaiaframework.gaia.core.ui.GaiaDialogContent
 fun IntegrationsScreen(
     externalReturn: NativeExternalReturn? = null,
     viewModel: IntegrationsViewModel = hiltViewModel(),
+    returnToCode: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val googleViewModel = requireNotNull(LocalGoogleIntegrations.current)
@@ -71,7 +72,8 @@ fun IntegrationsScreen(
     BackHandler(enabled = selectedProvider != null) { selectedProvider = null }
     pageState.SaveableStateProvider(selectedProvider ?: "overview") {
         if (selectedProvider == null) {
-            IntegrationsOverview(state, googleState, microsoftState, { selectedProvider = it }, viewModel::onAction)
+            val links = IntegrationLinks({ selectedProvider = it }, returnToCode)
+            IntegrationsOverview(state, googleState, microsoftState, links, viewModel::onAction)
         } else if (selectedProvider == "mcp") {
             McpScreen(onBack = { selectedProvider = null })
         } else {
@@ -83,14 +85,20 @@ fun IntegrationsScreen(
     state.scopeAccount?.let { ScopeDialog(it, viewModel::onAction) }
 }
 
+private class IntegrationLinks(
+    val onOpen: (String) -> Unit,
+    val returnToCode: (() -> Unit)?,
+)
+
 @Composable
 private fun IntegrationsOverview(
     state: IntegrationsUiState,
     googleState: GoogleIntegrationsState,
     microsoftState: MicrosoftIntegrationsState,
-    onOpen: (String) -> Unit,
+    links: IntegrationLinks,
     onAction: (IntegrationsAction) -> Unit,
 ) {
+    val onOpen = links.onOpen
     val otherAccounts = state.accounts.filterNot { it.provider in setOf("google", "microsoft") }
     LazyColumn(
         state = rememberLazyListState(),
@@ -103,6 +111,7 @@ private fun IntegrationsOverview(
         state.error?.let { item { IntegrationError(it, onAction) } }
         state.message?.let { item { IntegrationMessage(it) } }
         if (state.loading) item { LoadingIntegrations() }
+        if (links.returnToCode != null) item { GithubSetup(state, links.returnToCode, onAction) }
         if (state.canManageMcp) {
             item(key = "mcp-servers") {
                 GaiaCard(Modifier.fillMaxWidth()) {
@@ -129,7 +138,7 @@ private fun IntegrationsOverview(
             items(otherAccounts, key = IntegrationAccount::id) { account ->
                 ConnectedAccountCard(account, state, onAction)
             }
-            item { GithubInstallations(state, onAction) }
+            if (links.returnToCode == null) item { GithubInstallations(state, onAction) }
         }
     }
 }
@@ -311,6 +320,18 @@ private fun AvailableProviderCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GithubSetup(
+    state: IntegrationsUiState,
+    returnToCode: () -> Unit,
+    onAction: (IntegrationsAction) -> Unit,
+) {
+    Column {
+        TextButton(onClick = returnToCode) { Text("Return to Code") }
+        if (!state.loading) GithubInstallations(state, onAction)
     }
 }
 

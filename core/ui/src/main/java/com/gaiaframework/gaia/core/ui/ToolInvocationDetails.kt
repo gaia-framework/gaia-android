@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.model.CodeChatTools
 import com.gaiaframework.gaia.core.model.RunContent
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -52,6 +53,12 @@ fun ToolInvocationDetails(item: RunContent) {
     }
 }
 
+private fun RunContent.toolLabel(): String {
+    val function = functionName
+    if (function.isNullOrBlank()) return toolId.orEmpty().ifBlank { "Tool" }
+    return CodeChatTools.label(function) ?: function
+}
+
 @Composable
 private fun ToolDetailsHeader(
     item: RunContent,
@@ -59,7 +66,7 @@ private fun ToolDetailsHeader(
     modifier: Modifier,
     toggle: () -> Unit,
 ) {
-    val name = item.functionName ?: item.toolId ?: "Tool"
+    val name = item.toolLabel()
     Row(
         modifier
             .fillMaxWidth()

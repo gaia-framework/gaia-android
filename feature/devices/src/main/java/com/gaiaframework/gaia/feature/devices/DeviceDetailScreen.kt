@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import com.gaiaframework.gaia.core.model.ConnectedDevice
 import com.gaiaframework.gaia.core.ui.GaiaIconButton
 
+private const val NOT_REPORTED = "Not reported"
+
 private enum class DeviceDetailTab(
     val title: String,
 ) {
@@ -245,9 +247,9 @@ private fun mutationConfirmation(action: DevicesAction.DeviceMutation): Pair<Str
 @Composable
 private fun DeviceRuntime(device: ConnectedDevice) {
     DeviceSection("Runtime") {
-        DeviceValue("Platform", device.platform ?: "Not reported")
-        DeviceValue("Runtime", device.runtimeKind ?: "Not reported")
-        DeviceValue("Transport", device.transport ?: "Not reported")
+        DeviceValue("Platform", device.platform ?: NOT_REPORTED)
+        DeviceValue("Runtime", device.runtimeKind ?: NOT_REPORTED)
+        DeviceValue("Transport", device.transport ?: NOT_REPORTED)
         device.clientVersion?.let { DeviceValue("Client version", it) }
         device.workingDirectory?.let { DeviceValue("Working directory", it) }
         DeviceValue("Device ID", device.id)

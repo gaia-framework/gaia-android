@@ -244,12 +244,16 @@ private fun TimeInput(
     Text(title + " · " + time + " (" + form.zone + ")")
     val instant = value.toTarget(form.zone, null)?.instant()
     val now = Instant.now()
-    if (instant == null) {
-        Text("Choose an unambiguous time outside the clock change.")
-    } else if (instant <= now) {
-        Text("Choose a future time.")
-    } else if (instant > form.horizon(now)) {
-        Text(if (form.goalId == null) "Choose a time within 24 hours." else "Choose a time within six weeks.")
+    when {
+        instant == null -> {
+            Text("Choose an unambiguous time outside the clock change.")
+        }
+        instant <= now -> {
+            Text("Choose a future time.")
+        }
+        instant > form.horizon(now) -> {
+            Text(if (form.goalId == null) "Choose a time within 24 hours." else "Choose a time within six weeks.")
+        }
     }
     DateTimeFields(value) { change(it.withSecond(0).withNano(0)) }
 }

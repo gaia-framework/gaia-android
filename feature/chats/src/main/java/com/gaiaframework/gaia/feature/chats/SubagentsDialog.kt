@@ -50,6 +50,8 @@ import com.gaiaframework.gaia.core.ui.ApprovalPreview
 import com.gaiaframework.gaia.core.ui.canReviewSensitiveCalls
 import com.gaiaframework.gaia.core.ui.voice.LocalSubagentAuthorizationScope
 
+private const val ALL_ACTIVITY_TAB = "All activity"
+
 @Composable
 @Suppress("LongParameterList") // Message-bound launchers choose lightweight observation without duplicating inspectors.
 internal fun SubagentsLauncher(
@@ -138,7 +140,7 @@ internal fun SubagentsContent(
 }
 
 private class SubagentHistoryNavigation {
-    var tab by mutableStateOf("All activity")
+    var tab by mutableStateOf(ALL_ACTIVITY_TAB)
     var assignmentId by mutableStateOf<String?>(null)
     var highlighted by mutableStateOf(true)
     var restoredInstructionId by mutableStateOf<String?>(null)
@@ -165,7 +167,7 @@ private class SubagentHistoryNavigation {
         highlighted = false
         revision++
         model.selectRun(null)
-        tab = "All activity"
+        tab = ALL_ACTIVITY_TAB
     }
 
     fun select(
@@ -176,7 +178,7 @@ private class SubagentHistoryNavigation {
         highlighted = true
         revision++
         model.selectRun(id)
-        tab = "All activity"
+        tab = ALL_ACTIVITY_TAB
     }
 }
 
@@ -196,7 +198,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SubagentInspectorHist
     val requestId = navigation.instruction(state)
     val listState = rememberFocusedSubagentList(state)
     LaunchedEffect(state.loading, requestId, navigation.revision, navigation.tab) {
-        if (!state.loading && navigation.tab == "All activity" && requestId != null) {
+        if (!state.loading && navigation.tab == ALL_ACTIVITY_TAB && requestId != null) {
             val key = navigation.revision to requestId
             val index = subagentChatMessages(state, navigation.assignmentId).indexOfFirst { it.id == requestId }
             if (navigation.focusedKey != key && index >= 0) {
@@ -239,13 +241,13 @@ private fun LazyListScope.selectedWorkerHistory(
     if (state.selectedId == null) return
     item("inspection") {
         ChildRunInspection(state, model, navigation.tab) {
-            if (it == "All activity") navigation.all(state, model) else navigation.tab = it
+            if (it == ALL_ACTIVITY_TAB) navigation.all(state, model) else navigation.tab = it
         }
-        if (navigation.assignmentId != null && navigation.tab == "All activity") {
+        if (navigation.assignmentId != null && navigation.tab == ALL_ACTIVITY_TAB) {
             TextButton(onClick = { navigation.all(state, model) }) { Text("← Back to all activity") }
         }
     }
-    if (navigation.tab == "All activity") {
+    if (navigation.tab == ALL_ACTIVITY_TAB) {
         childTranscript(
             state,
             onOpenLink,
@@ -267,7 +269,7 @@ private fun LazyListScope.subagentHistoryComposer(
     navigation: SubagentHistoryNavigation,
     model: SubagentsViewModel,
 ) {
-    if (state.showInstructionComposer && navigation.tab == "All activity" && navigation.assignmentId == null) {
+    if (state.showInstructionComposer && navigation.tab == ALL_ACTIVITY_TAB && navigation.assignmentId == null) {
         item("composer") { ChildTaskComposer(state, model) }
     }
     state.unconfirmedInstruction?.let { pending ->
@@ -385,7 +387,7 @@ private fun ChildRunInspection(
     HorizontalDivider()
     val worker = state.workers.firstOrNull { it.id == state.selectedId }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("All activity", "Assignments", "Details").forEach { label ->
+        listOf(ALL_ACTIVITY_TAB, "Assignments", "Details").forEach { label ->
             FilterChip(selected = tab == label, onClick = { selectTab(label) }, label = { Text(label) })
         }
     }
