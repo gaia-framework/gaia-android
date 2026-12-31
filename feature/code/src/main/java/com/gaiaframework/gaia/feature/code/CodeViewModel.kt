@@ -149,19 +149,18 @@ class CodeViewModel
         internal fun refresh(
             discoverAccess: Boolean = true,
             requested: String? = null,
+            origin: String? = null,
         ) {
-            if (current.locked) return
+            if (!current.canRefresh(origin, requested)) return
             execute {
                 if (discoverAccess) current = current.withAccess(api.capabilities())
                 if (!current.enabled) return@execute
-                reload(null)
+                val summaries = api.sessionSummaries(origin, requested)
+                current = current.copy(sessions = summaries)
                 if (current.permissions?.projects == true) current = current.copy(projects = api.projects())
-                if (requested == null) {
-                    current.detail?.id?.let { reload(it) }
-                    return@execute
-                }
-                current = current.forRequest(requested)
-                if (current.error == null) reload(requested)
+                val target = requested ?: current.detail?.id ?: return@execute
+                if (requested != null) current = current.forRequest(requested)
+                if (current.error == null) reload(target)
             }
         }
 
@@ -204,10 +203,13 @@ class CodeViewModel
                 )
         }
 
-        internal fun back(checkUncertain: Boolean = false) {
+        internal fun back(
+            checkUncertain: Boolean = false,
+            afterClear: () -> Unit = { refresh() },
+        ) {
             if (current.busy || current.uncertain != null && !checkUncertain) return
             current = current.clearSelection()
-            refresh()
+            afterClear()
         }
 
         internal fun send() {
@@ -289,8 +291,8 @@ class CodeViewModel
 
         private suspend fun reload(id: String?) {
             if (id == null) {
-                val sessions = api.sessions()
-                current = current.copy(sessions = sessions.map { it.summary() })
+                val summaries = api.sessionSummaries()
+                current = current.copy(sessions = summaries)
             } else {
                 val next = api.detail(id)
                 val known = current.sessions.find { it.id == id }
@@ -333,6 +335,14 @@ internal fun CodeViewModel.chooseReasoning(effort: String?) {
 private fun Throwable.isTransientRead(): Boolean {
     val status = (this as? CodeFailure)?.status
     return this is IOException && (status == null || status == 408 || status >= 500)
+}
+
+private suspend fun CodeSessions.sessionSummaries(
+    origin: String? = null,
+    requested: String? = null,
+): List<CodeSession> {
+    val tasks = if (origin == null) sessions() else sessions(origin).filter { it.origin == origin && it.id == requested }
+    return tasks.map { it.summary() }
 }
 
 internal suspend fun CodeViewModel.enter() {

@@ -32,6 +32,45 @@ class CodeViewModelTest {
     }
 
     @Test
+    fun chatDetailRequiresExactConversationAndSessionMembershipBeforeOpening() =
+        runTest {
+            var detailReads = 0
+            var origin = "other"
+            val task = response(1, "review")
+            val model =
+                model { path, _ ->
+                    when (path) {
+                        "code/sessions?origin=one" -> {
+                            val linked = task.json.replace("\"id\"", "\"origin\":\"$origin\",\"id\"")
+                            CodeReply(200, """{"sessions":[$linked]}""")
+                        }
+                        "code/sessions/demo" -> {
+                            detailReads++
+                            task
+                        }
+                        else -> error(path)
+                    }
+                }
+            model.refresh(requested = "demo", origin = "one")
+            assertNull(model.state.value.detail)
+            assertEquals(0, detailReads)
+            origin = "one"
+            model.refresh(requested = "absent", origin = "one")
+            assertNull(model.state.value.detail)
+            model.refresh(requested = "demo", origin = "one")
+            assertEquals(
+                "demo",
+                model.state.value.detail
+                    ?.id,
+            )
+            assertTrue(model.state.value.showComposer)
+            origin = "revoked"
+            model.recheckLinked("one", "demo")
+            assertEquals(1, detailReads)
+            assertNull(model.state.value.detail)
+        }
+
+    @Test
     fun branchFollowsTheSelectedRepositoryAndNeverUsesItsBase() =
         runTest {
             var sent: String? = null

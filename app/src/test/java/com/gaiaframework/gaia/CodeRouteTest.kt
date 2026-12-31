@@ -25,6 +25,15 @@ class CodeRouteTest {
     }
 
     @Test
+    fun onlyChatTaskShortcutsReturnStraightToChat() {
+        val session = GaiaRoute.Code("task-1", 7L)
+        assertEquals(session.copy(fromChat = true), session.markChatHandoff(GaiaRoute.Chats))
+        assertEquals(session.copy(fromChat = true), session.markChatHandoff(GaiaRoute.Chat("chat/one", 123L)))
+        assertEquals(session, session.markChatHandoff(GaiaRoute.More))
+        assertEquals(GaiaRoute.Code(), GaiaRoute.Code().markChatHandoff(GaiaRoute.Chats))
+    }
+
+    @Test
     fun onlyInternalActionsCanAddressACodeSession() {
         assertEquals(GaiaRoute.Code("abc_X-2", 7L), nativeActionRoute("code?session=abc_X-2", 7L))
         assertEquals(GaiaRoute.Code(), nativeActionRoute("code"))

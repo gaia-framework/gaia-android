@@ -1,5 +1,8 @@
 package com.gaiaframework.gaia.feature.chats
 
+import com.gaiaframework.code.CodeClient
+import com.gaiaframework.code.CodeReply
+import com.gaiaframework.code.CodeSessions
 import com.gaiaframework.gaia.core.domain.chat.ChatDraftStore
 import com.gaiaframework.gaia.core.domain.chat.ConversationHistory
 import com.gaiaframework.gaia.core.domain.chat.ConversationRepository
@@ -53,6 +56,34 @@ import java.io.IOException
 @OptIn(ExperimentalCoroutinesApi::class)
 @Suppress("LargeClass") // Related recovery cases share one deterministic repository and dispatcher fixture.
 class ChatsViewModelTest {
+    @Test
+    fun newUnsentChatAndAssistantChangesRevokeCodePermissions() =
+        runTest(mainDispatcherRule.dispatcher) {
+            stubFoundation(emptyList())
+            val api =
+                CodeClient { _, _ ->
+                    CodeReply(
+                        200,
+                        """{"enabled":true,"version":1,"chatTasks":true,"chatTaskPolicy":"automatic",
+                        "chatDelegation":true,"canCreate":true}""",
+                    )
+                }
+            val vm = viewModel(code = api)
+            val code = requireNotNull(vm.code)
+            vm.onAction(ChatsAction.NewChat)
+            code.refresh(null, null)
+            for (change in listOf(ChatsAction.NewChat, ChatsAction.Initialize("chat/new", 2L), ChatsAction.SelectAssistant("custom"))) {
+                code.actions(true)
+                code.suggestions(true)
+                assertTrue("stop_code_task_automatic" in code.configure(vm.state.value).selectedToolFunctions)
+                vm.onAction(change)
+                assertFalse(code.state.value.managing)
+                assertFalse(code.state.value.suggestions)
+                vm.onAction(ChatsAction.SelectAssistant(null))
+                assertTrue(code.configure(vm.state.value).selectedToolFunctions.isEmpty())
+            }
+        }
+
     @Test
     fun `mail prompt opens a new unsent chat without saving over another draft`() =
         runTest(mainDispatcherRule.dispatcher) {
@@ -1166,22 +1197,25 @@ class ChatsViewModelTest {
         ConversationRepository,
         ConversationHistory
 
-    private fun viewModel(chatRepository: ConversationRepository = conversations) =
-        ChatsViewModel(
-            dependencies =
-                ChatDependencies(
-                    conversations = chatRepository,
-                    runs = runs,
-                    drafts = drafts,
-                    assistants = assistants,
-                    settings = settings,
-                    speech = speech,
-                ),
-            runStarter = runStarter,
-            activeConversation = activeConversation,
-            userEvents = userEvents,
-            voice = ChatVoiceCoordinator(voiceSessions),
-        )
+    private fun viewModel(
+        chatRepository: ConversationRepository = conversations,
+        code: CodeSessions? = null,
+    ) = ChatsViewModel(
+        dependencies =
+            ChatDependencies(
+                conversations = chatRepository,
+                runs = runs,
+                drafts = drafts,
+                assistants = assistants,
+                settings = settings,
+                speech = speech,
+                code = code,
+            ),
+        runStarter = runStarter,
+        activeConversation = activeConversation,
+        userEvents = userEvents,
+        voice = ChatVoiceCoordinator(voiceSessions),
+    )
 
     private fun stubFoundation(values: List<ConversationSummary>) {
         coEvery { drafts.clearIfMatches(any()) } returns Unit

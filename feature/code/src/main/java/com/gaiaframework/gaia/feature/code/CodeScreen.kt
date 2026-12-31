@@ -75,27 +75,39 @@ fun CodeScreen(
     model: CodeViewModel,
     requestedSession: String? = null,
     requestGeneration: Long = 0,
+    returnToChat: (() -> Unit)? = null,
     manageGithub: (() -> Unit)? = null,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     ObserveCode(model, state, requestedSession, requestGeneration)
     val inspecting = state.detail != null || state.viewingNew
-    BackHandler(inspecting && !state.locked) { model.back() }
+    val chatBack = returnToChat?.takeIf { requestedSession != null && requestedSession == state.detail?.id }
+    BackHandler(inspecting && !state.locked) { chatBack?.invoke() ?: model.back() }
     Column(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CodeHeader(state, model, inspecting, manageGithub)
+        CodeHeader(state, model, inspecting, manageGithub, chatBack)
         Status(state, model)
         AutomationDialogs(state, model)
         if (state.enabled) {
-            SessionWorkspace(state, model, inspecting, manageGithub)
+            if (!state.openingTask(requestedSession)) SessionWorkspace(state, model, inspecting, manageGithub)
         } else if (state.permissions != null) {
             Text("Code isn’t available for this account or server. Ask the administrator to enable GAIA Code.")
         }
     }
 }
+
+private fun CodeState.openingTask(requestedSession: String?): Boolean = requestedSession != null && busy && detail == null && !viewingNew
+
+private val CodeState.pageTitle: String
+    get() =
+        when {
+            viewingNew -> "New task"
+            detail != null -> "Task details"
+            else -> "Code"
+        }
 
 @Composable
 private fun CodeHeader(
@@ -103,24 +115,19 @@ private fun CodeHeader(
     model: CodeViewModel,
     inspecting: Boolean,
     manageGithub: (() -> Unit)?,
+    chatBack: (() -> Unit)?,
 ) {
     BoxWithConstraints(Modifier.widthIn(max = 1240.dp).fillMaxWidth()) {
         val room = maxWidth / LocalDensity.current.fontScale
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             if (inspecting) {
-                IconButton(modifier = Modifier.size(48.dp), onClick = { model.back() }, enabled = !state.locked) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "All sessions")
+                IconButton(modifier = Modifier.size(48.dp), onClick = chatBack ?: { model.back() }, enabled = !state.locked) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, if (chatBack == null) "All sessions" else "Back to chat")
                 }
             } else if (room >= 300.dp) {
                 GaiaIconTile(Icons.Outlined.Code, Modifier.padding(end = 12.dp))
             }
-            val title =
-                when {
-                    state.viewingNew -> "New task"
-                    state.detail != null -> "Task details"
-                    else -> "Code"
-                }
-            GaiaHeading(title, Modifier.weight(1f))
+            GaiaHeading(state.pageTitle, Modifier.weight(1f))
             if (!inspecting) {
                 GitHubAccess(state, manageGithub, room >= 368.dp)
                 if (state.canPair) PairDevice(model, enabled = !state.locked, showLabel = room >= 348.dp)
@@ -195,9 +202,10 @@ internal fun Metadata(value: String) {
 }
 
 @Composable
-private fun Status(
+internal fun Status(
     state: CodeState,
     model: CodeViewModel,
+    recheck: (() -> Unit)? = null,
 ) {
     androidx.compose.foundation.layout.Box(Modifier.widthIn(max = 1240.dp).fillMaxWidth().height(4.dp)) {
         if (state.busy || state.permissions == null && state.error == null) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -209,10 +217,19 @@ private fun Status(
     state.error?.let {
         Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
     }
-    if (state.uncertain != null) {
-        Row {
-            FilledTonalButton(onClick = model::retry, enabled = !state.busy) { Text("Retry request") }
-            TextButton(onClick = { model.back(checkUncertain = true) }, enabled = !state.busy) { Text("Check sessions") }
+    if (state.uncertain != null) UncertainAction(model, state.busy, recheck)
+}
+
+@Composable
+private fun UncertainAction(
+    model: CodeViewModel,
+    busy: Boolean,
+    recheck: (() -> Unit)?,
+) {
+    Row {
+        FilledTonalButton(onClick = model::retry, enabled = !busy) { Text("Retry request") }
+        TextButton(onClick = recheck ?: { model.back(checkUncertain = true) }, enabled = !busy) {
+            Text(if (recheck == null) "Check sessions" else "Check task")
         }
     }
 }
@@ -252,6 +269,15 @@ private fun ObserveCode(
             }
         }
     }
+    PollTask(model, state)
+}
+
+@Composable
+internal fun PollTask(
+    model: CodeViewModel,
+    state: CodeState,
+) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(model, lifecycle, state.detail?.id, state.detail?.active, state.pollable) {
         if (!state.pollable) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

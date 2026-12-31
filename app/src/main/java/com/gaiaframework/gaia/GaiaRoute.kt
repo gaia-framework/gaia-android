@@ -93,6 +93,7 @@ internal sealed interface GaiaRoute : NavKey {
     data class Code(
         val sessionId: String? = null,
         val requestGeneration: Long = 0,
+        val fromChat: Boolean = false,
     ) : GaiaRoute
 
     @Serializable
@@ -209,6 +210,11 @@ internal fun nativeActionRoute(
     } else {
         destination
     }
+}
+
+internal fun GaiaRoute.markChatHandoff(source: NavKey): GaiaRoute {
+    val chat = source is GaiaRoute.Chat || source == GaiaRoute.Chats
+    return if (this is GaiaRoute.Code && sessionId != null && chat) copy(fromChat = true) else this
 }
 
 private fun codeRoute(

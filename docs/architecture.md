@@ -22,14 +22,29 @@ these controls independently through `chatDelegation` and `chatTasks`.
 The sheet explains whether server policy requires confirmation. Only a
 chat that opts into automatic actions sends the `_automatic` variants of
 start, continue and stop. A change of policy requires a new opt-in. The
-controls are held in memory and reset when changing chats. Settings and
-custom assistant tool lists exclude both variants. The personal controls
-are unavailable in projects and chats bound to a custom assistant.
+controls are held in memory and reset when changing chats or assistants,
+even before the first message has a conversation ID. Settings and custom
+assistant tool lists exclude both variants. The personal controls are
+unavailable in projects and chats bound to a custom assistant.
 
-The chat card puts the current task within reach of the composer.
-Tap its arrow to go directly to task details or the card to see linked
-tasks, with active work first. Expand **Tools for this chat** to change
-permissions. An enabled automatic policy remains visible when collapsed.
+When confirmation is required, Android compares the displayed arguments
+with the server’s requested action. Approval stays disabled if a field is
+hidden, missing or changed. Starting a task shows the target and access
+mode. Continuing shows the session and version. Stopping identifies the
+running attempt. Reading results does not grant permission to change a task.
+
+Turn on **Manage tasks in chat** before sending a first message to
+request work immediately. The shortcut reports when automatic actions
+are on. During dispatch and active work the chat checks for updates
+every 2.5 seconds while visible. Inactive chats use a slower interval.
+
+Tap the card above the composer for linked tasks, with active work first.
+Select a task to see checks, review the diff, send a follow-up or stop
+the task in the sheet. The app supplies Code's native detail view through
+the chat navigation contract. It checks the selected ID against the
+current conversation's session list and never opens a global list in the
+sheet. The card arrow opens the full Code page. Back returns directly to
+the chat. Expand **Tools for this chat** to change permissions.
 On the Code page, the session list keeps search, project and archive
 filters together. Task details show pending approvals and replies above
 the review, with a handoff to the paired app when needed.

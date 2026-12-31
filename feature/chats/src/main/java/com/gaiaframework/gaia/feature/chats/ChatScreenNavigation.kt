@@ -16,6 +16,7 @@ class ChatScreenNavigation(
 class ChatCodeNavigation(
     val openCode: (String?) -> Unit,
     val manageGithub: () -> Unit,
+    val taskPanel: (@Composable (origin: String, id: String, back: () -> Unit) -> Unit)? = null,
     val companion: @Composable (String, String?, CodeCapabilities) -> Unit = { _, _, _ -> },
 )
 

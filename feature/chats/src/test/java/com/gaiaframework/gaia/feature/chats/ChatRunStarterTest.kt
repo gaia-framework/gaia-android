@@ -35,6 +35,59 @@ import org.junit.Test
 
 class ChatRunStarterTest {
     @Test
+    fun existingChatSendsOnlyOptedInAndAdvertisedTaskTools() =
+        runTest {
+            val chat = conversation()
+            val request = slot<NewRun>()
+            coEvery { runs.create(capture(request)) } returns Run("run", chat.id, RunStatus.QUEUED)
+            var policy = "confirm"
+            val api =
+                CodeClient { path, _ ->
+                    val caps = """{"enabled":true,"version":1,"chatTasks":true,"chatTaskPolicy":"$policy","canCreate":false}"""
+                    CodeReply(200, if (path == "code/capabilities") caps else """{"sessions":[]}""")
+                }
+            val code = ChatCodeController(api, this)
+            val catalog =
+                ImageCatalog(
+                    chatModels = listOf(CatalogModel(chat.model, "GAIA", "llm", supportsTools = true)),
+                    codeChatFunctions = CodeChatTools.all,
+                )
+            val state =
+                ChatsUiState(
+                    selectedConversationId = chat.id,
+                    conversations = listOf(chat),
+                    draft = "Check this task",
+                    imageCatalog = catalog,
+                    selectedModel = chat.model,
+                    selectedToolFunctions = CodeChatTools.all.toList(),
+                )
+            val submission = ChatSubmission(MutableStateFlow(state), dependencies, starter, code)
+
+            suspend fun sent(snapshot: ChatsUiState = state): Set<String> {
+                submission.start(snapshot) { true }
+                return request.captured.tools
+                    .orEmpty()
+                    .toSet()
+            }
+
+            val reads = setOf("list_code_targets", "list_code_tasks", "get_code_task_status", "get_code_task_results")
+            code.refresh(chat.id, null)
+            assertTrue(sent().isEmpty())
+            code.actions(true)
+            assertEquals(reads + "stop_code_task" + "continue_code_task", sent())
+            policy = "automatic"
+            code.refresh(chat.id, null)
+            assertTrue(sent().isEmpty())
+            code.actions(true)
+            assertEquals(reads + "stop_code_task_automatic" + "continue_code_task_automatic", sent())
+            assertEquals(reads, sent(state.copy(imageCatalog = catalog.copy(codeChatFunctions = reads))))
+            assertTrue(sent(state.copy(conversations = listOf(chat.copy(projectId = "project")))).isEmpty())
+            assertTrue(sent(state.copy(conversations = listOf(chat.copy(assistantId = "assistant")))).isEmpty())
+            code.actions(false)
+            assertTrue(sent().isEmpty())
+        }
+
+    @Test
     fun firstPersonalMessageCarriesOptedInToolsAndPreservesThemOnAdmission() = firstMessage("confirm", CodeChatTools.confirm)
 
     @Test

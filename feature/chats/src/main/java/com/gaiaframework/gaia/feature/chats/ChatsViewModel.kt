@@ -463,6 +463,8 @@ class ChatsViewModel
         private var selectionGeneration = 0L
             set(value) {
                 inspector?.experience?.reset()
+                approvalObserver.invalidate()
+                code?.clearToolChoices()
                 continuity.reset()
                 savedState.remove<String>(READING_CHAT)
                 savedState.remove<String>(READING_ANCHOR)
@@ -546,6 +548,7 @@ class ChatsViewModel
         }
 
         private fun execute(command: ChatCommand) {
+            if (command is ChatCommand.Remote.SelectAssistant) code?.clearToolChoices()
             when (command) {
                 ChatCommand.None -> Unit
                 is ChatCommand.Local -> executeLocal(command)
@@ -570,7 +573,6 @@ class ChatsViewModel
                     mutableState.update { it.copy(computerTarget = null) }
 
                     if (launch.newChat) {
-                        approvalObserver.invalidate()
                         selectionGeneration += 1
                         mutableState.value = ChatActionReducer.newChat(mutableState.value, restoredDraft, launch)
                         assistantPolicy.load(viewModelScope, mutableState, launch.assistantId)
@@ -626,7 +628,6 @@ class ChatsViewModel
                 ChatCommand.Local.ClearActiveConversation -> {
                     runMetadata.show(null)
 
-                    approvalObserver.invalidate()
                     selectionGeneration += 1
                     activeConversation.setActive(null)
                 }
@@ -751,7 +752,6 @@ class ChatsViewModel
             sourceMessageId: String? = null,
             restoreAnchor: String? = null,
         ) {
-            approvalObserver.invalidate()
             selectionGeneration += 1
             mutableState.update {
                 delegation.restore(selectedConversationState(it, id, restoredDraft, sourceMessageId)).copy(restoreAnchor = restoreAnchor)
@@ -1032,7 +1032,6 @@ class ChatsViewModel
             // A refresh started before deletion must not restore its stale row.
             conversationListGeneration += 1
             if (mutableState.value.selectedConversationId == id) {
-                approvalObserver.invalidate()
                 selectionGeneration += 1
                 activeConversation.setActive(null)
             }

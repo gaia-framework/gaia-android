@@ -53,7 +53,7 @@ private val digest = Regex("[a-f0-9]{64}")
 internal fun reviewedCall(
     call: JsonObject,
     schedules: VerifiedDeskSchedules? = null,
-): ReviewedCall? = call.deskTrackingApproval()?.review(schedules) ?: reviewedProviderChange(call)
+): ReviewedCall? = call.deskTrackingApproval()?.review(schedules) ?: reviewedCodeTask(call) ?: reviewedProviderChange(call)
 
 private fun reviewedProviderChange(call: JsonObject): ReviewedCall? {
     val tool = call.text("toolName").orEmpty()

@@ -40,6 +40,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -57,6 +60,7 @@ import com.gaiaframework.code.CodeSession
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.ui.GaiaChoice
 import com.gaiaframework.gaia.core.ui.GaiaChoicePicker
+import com.gaiaframework.gaia.core.ui.codeTaskText
 import kotlinx.coroutines.delay
 
 private const val REVIEW_TASK_LABEL = "Review coding task"
@@ -72,15 +76,15 @@ internal fun ChatCode(
     val origin = chat.selectedConversationId
     val draft = chat.codeDraft()
     val state by controller.state.collectAsStateWithLifecycle()
-    val active = state.current?.active == true
-    LaunchedEffect(controller, lifecycle, origin, draft, chat.activeRunId, chat.messages.lastOrNull()?.id, active) {
+    val interval = state.pollInterval(chat.activeRunId != null || chat.isSending)
+    LaunchedEffect(controller, lifecycle, origin, draft, chat.activeRunId, chat.messages.lastOrNull()?.id, interval) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             controller.refresh(origin, draft)
             while (origin != null &&
                 controller.state.value.access
                     ?.supported != false
             ) {
-                delay(if (active) 4000L else 15000L)
+                delay(interval)
                 controller.refresh(origin, draft, discover = false)
             }
         }
@@ -118,7 +122,7 @@ private fun CodeShortcut(
     if (task == null && draft == null) {
         TextButton(onClick = open, modifier = Modifier.padding(start = 8.dp)) {
             Icon(Icons.Outlined.Code, null, Modifier.size(20.dp))
-            Text(if (state.access?.supported == true) "Delegate to Code" else "GAIA Code", Modifier.padding(start = 8.dp))
+            Text(state.shortcutLabel, Modifier.padding(start = 8.dp))
         }
         return
     }
@@ -136,10 +140,13 @@ private fun CodeShortcut(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val label = task?.progress ?: REVIEW_TASK_LABEL
                     Text("Code · $label", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    if (task != null) CodeCaption(task.repository, singleLine = true)
+                    if (task != null) {
+                        val more = state.tasks.size - 1
+                        CodeCaption(if (more > 0) "+$more more" else task.repository, singleLine = true)
+                    }
                 }
                 Text(
-                    draft?.task ?: task?.title.orEmpty(),
+                    codeTaskText(draft?.task ?: task?.title.orEmpty()),
                     maxLines = 1,
                     style = MaterialTheme.typography.bodyMedium,
                     overflow = TextOverflow.Ellipsis,
@@ -155,6 +162,16 @@ private fun CodeShortcut(
         }
     }
 }
+
+private val ChatCodeState.shortcutLabel: String
+    get() =
+        when {
+            access?.supported != true -> "GAIA Code"
+            managing && access.chatTaskPolicy == "automatic" -> "Code tasks on · Automatic"
+            managing -> "Code tasks on"
+            suggestions -> "Code suggestions on"
+            else -> "Delegate to Code"
+        }
 
 @Composable
 private fun CodeIndicator(task: CodeSession?) {
@@ -182,10 +199,21 @@ private fun CodeSheet(
     navigation: ChatCodeNavigation,
     openCode: (String?) -> Unit,
 ) {
+    var selected by remember(state.origin) { mutableStateOf<String?>(null) }
+    val linked = state.tasks.singleOrNull { it.id == selected }
+    val panel = navigation.taskPanel
+    val origin = state.origin
     ModalBottomSheet(
         onDismissRequest = controller::close,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
+        if (linked != null && panel != null && origin != null) {
+            panel(origin, linked.id) {
+                selected = null
+                controller.retry()
+            }
+            return@ModalBottomSheet
+        }
         Column(
             modifier =
                 Modifier
@@ -198,12 +226,8 @@ private fun CodeSheet(
         ) {
             SheetHeader(state, controller)
             if (state.form != null) CodeOptions(state, controller)
-            if (state.tasks.isNotEmpty()) {
-                ChatTasks(state, openCode)
-                val current = state.current
-                if (current != null && state.access != null && !state.starting) {
-                    navigation.companion(current.id, controller.binding, state.access)
-                }
+            LinkedTasks(state, controller, navigation) { id ->
+                if (panel == null) openCode(id) else selected = id
             }
             if (state.form == null) CodeOptions(state, controller)
             state.access?.takeIf { it.supported }?.let {
@@ -216,6 +240,20 @@ private fun CodeSheet(
             }
         }
     }
+}
+
+@Composable
+private fun LinkedTasks(
+    state: ChatCodeState,
+    controller: ChatCodeController,
+    navigation: ChatCodeNavigation,
+    inspect: (String?) -> Unit,
+) {
+    if (state.tasks.isEmpty()) return
+    ChatTasks(state, inspect)
+    val current = state.current ?: return
+    val access = state.access ?: return
+    if (!state.starting) navigation.companion(current.id, controller.binding, access)
 }
 
 @Composable
@@ -247,8 +285,18 @@ private fun ChatTasks(
             Row(Modifier.padding(14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 CodeIndicator(task)
                 Column(Modifier.weight(1f)) {
-                    Text(task.title, maxLines = 2, style = MaterialTheme.typography.titleSmall, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        codeTaskText(task.title),
+                        maxLines = 2,
+                        style = MaterialTheme.typography.titleSmall,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     CodeCaption("${task.progress} · ${task.repository} · ${task.host}")
+                    Text(
+                        if (task.state == "review") "Review changes" else "View task",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
                 Icon(Icons.AutoMirrored.Outlined.ArrowForward, "Open ${task.title}")
             }
@@ -268,7 +316,7 @@ private fun CodeOptions(
         !caps.canCreate -> CodeCaption("This account cannot start tasks. Ask the server administrator for access.")
         caps.targets.isEmpty() ->
             Text("No repositories available. Check your linked GitHub installation or ask for access to a Code workspace.")
-        state.origin == null -> CodeCaption("Send a message first to link a task to this chat. You can also start a separate task in Code.")
+        state.origin == null -> FirstMessageHelp(caps)
         state.form != null -> CodeEditor(caps, state, state.form, controller)
         else ->
             FilledTonalButton(controller::editNew) {
@@ -276,6 +324,14 @@ private fun CodeOptions(
                 Text(state.actionLabel, Modifier.padding(start = 6.dp))
             }
     }
+}
+
+@Composable
+private fun FirstMessageHelp(caps: CodeCapabilities) {
+    if (caps.chatTasks) {
+        CodeCaption("With task management on, name a repository and describe the change in your first message.")
+    }
+    CodeCaption("To start a task manually, send a message first or open Code.")
 }
 
 private val ChatCodeState.actionLabel get() = if (draft == null) "New coding task" else REVIEW_TASK_LABEL

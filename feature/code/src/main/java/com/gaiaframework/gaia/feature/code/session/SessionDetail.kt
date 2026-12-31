@@ -61,6 +61,7 @@ import com.gaiaframework.code.ReviewScope
 import com.gaiaframework.code.canInspectCi
 import com.gaiaframework.code.matchingModels
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.ui.codeTaskText
 import com.gaiaframework.gaia.feature.code.CodeState
 import com.gaiaframework.gaia.feature.code.CodeViewModel
 import com.gaiaframework.gaia.feature.code.Metadata
@@ -484,7 +485,7 @@ private fun Summary(session: CodeSession) {
     GaiaCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { StateLabel(session) }
-            Text(session.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Text(codeTaskText(session.title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val source = if (session.chatOnly) "Chat · No repository" else "${session.repository} · ${session.branch}"
                 Text(source, style = MaterialTheme.typography.bodyMedium)
@@ -494,7 +495,7 @@ private fun Summary(session: CodeSession) {
             PendingAction(session)
             session.message?.takeIf { it.isNotBlank() }?.let { message ->
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SelectionContainer { Text(message, style = MaterialTheme.typography.bodyMedium) }
+                SelectionContainer { Text(codeTaskText(message), style = MaterialTheme.typography.bodyMedium) }
             }
         }
     }

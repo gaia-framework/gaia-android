@@ -65,6 +65,7 @@ import com.gaiaframework.gaia.feature.chats.GoogleDownloadSessionScope
 import com.gaiaframework.gaia.feature.chats.LocalGoogleDownload
 import com.gaiaframework.gaia.feature.code.CodeEntry
 import com.gaiaframework.gaia.feature.code.CodeScreen
+import com.gaiaframework.gaia.feature.code.LinkedCodeTask
 import com.gaiaframework.gaia.feature.code.connection.OpenCode
 import com.gaiaframework.gaia.feature.devices.DevicesScreen
 import com.gaiaframework.gaia.feature.home.HomeScreen
@@ -252,7 +253,7 @@ internal fun SignedInShell(
         ) {
             AdaptiveShell(
                 current = current.topLevelDestination(),
-                hideBottomNavigation = conversationDetail,
+                hideBottomNavigation = conversationDetail || current is GaiaRoute.Code && current.fromChat,
                 onDestination = { selected ->
                     navigation.navigate(GaiaNavigationRequest.Destination(selected.route(), replaceRoot = true))
                 },
@@ -357,7 +358,7 @@ private fun GaiaRouteContent(
     val downloadGoogle = LocalGoogleDownload.current
     val navigation = LocalNavigationGuard.current
     val openRoute: (String) -> Unit = { requested ->
-        val destination = nativeActionRoute(requested)
+        val destination = nativeActionRoute(requested).markChatHandoff(route)
         navigation?.navigate(GaiaNavigationRequest.Destination(destination)) ?: backStack.navigateTo(destination)
     }
     val openChatLink: (String) -> Unit = { value ->
@@ -402,6 +403,11 @@ private fun TopLevelRouteContent(
                 ChatCodeNavigation(
                     openCode = { id -> openRoute(if (id == null) "code" else "code?session=$id") },
                     manageGithub = { openRoute("code/github") },
+                    taskPanel = { origin, id, back ->
+                        SessionContent { owner ->
+                            LinkedCodeTask(hiltViewModel(viewModelStoreOwner = owner, key = "chat-code:$id"), origin, id, back)
+                        }
+                    },
                 ) { id, binding, caps -> OpenCode(id, binding, true, caps.canPair, caps.webOrigin) },
         )
     when (route) {
@@ -458,7 +464,9 @@ private fun CodeHub(
 ) {
     SessionContent { owner ->
         if (route is GaiaRoute.Code) {
-            CodeScreen(hiltViewModel(viewModelStoreOwner = owner), route.sessionId, route.requestGeneration) {
+            val navigation = LocalNavigationGuard.current
+            val back = navigation?.takeIf { route.fromChat }?.let { it::back }
+            CodeScreen(hiltViewModel(viewModelStoreOwner = owner), route.sessionId, route.requestGeneration, returnToChat = back) {
                 openRoute("code/github")
             }
         } else {

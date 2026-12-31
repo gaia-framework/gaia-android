@@ -11,6 +11,12 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 - Find linked tasks above the chat controls. The Code page groups the
   task status, repository and model in one place, with clearer prompts
   when a task needs approval or a reply.
+- Review changes, inspect tests, send follow-ups and stop running tasks
+  without leaving chat. The shortcut shows when automatic task management
+  is on. Opening a task in Code now returns directly to the chat on Back.
+- Code tool permissions reset when starting another unsent chat or switching
+  assistants. Confirmation requests now show the exact target, task version
+  or running attempt before approval.
 
 - Add Code SDK support for GitHub repository search and Managed Docker
   imports, refreshes and removal.

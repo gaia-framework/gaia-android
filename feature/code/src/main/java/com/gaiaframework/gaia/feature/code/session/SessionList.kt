@@ -50,6 +50,7 @@ import com.gaiaframework.code.CodeSession
 import com.gaiaframework.code.SessionBrowser
 import com.gaiaframework.code.SessionGroup
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
+import com.gaiaframework.gaia.core.ui.codeTaskText
 import com.gaiaframework.gaia.feature.code.CodeState
 import com.gaiaframework.gaia.feature.code.CodeViewModel
 import com.gaiaframework.gaia.feature.code.projects.Organize
@@ -248,7 +249,7 @@ private fun SessionRow(
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    session.title,
+                    codeTaskText(session.title),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleMedium,

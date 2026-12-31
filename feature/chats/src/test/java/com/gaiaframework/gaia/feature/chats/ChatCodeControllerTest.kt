@@ -62,6 +62,24 @@ class ChatCodeControllerTest {
     }
 
     @Test
+    fun firstMessageOptInSpeedsUpDispatchUntilCompletionAndClearsForNewChat() =
+        runTest {
+            val api = CodeClient { path, _ -> CodeReply(200, if (path == "code/capabilities") caps else """{"sessions":[]}""") }
+            val code = ChatCodeController(api, this)
+            code.refresh(null, null)
+            assertEquals(15000L, code.state.value.pollInterval(true))
+            code.actions(true)
+            assertEquals(CodeChatTools.confirm, code.configure(ChatsUiState()).selectedToolFunctions.toSet())
+            code.admitted(conversation)
+            assertTrue(code.state.value.managing)
+            assertEquals(2500L, code.state.value.pollInterval(true))
+            assertEquals(15000L, code.state.value.pollInterval(false))
+            code.refresh(null, null)
+            assertFalse(code.state.value.managing)
+            assertEquals(15000L, code.state.value.pollInterval(true))
+        }
+
+    @Test
     fun toolsRequireSeparateOptInAndOnlyApplyToThisPersonalChat() =
         runTest {
             val api = CodeClient { path, _ -> CodeReply(200, if (path == "code/capabilities") caps else """{"sessions":[]}""") }

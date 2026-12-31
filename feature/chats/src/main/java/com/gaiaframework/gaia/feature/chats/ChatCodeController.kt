@@ -97,6 +97,10 @@ internal data class ChatCodeState(
 ) {
     val current get() = tasks.firstOrNull { it.active } ?: tasks.firstOrNull()
 
+    val managing get() = actions.isNotEmpty() && actions == access?.taskTools
+
+    fun pollInterval(dispatching: Boolean) = if (current?.active == true || managing && dispatching) 2500L else 15000L
+
     fun visibleIn(id: String?) = origin == id && (access != null || unavailable)
 
     val canStart: Boolean
@@ -152,6 +156,11 @@ internal class ChatCodeController(
     private var generation = 0L
     private var pending: CodeCommand.Start? = null
     private var suggestion: CodeDraft? = null
+
+    // Two consecutive unsent chats have the same null origin. Navigation must still revoke the first chat's choices.
+    fun clearToolChoices() {
+        value = value.copy(actions = emptySet(), suggestions = false, expanded = false)
+    }
 
     fun configure(chat: ChatsUiState): ChatsUiState {
         val selected = chat.selectedToolFunctions
@@ -209,7 +218,16 @@ internal class ChatCodeController(
         val form = value.form?.takeIf { caps.canCreate && (it.draftId == null || it.draftId == offer?.id) }
         if (form == null) pending = null
         val actions = value.actions.takeIf { it == caps.taskTools }.orEmpty()
-        value = value.copy(access = caps, tasks = tasks, draft = offer, form = form, unavailable = false, actions = actions)
+        value =
+            value.copy(
+                access = caps,
+                tasks = tasks,
+                draft = offer,
+                form = form,
+                unavailable = false,
+                actions = actions,
+                suggestions = value.suggestions && caps.chatDelegation && caps.canCreate,
+            )
     }
 
     fun retry() {
