@@ -226,6 +226,26 @@ With `canPair`, a user can explicitly request a short-lived code for a trusted
 GAIA Code client. The secure dialog drops the code on expiry, dismissal or
 backgrounding. It does not copy a token, log a code, or save either in app state.
 
+**More → Code → Pair → Paired devices** opens the signed-in account’s
+device list without issuing another code. Verify the server, account,
+device name and matching six digits on both screens. Approve only a
+request you initiated. Choose **Stay signed in until removed** only for a
+device you control, when your server allows it. Otherwise the server’s
+inactivity policy applies. After approval, return to the Code client to
+finish connecting.
+
+For a sensitive action, sign in to Assistant again if requested and use
+**Verify again** on the trusted device. Reconnect in Code and review the
+action before submitting it. **Remove** works for offline devices too.
+Signing out of Assistant revokes devices linked to that session. Server
+tasks continue independently. Use **Stop** on the task to stop a run.
+
+The Kotlin SDK keeps enrollment, action-specific verification and removal
+separate. The Assistant screen uses the current session transport for
+`code/devices` and `code/devices/approve`. The standalone app creates
+its own installation key and signs a fresh, device-bound challenge.
+Neither app persists the six-digit code.
+
 The Assistant shows interrupted session state and any retained changes. It can
 issue a fresh pairing code while viewing an interrupted task. Only a paired
 GAIA Code client can request a retained snapshot or confirm recovery.
@@ -247,6 +267,34 @@ version on open, refresh and polling. Stale or offline reviews block publication
 New typed and voice tasks may include `branchName` when `customBranches`
 is advertised. Omit it for the generated `gaia/<task ID>` branch. The SDK
 rejects a create acknowledgement that changes a requested branch.
+
+### Failure recovery and attention
+
+In the Code screen, **Needs attention**, **In progress** and **Ready for
+review** use the same recent sessions as **All sessions**. A task can
+match multiple filters. Search and project selection constrain the counts
+and visible rows together. **Archived** has its own count and lets you
+restore inactive sessions. A newer version or active session reappears in
+Recent. A server advertising archive support must supply the project
+catalog before the first list is shown. Refresh reads the sessions and
+catalog together and retains the last complete pair if a read fails.
+
+**View changes** opens the retained diff. **Continue** focuses the
+same task's editor. Sending new instructions starts a new turn. Open the
+standalone app to answer an outstanding question or approve an action.
+An interrupted verification with current revision evidence can offer
+**Retry check**. A completed failing check retains its output and the
+usual **Rerun checks** action where permitted. The SDK sends the task
+version, revision, failure identity and request ID for an interrupted
+check. It leaves out the prompt. Unknown outcomes require inspection.
+
+With `failureRecovery` and `projects`, **Acknowledge failure** changes
+the signed-in user's alert for that occurrence. It preserves the work,
+history, verdict and status. Select **Undo acknowledgment** on the card
+or in the session menu to restore it. A new failure, unanswered question,
+approval or blocker can still need attention. An organization version
+conflict reloads the snapshot for the user's next decision. Older servers
+continue to support their existing review and follow-up actions.
 
 Both Managed Docker and Local Agent can expose optional GitHub publication.
 The SDK intersects `capabilities.actions` with the session's `githubActions`

@@ -31,6 +31,7 @@ import com.gaiaframework.code.CodeAction
 import com.gaiaframework.code.CodeComment
 import com.gaiaframework.code.CodeDecision
 import com.gaiaframework.code.CodeSession
+import com.gaiaframework.code.failureDescription
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.feature.code.CodeState
 import com.gaiaframework.gaia.feature.code.CodeViewModel
@@ -46,7 +47,10 @@ internal fun LazyListScope.reviewActions(
         item { Metadata("Commit $sha") }
     }
     session.pullRequest?.let { url -> item { Metadata("${session.pullRequestLabel} · $url") } }
-    val actions = CodeAction.entries.filter { it.available(session, permissions) }
+    val actions =
+        CodeAction.entries.filter {
+            it.available(session, permissions) && session.showInReview(it)
+        }
     if (actions.isNotEmpty()) {
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -308,3 +312,5 @@ private fun FileLocation(
         )
     }
 }
+
+private fun CodeSession.showInReview(action: CodeAction) = action != CodeAction.RERUN || failureDescription() == null

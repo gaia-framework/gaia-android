@@ -40,11 +40,25 @@ enum class CodeAction(
         session: CodeSession,
         capabilities: CodeCapabilities,
     ): Boolean {
+        if (session.state == "failed") return this == RERUN && session.recoverableCheck(capabilities)
         val review = session.review ?: return false
         if (!capabilities.supported || !capabilities.canReview || wireName !in capabilities.actions) return false
         if (session.state != "review" || review.revision.isBlank()) return false
-        if (session.accessMode == "read" && this != COMMENT) return false
-        if (this == RERUN || this == COMMENT) return true
+        if (this == COMMENT) return true
+        if (session.accessMode == "read") return false
+        if (this == RERUN) return session.canRerunReview(capabilities)
+        return canPublishReview(session, capabilities, review)
+    }
+
+    private fun CodeSession.canRerunReview(capabilities: CodeCapabilities) =
+        checkConfigured != false &&
+            (!capabilities.failureRecovery || failure?.outcome !in setOf("unconfigured", "unknown"))
+
+    private fun canPublishReview(
+        session: CodeSession,
+        capabilities: CodeCapabilities,
+        review: CodeReview,
+    ): Boolean {
         if (review.truncated || review.checks.isEmpty() || review.checks.any { it.status != "passed" }) return false
         if (session.mergedSha != null) return false
         if (this == COMMIT) return session.commitRevision != review.revision && review.diff.isNotBlank()

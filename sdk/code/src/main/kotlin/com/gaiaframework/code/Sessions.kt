@@ -56,6 +56,7 @@ data class CodeCapabilities(
     val chatTasks: Boolean = false,
     val chatTaskPolicy: String? = null,
     val statusTools: Boolean = false,
+    val failureRecovery: Boolean = false,
 ) {
     fun supportsDelegation(mode: String?): Boolean = mode == null || (mode == "standard" || mode == "team") && mode in delegationModes
 
@@ -182,12 +183,18 @@ data class CodeSession(
     val suggestedTargetId: String? = null,
     val origin: String? = null,
     val draftId: String? = null,
+    val attentionReason: String? = null,
+    val failure: FailureEvidence? = null,
+    val checkConfigured: Boolean? = null,
+    val canContinue: Boolean? = null,
 ) {
     val turnCount get() = historyTotal ?: (historyStart + history.size)
     val active get() = state == "queued" || state == "running" || state == "stopping"
     val canQueue get() = !chatOnly && state == "running" && !attempt.isNullOrBlank() && queuedPrompt == null
     val stoppable get() = state == "queued" || state == "running"
-    val resumable get() = state == "review" || state == "failed" || state == "stopped"
+    val openQuestion get() = question?.takeIf { state == "running" || state == "review" }
+    val openApproval get() = approval?.takeIf { state == "running" }
+    val resumable get() = canContinue != false && (state == "review" || state == "failed" || state == "stopped")
 
     /** Binds a direct follow-up to this reviewed push. It grants no GitHub permissions. */
     val reviewedGithubHead: String?
@@ -381,6 +388,7 @@ enum class Checkout {
 }
 
 interface CodeSessions {
+    val devices: CodeDevices? get() = null
     val browser: CodeBrowser? get() = null
     val attachments: CodeAttachments? get() = null
 
