@@ -5,6 +5,8 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.20.0 - 2027-01-02
+
 - In Code, filter recent sessions by attention, progress or review. Search
   results and counts use the latest version of each task and exclude
   archived work.
