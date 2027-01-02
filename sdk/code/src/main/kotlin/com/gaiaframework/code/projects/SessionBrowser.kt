@@ -11,11 +11,12 @@ data class SessionBrowser(
         catalog: CodeProjects?,
         canArchive: Boolean,
     ): List<SessionGroup> {
+        if (canArchive && catalog == null) return emptyList()
         val project = catalog?.projects?.find { it.id == projectId }
         val term = query.trim()
         val pinned = mutableListOf<CodeSession>()
         val assignments = linkedMapOf<String?, MutableList<CodeSession>>()
-        for (session in sessions) {
+        for (session in sessions.newestSessions()) {
             val membership = catalog?.item(session.id)
             val hiddenByArchive = canArchive && (catalog?.archived(session) == true) != archived
             val outsideProject = project != null && membership?.projectId != project.id

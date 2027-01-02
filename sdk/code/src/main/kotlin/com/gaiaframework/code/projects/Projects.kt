@@ -51,6 +51,7 @@ data class Membership(
     val pinned: Boolean,
     val projectId: String? = null,
     val archivedVersion: Long? = null,
+    val acknowledgedFailureId: String? = null,
 )
 
 sealed class ProjectChange {
@@ -120,6 +121,16 @@ sealed class ProjectChange {
         }
     }
 
+    class AcknowledgeFailure(
+        val sessionId: String,
+        val failureId: String,
+        val acknowledged: Boolean,
+    ) : ProjectChange() {
+        init {
+            require(sessionId.isNotBlank() && failureId.isNotBlank())
+        }
+    }
+
     class PinProject(
         val projectId: String,
         val pinned: Boolean,
@@ -173,6 +184,12 @@ sealed class ProjectChange {
                     put("sessionId", change.session.id)
                     put("sessionVersion", change.session.version)
                     put("archived", change.archived)
+                }
+                is AcknowledgeFailure -> {
+                    put("action", "acknowledgeFailure")
+                    put("sessionId", change.sessionId)
+                    put("failureId", change.failureId)
+                    put("acknowledged", change.acknowledged)
                 }
                 is PinProject -> {
                     put("action", "pinProject")

@@ -1,0 +1,57 @@
+{
+  "capabilities": {
+    "failureRecovery": true,
+    "projects": true
+  },
+  "session": {
+    "id": "task-1",
+    "version": 4,
+    "state": "failed",
+    "title": "Check calendar defaults",
+    "repository": "Calendar",
+    "targetId": "calendar",
+    "host": "Local Agent",
+    "branch": "feature/day",
+    "model": "test",
+    "updatedAt": "2027-01-01T00:00:00.000Z",
+    "attentionReason": "failure",
+    "failure": {
+      "id": "failure-a",
+      "phase": "verification",
+      "outcome": "incomplete",
+      "retryCheck": true,
+      "revision": "abc123"
+    },
+    "review": {
+      "revision": "abc123",
+      "base": "123abc",
+      "files": [
+        {
+          "path": "example.md",
+          "status": "A"
+        }
+      ],
+      "checks": [],
+      "diff": "+example",
+      "truncated": false
+    }
+  },
+  "organization": {
+    "version": 7,
+    "projects": [],
+    "items": [
+      {
+        "sessionId": "task-1",
+        "pinned": false,
+        "acknowledgedFailureId": "failure-a"
+      }
+    ]
+  },
+  "undo": {
+    "action": "acknowledgeFailure",
+    "sessionId": "task-1",
+    "failureId": "failure-a",
+    "acknowledged": false,
+    "version": 7
+  }
+}

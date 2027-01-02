@@ -42,7 +42,10 @@ enum class CodeAction(
     ): Boolean {
         val review = session.review ?: return false
         if (!capabilities.supported || !capabilities.canReview || wireName !in capabilities.actions) return false
+        if (this == RERUN && session.checkConfigured == false) return false
+        if (session.state == "failed") return this == RERUN && session.recoverableCheck(capabilities)
         if (session.state != "review" || review.revision.isBlank()) return false
+        if (this == RERUN && capabilities.failureRecovery && session.failure?.outcome in setOf("unconfigured", "unknown")) return false
         if (session.accessMode == "read" && this != COMMENT) return false
         if (this == RERUN || this == COMMENT) return true
         if (review.truncated || review.checks.isEmpty() || review.checks.any { it.status != "passed" }) return false

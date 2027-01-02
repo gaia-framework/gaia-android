@@ -433,7 +433,7 @@ class CodeClient(
     ): Checkout {
         if (access?.worktreeStatus != true ||
             !access.canReview ||
-            session.state != "review" ||
+            (session.state != "review" && !session.recoverableCheck(access)) ||
             session.review == null
         ) {
             return Checkout.CURRENT
@@ -549,6 +549,7 @@ class CodeClient(
                         requestId = command.requestId,
                         version = session.version,
                         action = decision.action.wireName,
+                        failureId = session.failure?.id?.takeIf { decision.action == CodeAction.RERUN && session.state == "failed" },
                         revision = requireNotNull(session.review).revision,
                         body = decision.body,
                         path = decision.path,
@@ -644,6 +645,7 @@ class CodeClient(
         val allowDebug: Boolean? = null,
         val version: Long? = null,
         val action: String? = null,
+        val failureId: String? = null,
         val revision: String? = null,
         val body: String? = null,
         val path: String? = null,
