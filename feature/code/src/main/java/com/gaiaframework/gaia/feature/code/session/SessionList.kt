@@ -314,11 +314,12 @@ private fun CodeSession.statusLabel(): String =
         openApproval != null && openQuestion != null -> "Approval and reply needed"
         rawAttention() == "approval" -> "Approval needed"
         rawAttention() == "question" -> "Reply needed"
-        state == "review" && rawAttention() == "failure" -> "Checks failed"
-        state == "review" -> "Ready for review"
+        state == "review" -> reviewStatus()
         knownStatus() -> state.replaceFirstChar(Char::titlecase)
         else -> "Read only"
     }
+
+private fun CodeSession.reviewStatus() = if (rawAttention() == "failure") "Checks failed" else "Ready for review"
 
 private fun CodeSession.knownStatus() = active || resumable || state in setOf("blocked", "failed", "stopped")
 
