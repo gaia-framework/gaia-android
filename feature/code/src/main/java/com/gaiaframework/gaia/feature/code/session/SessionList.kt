@@ -311,6 +311,7 @@ internal fun StateLabel(
 
 private fun CodeSession.statusLabel(): String =
     when {
+        openApproval != null && openQuestion != null -> "Approval and reply needed"
         rawAttention() == "approval" -> "Approval needed"
         rawAttention() == "question" -> "Reply needed"
         state == "review" && rawAttention() == "failure" -> "Checks failed"
