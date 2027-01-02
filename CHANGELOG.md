@@ -5,6 +5,10 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+- In **Code → Pair → Paired devices**, match a new device’s number, approve
+  its sign-in, verify access again, or remove a single device. Servers that
+  allow it offer an explicit **Stay signed in until removed** choice.
+
 ## v1.19.0 - 2026-12-31
 
 - Check that a new Code task uses the requested starting branch. Avoid

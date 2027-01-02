@@ -226,6 +226,26 @@ With `canPair`, a user can explicitly request a short-lived code for a trusted
 GAIA Code client. The secure dialog drops the code on expiry, dismissal or
 backgrounding. It does not copy a token, log a code, or save either in app state.
 
+**More → Code → Pair → Paired devices** opens the signed-in account’s
+device list without issuing another code. Verify the server, account,
+device name and matching six digits on both screens. Approve only a
+request you initiated. Choose **Stay signed in until removed** only for a
+device you control, when your server allows it. Otherwise the server’s
+inactivity policy applies. After approval, return to the Code client to
+finish connecting.
+
+For a sensitive action, sign in to Assistant again if requested and use
+**Verify again** on the trusted device. Reconnect in Code and review the
+action before submitting it. **Remove** works for offline devices too.
+Signing out of Assistant revokes devices linked to that session. Server
+tasks continue independently. Use **Stop** on the task to stop a run.
+
+The Kotlin SDK keeps enrollment, action-specific verification and removal
+separate. The Assistant screen uses the current session transport for
+`code/devices` and `code/devices/approve`. The standalone app creates
+its own installation key and signs a fresh, device-bound challenge.
+Neither app persists the six-digit code.
+
 The Assistant shows interrupted session state and any retained changes. It can
 issue a fresh pairing code while viewing an interrupted task. Only a paired
 GAIA Code client can request a retained snapshot or confirm recovery.

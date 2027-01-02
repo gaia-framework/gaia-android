@@ -21,6 +21,7 @@ import com.gaiaframework.code.ScheduleChange
 import com.gaiaframework.code.SessionBrowser
 import com.gaiaframework.code.canInspectCi
 import com.gaiaframework.code.withSnapshot
+import com.gaiaframework.gaia.core.domain.features.AccountRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -35,6 +36,7 @@ class CodeViewModel
     @Inject
     constructor(
         private val api: CodeSessions,
+        accounts: AccountRepository? = null,
     ) : ViewModel() {
         private val mutable = MutableStateFlow(CodeState())
         internal val state = mutable.asStateFlow()
@@ -56,6 +58,8 @@ class CodeViewModel
                     onFailure = { current.afterFailure(it, null) },
                 )
         }
+
+        internal val devices = DeviceManager(api.devices, accounts) { current.canPair }
 
         internal suspend fun pairing(): CodePairing? {
             if (!current.canPair || current.locked) return null
