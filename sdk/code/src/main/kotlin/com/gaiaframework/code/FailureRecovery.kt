@@ -20,6 +20,7 @@ fun CodeSession.recoverableCheck(access: CodeCapabilities): Boolean {
         access.canReview &&
         "rerun" in access.actions &&
         state == "failed" &&
+        canContinue != false &&
         version > 0 &&
         accessMode != "read" &&
         !chatOnly &&
@@ -51,8 +52,8 @@ fun CodeSession.acknowledgment(
 /** Classify a snapshot before applying a viewer's organization settings. Never revive stale prompts on stopped work. */
 fun CodeSession.rawAttention(): String? {
     if (state in setOf("stopping", "stopped", "cancelled", "canceled")) return null
-    if (state == "running" && question != null) return "question"
-    if (state == "running" && approval != null) return "approval"
+    if (openQuestion != null) return "question"
+    if (openApproval != null) return "approval"
     if (state == "blocked") return "blocked"
     return when (attentionReason) {
         "question", "approval", "blocked", "failure" -> attentionReason

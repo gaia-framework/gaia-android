@@ -62,6 +62,7 @@ class FailureRecoveryTest {
         assertFalse(CodeAction.RERUN.available(task, access.copy(failureRecovery = false)))
         assertFalse(CodeAction.RERUN.available(task, access.copy(canReview = false)))
         assertFalse(CodeAction.RERUN.available(task.copy(accessMode = "read"), access))
+        assertFalse(CodeAction.RERUN.available(task.copy(canContinue = false), access))
         listOf(
             null,
             issue.copy(retryCheck = false),
@@ -73,6 +74,22 @@ class FailureRecoveryTest {
         assertEquals("Changes saved. Verification didn’t complete.", task.failureDescription())
         assertEquals("Verification didn’t complete.", task.copy(review = null).failureDescription())
         assertEquals("No check configured.", task.copy(failure = issue.copy(outcome = "unconfigured")).failureDescription())
+    }
+
+    @Test
+    fun reviewQuestionOutranksAnAcknowledgedVerdict() {
+        val pending =
+            task.copy(
+                state = "review",
+                question = AgentQuestion("pending", "What should I check?"),
+                failure = issue.copy(outcome = "failed", retryCheck = false),
+            )
+        assertEquals("question", pending.rawAttention())
+        assertTrue(pending.needsAttention(projects, access))
+        assertTrue(pending.copy(attentionReason = null).needsAttention(projects, access))
+        assertFalse(pending.copy(question = null).needsAttention(projects, access))
+        assertFalse(pending.copy(state = "stopped").needsAttention(projects, access))
+        assertFalse(pending.copy(state = "stopping").needsAttention(projects, access))
     }
 
     @Test

@@ -192,6 +192,8 @@ data class CodeSession(
     val active get() = state == "queued" || state == "running" || state == "stopping"
     val canQueue get() = !chatOnly && state == "running" && !attempt.isNullOrBlank() && queuedPrompt == null
     val stoppable get() = state == "queued" || state == "running"
+    val openQuestion get() = question?.takeIf { state == "running" || state == "review" }
+    val openApproval get() = approval?.takeIf { state == "running" }
     val resumable get() = canContinue != false && (state == "review" || state == "failed" || state == "stopped")
 
     /** Binds a direct follow-up to this reviewed push. It grants no GitHub permissions. */
