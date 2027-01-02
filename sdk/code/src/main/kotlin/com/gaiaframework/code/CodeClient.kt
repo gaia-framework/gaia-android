@@ -61,6 +61,7 @@ class CodeClient(
 ) : CodeSessions {
     constructor(transport: CodeTransport) : this(null, transport)
 
+    override val devices = CodeDevices(transport, apiBaseUrl)
     override val handoffBinding = apiBaseUrl?.let(CodeHandoff::binding)
     override val attachments = CodeAttachments(transport, ::path)
     override val browser = CodeBrowser(transport, ::path)

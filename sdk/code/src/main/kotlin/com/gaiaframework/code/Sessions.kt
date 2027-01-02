@@ -381,6 +381,7 @@ enum class Checkout {
 }
 
 interface CodeSessions {
+    val devices: CodeDevices? get() = null
     val browser: CodeBrowser? get() = null
     val attachments: CodeAttachments? get() = null
 
