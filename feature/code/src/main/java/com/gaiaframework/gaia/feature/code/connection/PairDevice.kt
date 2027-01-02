@@ -70,7 +70,12 @@ private fun PairingDialog(
     onClose: () -> Unit,
 ) {
     var requested by remember { mutableStateOf(false) }
+    var manage by remember { mutableStateOf(false) }
     var generation by remember { mutableIntStateOf(0) }
+    if (manage) {
+        DeviceDialog(model, onClose)
+        return
+    }
     AlertDialog(
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         onDismissRequest = onClose,
@@ -78,6 +83,7 @@ private fun PairingDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Only enter this code in GAIA Code on a device you trust. Pairing gives it access to your coding sessions.")
+                TextButton(onClick = { manage = true }) { Text("Paired devices") }
                 if (requested) androidx.compose.runtime.key(generation) { PairingCode(model) { generation++ } }
             }
         },

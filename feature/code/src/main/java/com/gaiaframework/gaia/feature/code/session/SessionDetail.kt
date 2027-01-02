@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -43,6 +44,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -79,8 +82,11 @@ internal fun SessionDetail(
 ) {
     val session = state.detail
     val review = session?.review
+    val list = rememberLazyListState()
+    val focus = remember(session?.id) { FocusRequester() }
     var showHistory by rememberSaveable(session?.id) { mutableStateOf(false) }
     LazyColumn(
+        state = list,
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(bottom = 32.dp),
     ) {
@@ -88,9 +94,10 @@ internal fun SessionDetail(
             item { WorkspaceChoice(state, model) }
         } else if (session != null) {
             summaryActions(state, model, session)
+            failureDetails(state, model, list, focus)
         }
         if (state.showComposer) {
-            item { Composer(state, model) }
+            item { Composer(state, model, focus) }
         }
         if (review != null) {
             if (state.canShowScopes) item { ReviewSelector(state, model) }
@@ -105,7 +112,7 @@ internal fun SessionDetail(
     }
 }
 
-private val CodeState.canShowScopes get() = permissions?.reviewScopes == true && detail?.state == "review"
+internal val CodeState.canShowScopes get() = permissions?.reviewScopes == true && detail?.state == "review"
 
 private val CodeState.historySession get() = detail?.takeIf { permissions?.canReview == true }
 
@@ -456,6 +463,7 @@ private val CodeState.submitLabel get() =
 private fun Composer(
     state: CodeState,
     model: CodeViewModel,
+    focus: FocusRequester,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.viewingNew || state.showTurnModel) {
@@ -468,7 +476,7 @@ private fun Composer(
             enabled = !state.locked,
             minLines = if (state.viewingNew) 4 else 1,
             maxLines = 7,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
         )
         Button(
             onClick = model::send,

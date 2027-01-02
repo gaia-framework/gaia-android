@@ -5,6 +5,19 @@ All notable changes to GAIA for Android are recorded here. Versions follow
 
 ## Unreleased
 
+## v1.20.0 - 2027-01-02
+
+- In Code, filter recent sessions by attention, progress or review. Search
+  results and counts use the latest version of each task and exclude
+  archived work.
+- Inspect retained changes after a failure. On supported servers, retry a
+  check without repeating the prompt, or acknowledge that failure across
+  your devices. Undo the acknowledgment to bring its alert back.
+
+- In **Code → Pair → Paired devices**, match a new device’s number, approve
+  its sign-in, verify access again, or remove a single device. Servers that
+  allow it offer an explicit **Stay signed in until removed** choice.
+
 ## v1.19.0 - 2026-12-31
 
 - Check that a new Code task uses the requested starting branch. Avoid

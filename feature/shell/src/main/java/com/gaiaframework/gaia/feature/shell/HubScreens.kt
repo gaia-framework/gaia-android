@@ -139,7 +139,7 @@ private fun SignOutConfirmation(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
         title = { Text("Sign out of GAIA?") },
-        text = { Text("You can sign in again to return to your Computers and chats.") },
+        text = { Text("Signing out also revokes Code devices approved through this session. Running tasks continue.") },
         confirmButton = { TextButton(onClick = onConfirm) { Text("Sign out", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
