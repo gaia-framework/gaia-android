@@ -51,7 +51,11 @@ class RecoveryUiTest {
 
     private fun tap(text: String) {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
-        compose.onNodeWithText(text).performScrollTo().assertIsEnabled().performClick()
+        compose
+            .onNodeWithText(text)
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
     }
 
     @Test
@@ -64,14 +68,21 @@ class RecoveryUiTest {
         compose.onNodeWithText("Changes").assertIsDisplayed()
         tap("Continue")
         compose.onNode(hasSetTextAction()).assertIsFocused()
-        assertTrue(model.state.value.draft.isEmpty())
+        assertTrue(
+            model.state.value.draft
+                .isEmpty(),
+        )
         assertTrue(writes.isEmpty())
         tap("Acknowledge failure")
         compose.waitForIdle()
         val overview = TaskOverview(model.state.value)
         assertEquals(0, overview.count(TaskStatus.ATTENTION))
         assertEquals(1, overview.count(TaskStatus.ALL))
-        assertEquals("failed", model.state.value.detail?.state)
+        assertEquals(
+            "failed",
+            model.state.value.detail
+                ?.state,
+        )
         tap("Undo acknowledgment")
         compose.waitForIdle()
         assertEquals(1, TaskOverview(model.state.value).count(TaskStatus.ATTENTION))

@@ -292,6 +292,7 @@ internal fun StateLabel(
     val (color, icon) =
         when {
             attention -> colors.error to Icons.Outlined.ErrorOutline
+            session.rawAttention() == "failure" -> colors.onSurfaceVariant to Icons.Outlined.ErrorOutline
             session.state == "review" -> colors.tertiary to Icons.Outlined.CheckCircle
             session.active -> colors.primary to Icons.Outlined.Pending
             else -> colors.onSurfaceVariant to Icons.Outlined.Pending
