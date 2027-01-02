@@ -31,10 +31,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gaiaframework.code.CodeCapabilities
 import com.gaiaframework.code.CodeProject
 import com.gaiaframework.code.CodeProjects
 import com.gaiaframework.code.CodeSession
 import com.gaiaframework.code.ProjectChange
+import com.gaiaframework.code.acknowledgment
 import com.gaiaframework.gaia.feature.code.CodeViewModel
 
 @Composable private fun ProjectTool(
@@ -126,7 +128,7 @@ import com.gaiaframework.gaia.feature.code.CodeViewModel
 @Composable internal fun Organize(
     catalog: CodeProjects,
     session: CodeSession,
-    canArchive: Boolean,
+    access: CodeCapabilities?,
     model: CodeViewModel,
     enabled: Boolean,
 ) {
@@ -140,7 +142,13 @@ import com.gaiaframework.gaia.feature.code.CodeViewModel
                 menu = false
                 model.changeProject(catalog, ProjectChange.Pin(id, item?.pinned != true))
             })
-            if (canArchive && !session.active) {
+            session.acknowledgment(access, catalog)?.let { change ->
+                DropdownMenuItem({ Text(if (change.acknowledged) "Acknowledge failure" else "Undo acknowledgment") }, {
+                    menu = false
+                    model.changeProject(catalog, change)
+                })
+            }
+            if (access?.archive == true && !session.active) {
                 val archived = catalog.archived(session)
                 DropdownMenuItem({ Text(if (archived) "Restore session" else "Archive session") }, {
                     menu = false

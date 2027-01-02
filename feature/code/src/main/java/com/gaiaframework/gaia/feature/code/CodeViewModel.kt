@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gaiaframework.code.CHAT_TARGET
 import com.gaiaframework.code.Checkout
+import com.gaiaframework.code.CodeAction
 import com.gaiaframework.code.CodeCapabilities
 import com.gaiaframework.code.CodeCommand
 import com.gaiaframework.code.CodeDecision
@@ -20,6 +21,7 @@ import com.gaiaframework.code.ReviewScope
 import com.gaiaframework.code.ScheduleChange
 import com.gaiaframework.code.SessionBrowser
 import com.gaiaframework.code.canInspectCi
+import com.gaiaframework.code.rawAttention
 import com.gaiaframework.code.withSnapshot
 import com.gaiaframework.gaia.core.domain.features.AccountRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -69,14 +71,30 @@ class CodeViewModel
         internal var browser: SessionBrowser
             get() = current.browser
             set(value) {
-                current = current.copy(browser = value)
+                current =
+                    current.copy(
+                        browser = value,
+                        status =
+                            if (current.browser.archived !=
+                                value.archived
+                            ) {
+                                TaskStatus.ALL
+                            } else {
+                                current.status
+                            },
+                    )
             }
+
+        internal val filter: (TaskStatus) -> Unit = { status ->
+            current = current.copy(status = status, browser = current.browser.copy(archived = false))
+        }
 
         internal fun changeProject(
             catalog: CodeProjects,
             change: ProjectChange,
         ) {
             if (current.locked || current.projects != catalog || current.permissions?.projects != true) return
+            if (!current.accepts(change, catalog)) return
             execute {
                 val next = api.changeProjects(catalog.version, change)
                 current = current.copy(projects = next)
@@ -146,7 +164,12 @@ class CodeViewModel
         internal fun review(decision: CodeDecision) {
             val permissions = current.permissions ?: return
             if (!current.mayDecide || current.detail != decision.session) return
-            if (!current.checkout.allows(decision.action)) return
+            if (!current.checkout.allows(decision.action) ||
+                decision.session.state == "failed" &&
+                current.checkout != Checkout.CURRENT
+            ) {
+                return
+            }
             if (decision.action.available(decision.session, permissions)) submit(CodeCommand.Review(decision))
         }
 
@@ -160,8 +183,8 @@ class CodeViewModel
                 if (discoverAccess) current = current.withAccess(api.capabilities())
                 if (!current.enabled) return@execute
                 val summaries = api.sessionSummaries(origin, requested)
-                current = current.copy(sessions = summaries)
-                if (current.permissions?.projects == true) current = current.copy(projects = api.projects())
+                val catalog = if (current.permissions?.projects == true) api.projects() else null
+                current = current.copy(sessions = summaries, projects = catalog)
                 val target = requested ?: current.detail?.id ?: return@execute
                 if (requested != null) current = current.forRequest(requested)
                 if (current.error == null) reload(target)
@@ -293,19 +316,14 @@ class CodeViewModel
             }
         }
 
-        private suspend fun reload(id: String?) {
-            if (id == null) {
-                val summaries = api.sessionSummaries()
-                current = current.copy(sessions = summaries)
+        private suspend fun reload(id: String) {
+            val next = api.detail(id)
+            val known = current.sessions.find { it.id == id }
+            if (known == null || next.version >= known.version) {
+                val checkout = api.checkout(next, current.permissions)
+                current = current.withDetail(next, checkout)
             } else {
-                val next = api.detail(id)
-                val known = current.sessions.find { it.id == id }
-                if (known == null || next.version >= known.version) {
-                    val checkout = api.checkout(next, current.permissions)
-                    current = current.withDetail(next, checkout)
-                } else {
-                    current = current.copy(error = "An older snapshot arrived. Refresh to check again.")
-                }
+                current = current.copy(error = "An older snapshot arrived. Refresh to check again.")
             }
         }
 
@@ -319,7 +337,11 @@ class CodeViewModel
                     val failure = attempt { operation() }.exceptionOrNull() ?: return@launch
                     current = current.copy(catalog = null).afterFailure(failure, command)
                     if ((failure as? CodeFailure)?.conflict == true) {
-                        attempt { reload(current.detail?.id) }.onFailure { current = current.afterFailure(it, null) }
+                        attempt {
+                            val catalog = if (current.permissions?.projects == true) api.projects() else null
+                            current = current.copy(sessions = api.sessionSummaries(), projects = catalog)
+                            current.detail?.id?.let { reload(it) }
+                        }.onFailure { current = current.afterFailure(it, null) }
                     }
                 } finally {
                     current = current.copy(busy = false)
@@ -408,7 +430,13 @@ private fun CodeState.withAccess(access: CodeCapabilities): CodeState {
     )
 }
 
-private fun CodeSession.summary() = withoutReview().copy(message = null, attempt = null)
+private fun CodeSession.summary() =
+    withoutReview().copy(
+        message = null,
+        attempt = null,
+        attentionReason = rawAttention() ?: "none",
+        failure = failure?.copy(revision = null),
+    )
 
 /** Retain only navigation and turn metadata when review access ends, even as new SDK fields are added. */
 private fun CodeSession.withoutReview() =
@@ -428,6 +456,10 @@ private fun CodeSession.withoutReview() =
         routine = routine,
         attempt = attempt,
         reasoningEffort = reasoningEffort,
+        canContinue = canContinue,
+        checkConfigured = checkConfigured,
+        attentionReason = rawAttention(),
+        failure = failure?.copy(revision = null, retryCheck = false),
     )
 
 private fun CodeSession.visibleFor(permissions: CodeCapabilities?) = if (permissions?.canReview == true) this else withoutReview()
@@ -450,6 +482,11 @@ private fun CodeState.afterFailure(
         http?.denied == true -> CodeState(permissions = CodeCapabilities())
         http?.conflict == true -> copy(uncertain = null, error = "Session changed. Review the latest version before retrying.")
         http != null && http.status in 400..499 -> copy(uncertain = null, error = "Request declined. Check your task.")
+        command is CodeCommand.Review && command.decision.action == CodeAction.RERUN ->
+            copy(
+                uncertain = null,
+                error = "Check delivery is unknown. Refresh the task to inspect the latest result.",
+            )
         command != null -> copy(uncertain = command, error = "Delivery unconfirmed. Retry the same request or check sessions.")
         else -> copy(error = "Couldn’t update Code. Check your connection and refresh.")
     }

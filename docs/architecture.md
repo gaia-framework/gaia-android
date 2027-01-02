@@ -268,6 +268,34 @@ New typed and voice tasks may include `branchName` when `customBranches`
 is advertised. Omit it for the generated `gaia/<task ID>` branch. The SDK
 rejects a create acknowledgement that changes a requested branch.
 
+### Failure recovery and attention
+
+In the Code screen, **Needs attention**, **In progress** and **Ready for
+review** use the same recent sessions as **All sessions**. A task can
+match multiple filters. Search and project selection constrain the counts
+and visible rows together. **Archived** has its own count and lets you
+restore inactive sessions. A newer version or active session reappears in
+Recent. A server advertising archive support must supply the project
+catalog before the first list is shown. Refresh reads the sessions and
+catalog together and retains the last complete pair if a read fails.
+
+**View changes** opens the retained diff. **Continue** focuses the
+same task's editor. Sending new instructions starts a new turn. Open the
+standalone app to answer an outstanding question or approve an action.
+An interrupted verification with current revision evidence can offer
+**Retry check**. A completed failing check retains its output and the
+usual **Rerun checks** action where permitted. The SDK sends the task
+version, revision, failure identity and request ID for an interrupted
+check. It leaves out the prompt. Unknown outcomes require inspection.
+
+With `failureRecovery` and `projects`, **Acknowledge failure** changes
+the signed-in user's alert for that occurrence. It preserves the work,
+history, verdict and status. Select **Undo acknowledgment** on the card
+or in the session menu to restore it. A new failure, unanswered question,
+approval or blocker can still need attention. An organization version
+conflict reloads the snapshot for the user's next decision. Older servers
+continue to support their existing review and follow-up actions.
+
 Both Managed Docker and Local Agent can expose optional GitHub publication.
 The SDK intersects `capabilities.actions` with the session's `githubActions`
 and requires passed checks for the reviewed revision. An empty list denies

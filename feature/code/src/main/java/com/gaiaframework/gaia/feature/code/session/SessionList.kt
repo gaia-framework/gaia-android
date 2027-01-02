@@ -49,10 +49,14 @@ import androidx.compose.ui.unit.dp
 import com.gaiaframework.code.CodeSession
 import com.gaiaframework.code.SessionBrowser
 import com.gaiaframework.code.SessionGroup
+import com.gaiaframework.code.needsAttention
+import com.gaiaframework.code.rawAttention
 import com.gaiaframework.gaia.core.designsystem.GaiaCard
 import com.gaiaframework.gaia.core.ui.codeTaskText
 import com.gaiaframework.gaia.feature.code.CodeState
 import com.gaiaframework.gaia.feature.code.CodeViewModel
+import com.gaiaframework.gaia.feature.code.TaskOverview
+import com.gaiaframework.gaia.feature.code.TaskStatus
 import com.gaiaframework.gaia.feature.code.projects.Organize
 import com.gaiaframework.gaia.feature.code.projects.ProjectBar
 
@@ -63,40 +67,25 @@ internal fun SessionList(
     listState: LazyListState,
     manageGithub: (() -> Unit)?,
 ) {
-    val browser = state.browser
-    val catalog = state.projects
-    val canArchive = state.permissions?.archive == true && catalog != null
-    val active = catalog?.projects?.find { it.id == browser.projectId }
-    val filtered =
-        remember(browser, state.sessions, catalog, canArchive) {
-            browser.groups(state.sessions, catalog, canArchive)
-        }
+    val overview = remember(state.browser, state.sessions, state.projects, state.status, state.permissions) { TaskOverview(state) }
+    val filtered = overview.visible
     LazyColumn(
         state = listState,
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         newTaskActions(state, model)
+        if (overview.waiting) {
+            item {
+                Text("Checking archive status…")
+                if (!state.busy) TextButton({ model.refresh() }) { Text("Retry loading sessions") }
+            }
+            return@LazyColumn
+        }
         if (state.permissions?.targets?.isEmpty() == true && manageGithub != null) {
             item { RepositorySetup(!state.locked, manageGithub) }
         }
-        if (state.sessions.isNotEmpty()) item { SessionSearch(browser) { model.browser = it } }
-        if (catalog != null) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        ProjectBar(catalog, active, model, !state.locked) { model.browser = browser.copy(projectId = it) }
-                    }
-                    if (canArchive) {
-                        FilterChip(
-                            browser.archived,
-                            { model.browser = browser.copy(archived = !browser.archived) },
-                            label = { Text("Archived") },
-                        )
-                    }
-                }
-            }
-        }
+        filterControls(state, model, overview)
         if (!state.busy && filtered.isEmpty()) item { EmptySessions(state, model) }
         groupedSessions(filtered, state, model)
     }
@@ -151,7 +140,10 @@ private fun EmptySessions(
     Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(state.emptyLabel, style = MaterialTheme.typography.titleMedium)
         if (state.sessions.isNotEmpty()) {
-            TextButton({ model.browser = SessionBrowser() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear filters") }
+            TextButton({
+                model.browser = SessionBrowser()
+                model.filter(TaskStatus.ALL)
+            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear filters") }
         } else if (state.creating) {
             Text(
                 "Start a task here or delegate one from a personal chat.",
@@ -215,14 +207,13 @@ private fun LazyListScope.groupedSessions(
             val focus = LocalFocusManager.current
             SessionRow(
                 session,
-                session.id == state.detail?.id,
-                !state.locked,
+                state,
                 onClick = {
                     focus.clearFocus()
                     model.open(session.id)
                 },
             ) {
-                if (catalog != null) Organize(catalog, session, state.permissions?.archive == true, model, !state.locked)
+                if (catalog != null) Organize(catalog, session, state.permissions, model, !state.locked)
             }
         }
     }
@@ -231,11 +222,12 @@ private fun LazyListScope.groupedSessions(
 @Composable
 private fun SessionRow(
     session: CodeSession,
-    isCurrent: Boolean,
-    enabled: Boolean,
+    state: CodeState,
     onClick: () -> Unit,
     actions: @Composable () -> Unit,
 ) {
+    val isCurrent = session.id == state.detail?.id
+    val enabled = !state.locked
     val colors = MaterialTheme.colorScheme
     GaiaCard(
         modifier =
@@ -262,7 +254,7 @@ private fun SessionRow(
                     color = colors.onSurfaceVariant,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    StateLabel(session)
+                    StateLabel(session, session.needsAttention(state.projects, state.permissions))
                     if (!session.chatOnly) {
                         Text(
                             session.branch,
@@ -283,18 +275,20 @@ private fun SessionRow(
 internal fun PendingAction(session: CodeSession) {
     val instruction =
         when {
-            session.approval != null && session.question != null -> "Open GAIA Code to review the actions and reply."
-            session.approval != null -> "Open GAIA Code to review the pending actions."
-            session.question != null -> "Open GAIA Code to reply."
+            session.openApproval != null && session.openQuestion != null -> "Open GAIA Code to review the actions and reply."
+            session.openApproval != null -> "Open GAIA Code to review the pending actions."
+            session.openQuestion != null -> "Open GAIA Code to reply."
             else -> return
         }
     Text(instruction, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
 }
 
 @Composable
-internal fun StateLabel(session: CodeSession) {
+internal fun StateLabel(
+    session: CodeSession,
+    attention: Boolean = session.rawAttention() != null,
+) {
     val colors = MaterialTheme.colorScheme
-    val attention = session.approval != null || session.question != null || session.state in setOf("failed", "blocked")
     val (color, icon) =
         when {
             attention -> colors.error to Icons.Outlined.ErrorOutline
@@ -316,12 +310,65 @@ internal fun StateLabel(session: CodeSession) {
 
 private fun CodeSession.statusLabel(): String =
     when {
-        approval != null && question != null -> "Approval and reply needed"
-        approval != null -> "Approval needed"
-        question != null -> "Reply needed"
+        rawAttention() == "approval" -> "Approval needed"
+        rawAttention() == "question" -> "Reply needed"
+        state == "review" && rawAttention() == "failure" -> "Checks failed"
         state == "review" -> "Ready for review"
         knownStatus() -> state.replaceFirstChar(Char::titlecase)
         else -> "Read only"
     }
 
-private fun CodeSession.knownStatus() = active || resumable || state == "blocked"
+private fun CodeSession.knownStatus() = active || resumable || state in setOf("blocked", "failed", "stopped")
+
+private fun LazyListScope.filterControls(
+    state: CodeState,
+    model: CodeViewModel,
+    overview: TaskOverview,
+) {
+    val browser = state.browser
+    val catalog = state.projects
+    val canArchive = state.permissions?.archive == true && catalog != null
+    val active = catalog?.projects?.find { it.id == browser.projectId }
+
+    if (state.sessions.isNotEmpty()) item { SessionSearch(browser) { model.browser = it } }
+    if (catalog != null) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    ProjectBar(catalog, active, model, !state.locked) { model.browser = browser.copy(projectId = it) }
+                }
+                if (canArchive) {
+                    FilterChip(
+                        browser.archived,
+                        { model.browser = browser.copy(archived = !browser.archived) },
+                        label = { Text("Archived · ${overview.archivedCount}") },
+                    )
+                }
+            }
+        }
+    }
+
+    if (state.sessions.isNotEmpty()) item { StatusFilters(state, model, overview) }
+}
+
+@Composable
+private fun StatusFilters(
+    state: CodeState,
+    model: CodeViewModel,
+    overview: TaskOverview,
+) {
+    val browser = state.browser
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TaskStatus.entries.forEach { status ->
+            val count = overview.count(status)
+            val selected = !browser.archived && status == state.status
+            if (status == TaskStatus.ALL || count > 0 || selected) {
+                FilterChip(
+                    selected,
+                    { model.filter(if (selected) TaskStatus.ALL else status) },
+                    label = { Text("${status.title} · $count") },
+                )
+            }
+        }
+    }
+}

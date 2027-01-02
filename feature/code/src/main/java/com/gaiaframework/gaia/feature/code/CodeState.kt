@@ -33,10 +33,11 @@ internal data class CodeState(
     val chosenModel: String? = null,
     val reasoningChoice: ReasoningChoice? = null,
     val browser: SessionBrowser = SessionBrowser(),
+    val status: TaskStatus = TaskStatus.ALL,
     val checkout: Checkout = Checkout.CURRENT,
     val reconnecting: Boolean = false,
 ) {
-    val showComposer get() = viewingNew || detail?.resumable == true
+    val showComposer get() = viewingNew || (detail?.resumable == true && detail.openQuestion == null)
     val composerModel get() = chosenModel ?: detail?.model ?: permissions?.model ?: permissions?.models?.singleOrNull()
     val reasoningEffort get() = permissions?.reasoningFor(composerModel, reasoningChoice, detail)
     val emptyLabel get() = if (sessions.isEmpty()) "No coding sessions yet." else "No matching sessions."
@@ -61,7 +62,7 @@ internal data class CodeState(
             return permissions.customBranches && validTaskBranch(name, target.branch)
         }
     val locked get() = busy || uncertain != null
-    val canSend get() = !locked && draft.isNotBlank() && validChoice && validBranch
+    val canSend get() = showComposer && !locked && draft.isNotBlank() && validChoice && validBranch
 
     fun canRetry(turn: CodeCommand.Turn): Boolean {
         val workspace = turn.attach ?: return true
